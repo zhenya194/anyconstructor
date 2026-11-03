@@ -1,0 +1,1 @@
+ALTER TABLE public.bots ADD COLUMN platform text NOT NULL DEFAULT 'telegram' CHECK (platform IN ('telegram','discord'));
