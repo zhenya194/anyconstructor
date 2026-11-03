@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -19,7 +19,7 @@ const features = [
   ["Приём оплат", "Telegram Payments и карты: продавайте товары и подписки прямо в чате."],
   ["Рассылки", "Сегментируйте аудиторию и отправляйте сообщения по расписанию."],
   ["Аналитика", "Воронки, конверсии и активность пользователей в реальном времени."],
-  ["AI-ответы", "Подключите нейросеть, чтобы бот отвечал на вопросы клиентов сам."],
+  ["Шаблоны", "Готовые сценарии для магазина, записи и поддержки — запуск за пару кликов."],
   ["Интеграции", "Webhooks, Google Sheets, CRM — данные уходят туда, где нужны."],
 ];
 
@@ -38,7 +38,7 @@ function Index() {
           <a href="#features" className="hover:text-foreground">Возможности</a>
           <a href="#how" className="hover:text-foreground">Как это работает</a>
         </nav>
-        <a href="#start" className="rounded-full bg-secondary px-5 py-2 text-sm font-semibold hover:bg-muted">Войти</a>
+        <Link to="/dashboard" className="rounded-full bg-secondary px-5 py-2 text-sm font-semibold hover:bg-muted">Войти</Link>
       </header>
 
       <section className="bg-glow">
@@ -52,7 +52,7 @@ function Index() {
               Собирайте ботов для продаж, поддержки и рассылок в визуальном редакторе.
             </p>
             <div id="start" className="mt-10 flex flex-wrap gap-4">
-              <a href="#" className="rounded-full bg-primary px-7 py-3.5 font-semibold text-primary-foreground transition hover:opacity-90">Создать бота бесплатно</a>
+              <Link to="/dashboard" className="rounded-full bg-primary px-7 py-3.5 font-semibold text-primary-foreground transition hover:opacity-90">Создать бота бесплатно</Link>
               <a href="#how" className="rounded-full border px-7 py-3.5 font-semibold hover:bg-secondary">Как это работает</a>
             </div>
           </div>
@@ -105,7 +105,7 @@ function Index() {
         <div className="rounded-3xl bg-primary px-8 py-16 text-center text-primary-foreground">
           <h2 className="text-3xl font-bold md:text-4xl">Запустите первого бота сегодня</h2>
           <p className="mt-4 opacity-80">Бесплатно до 1 000 пользователей.</p>
-          <a href="#" className="mt-8 inline-block rounded-full bg-background px-8 py-3.5 font-semibold text-foreground hover:opacity-90">Начать</a>
+          <Link to="/dashboard" className="mt-8 inline-block rounded-full bg-background px-8 py-3.5 font-semibold text-foreground hover:opacity-90">Начать</Link>
         </div>
       </section>
 
