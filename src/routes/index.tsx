@@ -1,24 +1,115 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-// No head() here: the home route inherits title/description/og/twitter from
-// __root.tsx, and ships no og:image so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
+  head: () => ({
+    meta: [
+      { title: "BotForge — конструктор Telegram-ботов без кода" },
+      { name: "description", content: "Соберите Telegram-бота за 10 минут: визуальные сценарии, оплаты, рассылки и аналитика без программирования." },
+      { property: "og:title", content: "BotForge — конструктор Telegram-ботов" },
+      { property: "og:description", content: "Визуальный конструктор Telegram-ботов: сценарии, оплаты, рассылки." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
   component: Index,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
+const features = [
+  ["Визуальные сценарии", "Перетаскивайте блоки сообщений, кнопок и условий — логика бота видна как схема."],
+  ["Приём оплат", "Telegram Payments и карты: продавайте товары и подписки прямо в чате."],
+  ["Рассылки", "Сегментируйте аудиторию и отправляйте сообщения по расписанию."],
+  ["Аналитика", "Воронки, конверсии и активность пользователей в реальном времени."],
+  ["AI-ответы", "Подключите нейросеть, чтобы бот отвечал на вопросы клиентов сам."],
+  ["Интеграции", "Webhooks, Google Sheets, CRM — данные уходят туда, где нужны."],
+];
+
+const steps = [
+  ["01", "Создайте бота", "Получите токен у @BotFather и вставьте его в BotForge."],
+  ["02", "Соберите сценарий", "Выберите шаблон или начните с чистого холста."],
+  ["03", "Запустите", "Одна кнопка — и бот работает 24/7 на наших серверах."],
+];
+
 function Index() {
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
+    <div className="min-h-screen">
+      <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
+        <span className="font-display text-xl font-bold">Bot<span className="text-primary">Forge</span></span>
+        <nav className="hidden gap-8 text-sm text-muted-foreground md:flex">
+          <a href="#features" className="hover:text-foreground">Возможности</a>
+          <a href="#how" className="hover:text-foreground">Как это работает</a>
+        </nav>
+        <a href="#start" className="rounded-full bg-secondary px-5 py-2 text-sm font-semibold hover:bg-muted">Войти</a>
+      </header>
+
+      <section className="bg-glow">
+        <div className="mx-auto grid max-w-6xl items-center gap-12 px-6 py-20 md:grid-cols-2 md:py-28">
+          <div>
+            <span className="inline-block rounded-full border px-3 py-1 text-xs text-muted-foreground">Без кода · Без серверов</span>
+            <h1 className="mt-6 text-4xl font-bold leading-tight md:text-6xl">
+              Telegram-бот<br />за <span className="text-accent">10 минут</span>
+            </h1>
+            <p className="mt-6 max-w-md text-lg text-muted-foreground">
+              Собирайте ботов для продаж, поддержки и рассылок в визуальном редакторе.
+            </p>
+            <div id="start" className="mt-10 flex flex-wrap gap-4">
+              <a href="#" className="rounded-full bg-primary px-7 py-3.5 font-semibold text-primary-foreground transition hover:opacity-90">Создать бота бесплатно</a>
+              <a href="#how" className="rounded-full border px-7 py-3.5 font-semibold hover:bg-secondary">Как это работает</a>
+            </div>
+          </div>
+
+          <div className="rounded-3xl border bg-card p-5 shadow-2xl">
+            <div className="flex items-center gap-3 border-b pb-4">
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary font-bold text-primary-foreground">B</div>
+              <div><p className="font-semibold">Shop Bot</p><p className="text-xs text-muted-foreground">бот</p></div>
+            </div>
+            <div className="space-y-3 py-5 text-sm">
+              <p className="max-w-[80%] rounded-2xl rounded-tl-sm bg-bubble px-4 py-2.5">Привет! 👋 Что хотите заказать?</p>
+              <div className="grid grid-cols-2 gap-2">
+                {["☕ Кофе", "🥐 Выпечка", "🎁 Наборы", "📦 Мой заказ"].map((b) => (
+                  <span key={b} className="rounded-xl bg-secondary py-2 text-center text-primary">{b}</span>
+                ))}
+              </div>
+              <p className="ml-auto max-w-[60%] rounded-2xl rounded-tr-sm bg-primary px-4 py-2.5 text-primary-foreground">☕ Кофе</p>
+              <p className="max-w-[80%] rounded-2xl rounded-tl-sm bg-bubble px-4 py-2.5">Отлично! Капучино 250 ₽ — оплатить?</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="features" className="mx-auto max-w-6xl px-6 py-24">
+        <h2 className="text-3xl font-bold md:text-4xl">Всё для работы бота</h2>
+        <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {features.map(([t, d]) => (
+            <div key={t} className="rounded-2xl border bg-card p-6 transition hover:border-primary">
+              <h3 className="text-lg font-semibold">{t}</h3>
+              <p className="mt-3 text-sm text-muted-foreground">{d}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section id="how" className="mx-auto max-w-6xl px-6 pb-24">
+        <h2 className="text-3xl font-bold md:text-4xl">Три шага до запуска</h2>
+        <div className="mt-12 grid gap-8 md:grid-cols-3">
+          {steps.map(([n, t, d]) => (
+            <div key={n}>
+              <span className="font-display text-5xl font-bold text-accent">{n}</span>
+              <h3 className="mt-4 text-xl font-semibold">{t}</h3>
+              <p className="mt-2 text-muted-foreground">{d}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-6xl px-6 pb-24">
+        <div className="rounded-3xl bg-primary px-8 py-16 text-center text-primary-foreground">
+          <h2 className="text-3xl font-bold md:text-4xl">Запустите первого бота сегодня</h2>
+          <p className="mt-4 opacity-80">Бесплатно до 1 000 пользователей.</p>
+          <a href="#" className="mt-8 inline-block rounded-full bg-background px-8 py-3.5 font-semibold text-foreground hover:opacity-90">Начать</a>
+        </div>
+      </section>
+
+      <footer className="border-t py-8 text-center text-sm text-muted-foreground">© 2026 BotForge</footer>
     </div>
   );
 }
