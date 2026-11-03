@@ -3,7 +3,6 @@ import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
-import "@lovable.dev/cloud-auth-js/styles.css";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -72,7 +71,7 @@ function AuthPage() {
     }
   }
 
-  async function oauth(provider: "google" | "lovable") {
+  async function oauth(provider: "google") {
     const res = await lovable.auth.signInWithOAuth(provider, { redirect_uri: window.location.origin + "/auth" });
     if (res.error) toast.error("Не удалось войти");
   }
@@ -90,9 +89,6 @@ function AuthPage() {
           <div className="mt-6 space-y-3">
             <button type="button" onClick={() => oauth("google")} className="w-full rounded-xl border px-4 py-3 text-sm font-semibold hover:bg-secondary">
               Продолжить с Google
-            </button>
-            <button type="button" className="lovable-auth-button w-full" onClick={() => oauth("lovable")}>
-              Continue with Lovable
             </button>
             <div className="flex items-center gap-3 py-2 text-xs text-muted-foreground">
               <span className="h-px flex-1 bg-border" />или<span className="h-px flex-1 bg-border" />
