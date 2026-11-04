@@ -8,9 +8,9 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
     meta: [
       { title: "Мои боты — BotForge" },
-      { name: "description", content: "Личный кабинет BotForge: ваши Telegram-боты и их статус." },
+      { name: "description", content: "Личный кабинет BotForge: ваши боты для Telegram и Discord." },
       { property: "og:title", content: "Личный кабинет — BotForge" },
-      { property: "og:description", content: "Управляйте своими Telegram-ботами." },
+      { property: "og:description", content: "Управляйте ботами для Telegram и Discord." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -23,7 +23,7 @@ function Dashboard() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [name, setName] = useState("");
-  const [username, setUsername] = useState("");
+  const [platform, setPlatform] = useState<"telegram" | "discord">("telegram");
 
   const profile = useQuery({
     queryKey: ["profile", user.id],
@@ -45,20 +45,12 @@ function Dashboard() {
   const create = useMutation({
     mutationFn: async () => {
       const { error } = await supabase.from("bots").insert({
-        user_id: user.id, name: name.trim(), username: username.trim().replace(/^@/, "") || null,
+        user_id: user.id, name: name.trim(), platform,
       });
       if (error) throw error;
     },
-    onSuccess: () => { setName(""); setUsername(""); toast.success("Бот создан"); qc.invalidateQueries({ queryKey: ["bots"] }); },
+    onSuccess: () => { setName(""); toast.success("Бот создан"); qc.invalidateQueries({ queryKey: ["bots"] }); },
     onError: (e) => toast.error(e.message),
-  });
-
-  const toggle = useMutation({
-    mutationFn: async ({ id, is_active }: { id: string; is_active: boolean }) => {
-      const { error } = await supabase.from("bots").update({ is_active }).eq("id", id);
-      if (error) throw error;
-    },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["bots"] }),
   });
 
   const remove = useMutation({
@@ -82,7 +74,7 @@ function Dashboard() {
   }
 
   const list = bots.data ?? [];
-  const active = list.filter((b) => b.is_active).length;
+  const tg = list.filter((b) => b.platform === "telegram").length;
   const displayName = profile.data?.display_name || user.email;
 
   return (
@@ -99,10 +91,10 @@ function Dashboard() {
 
       <main className="mx-auto max-w-6xl px-6 py-10">
         <h1 className="text-3xl font-bold">Привет, {displayName}!</h1>
-        <p className="mt-2 text-muted-foreground">Здесь ваши боты и их статус.</p>
+        <p className="mt-2 text-muted-foreground">Здесь ваши боты для Telegram и Discord.</p>
 
         <div className="mt-8 grid gap-4 sm:grid-cols-3">
-          {[["Всего ботов", list.length], ["Активных", active], ["На паузе", list.length - active]].map(([l, v]) => (
+          {[["Всего ботов", list.length], ["Telegram", tg], ["Discord", list.length - tg]].map(([l, v]) => (
             <div key={l} className="rounded-2xl border bg-card p-6">
               <p className="text-sm text-muted-foreground">{l}</p>
               <p className="mt-2 font-display text-4xl font-bold">{v}</p>
@@ -113,8 +105,14 @@ function Dashboard() {
         <form onSubmit={submit} className="mt-10 flex flex-col gap-3 rounded-2xl border bg-card p-6 md:flex-row">
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Название бота" required
             className="flex-1 rounded-xl border bg-background px-4 py-3 text-sm outline-none focus:border-primary" />
-          <input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="@username (необязательно)"
-            className="flex-1 rounded-xl border bg-background px-4 py-3 text-sm outline-none focus:border-primary" />
+          <div className="flex rounded-xl border p-1">
+            {(["telegram", "discord"] as const).map((p) => (
+              <button type="button" key={p} onClick={() => setPlatform(p)}
+                className={`rounded-lg px-4 py-2 text-sm font-semibold ${platform === p ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
+                {p === "telegram" ? "Telegram" : "Discord"}
+              </button>
+            ))}
+          </div>
           <button disabled={create.isPending} className="rounded-xl bg-primary px-6 py-3 font-semibold text-primary-foreground disabled:opacity-50">
             Создать бота
           </button>
@@ -135,16 +133,10 @@ function Dashboard() {
                 </div>
                 <div>
                   <p className="font-semibold">{b.name}</p>
-                  <p className="text-sm text-muted-foreground">{b.username ? `@${b.username}` : "без username"}</p>
+                  <p className="text-sm text-muted-foreground">{b.platform === "discord" ? "Discord" : "Telegram"} · черновик</p>
                 </div>
               </div>
               <div className="flex items-center gap-3">
-                <span className={`rounded-full px-3 py-1 text-xs font-semibold ${b.is_active ? "bg-accent text-accent-foreground" : "bg-secondary text-muted-foreground"}`}>
-                  {b.is_active ? "Работает" : "На паузе"}
-                </span>
-                <button onClick={() => toggle.mutate({ id: b.id, is_active: !b.is_active })} className="rounded-full border px-4 py-1.5 text-sm hover:bg-secondary">
-                  {b.is_active ? "Остановить" : "Запустить"}
-                </button>
                 <button onClick={() => remove.mutate(b.id)} className="rounded-full px-3 py-1.5 text-sm text-destructive hover:bg-secondary">
                   Удалить
                 </button>
