@@ -17,6 +17,7 @@ export type Database = {
       bots: {
         Row: {
           created_at: string
+          flow: Json
           id: string
           is_active: boolean
           name: string
@@ -26,6 +27,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          flow?: Json
           id?: string
           is_active?: boolean
           name: string
@@ -35,6 +37,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          flow?: Json
           id?: string
           is_active?: boolean
           name?: string
