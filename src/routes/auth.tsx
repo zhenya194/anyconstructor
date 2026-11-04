@@ -8,9 +8,9 @@ export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
       { title: "Вход и регистрация — BotForge" },
-      { name: "description", content: "Войдите в BotForge или создайте аккаунт, чтобы собирать Telegram-ботов." },
+      { name: "description", content: "Войдите в BotForge или создайте аккаунт, чтобы собирать ботов для Telegram и Discord." },
       { property: "og:title", content: "Вход — BotForge" },
-      { property: "og:description", content: "Войдите или зарегистрируйтесь в конструкторе Telegram-ботов." },
+      { property: "og:description", content: "Войдите или зарегистрируйтесь в конструкторе ботов для Telegram и Discord." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],

@@ -3,10 +3,10 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "BotForge — конструктор Telegram-ботов без кода" },
-      { name: "description", content: "Соберите Telegram-бота за 10 минут: визуальные сценарии, оплаты, рассылки и аналитика без программирования." },
-      { property: "og:title", content: "BotForge — конструктор Telegram-ботов" },
-      { property: "og:description", content: "Визуальный конструктор Telegram-ботов: сценарии, оплаты, рассылки." },
+      { title: "BotForge — конструктор ботов для Telegram и Discord" },
+      { name: "description", content: "Собирайте ботов для Telegram и Discord в визуальном редакторе — без программирования." },
+      { property: "og:title", content: "BotForge — конструктор ботов для Telegram и Discord" },
+      { property: "og:description", content: "Визуальный конструктор ботов для Telegram и Discord." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -16,17 +16,17 @@ export const Route = createFileRoute("/")({
 
 const features = [
   ["Визуальные сценарии", "Перетаскивайте блоки сообщений, кнопок и условий — логика бота видна как схема."],
-  ["Приём оплат", "Telegram Payments и карты: продавайте товары и подписки прямо в чате."],
-  ["Рассылки", "Сегментируйте аудиторию и отправляйте сообщения по расписанию."],
-  ["Аналитика", "Воронки, конверсии и активность пользователей в реальном времени."],
+  ["Telegram и Discord", "Один редактор для двух платформ: соберите сценарий и выберите, где он будет жить."],
+  ["Команды и роли", "Слэш-команды, кнопки и реакции — для чатов Telegram и серверов Discord."],
+  ["Проекты в кабинете", "Все боты в одном месте: создавайте, редактируйте и храните черновики."],
   ["Шаблоны", "Готовые сценарии для магазина, записи и поддержки — запуск за пару кликов."],
-  ["Интеграции", "Webhooks, Google Sheets, CRM — данные уходят туда, где нужны."],
+  ["Предпросмотр", "Смотрите, как бот будет выглядеть в чате, ещё до запуска."],
 ];
 
 const steps = [
-  ["01", "Создайте бота", "Получите токен у @BotFather и вставьте его в BotForge."],
+  ["01", "Создайте проект", "Выберите платформу — Telegram или Discord — и дайте боту имя."],
   ["02", "Соберите сценарий", "Выберите шаблон или начните с чистого холста."],
-  ["03", "Запустите", "Одна кнопка — и бот работает 24/7 на наших серверах."],
+  ["03", "Доработайте", "Меняйте тексты, кнопки и логику, пока бот не станет таким, как нужно."],
 ];
 
 function Index() {
@@ -44,12 +44,12 @@ function Index() {
       <section className="bg-glow">
         <div className="mx-auto grid max-w-6xl items-center gap-12 px-6 py-20 md:grid-cols-2 md:py-28">
           <div>
-            <span className="inline-block rounded-full border px-3 py-1 text-xs text-muted-foreground">Без кода · Без серверов</span>
+            <span className="inline-block rounded-full border px-3 py-1 text-xs text-muted-foreground">Telegram · Discord · Без кода</span>
             <h1 className="mt-6 text-4xl font-bold leading-tight md:text-6xl">
-              Telegram-бот<br />за <span className="text-accent">10 минут</span>
+              Боты для Telegram<br />и <span className="text-accent">Discord</span>
             </h1>
             <p className="mt-6 max-w-md text-lg text-muted-foreground">
-              Собирайте ботов для продаж, поддержки и рассылок в визуальном редакторе.
+              Собирайте ботов для сообществ, поддержки и продаж в одном визуальном редакторе.
             </p>
             <div id="start" className="mt-10 flex flex-wrap gap-4">
               <Link to="/dashboard" className="rounded-full bg-primary px-7 py-3.5 font-semibold text-primary-foreground transition hover:opacity-90">Создать бота бесплатно</Link>
@@ -70,14 +70,14 @@ function Index() {
                 ))}
               </div>
               <p className="ml-auto max-w-[60%] rounded-2xl rounded-tr-sm bg-primary px-4 py-2.5 text-primary-foreground">☕ Кофе</p>
-              <p className="max-w-[80%] rounded-2xl rounded-tl-sm bg-bubble px-4 py-2.5">Отлично! Капучино 250 ₽ — оплатить?</p>
+              <p className="max-w-[80%] rounded-2xl rounded-tl-sm bg-bubble px-4 py-2.5">Отлично! Капучино 250 ₽ — добавить в заказ?</p>
             </div>
           </div>
         </div>
       </section>
 
       <section id="features" className="mx-auto max-w-6xl px-6 py-24">
-        <h2 className="text-3xl font-bold md:text-4xl">Всё для работы бота</h2>
+        <h2 className="text-3xl font-bold md:text-4xl">Всё для создания бота</h2>
         <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {features.map(([t, d]) => (
             <div key={t} className="rounded-2xl border bg-card p-6 transition hover:border-primary">
@@ -89,7 +89,7 @@ function Index() {
       </section>
 
       <section id="how" className="mx-auto max-w-6xl px-6 pb-24">
-        <h2 className="text-3xl font-bold md:text-4xl">Три шага до запуска</h2>
+        <h2 className="text-3xl font-bold md:text-4xl">Три шага до готового бота</h2>
         <div className="mt-12 grid gap-8 md:grid-cols-3">
           {steps.map(([n, t, d]) => (
             <div key={n}>
@@ -103,8 +103,8 @@ function Index() {
 
       <section className="mx-auto max-w-6xl px-6 pb-24">
         <div className="rounded-3xl bg-primary px-8 py-16 text-center text-primary-foreground">
-          <h2 className="text-3xl font-bold md:text-4xl">Запустите первого бота сегодня</h2>
-          <p className="mt-4 opacity-80">Бесплатно до 1 000 пользователей.</p>
+          <h2 className="text-3xl font-bold md:text-4xl">Соберите первого бота сегодня</h2>
+          <p className="mt-4 opacity-80">Регистрация бесплатная.</p>
           <Link to="/dashboard" className="mt-8 inline-block rounded-full bg-background px-8 py-3.5 font-semibold text-foreground hover:opacity-90">Начать</Link>
         </div>
       </section>
