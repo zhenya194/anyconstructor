@@ -4,6 +4,9 @@
 
 @custom-variant dark (&:is(.dark *));
 
+html { color-scheme: light; }
+html.dark { color-scheme: dark; }
+
 @theme inline {
   --font-display: "Unbounded", sans-serif;
   --font-sans: "Manrope", sans-serif;
@@ -35,6 +38,30 @@
 
 :root {
   --radius: 1rem;
+  --background: oklch(0.985 0.005 240);
+  --foreground: oklch(0.2 0.03 250);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.2 0.03 250);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.2 0.03 250);
+  --primary: oklch(0.58 0.16 240);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.94 0.01 240);
+  --secondary-foreground: oklch(0.2 0.03 250);
+  --muted: oklch(0.95 0.01 240);
+  --muted-foreground: oklch(0.48 0.03 250);
+  --accent: oklch(0.72 0.19 130);
+  --accent-foreground: oklch(0.18 0.03 250);
+  --destructive: oklch(0.58 0.22 25);
+  --destructive-foreground: oklch(0.98 0 0);
+  --border: oklch(0.2 0.03 250 / 12%);
+  --input: oklch(0.2 0.03 250 / 16%);
+  --ring: oklch(0.58 0.16 240);
+  --bubble: oklch(0.93 0.02 240);
+  --gradient-glow: radial-gradient(60% 50% at 70% 20%, oklch(0.58 0.16 240 / 18%), transparent 70%);
+}
+
+.dark {
   --background: oklch(0.16 0.02 250);
   --foreground: oklch(0.97 0.01 240);
   --card: oklch(0.21 0.025 250);
