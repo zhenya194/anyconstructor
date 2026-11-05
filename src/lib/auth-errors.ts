@@ -2,6 +2,7 @@ const MESSAGES: [string, string][] = [
   ["invalid login credentials", "Неверный email или пароль"],
   ["email not confirmed", "Email не подтверждён — проверьте почту"],
   ["user already registered", "Такой email уже зарегистрирован — войдите или сбросьте пароль"],
+  ["already been registered", "Такой email уже зарегистрирован — войдите или сбросьте пароль"],
   ["password should be at least 6 characters", "Пароль должен быть не короче 6 символов"],
   ["new password should be different", "Новый пароль должен отличаться от старого"],
   ["signup requires a valid password", "Укажите пароль"],
