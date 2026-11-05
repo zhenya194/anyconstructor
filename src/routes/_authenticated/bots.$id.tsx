@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { ArrowDown, ArrowUp, MessageSquare, Plus, Slash, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -223,7 +223,7 @@ function Editor() {
   );
 }
 
-function IconBtn({ children, label, onClick, disabled }: { children: React.ReactNode; label: string; onClick: () => void; disabled?: boolean }) {
+function IconBtn({ children, label, onClick, disabled }: { children: ReactNode; label: string; onClick: () => void; disabled?: boolean }) {
   return (
     <button type="button" aria-label={label} title={label} disabled={disabled}
       onClick={(e) => { e.stopPropagation(); onClick(); }}

@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -82,7 +83,7 @@ function AuthPage() {
   return (
     <div className="bg-glow flex min-h-screen items-center justify-center px-4">
       <div className="w-full max-w-md rounded-3xl border bg-card p-8 shadow-2xl">
-        <Link to="/" className="font-display text-xl font-bold">Bot<span className="text-primary">Forge</span></Link>
+        <div className="flex items-center justify-between"><Link to="/" className="font-display text-xl font-bold">Bot<span className="text-primary">Forge</span></Link><ThemeToggle /></div>
         <h1 className="mt-6 text-2xl font-bold">{title}</h1>
 
         {mode !== "forgot" && (
