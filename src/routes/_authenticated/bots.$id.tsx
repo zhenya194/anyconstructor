@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { ArrowDown, ArrowUp, MessageSquare, Plus, Slash, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { normalizeCommand, parseFlow, uid, type CommandBlock, type Flow } from "@/lib/flow";
+import { normalizeCommand, parseFlow, swap, uid, type CommandBlock, type Flow } from "@/lib/flow";
 
 export const Route = createFileRoute("/_authenticated/bots/$id")({
   head: () => ({
@@ -139,8 +139,8 @@ function Editor() {
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground"><Slash className="h-4 w-4" /></span>
                   <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Команда</span>
                   <div className="ml-auto flex gap-1">
-                    <IconBtn label="Выше" disabled={ci === 0} onClick={() => update((f) => { [f.commands[ci - 1], f.commands[ci]] = [f.commands[ci], f.commands[ci - 1]]; return f; })}><ArrowUp className="h-4 w-4" /></IconBtn>
-                    <IconBtn label="Ниже" disabled={ci === flow.commands.length - 1} onClick={() => update((f) => { [f.commands[ci + 1], f.commands[ci]] = [f.commands[ci], f.commands[ci + 1]]; return f; })}><ArrowDown className="h-4 w-4" /></IconBtn>
+                    <IconBtn label="Выше" disabled={ci === 0} onClick={() => update((f) => { swap(f.commands, ci, ci - 1); return f; })}><ArrowUp className="h-4 w-4" /></IconBtn>
+                    <IconBtn label="Ниже" disabled={ci === flow.commands.length - 1} onClick={() => update((f) => { swap(f.commands, ci, ci + 1); return f; })}><ArrowDown className="h-4 w-4" /></IconBtn>
                     <IconBtn label="Удалить команду" onClick={() => update((f) => ({ commands: f.commands.filter((x) => x.id !== c.id) }))}><Trash2 className="h-4 w-4" /></IconBtn>
                   </div>
                 </div>
@@ -161,8 +161,8 @@ function Editor() {
                         <span className="flex h-6 w-6 items-center justify-center rounded-md bg-accent text-accent-foreground"><MessageSquare className="h-3.5 w-3.5" /></span>
                         <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Отправить сообщение</span>
                         <div className="ml-auto flex gap-1">
-                          <IconBtn label="Выше" disabled={bi === 0} onClick={() => updateCmd(c.id, (x) => { [x.blocks[bi - 1], x.blocks[bi]] = [x.blocks[bi], x.blocks[bi - 1]]; })}><ArrowUp className="h-3.5 w-3.5" /></IconBtn>
-                          <IconBtn label="Ниже" disabled={bi === c.blocks.length - 1} onClick={() => updateCmd(c.id, (x) => { [x.blocks[bi + 1], x.blocks[bi]] = [x.blocks[bi], x.blocks[bi + 1]]; })}><ArrowDown className="h-3.5 w-3.5" /></IconBtn>
+                          <IconBtn label="Выше" disabled={bi === 0} onClick={() => updateCmd(c.id, (x) => { swap(x.blocks, bi, bi - 1); })}><ArrowUp className="h-3.5 w-3.5" /></IconBtn>
+                          <IconBtn label="Ниже" disabled={bi === c.blocks.length - 1} onClick={() => updateCmd(c.id, (x) => { swap(x.blocks, bi, bi + 1); })}><ArrowDown className="h-3.5 w-3.5" /></IconBtn>
                           <IconBtn label="Удалить сообщение" onClick={() => updateCmd(c.id, (x) => { x.blocks = x.blocks.filter((y) => y.id !== b.id); })}><Trash2 className="h-3.5 w-3.5" /></IconBtn>
                         </div>
                       </div>
