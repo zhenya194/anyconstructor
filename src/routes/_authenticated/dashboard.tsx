@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
@@ -84,6 +85,7 @@ function Dashboard() {
           <Link to="/" className="font-display text-xl font-bold">Bot<span className="text-primary">Forge</span></Link>
           <div className="flex items-center gap-4 text-sm">
             <span className="hidden text-muted-foreground sm:inline">{user.email}</span>
+            <ThemeToggle />
             <button onClick={signOut} className="rounded-full bg-secondary px-4 py-2 font-semibold hover:bg-muted">Выйти</button>
           </div>
         </div>
@@ -132,11 +134,12 @@ function Dashboard() {
                   {b.name[0]?.toUpperCase()}
                 </div>
                 <div>
-                  <p className="font-semibold">{b.name}</p>
+                  <Link to="/bots/$id" params={{ id: b.id }} className="font-semibold hover:text-primary">{b.name}</Link>
                   <p className="text-sm text-muted-foreground">{b.platform === "discord" ? "Discord" : "Telegram"} · черновик</p>
                 </div>
               </div>
               <div className="flex items-center gap-3">
+                <Link to="/bots/$id" params={{ id: b.id }} className="rounded-full border px-4 py-1.5 text-sm hover:bg-secondary">Редактор</Link>
                 <button onClick={() => remove.mutate(b.id)} className="rounded-full px-3 py-1.5 text-sm text-destructive hover:bg-secondary">
                   Удалить
                 </button>

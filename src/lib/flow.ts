@@ -13,3 +13,11 @@ export function parseFlow(raw: unknown): Flow {
 export function normalizeCommand(name: string): string {
   return name.replace(/^\/+/, "").toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 32);
 }
+
+/** Swaps two items of an array in place (no-op when an index is out of range). */
+export function swap<T>(arr: T[], i: number, j: number) {
+  const a = arr[i], b = arr[j];
+  if (a === undefined || b === undefined) return;
+  arr[i] = b;
+  arr[j] = a;
+}

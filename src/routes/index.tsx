@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -38,7 +39,7 @@ function Index() {
           <a href="#features" className="hover:text-foreground">Возможности</a>
           <a href="#how" className="hover:text-foreground">Как это работает</a>
         </nav>
-        <Link to="/dashboard" className="rounded-full bg-secondary px-5 py-2 text-sm font-semibold hover:bg-muted">Войти</Link>
+        <div className="flex items-center gap-3"><ThemeToggle /><Link to="/dashboard" className="rounded-full bg-secondary px-5 py-2 text-sm font-semibold hover:bg-muted">Войти</Link></div>
       </header>
 
       <section className="bg-glow">
