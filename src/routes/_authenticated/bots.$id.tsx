@@ -1,11 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type DragEvent, type ReactNode } from "react";
 import { toast } from "sonner";
-import { ArrowDown, ArrowUp, MessageSquare, Plus, Slash, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Clock, GripVertical, Image, LayoutGrid, MessageSquare, Plus, Slash, Trash2, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { normalizeCommand, parseFlow, swap, uid, type CommandBlock, type Flow } from "@/lib/flow";
+import {
+  clampDelay, newBlock, normalizeCommand, parseFlow, swap, uid,
+  type Block, type BlockType, type CommandBlock, type Flow,
+} from "@/lib/flow";
 
 export const Route = createFileRoute("/_authenticated/bots/$id")({
   head: () => ({
@@ -20,6 +23,15 @@ export const Route = createFileRoute("/_authenticated/bots/$id")({
   }),
   component: Editor,
 });
+
+const BLOCKS: { type: BlockType; label: string; icon: ReactNode }[] = [
+  { type: "message", label: "Сообщение", icon: <MessageSquare className="h-4 w-4" /> },
+  { type: "buttons", label: "Сообщение с кнопками", icon: <LayoutGrid className="h-4 w-4" /> },
+  { type: "image", label: "Картинка", icon: <Image className="h-4 w-4" /> },
+  { type: "delay", label: "Пауза", icon: <Clock className="h-4 w-4" /> },
+];
+const meta = (t: BlockType) => BLOCKS.find((b) => b.type === t)!;
+const DND = "application/x-botforge";
 
 function Editor() {
   const { id } = Route.useParams();
@@ -36,32 +48,63 @@ function Editor() {
   const [flow, setFlow] = useState<Flow>({ commands: [] });
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [previewId, setPreviewId] = useState<string | null>(null);
+  const [selId, setSelId] = useState<string | null>(null);
+  const [overId, setOverId] = useState<string | null>(null);
 
   useEffect(() => {
     if (bot.data) setFlow(parseFlow(bot.data.flow));
   }, [bot.data]);
 
-  function update(fn: (f: Flow) => Flow) {
-    setFlow((f) => fn(structuredClone(f)));
+  function update(fn: (f: Flow) => Flow | void) {
+    setFlow((f) => {
+      const c = structuredClone(f);
+      return fn(c) ?? c;
+    });
     setDirty(true);
   }
   const updateCmd = (cid: string, fn: (c: CommandBlock) => void) =>
-    update((f) => {
-      const c = f.commands.find((x) => x.id === cid);
-      if (c) fn(c);
-      return f;
-    });
+    update((f) => { const c = f.commands.find((x) => x.id === cid); if (c) fn(c); });
+  const updateBlock = (cid: string, bid: string, fn: (b: Block) => void) =>
+    updateCmd(cid, (c) => { const b = c.blocks.find((x) => x.id === bid); if (b) fn(b); });
 
   function addCommand() {
-    const c: CommandBlock = {
-      id: uid(),
-      name: flow.commands.length === 0 ? "start" : "",
-      description: "",
-      blocks: [{ id: uid(), type: "message", text: "" }],
-    };
-    update((f) => ({ commands: [...f.commands, c] }));
-    setPreviewId(c.id);
+    const c: CommandBlock = { id: uid(), name: flow.commands.length === 0 ? "start" : "", description: "", blocks: [] };
+    update((f) => { f.commands.push(c); });
+    setSelId(c.id);
+  }
+
+  function addBlock(type: BlockType, cid?: string | null) {
+    const target = cid ?? selId ?? flow.commands[flow.commands.length - 1]?.id;
+    if (!target) { toast.error("Сначала добавьте команду"); return; }
+    updateCmd(target, (c) => { c.blocks.push(newBlock(type)); });
+    setSelId(target);
+  }
+
+  // Drag payload: "new:<type>" from the palette, "move:<cmdId>:<blockId>" for existing blocks.
+  function onDropToCommand(e: DragEvent, cid: string, index?: number) {
+    e.preventDefault();
+    e.stopPropagation();
+    setOverId(null);
+    const data = e.dataTransfer.getData(DND);
+    if (data.startsWith("new:")) {
+      const type = data.slice(4) as BlockType;
+      if (type === ("command" as BlockType)) { addCommand(); return; }
+      updateCmd(cid, (c) => { c.blocks.splice(index ?? c.blocks.length, 0, newBlock(type)); });
+    } else if (data.startsWith("move:")) {
+      const [, fromCid, bid] = data.split(":");
+      update((f) => {
+        const from = f.commands.find((x) => x.id === fromCid);
+        const to = f.commands.find((x) => x.id === cid);
+        if (!from || !to) return;
+        const i = from.blocks.findIndex((b) => b.id === bid);
+        if (i < 0) return;
+        const [b] = from.blocks.splice(i, 1);
+        let at = index ?? to.blocks.length;
+        if (from === to && i < at) at--;
+        to.blocks.splice(at, 0, b!);
+      });
+    }
+    setSelId(cid);
   }
 
   async function save() {
@@ -86,9 +129,55 @@ function Editor() {
       </div>
     );
 
-  const preview = flow.commands.find((c) => c.id === previewId) ?? flow.commands[0];
+  const preview = flow.commands.find((c) => c.id === selId) ?? flow.commands[0];
   const isDiscord = bot.data.platform === "discord";
-  const field = "w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus:border-primary";
+  const field = "w-full rounded-lg border bg-card px-3 py-2 text-sm outline-none focus:border-primary";
+
+  function renderBody(c: CommandBlock, b: Block) {
+    switch (b.type) {
+      case "message":
+        return <textarea value={b.text} rows={2} placeholder="Текст сообщения" className={`${field} resize-y`}
+          onChange={(e) => updateBlock(c.id, b.id, (x) => { if (x.type === "message") x.text = e.target.value; })} />;
+      case "buttons":
+        return (
+          <div className="space-y-2">
+            <textarea value={b.text} rows={2} placeholder="Текст над кнопками" className={`${field} resize-y`}
+              onChange={(e) => updateBlock(c.id, b.id, (x) => { if (x.type === "buttons") x.text = e.target.value; })} />
+            <div className="flex flex-wrap gap-2">
+              {b.buttons.map((label, i) => (
+                <div key={i} className="flex items-center rounded-lg border bg-card pr-1 focus-within:border-primary">
+                  <input value={label} className="w-28 bg-transparent px-2 py-1.5 text-sm outline-none"
+                    onChange={(e) => updateBlock(c.id, b.id, (x) => { if (x.type === "buttons") x.buttons[i] = e.target.value; })} />
+                  <IconBtn label="Убрать кнопку" onClick={() => updateBlock(c.id, b.id, (x) => { if (x.type === "buttons") x.buttons.splice(i, 1); })}><X className="h-3.5 w-3.5" /></IconBtn>
+                </div>
+              ))}
+              {b.buttons.length < 8 && (
+                <button type="button" onClick={() => updateBlock(c.id, b.id, (x) => { if (x.type === "buttons") x.buttons.push(`Кнопка ${x.buttons.length + 1}`); })}
+                  className="rounded-lg border border-dashed px-3 py-1.5 text-sm text-primary">+ Кнопка</button>
+              )}
+            </div>
+          </div>
+        );
+      case "image":
+        return (
+          <div className="space-y-2">
+            <input value={b.url} placeholder="Ссылка на картинку (https://…)" className={field}
+              onChange={(e) => updateBlock(c.id, b.id, (x) => { if (x.type === "image") x.url = e.target.value; })} />
+            <input value={b.caption} placeholder="Подпись (необязательно)" className={field}
+              onChange={(e) => updateBlock(c.id, b.id, (x) => { if (x.type === "image") x.caption = e.target.value; })} />
+          </div>
+        );
+      case "delay":
+        return (
+          <label className="flex items-center gap-2 text-sm">
+            Подождать
+            <input type="number" min={1} max={60} value={b.seconds} className="w-20 rounded-lg border bg-card px-2 py-1.5 outline-none focus:border-primary"
+              onChange={(e) => updateBlock(c.id, b.id, (x) => { if (x.type === "delay") x.seconds = clampDelay(Number(e.target.value)); })} />
+            сек.
+          </label>
+        );
+    }
+  }
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -111,37 +200,40 @@ function Editor() {
         </div>
       </header>
 
-      <div className="grid flex-1 lg:grid-cols-[220px_1fr_340px]">
+      <div className="grid flex-1 lg:grid-cols-[240px_1fr_340px]">
         <aside className="border-b p-5 lg:border-r lg:border-b-0">
           <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Блоки</p>
-          <button onClick={addCommand} className="mt-3 flex w-full items-center gap-3 rounded-xl border bg-card p-3 text-left text-sm hover:border-primary">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground"><Slash className="h-4 w-4" /></span>
-            Команда
-          </button>
-          <div className="mt-2 flex items-center gap-3 rounded-xl border border-dashed p-3 text-sm text-muted-foreground">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-accent-foreground"><MessageSquare className="h-4 w-4" /></span>
-            Сообщение
+          <p className="mt-1 text-xs text-muted-foreground">Перетащите блок в команду или нажмите на него.</p>
+          <div className="mt-3 space-y-2">
+            <PaletteItem payload="new:command" icon={<Slash className="h-4 w-4" />} label="Команда" primary onClick={addCommand} />
+            {BLOCKS.map((b) => (
+              <PaletteItem key={b.type} payload={`new:${b.type}`} icon={b.icon} label={b.label} onClick={() => addBlock(b.type)} />
+            ))}
           </div>
-          <p className="mt-3 text-xs text-muted-foreground">Сообщения добавляются внутрь команды кнопкой «+ Сообщение».</p>
         </aside>
 
-        <main className="bg-glow overflow-auto p-6">
+        <main className="bg-glow overflow-auto p-6"
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => { if (e.dataTransfer.getData(DND) === "new:command") { e.preventDefault(); addCommand(); } }}>
           {flow.commands.length === 0 && (
             <div className="mx-auto mt-16 max-w-sm rounded-2xl border border-dashed p-10 text-center text-muted-foreground">
-              Добавьте первую команду из панели «Блоки».
+              Перетащите сюда блок «Команда» или нажмите на него слева.
             </div>
           )}
           <div className="mx-auto flex max-w-xl flex-col gap-6">
             {flow.commands.map((c, ci) => (
-              <div key={c.id} onClick={() => setPreviewId(c.id)}
-                className={`rounded-2xl border bg-card p-4 shadow-sm ${preview?.id === c.id ? "border-primary" : ""}`}>
+              <div key={c.id} onClick={() => setSelId(c.id)}
+                onDragOver={(e) => { e.preventDefault(); setOverId(c.id); }}
+                onDragLeave={() => setOverId((o) => (o === c.id ? null : o))}
+                onDrop={(e) => onDropToCommand(e, c.id)}
+                className={`rounded-2xl border bg-card p-4 shadow-sm transition ${preview?.id === c.id ? "border-primary" : ""} ${overId === c.id ? "ring-2 ring-primary" : ""}`}>
                 <div className="flex items-center gap-3">
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground"><Slash className="h-4 w-4" /></span>
                   <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Команда</span>
                   <div className="ml-auto flex gap-1">
-                    <IconBtn label="Выше" disabled={ci === 0} onClick={() => update((f) => { swap(f.commands, ci, ci - 1); return f; })}><ArrowUp className="h-4 w-4" /></IconBtn>
-                    <IconBtn label="Ниже" disabled={ci === flow.commands.length - 1} onClick={() => update((f) => { swap(f.commands, ci, ci + 1); return f; })}><ArrowDown className="h-4 w-4" /></IconBtn>
-                    <IconBtn label="Удалить команду" onClick={() => update((f) => ({ commands: f.commands.filter((x) => x.id !== c.id) }))}><Trash2 className="h-4 w-4" /></IconBtn>
+                    <IconBtn label="Выше" disabled={ci === 0} onClick={() => update((f) => swap(f.commands, ci, ci - 1))}><ArrowUp className="h-4 w-4" /></IconBtn>
+                    <IconBtn label="Ниже" disabled={ci === flow.commands.length - 1} onClick={() => update((f) => swap(f.commands, ci, ci + 1))}><ArrowDown className="h-4 w-4" /></IconBtn>
+                    <IconBtn label="Удалить команду" onClick={() => update((f) => { f.commands = f.commands.filter((x) => x.id !== c.id); })}><Trash2 className="h-4 w-4" /></IconBtn>
                   </div>
                 </div>
                 <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -150,28 +242,34 @@ function Editor() {
                     <input value={c.name} placeholder="start" className="w-full bg-transparent px-1 py-2 text-sm outline-none"
                       onChange={(e) => updateCmd(c.id, (x) => { x.name = normalizeCommand(e.target.value); })} />
                   </div>
-                  <input value={c.description} placeholder="Описание (необязательно)" className={field}
+                  <input value={c.description} placeholder="Описание (необязательно)" className="w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
                     onChange={(e) => updateCmd(c.id, (x) => { x.description = e.target.value; })} />
                 </div>
 
                 <div className="ml-4 mt-4 space-y-3 border-l-2 border-dashed pl-5">
+                  {c.blocks.length === 0 && (
+                    <div className="rounded-xl border border-dashed p-4 text-center text-sm text-muted-foreground">Перетащите сюда блоки</div>
+                  )}
                   {c.blocks.map((b, bi) => (
-                    <div key={b.id} className="rounded-xl border bg-background p-3">
+                    <div key={b.id} draggable
+                      onDragStart={(e) => { e.stopPropagation(); e.dataTransfer.setData(DND, `move:${c.id}:${b.id}`); }}
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={(e) => onDropToCommand(e, c.id, bi)}
+                      className="rounded-xl border bg-background p-3">
                       <div className="flex items-center gap-2">
-                        <span className="flex h-6 w-6 items-center justify-center rounded-md bg-accent text-accent-foreground"><MessageSquare className="h-3.5 w-3.5" /></span>
-                        <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Отправить сообщение</span>
+                        <GripVertical className="h-4 w-4 cursor-grab text-muted-foreground" />
+                        <span className="flex h-6 w-6 items-center justify-center rounded-md bg-accent text-accent-foreground">{meta(b.type).icon}</span>
+                        <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{meta(b.type).label}</span>
                         <div className="ml-auto flex gap-1">
-                          <IconBtn label="Выше" disabled={bi === 0} onClick={() => updateCmd(c.id, (x) => { swap(x.blocks, bi, bi - 1); })}><ArrowUp className="h-3.5 w-3.5" /></IconBtn>
-                          <IconBtn label="Ниже" disabled={bi === c.blocks.length - 1} onClick={() => updateCmd(c.id, (x) => { swap(x.blocks, bi, bi + 1); })}><ArrowDown className="h-3.5 w-3.5" /></IconBtn>
-                          <IconBtn label="Удалить сообщение" onClick={() => updateCmd(c.id, (x) => { x.blocks = x.blocks.filter((y) => y.id !== b.id); })}><Trash2 className="h-3.5 w-3.5" /></IconBtn>
+                          <IconBtn label="Выше" disabled={bi === 0} onClick={() => updateCmd(c.id, (x) => swap(x.blocks, bi, bi - 1))}><ArrowUp className="h-3.5 w-3.5" /></IconBtn>
+                          <IconBtn label="Ниже" disabled={bi === c.blocks.length - 1} onClick={() => updateCmd(c.id, (x) => swap(x.blocks, bi, bi + 1))}><ArrowDown className="h-3.5 w-3.5" /></IconBtn>
+                          <IconBtn label="Удалить блок" onClick={() => updateCmd(c.id, (x) => { x.blocks = x.blocks.filter((y) => y.id !== b.id); })}><Trash2 className="h-3.5 w-3.5" /></IconBtn>
                         </div>
                       </div>
-                      <textarea value={b.text} rows={2} placeholder="Текст сообщения"
-                        className="mt-2 w-full resize-y rounded-lg border bg-card px-3 py-2 text-sm outline-none focus:border-primary"
-                        onChange={(e) => updateCmd(c.id, (x) => { const y = x.blocks.find((z) => z.id === b.id); if (y) y.text = e.target.value; })} />
+                      <div className="mt-2">{renderBody(c, b)}</div>
                     </div>
                   ))}
-                  <button onClick={() => updateCmd(c.id, (x) => { x.blocks.push({ id: uid(), type: "message", text: "" }); })}
+                  <button onClick={(e) => { e.stopPropagation(); addBlock("message", c.id); }}
                     className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm text-primary hover:bg-secondary">
                     <Plus className="h-4 w-4" /> Сообщение
                   </button>
@@ -198,11 +296,7 @@ function Editor() {
               {preview && (
                 <>
                   <p className="ml-auto w-fit max-w-[80%] rounded-2xl rounded-tr-sm bg-primary px-3 py-2 text-primary-foreground">/{preview.name || "…"}</p>
-                  {preview.blocks.map((b) => (
-                    <p key={b.id} className="w-fit max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-tl-sm bg-bubble px-3 py-2">
-                      {b.text || <span className="text-muted-foreground">Пустое сообщение</span>}
-                    </p>
-                  ))}
+                  {preview.blocks.map((b) => <PreviewBlock key={b.id} b={b} />)}
                 </>
               )}
             </div>
@@ -210,7 +304,7 @@ function Editor() {
           {flow.commands.length > 0 && (
             <div className="mt-3 flex flex-wrap gap-2">
               {flow.commands.map((c) => (
-                <button key={c.id} onClick={() => setPreviewId(c.id)}
+                <button key={c.id} onClick={() => setSelId(c.id)}
                   className={`rounded-full border px-3 py-1 text-xs ${preview?.id === c.id ? "border-primary text-primary" : "text-muted-foreground"}`}>
                   /{c.name || "…"}
                 </button>
@@ -220,6 +314,45 @@ function Editor() {
         </aside>
       </div>
     </div>
+  );
+}
+
+function PreviewBlock({ b }: { b: Block }) {
+  const bubble = "w-fit max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-tl-sm bg-bubble px-3 py-2";
+  const empty = <span className="text-muted-foreground">Пустое сообщение</span>;
+  switch (b.type) {
+    case "message":
+      return <p className={bubble}>{b.text || empty}</p>;
+    case "buttons":
+      return (
+        <div className="max-w-[85%] space-y-1">
+          <p className={bubble}>{b.text || empty}</p>
+          <div className="grid grid-cols-2 gap-1">
+            {b.buttons.map((l, i) => <span key={i} className="truncate rounded-lg bg-secondary px-2 py-1.5 text-center text-xs text-primary">{l || "…"}</span>)}
+          </div>
+        </div>
+      );
+    case "image":
+      return (
+        <div className={`${bubble} p-1`}>
+          {b.url ? <img src={b.url} alt={b.caption || "Картинка"} className="max-h-48 rounded-xl object-cover" />
+            : <div className="flex h-24 w-40 items-center justify-center rounded-xl bg-secondary text-muted-foreground"><Image className="h-6 w-6" /></div>}
+          {b.caption && <p className="px-2 pt-1">{b.caption}</p>}
+        </div>
+      );
+    case "delay":
+      return <p className="text-center text-xs text-muted-foreground">⏱ пауза {b.seconds} сек.</p>;
+  }
+}
+
+function PaletteItem({ payload, icon, label, onClick, primary }: { payload: string; icon: ReactNode; label: string; onClick: () => void; primary?: boolean }) {
+  return (
+    <button type="button" draggable onClick={onClick}
+      onDragStart={(e) => e.dataTransfer.setData(DND, payload)}
+      className="flex w-full cursor-grab items-center gap-3 rounded-xl border bg-card p-3 text-left text-sm hover:border-primary active:cursor-grabbing">
+      <span className={`flex h-8 w-8 items-center justify-center rounded-lg ${primary ? "bg-primary text-primary-foreground" : "bg-accent text-accent-foreground"}`}>{icon}</span>
+      {label}
+    </button>
   );
 }
 
