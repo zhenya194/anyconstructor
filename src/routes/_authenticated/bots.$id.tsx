@@ -66,12 +66,12 @@ function Editor() {
 
   async function save() {
     const names = flow.commands.map((c) => c.name);
-    if (names.some((n) => !n)) return toast.error("У каждой команды должно быть название");
-    if (new Set(names).size !== names.length) return toast.error("Названия команд повторяются");
+    if (names.some((n) => !n)) { toast.error("У каждой команды должно быть название"); return; }
+    if (new Set(names).size !== names.length) { toast.error("Названия команд повторяются"); return; }
     setSaving(true);
     const { error } = await supabase.from("bots").update({ flow }).eq("id", id);
     setSaving(false);
-    if (error) return toast.error(error.message);
+    if (error) { toast.error(error.message); return; }
     setDirty(false);
     toast.success("Сохранено");
     qc.invalidateQueries({ queryKey: ["bot", id] });
