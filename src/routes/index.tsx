@@ -47,7 +47,7 @@ function Index() {
           <a href="#features" className="hover:text-foreground">Возможности</a>
           <a href="#how" className="hover:text-foreground">Как это работает</a>
         </nav>
-        <div className="flex items-center gap-3"><ThemeToggle /><Link to="/dashboard" className="rounded-full bg-secondary px-5 py-2 text-sm font-semibold hover:bg-muted">{signedIn ? "Личный кабинет" : "Войти"}</Link></div>
+        <div className="flex items-center gap-3"><ThemeToggle /><Link to={signedIn ? "/dashboard" : "/auth"} className="rounded-full bg-secondary px-5 py-2 text-sm font-semibold hover:bg-muted">{signedIn ? "Личный кабинет" : "Войти"}</Link></div>
       </header>
 
       <section className="bg-glow">

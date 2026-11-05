@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
+import { authErrorMessage } from "@/lib/auth-errors";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
 export const Route = createFileRoute("/auth")({
@@ -66,7 +67,7 @@ function AuthPage() {
         setMode("signin");
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Что-то пошло не так");
+      toast.error(authErrorMessage(err));
     } finally {
       setBusy(false);
     }

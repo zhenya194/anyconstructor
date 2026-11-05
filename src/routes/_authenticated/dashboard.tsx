@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { loadOrCreateProfile } from "@/lib/profile";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
@@ -28,10 +29,7 @@ function Dashboard() {
 
   const profile = useQuery({
     queryKey: ["profile", user.id],
-    queryFn: async () => {
-      const { data } = await supabase.from("profiles").select("display_name").eq("id", user.id).maybeSingle();
-      return data;
-    },
+    queryFn: () => loadOrCreateProfile(user),
   });
 
   const bots = useQuery({
@@ -86,6 +84,7 @@ function Dashboard() {
           <div className="flex items-center gap-4 text-sm">
             <span className="hidden text-muted-foreground sm:inline">{user.email}</span>
             <ThemeToggle />
+            <Link to="/account" className="rounded-full bg-secondary px-4 py-2 font-semibold hover:bg-muted">Настройки</Link>
             <button onClick={signOut} className="rounded-full bg-secondary px-4 py-2 font-semibold hover:bg-muted">Выйти</button>
           </div>
         </div>
