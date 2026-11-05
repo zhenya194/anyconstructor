@@ -1,5 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -31,6 +33,12 @@ const steps = [
 ];
 
 function Index() {
+  const [signedIn, setSignedIn] = useState(false);
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => setSignedIn(!!data.session));
+    const { data } = supabase.auth.onAuthStateChange((_e, session) => setSignedIn(!!session));
+    return () => data.subscription.unsubscribe();
+  }, []);
   return (
     <div className="min-h-screen">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
@@ -39,7 +47,7 @@ function Index() {
           <a href="#features" className="hover:text-foreground">Возможности</a>
           <a href="#how" className="hover:text-foreground">Как это работает</a>
         </nav>
-        <div className="flex items-center gap-3"><ThemeToggle /><Link to="/dashboard" className="rounded-full bg-secondary px-5 py-2 text-sm font-semibold hover:bg-muted">Войти</Link></div>
+        <div className="flex items-center gap-3"><ThemeToggle /><Link to="/dashboard" className="rounded-full bg-secondary px-5 py-2 text-sm font-semibold hover:bg-muted">{signedIn ? "Личный кабинет" : "Войти"}</Link></div>
       </header>
 
       <section className="bg-glow">
