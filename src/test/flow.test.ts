@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { clampDelay, clampPollOptionCount, newBlock, normalizeCommand, parseFlow } from "@/lib/flow";
+import {
+  clampDelay,
+  clampPollOptionCount,
+  newBlock,
+  normalizeCommand,
+  parseFlow,
+} from "@/lib/flow";
 
 describe("parseFlow", () => {
   it("returns an empty flow for garbage input", () => {
@@ -27,6 +33,55 @@ describe("parseFlow", () => {
       caption: "hi",
     });
   });
+
+  it("migrates legacy string buttons to typed buttons", () => {
+    const flow = parseFlow({
+      commands: [
+        {
+          id: "c1",
+          name: "start",
+          description: "",
+          blocks: [{ id: "b1", type: "buttons", text: "hi", buttons: ["Кнопка 1"] }],
+        },
+      ],
+    });
+    expect(flow.commands[0]!.blocks[0]).toEqual({
+      id: "b1",
+      type: "buttons",
+      text: "hi",
+      buttons: [{ label: "Кнопка 1", kind: "callback", value: "" }],
+    });
+  });
+
+  it("repairs malformed reply keyboards", () => {
+    const flow = parseFlow({
+      commands: [
+        {
+          id: "c1",
+          name: "start",
+          description: "",
+          blocks: [
+            {
+              id: "b1",
+              type: "reply_keyboard",
+              rows: ["nope", [], [1, "ok"]],
+              resize: "yes",
+              oneTime: 1,
+            },
+          ],
+        },
+      ],
+    });
+    expect(flow.commands[0]!.blocks[0]).toEqual({
+      id: "b1",
+      type: "reply_keyboard",
+      text: "",
+      rows: [["ok"]],
+      resize: true,
+      oneTime: false,
+      placeholder: "",
+    });
+  });
 });
 
 describe("newBlock", () => {
@@ -39,6 +94,25 @@ describe("newBlock", () => {
     const b = newBlock("poll");
     expect(b).toMatchObject({ type: "poll", question: "" });
     if (b.type === "poll") expect(b.options).toHaveLength(2);
+  });
+
+  it("creates keyboard and chat action blocks", () => {
+    expect(newBlock("reply_keyboard")).toMatchObject({
+      type: "reply_keyboard",
+      rows: [["Кнопка 1"]],
+      resize: true,
+      oneTime: false,
+    });
+    expect(newBlock("remove_keyboard")).toMatchObject({ type: "remove_keyboard", text: "" });
+    expect(newBlock("chat_action")).toMatchObject({
+      type: "chat_action",
+      kind: "typing",
+      seconds: 3,
+    });
+    expect(newBlock("buttons")).toMatchObject({
+      type: "buttons",
+      buttons: [{ label: "Кнопка 1", kind: "callback", value: "" }],
+    });
   });
 });
 
