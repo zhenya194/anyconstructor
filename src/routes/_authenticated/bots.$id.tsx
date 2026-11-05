@@ -2,12 +2,21 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type DragEvent, type ReactNode } from "react";
 import { toast } from "sonner";
-import { ArrowDown, ArrowUp, Clock, GripVertical, Image, LayoutGrid, MessageSquare, Plus, Slash, Trash2, X } from "lucide-react";
+import {
+  ArrowDown, ArrowUp, ChevronDown, Clock, Contact, FileText, Film, GripVertical, Image,
+  LayoutGrid, MapPin, MessageSquare, Mic, Music, Plus, Slash, Sticker, Trash2, Video, Vote, X,
+} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import {
-  clampDelay, newBlock, normalizeCommand, parseFlow, swap, uid,
-  type Block, type BlockType, type CommandBlock, type Flow,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
+  DropdownMenuSeparator, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  clampDelay, clampPollOptionCount, MAX_POLL_OPTIONS, MIN_POLL_OPTIONS,
+  newBlock, normalizeCommand, parseFlow, swap, uid,
+  type Block, type BlockType, type CommandBlock, type Flow, type MediaKind,
 } from "@/lib/flow";
 
 export const Route = createFileRoute("/_authenticated/bots/$id")({
@@ -24,14 +33,32 @@ export const Route = createFileRoute("/_authenticated/bots/$id")({
   component: Editor,
 });
 
-const BLOCKS: { type: BlockType; label: string; icon: ReactNode }[] = [
+const MEDIA_KINDS: { kind: MediaKind; label: string; icon: ReactNode; caption: boolean }[] = [
+  { kind: "photo", label: "Картинка", icon: <Image className="h-4 w-4" />, caption: true },
+  { kind: "video", label: "Видео", icon: <Video className="h-4 w-4" />, caption: true },
+  { kind: "document", label: "Файл", icon: <FileText className="h-4 w-4" />, caption: true },
+  { kind: "audio", label: "Аудио", icon: <Music className="h-4 w-4" />, caption: true },
+  { kind: "voice", label: "Голосовое", icon: <Mic className="h-4 w-4" />, caption: true },
+  { kind: "animation", label: "GIF", icon: <Film className="h-4 w-4" />, caption: true },
+  { kind: "sticker", label: "Стикер", icon: <Sticker className="h-4 w-4" />, caption: false },
+];
+
+const BLOCK_META: { type: BlockType; label: string; icon: ReactNode }[] = [
   { type: "message", label: "Сообщение", icon: <MessageSquare className="h-4 w-4" /> },
   { type: "buttons", label: "Сообщение с кнопками", icon: <LayoutGrid className="h-4 w-4" /> },
-  { type: "image", label: "Картинка", icon: <Image className="h-4 w-4" /> },
+  { type: "location", label: "Геолокация", icon: <MapPin className="h-4 w-4" /> },
+  { type: "contact", label: "Контакт", icon: <Contact className="h-4 w-4" /> },
+  { type: "poll", label: "Опрос", icon: <Vote className="h-4 w-4" /> },
   { type: "delay", label: "Пауза", icon: <Clock className="h-4 w-4" /> },
 ];
-const meta = (t: BlockType) => BLOCKS.find((b) => b.type === t)!;
+
+const kindMeta = (k: MediaKind) => MEDIA_KINDS.find((m) => m.kind === k)!;
+function blockMeta(b: Block) {
+  return b.type === "media" ? kindMeta(b.kind) : BLOCK_META.find((m) => m.type === b.type)!;
+}
+const mediaCaptionAllowed = (k: MediaKind) => kindMeta(k).caption;
 const DND = "application/x-botforge";
+const TG_MEDIA_HINT = "Telegram: один файл — одно сообщение. Картинку и файл нельзя отправить вместе, добавляйте их отдельными блоками.";
 
 function Editor() {
   const { id } = Route.useParams();
@@ -73,25 +100,28 @@ function Editor() {
     setSelId(c.id);
   }
 
-  function addBlock(type: BlockType, cid?: string | null) {
-    const target = cid ?? selId ?? flow.commands[flow.commands.length - 1]?.id;
+  function addBlock(type: BlockType, opts?: { kind?: MediaKind; cid?: string | null }) {
+    const target = opts?.cid ?? selId ?? flow.commands[flow.commands.length - 1]?.id;
     if (!target) { toast.error("Сначала добавьте команду"); return; }
-    updateCmd(target, (c) => { c.blocks.push(newBlock(type)); });
+    updateCmd(target, (c) => { c.blocks.push(newBlock(type, opts?.kind)); });
     setSelId(target);
   }
 
-  // Drag payload: "new:<type>" from the palette, "move:<cmdId>:<blockId>" for existing blocks.
+  // Drag payload: "new:<type>[:<kind>]" from the palette, "move:<cmdId>:<blockId>" for existing blocks.
   function onDropToCommand(e: DragEvent, cid: string, index?: number) {
     e.preventDefault();
     e.stopPropagation();
     setOverId(null);
     const data = e.dataTransfer.getData(DND);
-    if (data.startsWith("new:")) {
-      const type = data.slice(4) as BlockType;
+    const parts = data.split(":");
+    if (parts[0] === "new") {
+      const type = parts[1] as BlockType;
       if (type === ("command" as BlockType)) { addCommand(); return; }
-      updateCmd(cid, (c) => { c.blocks.splice(index ?? c.blocks.length, 0, newBlock(type)); });
-    } else if (data.startsWith("move:")) {
-      const [, fromCid, bid] = data.split(":");
+      const kind = parts[2] as MediaKind | undefined;
+      updateCmd(cid, (c) => { c.blocks.splice(index ?? c.blocks.length, 0, newBlock(type, kind)); });
+    } else if (parts[0] === "move") {
+      const fromCid = parts[1]!;
+      const bid = parts[2]!;
       update((f) => {
         const from = f.commands.find((x) => x.id === fromCid);
         const to = f.commands.find((x) => x.id === cid);
@@ -158,13 +188,75 @@ function Editor() {
             </div>
           </div>
         );
-      case "image":
+      case "media":
         return (
           <div className="space-y-2">
-            <input value={b.url} placeholder="Ссылка на картинку (https://…)" className={field}
-              onChange={(e) => updateBlock(c.id, b.id, (x) => { if (x.type === "image") x.url = e.target.value; })} />
-            <input value={b.caption} placeholder="Подпись (необязательно)" className={field}
-              onChange={(e) => updateBlock(c.id, b.id, (x) => { if (x.type === "image") x.caption = e.target.value; })} />
+            <Select value={b.kind} onValueChange={(v) => updateBlock(c.id, b.id, (x) => { if (x.type === "media") x.kind = v as MediaKind; })}>
+              <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {MEDIA_KINDS.map((m) => <SelectItem key={m.kind} value={m.kind}>{m.label}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <input value={b.url} placeholder="Ссылка на файл (https://…)" className={field}
+              onChange={(e) => updateBlock(c.id, b.id, (x) => { if (x.type === "media") x.url = e.target.value; })} />
+            {mediaCaptionAllowed(b.kind) ? (
+              <input value={b.caption} placeholder="Подпись (до 1024 символов, необязательно)" maxLength={1024} className={field}
+                onChange={(e) => updateBlock(c.id, b.id, (x) => { if (x.type === "media") x.caption = e.target.value; })} />
+            ) : (
+              <p className="text-xs text-muted-foreground">Стикер отправляется без подписи.</p>
+            )}
+          </div>
+        );
+      case "location":
+        return (
+          <div className="space-y-2">
+            <div className="grid grid-cols-2 gap-2">
+              <input value={b.latitude} placeholder="Широта, напр. 55.751244" className={field}
+                onChange={(e) => updateBlock(c.id, b.id, (x) => { if (x.type === "location") x.latitude = e.target.value; })} />
+              <input value={b.longitude} placeholder="Долгота, напр. 37.618423" className={field}
+                onChange={(e) => updateBlock(c.id, b.id, (x) => { if (x.type === "location") x.longitude = e.target.value; })} />
+            </div>
+            <input value={b.label} placeholder="Название места (необязательно)" className={field}
+              onChange={(e) => updateBlock(c.id, b.id, (x) => { if (x.type === "location") x.label = e.target.value; })} />
+          </div>
+        );
+      case "contact":
+        return (
+          <div className="space-y-2">
+            <input value={b.phone} placeholder="Телефон, напр. +79990001122" className={field}
+              onChange={(e) => updateBlock(c.id, b.id, (x) => { if (x.type === "contact") x.phone = e.target.value; })} />
+            <div className="grid grid-cols-2 gap-2">
+              <input value={b.firstName} placeholder="Имя" className={field}
+                onChange={(e) => updateBlock(c.id, b.id, (x) => { if (x.type === "contact") x.firstName = e.target.value; })} />
+              <input value={b.lastName} placeholder="Фамилия (необязательно)" className={field}
+                onChange={(e) => updateBlock(c.id, b.id, (x) => { if (x.type === "contact") x.lastName = e.target.value; })} />
+            </div>
+          </div>
+        );
+      case "poll":
+        return (
+          <div className="space-y-2">
+            <input value={b.question} placeholder="Вопрос опроса" className={field}
+              onChange={(e) => updateBlock(c.id, b.id, (x) => { if (x.type === "poll") x.question = e.target.value; })} />
+            <div className="space-y-2">
+              {b.options.map((opt, i) => (
+                <div key={i} className="flex items-center rounded-lg border bg-card pr-1 focus-within:border-primary">
+                  <input value={opt} placeholder={`Вариант ${i + 1}`} className="w-full bg-transparent px-3 py-1.5 text-sm outline-none"
+                    onChange={(e) => updateBlock(c.id, b.id, (x) => { if (x.type === "poll") x.options[i] = e.target.value; })} />
+                  {b.options.length > MIN_POLL_OPTIONS && (
+                    <IconBtn label="Убрать вариант" onClick={() => updateBlock(c.id, b.id, (x) => { if (x.type === "poll") x.options.splice(i, 1); })}>
+                      <X className="h-3.5 w-3.5" />
+                    </IconBtn>
+                  )}
+                </div>
+              ))}
+              {b.options.length < MAX_POLL_OPTIONS && (
+                <button type="button" onClick={() => updateBlock(c.id, b.id, (x) => {
+                  if (x.type === "poll") x.options.push(`Вариант ${clampPollOptionCount(x.options.length + 1)}`);
+                })} className="rounded-lg border border-dashed px-3 py-1.5 text-sm text-primary">+ Вариант</button>
+              )}
+            </div>
+            <p className="text-xs text-muted-foreground">Telegram: от {MIN_POLL_OPTIONS} до {MAX_POLL_OPTIONS} вариантов ответа.</p>
           </div>
         );
       case "delay":
@@ -206,10 +298,14 @@ function Editor() {
           <p className="mt-1 text-xs text-muted-foreground">Перетащите блок в команду или нажмите на него.</p>
           <div className="mt-3 space-y-2">
             <PaletteItem payload="new:command" icon={<Slash className="h-4 w-4" />} label="Команда" primary onClick={addCommand} />
-            {BLOCKS.map((b) => (
+            {BLOCK_META.map((b) => (
               <PaletteItem key={b.type} payload={`new:${b.type}`} icon={b.icon} label={b.label} onClick={() => addBlock(b.type)} />
             ))}
+            {MEDIA_KINDS.map((m) => (
+              <PaletteItem key={m.kind} payload={`new:media:${m.kind}`} icon={m.icon} label={m.label} onClick={() => addBlock("media", { kind: m.kind })} />
+            ))}
           </div>
+          <p className="mt-3 text-xs text-muted-foreground">{TG_MEDIA_HINT}</p>
         </aside>
 
         <main className="bg-glow overflow-auto p-6"
@@ -258,8 +354,8 @@ function Editor() {
                       className="rounded-xl border bg-background p-3">
                       <div className="flex items-center gap-2">
                         <GripVertical className="h-4 w-4 cursor-grab text-muted-foreground" />
-                        <span className="flex h-6 w-6 items-center justify-center rounded-md bg-accent text-accent-foreground">{meta(b.type).icon}</span>
-                        <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{meta(b.type).label}</span>
+                        <span className="flex h-6 w-6 items-center justify-center rounded-md bg-accent text-accent-foreground">{blockMeta(b).icon}</span>
+                        <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{blockMeta(b).label}</span>
                         <div className="ml-auto flex gap-1">
                           <IconBtn label="Выше" disabled={bi === 0} onClick={() => updateCmd(c.id, (x) => swap(x.blocks, bi, bi - 1))}><ArrowUp className="h-3.5 w-3.5" /></IconBtn>
                           <IconBtn label="Ниже" disabled={bi === c.blocks.length - 1} onClick={() => updateCmd(c.id, (x) => swap(x.blocks, bi, bi + 1))}><ArrowDown className="h-3.5 w-3.5" /></IconBtn>
@@ -269,10 +365,42 @@ function Editor() {
                       <div className="mt-2">{renderBody(c, b)}</div>
                     </div>
                   ))}
-                  <button onClick={(e) => { e.stopPropagation(); addBlock("message", c.id); }}
-                    className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm text-primary hover:bg-secondary">
-                    <Plus className="h-4 w-4" /> Сообщение
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <button type="button" className="flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm hover:bg-secondary">
+                          <Plus className="h-4 w-4" /> Блок <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+                        </button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="start" className="max-h-96 w-60 overflow-y-auto">
+                        <DropdownMenuLabel>Сообщение</DropdownMenuLabel>
+                        {BLOCK_META.filter((m) => m.type === "message" || m.type === "buttons").map((m) => (
+                          <DropdownMenuItem key={m.type} onClick={() => addBlock(m.type, { cid: c.id })}>
+                            {m.icon}{m.label}
+                          </DropdownMenuItem>
+                        ))}
+                        <DropdownMenuSeparator />
+                        <DropdownMenuLabel>Медиа — отдельным сообщением</DropdownMenuLabel>
+                        {MEDIA_KINDS.map((m) => (
+                          <DropdownMenuItem key={m.kind} onClick={() => addBlock("media", { cid: c.id, kind: m.kind })}>
+                            {m.icon}{m.label}
+                          </DropdownMenuItem>
+                        ))}
+                        <DropdownMenuSeparator />
+                        <DropdownMenuLabel>Ещё</DropdownMenuLabel>
+                        {BLOCK_META.filter((m) => m.type === "location" || m.type === "contact" || m.type === "poll" || m.type === "delay").map((m) => (
+                          <DropdownMenuItem key={m.type} onClick={() => addBlock(m.type, { cid: c.id })}>
+                            {m.icon}{m.label}
+                          </DropdownMenuItem>
+                        ))}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                    <button onClick={(e) => { e.stopPropagation(); addBlock("message", { cid: c.id }); }}
+                      className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm text-primary hover:bg-secondary">
+                      <Plus className="h-4 w-4" /> Сообщение
+                    </button>
+                  </div>
+                  <p className="text-xs text-muted-foreground">{TG_MEDIA_HINT}</p>
                 </div>
               </div>
             ))}
@@ -332,17 +460,73 @@ function PreviewBlock({ b }: { b: Block }) {
           </div>
         </div>
       );
-    case "image":
+    case "media":
+      return <MediaPreview kind={b.kind} url={b.url} caption={b.caption} bubble={bubble} />;
+    case "location":
       return (
-        <div className={`${bubble} p-1`}>
-          {b.url ? <img src={b.url} alt={b.caption || "Картинка"} className="max-h-48 rounded-xl object-cover" />
-            : <div className="flex h-24 w-40 items-center justify-center rounded-xl bg-secondary text-muted-foreground"><Image className="h-6 w-6" /></div>}
-          {b.caption && <p className="px-2 pt-1">{b.caption}</p>}
+        <div className={`${bubble} flex items-center gap-2`}>
+          <MapPin className="h-5 w-5 shrink-0 text-primary" />
+          <div>
+            <p>{b.label || "Точка на карте"}</p>
+            {(b.latitude || b.longitude) && <p className="text-xs text-muted-foreground">{b.latitude || "?"}, {b.longitude || "?"}</p>}
+          </div>
+        </div>
+      );
+    case "contact":
+      return (
+        <div className={`${bubble} flex items-center gap-2`}>
+          <Contact className="h-5 w-5 shrink-0 text-primary" />
+          <div>
+            <p>{[b.firstName, b.lastName].filter(Boolean).join(" ") || "Контакт"}</p>
+            {b.phone && <p className="text-xs text-muted-foreground">{b.phone}</p>}
+          </div>
+        </div>
+      );
+    case "poll":
+      return (
+        <div className="max-w-[85%] space-y-1">
+          <p className={bubble}>{b.question || "Опрос"}</p>
+          <div className="space-y-1">
+            {b.options.map((o, i) => (
+              <div key={i} className="flex items-center gap-2 rounded-lg bg-secondary px-2 py-1.5 text-xs text-primary">
+                <span className="h-2.5 w-2.5 shrink-0 rounded-full border border-primary" />
+                <span className="truncate">{o || "…"}</span>
+              </div>
+            ))}
+          </div>
         </div>
       );
     case "delay":
       return <p className="text-center text-xs text-muted-foreground">⏱ пауза {b.seconds} сек.</p>;
   }
+}
+
+function MediaPreview({ kind, url, caption, bubble }: { kind: MediaKind; url: string; caption: string; bubble: string }) {
+  const m = kindMeta(kind);
+  const showCaption = mediaCaptionAllowed(kind) && caption;
+  const fileName = url.split("/").pop()?.split("?")[0] || "файл";
+  const visual = url
+    ? kind === "photo" || kind === "animation" || kind === "sticker"
+      ? <img src={url} alt={caption || m.label} className="max-h-48 rounded-xl object-cover" />
+      : kind === "video"
+        ? <video src={url} className="max-h-48 rounded-xl" preload="metadata" />
+        : (
+          <div className="flex items-center gap-2 px-2 py-1.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-secondary text-primary">{m.icon}</span>
+            <span className="max-w-40 truncate text-xs">{fileName}</span>
+          </div>
+        )
+    : (
+      <div className="flex h-24 w-40 items-center justify-center rounded-xl bg-secondary text-muted-foreground">
+        {m.icon}
+      </div>
+    );
+  return (
+    <div className={`${bubble} p-1`}>
+      {visual}
+      {showCaption && <p className="px-2 pt-1">{caption}</p>}
+    </div>
+  );
 }
 
 function PaletteItem({ payload, icon, label, onClick, primary }: { payload: string; icon: ReactNode; label: string; onClick: () => void; primary?: boolean }) {

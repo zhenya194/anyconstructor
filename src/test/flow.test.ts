@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest";
+
+import { clampDelay, clampPollOptionCount, newBlock, normalizeCommand, parseFlow } from "@/lib/flow";
+
+describe("parseFlow", () => {
+  it("returns an empty flow for garbage input", () => {
+    expect(parseFlow(null)).toEqual({ commands: [] });
+    expect(parseFlow({ commands: "nope" })).toEqual({ commands: [] });
+  });
+
+  it("migrates legacy image blocks to media/photo", () => {
+    const flow = parseFlow({
+      commands: [
+        {
+          id: "c1",
+          name: "start",
+          description: "",
+          blocks: [{ id: "b1", type: "image", url: "https://x/i.png", caption: "hi" }],
+        },
+      ],
+    });
+    expect(flow.commands[0]!.blocks[0]).toEqual({
+      id: "b1",
+      type: "media",
+      kind: "photo",
+      url: "https://x/i.png",
+      caption: "hi",
+    });
+  });
+});
+
+describe("newBlock", () => {
+  it("creates a media block with the requested kind", () => {
+    const b = newBlock("media", "video");
+    expect(b).toMatchObject({ type: "media", kind: "video", url: "", caption: "" });
+  });
+
+  it("creates a poll with two options", () => {
+    const b = newBlock("poll");
+    expect(b).toMatchObject({ type: "poll", question: "" });
+    if (b.type === "poll") expect(b.options).toHaveLength(2);
+  });
+});
+
+describe("clamps", () => {
+  it("keeps delay in 1–60s", () => {
+    expect(clampDelay(0)).toBe(1);
+    expect(clampDelay(99)).toBe(60);
+    expect(clampDelay(Number.NaN)).toBe(1);
+  });
+
+  it("keeps poll options in 2–10", () => {
+    expect(clampPollOptionCount(0)).toBe(2);
+    expect(clampPollOptionCount(50)).toBe(10);
+  });
+
+  it("normalizes command names", () => {
+    expect(normalizeCommand("/Start Name!")).toBe("startname");
+  });
+});
