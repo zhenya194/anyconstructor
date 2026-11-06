@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
 import { authErrorMessage } from "@/lib/auth-errors";
-import { demoSignUp } from "@/lib/demo-signup";
+import { demoConfirmEmail, demoSignUp } from "@/lib/demo-signup";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
 export const Route = createFileRoute("/auth")({
@@ -51,6 +51,7 @@ function AuthPage() {
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
+  const [skipEmailConfirm, setSkipEmailConfirm] = useState(true);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -68,7 +69,14 @@ function AuthPage() {
     try {
       if (mode === "signin") {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
-        if (error) throw error;
+        if (error) {
+          if (!skipEmailConfirm || !/email not confirmed/i.test(error.message)) throw error;
+          // Unconfirmed account: confirm it server-side (admin API), then retry.
+          const res = await demoConfirmEmail({ data: { email } });
+          if (!res.ok) throw error;
+          const retry = await supabase.auth.signInWithPassword({ email, password });
+          if (retry.error) throw retry.error;
+        }
       } else if (mode === "signup") {
         // Temporary: fictional data, no email confirmation needed.
         const signupEmail = normalizeEmail(email);
@@ -88,7 +96,7 @@ function AuthPage() {
           });
           if (!existing.error) {
             toast.success("Аккаунт создан — добро пожаловать!");
-          } else {
+          } else if (skipEmailConfirm) {
             // Confirm the account server-side (admin API), then sign in.
             const res = await demoSignUp({ data: { email: signupEmail, password, name } });
             if (res.ok) {
@@ -104,6 +112,11 @@ function AuthPage() {
             } else {
               throw new Error(res.error);
             }
+          } else if (/email not confirmed/i.test(existing.error.message)) {
+            toast.success("Проверьте почту — мы отправили ссылку для подтверждения.");
+            setMode("signin");
+          } else {
+            throw existing.error;
           }
         }
       } else {
@@ -188,6 +201,17 @@ function AuthPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
+          )}
+          {mode !== "forgot" && (
+            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+              <input
+                type="checkbox"
+                checked={skipEmailConfirm}
+                onChange={(e) => setSkipEmailConfirm(e.target.checked)}
+                className="accent-primary"
+              />
+              Без подтверждения почты
+            </label>
           )}
           {mode === "signup" && (
             <div className="flex items-center justify-between gap-2 rounded-xl border border-dashed px-3 py-2 text-xs text-muted-foreground">

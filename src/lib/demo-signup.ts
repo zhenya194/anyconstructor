@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 
 export type DemoSignupInput = { email: string; password: string; name: string };
-export type DemoSignupResult = { ok: true } | { ok: false; error: string };
+export type DemoAuthResult = { ok: true } | { ok: false; error: string };
 
 /**
  * Temporary demo sign-up: creates a Supabase user with a pre-confirmed email so
@@ -17,7 +17,7 @@ export const demoSignUp = createServerFn({ method: "POST" })
     if (password.length < 6) throw new Error("Пароль должен быть не короче 6 символов");
     return { email, password, name: typeof i?.name === "string" ? i.name.trim() : "" };
   })
-  .handler(async ({ data }): Promise<DemoSignupResult> => {
+  .handler(async ({ data }): Promise<DemoAuthResult> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const attributes = {
       email: data.email,
@@ -43,6 +43,31 @@ export const demoSignUp = createServerFn({ method: "POST" })
         password: data.password,
         email_confirm: true,
         user_metadata: data.name ? { display_name: data.name } : {},
+      });
+      return error ? { ok: false, error: error.message } : { ok: true };
+    } catch (e) {
+      return { ok: false, error: e instanceof Error ? e.message : String(e) };
+    }
+  });
+
+/**
+ * Confirms an existing user's email without touching the password — lets the sign-in
+ * form bypass the confirmation letter for accounts that are still unconfirmed.
+ */
+export const demoConfirmEmail = createServerFn({ method: "POST" })
+  .validator((input: unknown): { email: string } => {
+    const i = input as Partial<DemoSignupInput> | null;
+    const email = typeof i?.email === "string" ? i.email.trim() : "";
+    if (!email.includes("@")) throw new Error("Некорректный email");
+    return { email };
+  })
+  .handler(async ({ data }): Promise<DemoAuthResult> => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    try {
+      const existing = await findUserByEmail(data.email);
+      if (!existing) return { ok: false, error: "Пользователь не найден" };
+      const { error } = await supabaseAdmin.auth.admin.updateUserById(existing, {
+        email_confirm: true,
       });
       return error ? { ok: false, error: error.message } : { ok: true };
     } catch (e) {
