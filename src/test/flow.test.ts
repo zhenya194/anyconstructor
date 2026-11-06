@@ -14,24 +14,33 @@ describe("parseFlow", () => {
     expect(parseFlow({ commands: "nope" })).toEqual({ commands: [] });
   });
 
-  it("migrates legacy image blocks to media/photo", () => {
+  it("drops removed block kinds and keeps the rest", () => {
     const flow = parseFlow({
       commands: [
         {
           id: "c1",
           name: "start",
           description: "",
-          blocks: [{ id: "b1", type: "image", url: "https://x/i.png", caption: "hi" }],
+          blocks: [
+            { id: "b1", type: "image", url: "https://x/i.png", caption: "hi" },
+            { id: "b2", type: "media", kind: "photo", url: "", caption: "" },
+            { id: "b3", type: "location", latitude: "1", longitude: "2", label: "" },
+            { id: "b4", type: "contact", phone: "", firstName: "", lastName: "" },
+            { id: "b5", type: "chat_action", kind: "typing", seconds: 3 },
+            { id: "b6", type: "message", text: "ok" },
+          ],
         },
       ],
     });
-    expect(flow.commands[0]!.blocks[0]).toEqual({
-      id: "b1",
-      type: "media",
-      kind: "photo",
-      url: "https://x/i.png",
-      caption: "hi",
+    expect(flow.commands[0]!.blocks).toEqual([{ id: "b6", type: "message", text: "ok" }]);
+    expect(flow.commands[0]!.trigger).toBe("command");
+  });
+
+  it("keeps message triggers and trims their text", () => {
+    const flow = parseFlow({
+      commands: [{ id: "c1", trigger: "message", name: "  привет  ", description: "", blocks: [] }],
     });
+    expect(flow.commands[0]).toMatchObject({ trigger: "message", name: "привет" });
   });
 
   it("migrates legacy string buttons to typed buttons", () => {
@@ -85,18 +94,13 @@ describe("parseFlow", () => {
 });
 
 describe("newBlock", () => {
-  it("creates a media block with the requested kind", () => {
-    const b = newBlock("media", "video");
-    expect(b).toMatchObject({ type: "media", kind: "video", url: "", caption: "" });
-  });
-
   it("creates a poll with two options", () => {
     const b = newBlock("poll");
     expect(b).toMatchObject({ type: "poll", question: "" });
     if (b.type === "poll") expect(b.options).toHaveLength(2);
   });
 
-  it("creates keyboard and chat action blocks", () => {
+  it("creates keyboard and button blocks", () => {
     expect(newBlock("reply_keyboard")).toMatchObject({
       type: "reply_keyboard",
       rows: [["Кнопка 1"]],
@@ -104,15 +108,12 @@ describe("newBlock", () => {
       oneTime: false,
     });
     expect(newBlock("remove_keyboard")).toMatchObject({ type: "remove_keyboard", text: "" });
-    expect(newBlock("chat_action")).toMatchObject({
-      type: "chat_action",
-      kind: "typing",
-      seconds: 3,
-    });
     expect(newBlock("buttons")).toMatchObject({
       type: "buttons",
       buttons: [{ label: "Кнопка 1", kind: "callback", value: "" }],
     });
+    expect(newBlock("message")).toMatchObject({ type: "message", text: "" });
+    expect(newBlock("delay")).toMatchObject({ type: "delay", seconds: 1 });
   });
 });
 

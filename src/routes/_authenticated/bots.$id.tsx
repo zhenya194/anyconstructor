@@ -7,25 +7,16 @@ import {
   ArrowUp,
   ChevronDown,
   Clock,
-  Contact,
-  FileText,
-  Film,
   GripVertical,
-  Image,
   Keyboard,
   KeyboardOff,
   LayoutGrid,
   Link2,
-  Loader2,
-  MapPin,
+  MessageCircle,
   MessageSquare,
-  Mic,
-  Music,
   Plus,
   Slash,
-  Sticker,
   Trash2,
-  Video,
   Vote,
   X,
 } from "lucide-react";
@@ -52,6 +43,7 @@ import {
   MAX_KB_ROW_BUTTONS,
   MAX_KB_ROWS,
   MAX_POLL_OPTIONS,
+  MAX_TRIGGER_TEXT,
   MIN_POLL_OPTIONS,
   newBlock,
   normalizeCommand,
@@ -60,11 +52,10 @@ import {
   uid,
   type Block,
   type BlockType,
-  type ChatActionKind,
   type CommandBlock,
   type Flow,
   type InlineButtonKind,
-  type MediaKind,
+  type TriggerKind,
 } from "@/lib/flow";
 
 export const Route = createFileRoute("/_authenticated/bots/$id")({
@@ -81,25 +72,6 @@ export const Route = createFileRoute("/_authenticated/bots/$id")({
   component: Editor,
 });
 
-const MEDIA_KINDS: { kind: MediaKind; label: string; icon: ReactNode; caption: boolean }[] = [
-  { kind: "photo", label: "Картинка", icon: <Image className="h-4 w-4" />, caption: true },
-  { kind: "video", label: "Видео", icon: <Video className="h-4 w-4" />, caption: true },
-  { kind: "document", label: "Файл", icon: <FileText className="h-4 w-4" />, caption: true },
-  { kind: "audio", label: "Аудио", icon: <Music className="h-4 w-4" />, caption: true },
-  { kind: "voice", label: "Голосовое", icon: <Mic className="h-4 w-4" />, caption: true },
-  { kind: "animation", label: "GIF", icon: <Film className="h-4 w-4" />, caption: true },
-  { kind: "sticker", label: "Стикер", icon: <Sticker className="h-4 w-4" />, caption: false },
-];
-
-const CHAT_ACTION_KINDS: { kind: ChatActionKind; label: string }[] = [
-  { kind: "typing", label: "печатает…" },
-  { kind: "upload_photo", label: "отправляет фото…" },
-  { kind: "upload_video", label: "отправляет видео…" },
-  { kind: "record_voice", label: "записывает голосовое…" },
-  { kind: "upload_document", label: "отправляет файл…" },
-  { kind: "choose_sticker", label: "выбирает стикер…" },
-];
-
 const BLOCK_META: { type: BlockType; label: string; icon: ReactNode }[] = [
   { type: "message", label: "Сообщение", icon: <MessageSquare className="h-4 w-4" /> },
   { type: "buttons", label: "Инлайн-кнопки", icon: <LayoutGrid className="h-4 w-4" /> },
@@ -113,21 +85,23 @@ const BLOCK_META: { type: BlockType; label: string; icon: ReactNode }[] = [
     label: "Скрыть клавиатуру",
     icon: <KeyboardOff className="h-4 w-4" />,
   },
-  { type: "location", label: "Геолокация", icon: <MapPin className="h-4 w-4" /> },
-  { type: "contact", label: "Контакт", icon: <Contact className="h-4 w-4" /> },
   { type: "poll", label: "Опрос", icon: <Vote className="h-4 w-4" /> },
-  { type: "chat_action", label: "Действие («печатает…»)", icon: <Loader2 className="h-4 w-4" /> },
   { type: "delay", label: "Пауза", icon: <Clock className="h-4 w-4" /> },
 ];
 
-const kindMeta = (k: MediaKind) => MEDIA_KINDS.find((m) => m.kind === k)!;
-function blockMeta(b: Block) {
-  return b.type === "media" ? kindMeta(b.kind) : BLOCK_META.find((m) => m.type === b.type)!;
-}
-const mediaCaptionAllowed = (k: MediaKind) => kindMeta(k).caption;
+const TRIGGER_META: { trigger: TriggerKind; label: string; icon: ReactNode; hint: string }[] = [
+  { trigger: "command", label: "Команда", icon: <Slash className="h-4 w-4" />, hint: "start" },
+  {
+    trigger: "message",
+    label: "Реакция на сообщение",
+    icon: <MessageCircle className="h-4 w-4" />,
+    hint: "Текст сообщения пользователя",
+  },
+];
+
+const blockMeta = (b: Block) => BLOCK_META.find((m) => m.type === b.type)!;
+const triggerMeta = (t: TriggerKind) => TRIGGER_META.find((m) => m.trigger === t)!;
 const DND = "application/x-botforge";
-const TG_MEDIA_HINT =
-  "Telegram: один файл — одно сообщение. Картинку и файл нельзя отправить вместе, добавляйте их отдельными блоками.";
 
 function Editor() {
   const { id } = Route.useParams();
@@ -165,10 +139,11 @@ function Editor() {
       if (b) fn(b);
     });
 
-  function addCommand() {
+  function addTrigger(trigger: TriggerKind) {
     const c: CommandBlock = {
       id: uid(),
-      name: flow.commands.length === 0 ? "start" : "",
+      trigger,
+      name: trigger === "command" && flow.commands.length === 0 ? "start" : "",
       description: "",
       blocks: [],
     };
@@ -178,19 +153,19 @@ function Editor() {
     setSelId(c.id);
   }
 
-  function addBlock(type: BlockType, opts?: { kind?: MediaKind; cid?: string | null }) {
+  function addBlock(type: BlockType, opts?: { cid?: string | null }) {
     const target = opts?.cid ?? selId ?? flow.commands[flow.commands.length - 1]?.id;
     if (!target) {
       toast.error("Сначала добавьте команду");
       return;
     }
     updateCmd(target, (c) => {
-      c.blocks.push(newBlock(type, opts?.kind));
+      c.blocks.push(newBlock(type));
     });
     setSelId(target);
   }
 
-  // Drag payload: "new:<type>[:<kind>]" from the palette, "move:<cmdId>:<blockId>" for existing blocks.
+  // Drag payload: "new:<type>" from the palette, "move:<cmdId>:<blockId>" for existing blocks.
   function onDropToCommand(e: DragEvent, cid: string, index?: number) {
     e.preventDefault();
     e.stopPropagation();
@@ -198,14 +173,13 @@ function Editor() {
     const data = e.dataTransfer.getData(DND);
     const parts = data.split(":");
     if (parts[0] === "new") {
-      const type = parts[1] as BlockType;
-      if (type === ("command" as BlockType)) {
-        addCommand();
+      const type = parts[1]!;
+      if (type === "command" || type === "message_trigger") {
+        addTrigger(type === "command" ? "command" : "message");
         return;
       }
-      const kind = parts[2] as MediaKind | undefined;
       updateCmd(cid, (c) => {
-        c.blocks.splice(index ?? c.blocks.length, 0, newBlock(type, kind));
+        c.blocks.splice(index ?? c.blocks.length, 0, newBlock(type as BlockType));
       });
     } else if (parts[0] === "move") {
       const fromCid = parts[1]!;
@@ -226,13 +200,13 @@ function Editor() {
   }
 
   async function save() {
-    const names = flow.commands.map((c) => c.name);
+    const names = flow.commands.map((c) => c.name.trim());
     if (names.some((n) => !n)) {
-      toast.error("У каждой команды должно быть название");
+      toast.error("У команды должно быть название, у реакции — текст сообщения");
       return;
     }
     if (new Set(names).size !== names.length) {
-      toast.error("Названия команд повторяются");
+      toast.error("Названия команд и тексты реакций повторяются");
       return;
     }
     setSaving(true);
@@ -520,169 +494,6 @@ function Editor() {
             </p>
           </div>
         );
-      case "chat_action":
-        return (
-          <div className="flex flex-wrap items-center gap-2">
-            <Select
-              value={b.kind}
-              onValueChange={(v) =>
-                updateBlock(c.id, b.id, (x) => {
-                  if (x.type === "chat_action") x.kind = v as ChatActionKind;
-                })
-              }
-            >
-              <SelectTrigger className="w-52">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {CHAT_ACTION_KINDS.map((a) => (
-                  <SelectItem key={a.kind} value={a.kind}>
-                    {a.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <label className="flex items-center gap-2 text-sm">
-              Показывать
-              <input
-                type="number"
-                min={1}
-                max={60}
-                value={b.seconds}
-                className="w-20 rounded-lg border bg-card px-2 py-1.5 outline-none focus:border-primary"
-                onChange={(e) =>
-                  updateBlock(c.id, b.id, (x) => {
-                    if (x.type === "chat_action") x.seconds = clampDelay(Number(e.target.value));
-                  })
-                }
-              />
-              сек.
-            </label>
-          </div>
-        );
-      case "media":
-        return (
-          <div className="space-y-2">
-            <Select
-              value={b.kind}
-              onValueChange={(v) =>
-                updateBlock(c.id, b.id, (x) => {
-                  if (x.type === "media") x.kind = v as MediaKind;
-                })
-              }
-            >
-              <SelectTrigger className="w-44">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {MEDIA_KINDS.map((m) => (
-                  <SelectItem key={m.kind} value={m.kind}>
-                    {m.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <input
-              value={b.url}
-              placeholder="Ссылка на файл (https://…)"
-              className={field}
-              onChange={(e) =>
-                updateBlock(c.id, b.id, (x) => {
-                  if (x.type === "media") x.url = e.target.value;
-                })
-              }
-            />
-            {mediaCaptionAllowed(b.kind) ? (
-              <input
-                value={b.caption}
-                placeholder="Подпись (до 1024 символов, необязательно)"
-                maxLength={1024}
-                className={field}
-                onChange={(e) =>
-                  updateBlock(c.id, b.id, (x) => {
-                    if (x.type === "media") x.caption = e.target.value;
-                  })
-                }
-              />
-            ) : (
-              <p className="text-xs text-muted-foreground">Стикер отправляется без подписи.</p>
-            )}
-          </div>
-        );
-      case "location":
-        return (
-          <div className="space-y-2">
-            <div className="grid grid-cols-2 gap-2">
-              <input
-                value={b.latitude}
-                placeholder="Широта, напр. 55.751244"
-                className={field}
-                onChange={(e) =>
-                  updateBlock(c.id, b.id, (x) => {
-                    if (x.type === "location") x.latitude = e.target.value;
-                  })
-                }
-              />
-              <input
-                value={b.longitude}
-                placeholder="Долгота, напр. 37.618423"
-                className={field}
-                onChange={(e) =>
-                  updateBlock(c.id, b.id, (x) => {
-                    if (x.type === "location") x.longitude = e.target.value;
-                  })
-                }
-              />
-            </div>
-            <input
-              value={b.label}
-              placeholder="Название места (необязательно)"
-              className={field}
-              onChange={(e) =>
-                updateBlock(c.id, b.id, (x) => {
-                  if (x.type === "location") x.label = e.target.value;
-                })
-              }
-            />
-          </div>
-        );
-      case "contact":
-        return (
-          <div className="space-y-2">
-            <input
-              value={b.phone}
-              placeholder="Телефон, напр. +79990001122"
-              className={field}
-              onChange={(e) =>
-                updateBlock(c.id, b.id, (x) => {
-                  if (x.type === "contact") x.phone = e.target.value;
-                })
-              }
-            />
-            <div className="grid grid-cols-2 gap-2">
-              <input
-                value={b.firstName}
-                placeholder="Имя"
-                className={field}
-                onChange={(e) =>
-                  updateBlock(c.id, b.id, (x) => {
-                    if (x.type === "contact") x.firstName = e.target.value;
-                  })
-                }
-              />
-              <input
-                value={b.lastName}
-                placeholder="Фамилия (необязательно)"
-                className={field}
-                onChange={(e) =>
-                  updateBlock(c.id, b.id, (x) => {
-                    if (x.type === "contact") x.lastName = e.target.value;
-                  })
-                }
-              />
-            </div>
-          </div>
-        );
       case "poll":
         return (
           <div className="space-y-2">
@@ -769,7 +580,7 @@ function Editor() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-screen flex-col lg:h-screen lg:overflow-hidden">
       <header className="border-b">
         <div className="flex items-center justify-between gap-4 px-6 py-3">
           <div className="flex items-center gap-4">
@@ -796,8 +607,8 @@ function Editor() {
         </div>
       </header>
 
-      <div className="grid flex-1 lg:grid-cols-[240px_1fr_340px]">
-        <aside className="border-b p-5 lg:border-r lg:border-b-0">
+      <div className="grid flex-1 lg:min-h-0 lg:grid-cols-[240px_1fr_340px] lg:grid-rows-[minmax(0,1fr)]">
+        <aside className="min-h-0 overflow-y-auto border-b p-5 lg:border-r lg:border-b-0">
           <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             Блоки
           </p>
@@ -805,13 +616,16 @@ function Editor() {
             Перетащите блок в команду или нажмите на него.
           </p>
           <div className="mt-3 space-y-2">
-            <PaletteItem
-              payload="new:command"
-              icon={<Slash className="h-4 w-4" />}
-              label="Команда"
-              primary
-              onClick={addCommand}
-            />
+            {TRIGGER_META.map((t) => (
+              <PaletteItem
+                key={t.trigger}
+                payload={t.trigger === "command" ? "new:command" : "new:message_trigger"}
+                icon={t.icon}
+                label={t.label}
+                primary
+                onClick={() => addTrigger(t.trigger)}
+              />
+            ))}
             {BLOCK_META.map((b) => (
               <PaletteItem
                 key={b.type}
@@ -821,32 +635,23 @@ function Editor() {
                 onClick={() => addBlock(b.type)}
               />
             ))}
-            {MEDIA_KINDS.map((m) => (
-              <PaletteItem
-                key={m.kind}
-                payload={`new:media:${m.kind}`}
-                icon={m.icon}
-                label={m.label}
-                onClick={() => addBlock("media", { kind: m.kind })}
-              />
-            ))}
           </div>
-          <p className="mt-3 text-xs text-muted-foreground">{TG_MEDIA_HINT}</p>
         </aside>
 
         <main
-          className="bg-glow overflow-auto p-6"
+          className="bg-glow min-h-0 overflow-auto p-6"
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => {
-            if (e.dataTransfer.getData(DND) === "new:command") {
+            const data = e.dataTransfer.getData(DND);
+            if (data === "new:command" || data === "new:message_trigger") {
               e.preventDefault();
-              addCommand();
+              addTrigger(data === "new:command" ? "command" : "message");
             }
           }}
         >
           {flow.commands.length === 0 && (
             <div className="mx-auto mt-16 max-w-sm rounded-2xl border border-dashed p-10 text-center text-muted-foreground">
-              Перетащите сюда блок «Команда» или нажмите на него слева.
+              Перетащите сюда «Команду» или «Реакцию на сообщение» из списка слева.
             </div>
           )}
           <div className="mx-auto flex max-w-xl flex-col gap-6">
@@ -864,10 +669,10 @@ function Editor() {
               >
                 <div className="flex items-center gap-3">
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                    <Slash className="h-4 w-4" />
+                    {triggerMeta(c.trigger).icon}
                   </span>
                   <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    Команда
+                    {triggerMeta(c.trigger).label}
                   </span>
                   <div className="ml-auto flex gap-1">
                     <IconBtn
@@ -885,7 +690,7 @@ function Editor() {
                       <ArrowDown className="h-4 w-4" />
                     </IconBtn>
                     <IconBtn
-                      label="Удалить команду"
+                      label="Удалить"
                       onClick={() =>
                         update((f) => {
                           f.commands = f.commands.filter((x) => x.id !== c.id);
@@ -898,14 +703,18 @@ function Editor() {
                 </div>
                 <div className="mt-3 grid gap-2 sm:grid-cols-2">
                   <div className="flex items-center rounded-lg border bg-background pl-3 focus-within:border-primary">
-                    <span className="text-muted-foreground">/</span>
+                    {c.trigger === "command" && <span className="text-muted-foreground">/</span>}
                     <input
                       value={c.name}
-                      placeholder="start"
+                      placeholder={triggerMeta(c.trigger).hint}
+                      maxLength={c.trigger === "command" ? 32 : MAX_TRIGGER_TEXT}
                       className="w-full bg-transparent px-1 py-2 text-sm outline-none"
                       onChange={(e) =>
                         updateCmd(c.id, (x) => {
-                          x.name = normalizeCommand(e.target.value);
+                          x.name =
+                            x.trigger === "command"
+                              ? normalizeCommand(e.target.value)
+                              : e.target.value;
                         })
                       }
                     />
@@ -1016,34 +825,18 @@ function Editor() {
                           </DropdownMenuItem>
                         ))}
                         <DropdownMenuSeparator />
-                        <DropdownMenuLabel>Медиа — отдельным сообщением</DropdownMenuLabel>
-                        {MEDIA_KINDS.map((m) => (
-                          <DropdownMenuItem
-                            key={m.kind}
-                            onClick={() => addBlock("media", { cid: c.id, kind: m.kind })}
-                          >
-                            {m.icon}
-                            {m.label}
-                          </DropdownMenuItem>
-                        ))}
-                        <DropdownMenuSeparator />
                         <DropdownMenuLabel>Ещё</DropdownMenuLabel>
-                        {BLOCK_META.filter(
-                          (m) =>
-                            m.type === "location" ||
-                            m.type === "contact" ||
-                            m.type === "poll" ||
-                            m.type === "chat_action" ||
-                            m.type === "delay",
-                        ).map((m) => (
-                          <DropdownMenuItem
-                            key={m.type}
-                            onClick={() => addBlock(m.type, { cid: c.id })}
-                          >
-                            {m.icon}
-                            {m.label}
-                          </DropdownMenuItem>
-                        ))}
+                        {BLOCK_META.filter((m) => m.type === "poll" || m.type === "delay").map(
+                          (m) => (
+                            <DropdownMenuItem
+                              key={m.type}
+                              onClick={() => addBlock(m.type, { cid: c.id })}
+                            >
+                              {m.icon}
+                              {m.label}
+                            </DropdownMenuItem>
+                          ),
+                        )}
                       </DropdownMenuContent>
                     </DropdownMenu>
                     <button
@@ -1056,22 +849,23 @@ function Editor() {
                       <Plus className="h-4 w-4" /> Сообщение
                     </button>
                   </div>
-                  <p className="text-xs text-muted-foreground">{TG_MEDIA_HINT}</p>
                 </div>
               </div>
             ))}
-            {flow.commands.length > 0 && (
-              <button
-                onClick={addCommand}
-                className="flex items-center justify-center gap-2 rounded-2xl border border-dashed p-4 text-sm text-muted-foreground hover:border-primary hover:text-foreground"
-              >
-                <Plus className="h-4 w-4" /> Команда
-              </button>
-            )}
+            {flow.commands.length > 0 &&
+              TRIGGER_META.map((t) => (
+                <button
+                  key={t.trigger}
+                  onClick={() => addTrigger(t.trigger)}
+                  className="flex items-center justify-center gap-2 rounded-2xl border border-dashed p-4 text-sm text-muted-foreground hover:border-primary hover:text-foreground"
+                >
+                  <Plus className="h-4 w-4" /> {t.label}
+                </button>
+              ))}
           </div>
         </main>
 
-        <aside className="border-t p-5 lg:border-t-0 lg:border-l">
+        <aside className="min-h-0 overflow-y-auto border-t p-5 lg:border-t-0 lg:border-l">
           <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             Предпросмотр
           </p>
@@ -1090,7 +884,9 @@ function Editor() {
               {preview && (
                 <>
                   <p className="ml-auto w-fit max-w-[80%] rounded-2xl rounded-tr-sm bg-primary px-3 py-2 text-primary-foreground">
-                    /{preview.name || "…"}
+                    {preview.trigger === "command"
+                      ? `/${preview.name || "…"}`
+                      : preview.name || "…"}
                   </p>
                   {preview.blocks.map((b) => (
                     <PreviewBlock key={b.id} b={b} />
@@ -1107,7 +903,7 @@ function Editor() {
                   onClick={() => setSelId(c.id)}
                   className={`rounded-full border px-3 py-1 text-xs ${preview?.id === c.id ? "border-primary text-primary" : "text-muted-foreground"}`}
                 >
-                  /{c.name || "…"}
+                  {c.trigger === "command" ? `/${c.name || "…"}` : `«${c.name || "…"}»`}
                 </button>
               ))}
             </div>
@@ -1139,32 +935,6 @@ function PreviewBlock({ b }: { b: Block }) {
                 {btn.label || "…"}
               </span>
             ))}
-          </div>
-        </div>
-      );
-    case "media":
-      return <MediaPreview kind={b.kind} url={b.url} caption={b.caption} bubble={bubble} />;
-    case "location":
-      return (
-        <div className={`${bubble} flex items-center gap-2`}>
-          <MapPin className="h-5 w-5 shrink-0 text-primary" />
-          <div>
-            <p>{b.label || "Точка на карте"}</p>
-            {(b.latitude || b.longitude) && (
-              <p className="text-xs text-muted-foreground">
-                {b.latitude || "?"}, {b.longitude || "?"}
-              </p>
-            )}
-          </div>
-        </div>
-      );
-    case "contact":
-      return (
-        <div className={`${bubble} flex items-center gap-2`}>
-          <Contact className="h-5 w-5 shrink-0 text-primary" />
-          <div>
-            <p>{[b.firstName, b.lastName].filter(Boolean).join(" ") || "Контакт"}</p>
-            {b.phone && <p className="text-xs text-muted-foreground">{b.phone}</p>}
           </div>
         </div>
       );
@@ -1222,54 +992,7 @@ function PreviewBlock({ b }: { b: Block }) {
           </p>
         </div>
       );
-    case "chat_action":
-      return (
-        <p className="flex items-center justify-center gap-1.5 text-center text-xs italic text-muted-foreground">
-          <Loader2 className="h-3 w-3 animate-spin" />
-          {CHAT_ACTION_KINDS.find((a) => a.kind === b.kind)?.label ?? "…"} {b.seconds} сек.
-        </p>
-      );
   }
-}
-
-function MediaPreview({
-  kind,
-  url,
-  caption,
-  bubble,
-}: {
-  kind: MediaKind;
-  url: string;
-  caption: string;
-  bubble: string;
-}) {
-  const m = kindMeta(kind);
-  const showCaption = mediaCaptionAllowed(kind) && caption;
-  const fileName = url.split("/").pop()?.split("?")[0] || "файл";
-  const visual = url ? (
-    kind === "photo" || kind === "animation" || kind === "sticker" ? (
-      <img src={url} alt={caption || m.label} className="max-h-48 rounded-xl object-cover" />
-    ) : kind === "video" ? (
-      <video src={url} className="max-h-48 rounded-xl" preload="metadata" />
-    ) : (
-      <div className="flex items-center gap-2 px-2 py-1.5">
-        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-secondary text-primary">
-          {m.icon}
-        </span>
-        <span className="max-w-40 truncate text-xs">{fileName}</span>
-      </div>
-    )
-  ) : (
-    <div className="flex h-24 w-40 items-center justify-center rounded-xl bg-secondary text-muted-foreground">
-      {m.icon}
-    </div>
-  );
-  return (
-    <div className={`${bubble} p-1`}>
-      {visual}
-      {showCaption && <p className="px-2 pt-1">{caption}</p>}
-    </div>
-  );
 }
 
 function PaletteItem({
