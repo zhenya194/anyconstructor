@@ -1,0 +1,93 @@
+import { createServerFn } from "@tanstack/react-start";
+
+export type SessionUser = {
+  id: string;
+  email: string;
+  display_name: string | null;
+};
+
+type SignUpInput = { email: string; password: string; name: string };
+type SignInInput = { email: string; password: string };
+
+function parseSignUp(input: unknown): SignUpInput {
+  const i = input as Partial<SignUpInput> | null;
+  const email = typeof i?.email === "string" ? i.email.trim().toLowerCase() : "";
+  const password = typeof i?.password === "string" ? i.password : "";
+  const name = typeof i?.name === "string" ? i.name.trim() : "";
+  if (!email.includes("@")) throw new Error("Некорректный email");
+  if (password.length < 6) throw new Error("Пароль должен быть не короче 6 символов");
+  return { email, password, name };
+}
+
+function parseSignIn(input: unknown): SignInInput {
+  const i = input as Partial<SignInInput> | null;
+  const email = typeof i?.email === "string" ? i.email.trim().toLowerCase() : "";
+  const password = typeof i?.password === "string" ? i.password : "";
+  if (!email.includes("@")) throw new Error("Некорректный email");
+  if (!password) throw new Error("Укажите пароль");
+  return { email, password };
+}
+
+function requireUser(user: SessionUser | null): SessionUser {
+  if (!user) throw new Error("Не авторизован");
+  return user;
+}
+
+export const signUp = createServerFn({ method: "POST" })
+  .validator(parseSignUp)
+  .handler(async ({ data }): Promise<SessionUser> => {
+    const db = await import("./db.server");
+    if (db.findUserByEmail(data.email)) throw new Error("Такой email уже зарегистрирован — войдите");
+    const user = db.createUser(data.email, data.password, data.name || null);
+    db.setSessionCookie(db.createSession(user.id));
+    return user;
+  });
+
+export const signIn = createServerFn({ method: "POST" })
+  .validator(parseSignIn)
+  .handler(async ({ data }): Promise<SessionUser> => {
+    const db = await import("./db.server");
+    const user = db.findUserByEmail(data.email);
+    if (!user || !db.verifyPassword(data.password, user.password_hash))
+      throw new Error("Неверный email или пароль");
+    db.setSessionCookie(db.createSession(user.id));
+    return { id: user.id, email: user.email, display_name: user.display_name };
+  });
+
+export const signOut = createServerFn({ method: "POST" }).handler(async (): Promise<{ ok: true }> => {
+  const db = await import("./db.server");
+  db.destroyCurrentSession();
+  return { ok: true };
+});
+
+export const getSessionUser = createServerFn({ method: "POST" }).handler(
+  async (): Promise<SessionUser | null> => {
+    const db = await import("./db.server");
+    return db.currentSessionUser();
+  },
+);
+
+export const updatePassword = createServerFn({ method: "POST" })
+  .validator((input: unknown): { password: string } => {
+    const password = typeof (input as { password?: unknown } | null)?.password === "string" ? (input as { password: string }).password : "";
+    if (password.length < 6) throw new Error("Пароль должен быть не короче 6 символов");
+    return { password };
+  })
+  .handler(async ({ data }): Promise<{ ok: true }> => {
+    const db = await import("./db.server");
+    const user = requireUser(db.currentSessionUser());
+    db.updateUserPassword(user.id, data.password);
+    return { ok: true };
+  });
+
+export const updateDisplayName = createServerFn({ method: "POST" })
+  .validator((input: unknown): { name: string } => {
+    const name = typeof (input as { name?: unknown } | null)?.name === "string" ? (input as { name: string }).name.trim() : "";
+    return { name };
+  })
+  .handler(async ({ data }): Promise<{ ok: true }> => {
+    const db = await import("./db.server");
+    const user = requireUser(db.currentSessionUser());
+    db.updateUserName(user.id, data.name || null);
+    return { ok: true };
+  });

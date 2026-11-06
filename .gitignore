@@ -16,9 +16,15 @@ dist-ssr
 .nitro
 *.local
 
+# SQLite database
+data/
+
 # Wrangler / Cloudflare
 .wrangler/
 .dev.vars
+
+# Playwright CLI cache
+.playwright-cli/
 
 # Editor directories and files
 .vscode/*

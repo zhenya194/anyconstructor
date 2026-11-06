@@ -2,8 +2,8 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
-import { loadOrCreateProfile } from "@/lib/profile";
+import { signOut } from "@/lib/auth";
+import { createBot, deleteBot, listBots } from "@/lib/bots";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
@@ -27,26 +27,14 @@ function Dashboard() {
   const [name, setName] = useState("");
   const [platform, setPlatform] = useState<"telegram" | "discord">("telegram");
 
-  const profile = useQuery({
-    queryKey: ["profile", user.id],
-    queryFn: () => loadOrCreateProfile(user),
-  });
-
   const bots = useQuery({
-    queryKey: ["bots", user.id],
-    queryFn: async () => {
-      const { data, error } = await supabase.from("bots").select("*").order("created_at", { ascending: false });
-      if (error) throw error;
-      return data;
-    },
+    queryKey: ["bots"],
+    queryFn: () => listBots(),
   });
 
   const create = useMutation({
     mutationFn: async () => {
-      const { error } = await supabase.from("bots").insert({
-        user_id: user.id, name: name.trim(), platform,
-      });
-      if (error) throw error;
+      await createBot({ data: { name: name.trim(), platform } });
     },
     onSuccess: () => { setName(""); toast.success("Бот создан"); qc.invalidateQueries({ queryKey: ["bots"] }); },
     onError: (e) => toast.error(e.message),
@@ -54,16 +42,15 @@ function Dashboard() {
 
   const remove = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("bots").delete().eq("id", id);
-      if (error) throw error;
+      await deleteBot({ data: { id } });
     },
     onSuccess: () => { toast.success("Бот удалён"); qc.invalidateQueries({ queryKey: ["bots"] }); },
   });
 
-  async function signOut() {
+  async function signOutUser() {
     await qc.cancelQueries();
     qc.clear();
-    await supabase.auth.signOut();
+    await signOut();
     navigate({ to: "/auth", replace: true });
   }
 
@@ -74,7 +61,7 @@ function Dashboard() {
 
   const list = bots.data ?? [];
   const tg = list.filter((b) => b.platform === "telegram").length;
-  const displayName = profile.data?.display_name || user.email;
+  const displayName = user.display_name || user.email;
 
   return (
     <div className="min-h-screen">
@@ -85,7 +72,7 @@ function Dashboard() {
             <span className="hidden text-muted-foreground sm:inline">{user.email}</span>
             <ThemeToggle />
             <Link to="/account" className="rounded-full bg-secondary px-4 py-2 font-semibold hover:bg-muted">Настройки</Link>
-            <button onClick={signOut} className="rounded-full bg-secondary px-4 py-2 font-semibold hover:bg-muted">Выйти</button>
+            <button onClick={signOutUser} className="rounded-full bg-secondary px-4 py-2 font-semibold hover:bg-muted">Выйти</button>
           </div>
         </div>
       </header>

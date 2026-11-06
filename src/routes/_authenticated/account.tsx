@@ -1,10 +1,7 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState, type FormEvent } from "react";
+import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
+import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
-import { authErrorMessage } from "@/lib/auth-errors";
-import { loadOrCreateProfile, saveDisplayName } from "@/lib/profile";
+import { signOut, updateDisplayName, updatePassword } from "@/lib/auth";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
 export const Route = createFileRoute("/_authenticated/account")({
@@ -24,28 +21,21 @@ export const Route = createFileRoute("/_authenticated/account")({
 function AccountPage() {
   const { user } = Route.useRouteContext();
   const navigate = useNavigate();
-  const [name, setName] = useState("");
+  const router = useRouter();
+  const [name, setName] = useState(user.display_name ?? "");
   const [password, setPassword] = useState("");
   const [savingName, setSavingName] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
-
-  const profile = useQuery({
-    queryKey: ["profile", user.id],
-    queryFn: () => loadOrCreateProfile(user),
-  });
-
-  useEffect(() => {
-    if (profile.data) setName(profile.data.display_name ?? "");
-  }, [profile.data]);
 
   async function submitName(e: FormEvent) {
     e.preventDefault();
     setSavingName(true);
     try {
-      await saveDisplayName(user, name);
+      await updateDisplayName({ data: { name } });
+      await router.invalidate();
       toast.success("Имя сохранено");
     } catch (err) {
-      toast.error(authErrorMessage(err));
+      toast.error(err instanceof Error ? err.message : String(err));
     } finally {
       setSavingName(false);
     }
@@ -54,18 +44,19 @@ function AccountPage() {
   async function submitPassword(e: FormEvent) {
     e.preventDefault();
     setSavingPassword(true);
-    const { error } = await supabase.auth.updateUser({ password });
-    setSavingPassword(false);
-    if (error) {
-      toast.error(authErrorMessage(error));
-      return;
+    try {
+      await updatePassword({ data: { password } });
+      setPassword("");
+      toast.success("Пароль обновлён");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSavingPassword(false);
     }
-    setPassword("");
-    toast.success("Пароль обновлён");
   }
 
-  async function signOut() {
-    await supabase.auth.signOut();
+  async function signOutUser() {
+    await signOut();
     navigate({ to: "/auth", replace: true });
   }
 
@@ -79,7 +70,7 @@ function AccountPage() {
           <Link to="/dashboard" className="text-sm text-muted-foreground hover:text-foreground">← Боты</Link>
           <div className="flex items-center gap-4">
             <ThemeToggle />
-            <button onClick={signOut} className="rounded-full bg-secondary px-4 py-2 text-sm font-semibold hover:bg-muted">Выйти</button>
+            <button onClick={signOutUser} className="rounded-full bg-secondary px-4 py-2 text-sm font-semibold hover:bg-muted">Выйти</button>
           </div>
         </div>
       </header>

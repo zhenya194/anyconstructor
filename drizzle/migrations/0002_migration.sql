@@ -1,1 +1,0 @@
-ALTER TABLE public.bots ADD COLUMN flow jsonb NOT NULL DEFAULT '{"commands":[]}'::jsonb;

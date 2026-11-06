@@ -29,7 +29,7 @@ import {
   Vote,
   X,
 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { getBot, saveBotFlow } from "@/lib/bots";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import {
   DropdownMenu,
@@ -134,11 +134,7 @@ function Editor() {
   const qc = useQueryClient();
   const bot = useQuery({
     queryKey: ["bot", id],
-    queryFn: async () => {
-      const { data, error } = await supabase.from("bots").select("*").eq("id", id).single();
-      if (error) throw error;
-      return data;
-    },
+    queryFn: () => getBot({ data: { id } }),
   });
 
   const [flow, setFlow] = useState<Flow>({ commands: [] });
@@ -240,15 +236,16 @@ function Editor() {
       return;
     }
     setSaving(true);
-    const { error } = await supabase.from("bots").update({ flow }).eq("id", id);
-    setSaving(false);
-    if (error) {
-      toast.error(error.message);
-      return;
+    try {
+      await saveBotFlow({ data: { id, flow } });
+      setDirty(false);
+      toast.success("Сохранено");
+      qc.invalidateQueries({ queryKey: ["bot", id] });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSaving(false);
     }
-    setDirty(false);
-    toast.success("Сохранено");
-    qc.invalidateQueries({ queryKey: ["bot", id] });
   }
 
   if (bot.isLoading) return <p className="p-10 text-muted-foreground">Загрузка…</p>;
