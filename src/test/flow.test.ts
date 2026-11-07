@@ -5,6 +5,7 @@ import {
   clampPollOptionCount,
   clampQuizCorrect,
   newBlock,
+  newInitBlock,
   normalizeCommand,
   normalizeVariableName,
   parseFlow,
@@ -12,8 +13,8 @@ import {
 
 describe("parseFlow", () => {
   it("returns an empty flow for garbage input", () => {
-    expect(parseFlow(null)).toEqual({ commands: [] });
-    expect(parseFlow({ commands: "nope" })).toEqual({ commands: [] });
+    expect(parseFlow(null)).toEqual({ commands: [], init: [] });
+    expect(parseFlow({ commands: "nope" })).toEqual({ commands: [], init: [] });
   });
 
   it("drops removed block kinds and keeps the rest", () => {
@@ -149,7 +150,7 @@ describe("parseFlow", () => {
     expect(blocks[5]).toEqual({ id: "b6", type: "goto", command: "othercmd" });
   });
 
-  it("normalizes admin blocks: user ids and permission buttons", () => {
+  it("lifts admin blocks from commands into init and normalizes them", () => {
     const flow = parseFlow({
       commands: [
         {
@@ -167,23 +168,86 @@ describe("parseFlow", () => {
               ],
             },
             { id: "b2", type: "admin", admins: [] },
+            { id: "b3", type: "message", text: "ok" },
+          ],
+        },
+      ],
+    });
+    expect(flow.commands[0]!.blocks).toEqual([{ id: "b3", type: "message", text: "ok" }]);
+    expect(flow.init).toEqual([
+      {
+        id: "b1",
+        type: "admin",
+        admins: [
+          { userId: "12345", permissions: ["broadcast", "stats"] },
+          { userId: "987654321", permissions: [] },
+          { userId: "", permissions: [] },
+        ],
+      },
+      {
+        id: "b2",
+        type: "admin",
+        admins: [{ userId: "", permissions: [] }],
+      },
+    ]);
+  });
+
+  it("normalizes init blocks: commands_menu picks and admin ids", () => {
+    const flow = parseFlow({
+      init: [
+        { id: "i1", type: "commands_menu", all: true, commands: ["Start", "/help!", ""] },
+        { id: "i2", type: "commands_menu", all: "yes", commands: [123, "news"] },
+        { id: "i3", type: "message", text: "not an init block" },
+        {
+          id: "i4",
+          type: "admin",
+          admins: [{ userId: "abc123", permissions: ["stats", "stats"] }],
+        },
+      ],
+    });
+    expect(flow.init).toEqual([
+      { id: "i1", type: "commands_menu", all: true, commands: ["start", "help"] },
+      { id: "i2", type: "commands_menu", all: false, commands: ["news"] },
+      {
+        id: "i4",
+        type: "admin",
+        admins: [{ userId: "123", permissions: ["stats"] }],
+      },
+    ]);
+  });
+
+  it("normalizes nested admin_if blocks and drops stray init blocks inside", () => {
+    const flow = parseFlow({
+      commands: [
+        {
+          id: "c1",
+          name: "admin",
+          description: "",
+          blocks: [
+            {
+              id: "b1",
+              type: "admin_if",
+              blocks: [
+                { id: "b2", type: "message", text: "привет, админ" },
+                { id: "b3", type: "admin", admins: [] },
+                {
+                  id: "b4",
+                  type: "admin_if",
+                  blocks: [{ id: "b5", type: "goto", command: "/Panel" }],
+                },
+              ],
+            },
           ],
         },
       ],
     });
     expect(flow.commands[0]!.blocks[0]).toEqual({
       id: "b1",
-      type: "admin",
-      admins: [
-        { userId: "12345", permissions: ["broadcast", "stats"] },
-        { userId: "987654321", permissions: [] },
-        { userId: "", permissions: [] },
+      type: "admin_if",
+      blocks: [
+        { id: "b2", type: "message", text: "привет, админ" },
+        { id: "b4", type: "admin_if", blocks: [{ id: "b5", type: "goto", command: "panel" }] },
       ],
-    });
-    expect(flow.commands[0]!.blocks[1]).toEqual({
-      id: "b2",
-      type: "admin",
-      admins: [{ userId: "", permissions: [] }],
     });
   });
 });
@@ -228,6 +292,19 @@ describe("newBlock", () => {
       variable: "",
     });
     expect(newBlock("goto")).toMatchObject({ type: "goto", command: "" });
+  });
+
+  it("creates the conditional and init blocks", () => {
+    expect(newBlock("admin_if")).toMatchObject({ type: "admin_if", blocks: [] });
+    expect(newInitBlock("admin")).toMatchObject({
+      type: "admin",
+      admins: [{ userId: "", permissions: [] }],
+    });
+    expect(newInitBlock("commands_menu")).toMatchObject({
+      type: "commands_menu",
+      all: true,
+      commands: [],
+    });
   });
 });
 
