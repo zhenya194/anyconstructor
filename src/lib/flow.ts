@@ -51,6 +51,31 @@ export type HttpRequestBlock = {
 export type GotoBlock = { id: string; type: "goto"; command: string };
 
 export type DelayBlock = { id: string; type: "delay"; seconds: number };
+
+/** What a bot administrator is allowed to do. */
+export type AdminPermission =
+  "broadcast" | "manage_users" | "moderation" | "stats" | "settings" | "content";
+
+/** Capability toggle buttons for the admin block editor. */
+export const ADMIN_PERMISSIONS: readonly { key: AdminPermission; label: string }[] = [
+  { key: "broadcast", label: "Рассылка" },
+  { key: "manage_users", label: "Пользователи" },
+  { key: "moderation", label: "Модерация" },
+  { key: "stats", label: "Статистика" },
+  { key: "settings", label: "Настройки" },
+  { key: "content", label: "Контент" },
+];
+
+/** One administrator: a user id plus what they are allowed to do. */
+export type AdminEntry = { userId: string; permissions: AdminPermission[] };
+
+/** Registers bot administrators by user id (bot initialization). */
+export type AdminBlock = {
+  id: string;
+  type: "admin";
+  admins: AdminEntry[];
+};
+
 export type Block =
   | MessageBlock
   | ButtonsBlock
@@ -62,7 +87,8 @@ export type Block =
   | ReactionBlock
   | AskBlock
   | HttpRequestBlock
-  | GotoBlock;
+  | GotoBlock
+  | AdminBlock;
 export type BlockType = Block["type"];
 
 /** What starts a handler: a /slash command or a specific incoming message. */
@@ -95,6 +121,19 @@ export const REACTION_EMOJIS = ["👍", "❤", "🔥", "👏", "😁", "🎉", "
 
 /** Identifiers for stored variables: latin letters, digits, underscore, max 32 chars. */
 export const MAX_VARIABLE_NAME = 32;
+
+/** Telegram/Discord user ids are numeric (Discord snowflakes reach 20 digits). */
+export const MAX_USER_ID = 20;
+
+/** Reasonable cap on admins registered by one admin block. */
+export const MAX_ADMINS = 10;
+
+const ADMIN_PERMISSION_SET: ReadonlySet<string> = new Set(ADMIN_PERMISSIONS.map((p) => p.key));
+
+/** Normalizes a user id: digits only, max 20. */
+export function normalizeUserId(id: string): string {
+  return id.replace(/\D/g, "").slice(0, MAX_USER_ID);
+}
 
 /** Clamps a quiz correct-option index into the option list. */
 export function clampQuizCorrect(correct: number, optionCount: number): number {
@@ -133,6 +172,29 @@ function toPollOptions(raw: unknown): string[] {
   const clamped = opts.slice(0, MAX_POLL_OPTIONS);
   while (clamped.length < MIN_POLL_OPTIONS) clamped.push(`Вариант ${clamped.length + 1}`);
   return clamped;
+}
+
+function toAdminPermissions(raw: unknown): AdminPermission[] {
+  if (!Array.isArray(raw)) return [];
+  return [
+    ...new Set(
+      raw.filter((p): p is AdminPermission => typeof p === "string" && ADMIN_PERMISSION_SET.has(p)),
+    ),
+  ];
+}
+
+function toAdminEntries(raw: unknown): AdminEntry[] {
+  if (!Array.isArray(raw)) return [{ userId: "", permissions: [] }];
+  const admins = raw.slice(0, MAX_ADMINS).map((a) => {
+    const o = (a ?? {}) as Record<string, unknown>;
+    const uidRaw =
+      typeof o["userId"] === "string" || typeof o["userId"] === "number" ? String(o["userId"]) : "";
+    return {
+      userId: normalizeUserId(uidRaw),
+      permissions: toAdminPermissions(o["permissions"]),
+    };
+  });
+  return admins.length > 0 ? admins : [{ userId: "", permissions: [] }];
 }
 
 function normalizeBlock(raw: Record<string, unknown>): Block | null {
@@ -214,6 +276,12 @@ function normalizeBlock(raw: Record<string, unknown>): Block | null {
       };
     case "delay":
       return { id, type: "delay", seconds: clampDelay(Number(raw["seconds"])) };
+    case "admin":
+      return {
+        id,
+        type: "admin",
+        admins: toAdminEntries(raw["admins"]),
+      };
     // Removed kinds (media, image, location, contact, chat_action) and unknowns are dropped.
     default:
       return null;
@@ -286,6 +354,8 @@ export function newBlock(type: BlockType): Block {
       };
     case "remove_keyboard":
       return { id, type, text: "" };
+    case "admin":
+      return { id, type, admins: [{ userId: "", permissions: [] }] };
   }
 }
 

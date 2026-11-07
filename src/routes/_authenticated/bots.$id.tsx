@@ -17,6 +17,7 @@ import {
   MessageCircleQuestion,
   MessageSquare,
   Plus,
+  ShieldCheck,
   Slash,
   SmilePlus,
   Trash2,
@@ -46,6 +47,8 @@ import {
   clampDelay,
   clampPollOptionCount,
   clampQuizCorrect,
+  ADMIN_PERMISSIONS,
+  MAX_ADMINS,
   MAX_KB_ROW_BUTTONS,
   MAX_KB_ROWS,
   MAX_POLL_OPTIONS,
@@ -53,6 +56,7 @@ import {
   MIN_POLL_OPTIONS,
   newBlock,
   normalizeCommand,
+  normalizeUserId,
   normalizeVariableName,
   parseFlow,
   REACTION_EMOJIS,
@@ -80,9 +84,15 @@ export const Route = createFileRoute("/_authenticated/bots/$id")({
   component: Editor,
 });
 
-type BlockGroup = "message" | "keyboard" | "more";
+type BlockGroup = "init" | "message" | "keyboard" | "more";
 
 const BLOCK_META: { type: BlockType; label: string; icon: ReactNode; group: BlockGroup }[] = [
+  {
+    type: "admin",
+    label: "Администратор",
+    icon: <ShieldCheck className="h-4 w-4" />,
+    group: "init",
+  },
   {
     type: "message",
     label: "Сообщение",
@@ -137,6 +147,7 @@ const BLOCK_META: { type: BlockType; label: string; icon: ReactNode; group: Bloc
 ];
 
 const BLOCK_GROUP_LABELS: Record<BlockGroup, string> = {
+  init: "Инициализация",
   message: "Сообщение",
   keyboard: "Клавиатуры",
   more: "Ещё",
@@ -293,6 +304,85 @@ function Editor() {
 
   function renderBody(c: CommandBlock, b: Block) {
     switch (b.type) {
+      case "admin":
+        return (
+          <div className="space-y-2">
+            {b.admins.map((a, ai) => (
+              <div
+                key={ai}
+                className="space-y-2 rounded-lg border border-orange-500/40 bg-orange-500/[0.06] p-2"
+              >
+                <div className="flex items-center gap-1">
+                  <input
+                    value={a.userId}
+                    placeholder="ID пользователя, напр. 123456789"
+                    inputMode="numeric"
+                    className="w-full rounded-md border bg-background px-2 py-1.5 text-sm outline-none focus:border-orange-500"
+                    onChange={(e) =>
+                      updateBlock(c.id, b.id, (x) => {
+                        if (x.type === "admin")
+                          x.admins[ai]!.userId = normalizeUserId(e.target.value);
+                      })
+                    }
+                  />
+                  <IconBtn
+                    label="Убрать администратора"
+                    onClick={() =>
+                      updateBlock(c.id, b.id, (x) => {
+                        if (x.type === "admin") x.admins.splice(ai, 1);
+                      })
+                    }
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </IconBtn>
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {ADMIN_PERMISSIONS.map((p) => {
+                    const on = a.permissions.includes(p.key);
+                    return (
+                      <button
+                        key={p.key}
+                        type="button"
+                        onClick={() =>
+                          updateBlock(c.id, b.id, (x) => {
+                            if (x.type !== "admin") return;
+                            const cur = x.admins[ai]!;
+                            cur.permissions = on
+                              ? cur.permissions.filter((k) => k !== p.key)
+                              : [...cur.permissions, p.key];
+                          })
+                        }
+                        className={`rounded-full border px-2.5 py-1 text-xs transition ${
+                          on
+                            ? "border-orange-500 bg-orange-500/15 text-orange-600 dark:text-orange-400"
+                            : "border-border text-muted-foreground hover:border-orange-500/50 hover:text-foreground"
+                        }`}
+                      >
+                        {p.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+            {b.admins.length < MAX_ADMINS && (
+              <button
+                type="button"
+                onClick={() =>
+                  updateBlock(c.id, b.id, (x) => {
+                    if (x.type === "admin") x.admins.push({ userId: "", permissions: [] });
+                  })
+                }
+                className="rounded-lg border border-dashed border-orange-500/50 px-3 py-1.5 text-sm text-orange-600 dark:text-orange-400"
+              >
+                + Администратор
+              </button>
+            )}
+            <p className="text-xs text-muted-foreground">
+              Администраторы назначаются по ID пользователя — назначить можно до {MAX_ADMINS}.
+            </p>
+          </div>
+        );
       case "message":
         return (
           <textarea
@@ -920,6 +1010,7 @@ function Editor() {
                 payload={`new:${b.type}`}
                 icon={b.icon}
                 label={b.label}
+                accent={b.group === "init"}
                 onClick={() => addBlock(b.type)}
               />
             ))}
@@ -1039,7 +1130,13 @@ function Editor() {
                     >
                       <div className="flex items-center gap-2">
                         <GripVertical className="h-4 w-4 cursor-grab text-muted-foreground" />
-                        <span className="flex h-6 w-6 items-center justify-center rounded-md bg-accent text-accent-foreground">
+                        <span
+                          className={`flex h-6 w-6 items-center justify-center rounded-md ${
+                            blockMeta(b).group === "init"
+                              ? "bg-orange-500/15 text-orange-600 dark:text-orange-400"
+                              : "bg-accent text-accent-foreground"
+                          }`}
+                        >
                           {blockMeta(b).icon}
                         </span>
                         <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -1184,6 +1281,26 @@ function PreviewBlock({ b }: { b: Block }) {
     "w-fit max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-tl-sm bg-bubble px-3 py-2";
   const empty = <span className="text-muted-foreground">Пустое сообщение</span>;
   switch (b.type) {
+    case "admin":
+      return (
+        <div className="max-w-[85%] space-y-1.5 rounded-2xl rounded-tl-sm border border-orange-500/40 bg-orange-500/10 px-3 py-2">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-orange-600 dark:text-orange-400">
+            <ShieldCheck className="h-3.5 w-3.5" /> Администраторы
+          </p>
+          {b.admins.map((a, i) => (
+            <div key={i} className="text-xs">
+              <p className="font-medium">{a.userId ? `ID ${a.userId}` : "ID не указан"}</p>
+              <p className="text-[10px] text-muted-foreground">
+                {a.permissions.length > 0
+                  ? a.permissions
+                      .map((k) => ADMIN_PERMISSIONS.find((p) => p.key === k)?.label)
+                      .join(" · ")
+                  : "права не выбраны"}
+              </p>
+            </div>
+          ))}
+        </div>
+      );
     case "message":
       return <p className={bubble}>{b.text || empty}</p>;
     case "buttons":
@@ -1316,12 +1433,14 @@ function PaletteItem({
   label,
   onClick,
   primary,
+  accent,
 }: {
   payload: string;
   icon: ReactNode;
   label: string;
   onClick: () => void;
   primary?: boolean;
+  accent?: boolean;
 }) {
   return (
     <button
@@ -1329,10 +1448,18 @@ function PaletteItem({
       draggable
       onClick={onClick}
       onDragStart={(e) => e.dataTransfer.setData(DND, payload)}
-      className="flex w-full cursor-grab items-center gap-3 rounded-xl border bg-card p-3 text-left text-sm hover:border-primary active:cursor-grabbing"
+      className={`flex w-full cursor-grab items-center gap-3 rounded-xl border bg-card p-3 text-left text-sm active:cursor-grabbing ${
+        accent ? "border-orange-500/40 hover:border-orange-500" : "hover:border-primary"
+      }`}
     >
       <span
-        className={`flex h-8 w-8 items-center justify-center rounded-lg ${primary ? "bg-primary text-primary-foreground" : "bg-accent text-accent-foreground"}`}
+        className={`flex h-8 w-8 items-center justify-center rounded-lg ${
+          primary
+            ? "bg-primary text-primary-foreground"
+            : accent
+              ? "bg-orange-500/15 text-orange-600 dark:text-orange-400"
+              : "bg-accent text-accent-foreground"
+        }`}
       >
         {icon}
       </span>
