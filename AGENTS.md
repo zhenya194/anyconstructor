@@ -1,10 +1,9 @@
-<!-- LOVABLE:BEGIN -->
-> [!IMPORTANT]
-> This project is connected to [Lovable](https://lovable.dev). Avoid rewriting
-> published git history — force pushing, or rebasing/amending/squashing commits
-> that are already pushed — as it rewrites history on Lovable's side and the
-> user will likely lose their project history.
->
-> Commits you push to the connected branch sync back to Lovable and show up in
-> the editor, so keep the branch in a working state.
-<!-- LOVABLE:END -->
+# AGENTS.md
+
+## Development
+
+- Stack: TanStack Start (React) + Vite 8 + Tailwind 4 + SQLite (`node:sqlite`) in `data/app.db`.
+- Run `npm run dev` (port 8080), `npm test` (vitest), `npm run lint`.
+- Server-only code lives in `*.server.ts` modules and is reached via dynamic import from server fns.
+- Commit and push tasks(one task per commit) after work finished.
+- Do not test project in real browser.

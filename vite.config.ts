@@ -1,29 +1,56 @@
-// @lovable.dev/vite-tanstack-config already includes the following — do NOT add them manually
-// or the app will break with duplicate plugins:
-//   - TanStack devtools (dev-only, first), tanstackStart, viteReact, tailwindcss, tsConfigPaths,
-//     nitro (build-only using cloudflare as a default target), VITE_* env injection, @ path alias,
-//     React/TanStack dedupe, error logger plugins, and sandbox detection (port/host/strictPort).
-// You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
-import type { ConfigEnv, UserConfig } from "vite";
-import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const lovableConfig = defineConfig({
-  tanstackStart: {
-    // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
-    // nitro/vite builds from this
-    server: { entry: "server" },
-  },
+import tailwindcss from "@tailwindcss/vite";
+import { tanstackStart } from "@tanstack/react-start/plugin/vite";
+import viteReact from "@vitejs/plugin-react";
+import { defineConfig, type PluginOption } from "vite";
+
+const rootDir = path.dirname(fileURLToPath(import.meta.url));
+
+export default defineConfig(async ({ command }) => {
+  const plugins: PluginOption[] = [
+    tailwindcss(),
+    tanstackStart({
+      // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
+      server: { entry: "server" },
+      importProtection: {
+        behavior: "error",
+        client: { files: ["**/server/**"], specifiers: ["server-only"] },
+      },
+    }),
+  ];
+  if (command === "build") {
+    // Build-only: bundle the server for Cloudflare (the deploy target this app ships with).
+    const { nitro } = await import("nitro/vite");
+    plugins.push(nitro({ defaultPreset: "cloudflare-module" }));
+  }
+  plugins.push(viteReact());
+
+  return {
+    server: { host: "::", port: 8080 },
+    resolve: {
+      // Vite 8 resolves tsconfig `paths` natively via resolve.tsconfigPaths.
+      tsconfigPaths: true,
+      alias: { "@": path.join(rootDir, "src") },
+      dedupe: [
+        "react",
+        "react-dom",
+        "react/jsx-runtime",
+        "react/jsx-dev-runtime",
+        "@tanstack/react-query",
+        "@tanstack/query-core",
+      ],
+    },
+    optimizeDeps: {
+      include: [
+        "react",
+        "react-dom",
+        "react-dom/client",
+        "react/jsx-runtime",
+        "react/jsx-dev-runtime",
+      ],
+    },
+    plugins,
+  };
 });
-
-export default async (env: ConfigEnv): Promise<UserConfig> => {
-  const config = await lovableConfig(env);
-  // Vite 8 resolves tsconfig `paths` natively via resolve.tsconfigPaths. The Lovable preset still
-  // injects vite-tsconfig-paths (its dynamic import needs the package installed), so drop that
-  // plugin here to avoid Vite's deprecation warning and rely on the built-in resolver instead.
-  config.plugins = (config.plugins ?? []).filter(
-    (p) =>
-      typeof p !== "object" || p === null || !("name" in p) || p.name !== "vite-tsconfig-paths",
-  );
-  config.resolve = { ...config.resolve, tsconfigPaths: true };
-  return config;
-};
