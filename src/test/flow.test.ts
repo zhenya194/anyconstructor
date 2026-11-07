@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   clampDelay,
   clampPollOptionCount,
+  clampQuizCorrect,
   newBlock,
   normalizeCommand,
+  normalizeVariableName,
   parseFlow,
 } from "@/lib/flow";
 
@@ -91,6 +93,61 @@ describe("parseFlow", () => {
       placeholder: "",
     });
   });
+
+  it("normalizes quiz, reaction, ask, http and goto blocks", () => {
+    const flow = parseFlow({
+      commands: [
+        {
+          id: "c1",
+          name: "start",
+          description: "",
+          blocks: [
+            {
+              id: "b1",
+              type: "quiz",
+              question: "q",
+              options: ["a", "b"],
+              correct: 9,
+              explanation: "why",
+            },
+            { id: "b2", type: "reaction", emoji: "🔥", big: 1 },
+            { id: "b3", type: "reaction", emoji: "nope", big: false },
+            { id: "b4", type: "ask", text: "name?", variable: "my var-1" },
+            {
+              id: "b5",
+              type: "http_request",
+              method: "POST",
+              url: "https://x",
+              body: "{}",
+              variable: "r",
+            },
+            { id: "b6", type: "goto", command: "/Other Cmd!" },
+          ],
+        },
+      ],
+    });
+    const blocks = flow.commands[0]!.blocks;
+    expect(blocks[0]).toEqual({
+      id: "b1",
+      type: "quiz",
+      question: "q",
+      options: ["a", "b"],
+      correct: 1,
+      explanation: "why",
+    });
+    expect(blocks[1]).toEqual({ id: "b2", type: "reaction", emoji: "🔥", big: false });
+    expect(blocks[2]!).toMatchObject({ type: "reaction", emoji: "👍" });
+    expect(blocks[3]).toEqual({ id: "b4", type: "ask", text: "name?", variable: "myvar1" });
+    expect(blocks[4]).toEqual({
+      id: "b5",
+      type: "http_request",
+      method: "POST",
+      url: "https://x",
+      body: "{}",
+      variable: "r",
+    });
+    expect(blocks[5]).toEqual({ id: "b6", type: "goto", command: "othercmd" });
+  });
 });
 
 describe("newBlock", () => {
@@ -115,6 +172,25 @@ describe("newBlock", () => {
     expect(newBlock("message")).toMatchObject({ type: "message", text: "" });
     expect(newBlock("delay")).toMatchObject({ type: "delay", seconds: 1 });
   });
+
+  it("creates the non-media action blocks", () => {
+    expect(newBlock("quiz")).toMatchObject({
+      type: "quiz",
+      question: "",
+      correct: 0,
+      explanation: "",
+    });
+    expect(newBlock("reaction")).toMatchObject({ type: "reaction", emoji: "👍", big: false });
+    expect(newBlock("ask")).toMatchObject({ type: "ask", text: "", variable: "" });
+    expect(newBlock("http_request")).toMatchObject({
+      type: "http_request",
+      method: "GET",
+      url: "",
+      body: "",
+      variable: "",
+    });
+    expect(newBlock("goto")).toMatchObject({ type: "goto", command: "" });
+  });
 });
 
 describe("clamps", () => {
@@ -127,6 +203,19 @@ describe("clamps", () => {
   it("keeps poll options in 2–10", () => {
     expect(clampPollOptionCount(0)).toBe(2);
     expect(clampPollOptionCount(50)).toBe(10);
+  });
+
+  it("keeps the quiz correct option inside the list", () => {
+    expect(clampQuizCorrect(-2, 3)).toBe(0);
+    expect(clampQuizCorrect(9, 3)).toBe(2);
+    expect(clampQuizCorrect(Number.NaN, 3)).toBe(0);
+    expect(clampQuizCorrect(1, 0)).toBe(0);
+  });
+
+  it("normalizes variable names", () => {
+    expect(normalizeVariableName("user name-1!")).toBe("username1");
+    expect(normalizeVariableName("a".repeat(50))).toHaveLength(32);
+    expect(normalizeVariableName("Кириллица")).toBe("");
   });
 
   it("normalizes command names", () => {

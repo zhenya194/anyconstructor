@@ -19,9 +19,50 @@ export type ReplyKeyboardBlock = {
 export type RemoveKeyboardBlock = { id: string; type: "remove_keyboard"; text: string };
 
 export type PollBlock = { id: string; type: "poll"; question: string; options: string[] };
+
+/** Quiz poll (sendPoll type=quiz): one correct option and an optional explanation. */
+export type QuizBlock = {
+  id: string;
+  type: "quiz";
+  question: string;
+  options: string[];
+  /** Index of the correct option. */
+  correct: number;
+  explanation: string;
+};
+
+/** Emoji reaction on the triggering user message (setMessageReaction). */
+export type ReactionBlock = { id: string; type: "reaction"; emoji: string; big: boolean };
+
+/** Prompts the user for a reply and stores it in a variable. */
+export type AskBlock = { id: string; type: "ask"; text: string; variable: string };
+
+/** Calls an external endpoint and optionally stores the response body in a variable. */
+export type HttpRequestBlock = {
+  id: string;
+  type: "http_request";
+  method: "GET" | "POST";
+  url: string;
+  body: string;
+  variable: string;
+};
+
+/** Jumps to the blocks of another command in the same flow. */
+export type GotoBlock = { id: string; type: "goto"; command: string };
+
 export type DelayBlock = { id: string; type: "delay"; seconds: number };
 export type Block =
-  MessageBlock | ButtonsBlock | PollBlock | DelayBlock | ReplyKeyboardBlock | RemoveKeyboardBlock;
+  | MessageBlock
+  | ButtonsBlock
+  | PollBlock
+  | QuizBlock
+  | DelayBlock
+  | ReplyKeyboardBlock
+  | RemoveKeyboardBlock
+  | ReactionBlock
+  | AskBlock
+  | HttpRequestBlock
+  | GotoBlock;
 export type BlockType = Block["type"];
 
 /** What starts a handler: a /slash command or a specific incoming message. */
@@ -48,6 +89,23 @@ export const MAX_KB_ROW_BUTTONS = 8;
 
 /** Max length of the message text a "message" trigger matches. */
 export const MAX_TRIGGER_TEXT = 256;
+
+/** Emoji available for a reaction block (Telegram setMessageReaction accepts a fixed set). */
+export const REACTION_EMOJIS = ["👍", "❤", "🔥", "👏", "😁", "🎉", "😮", "😢", "🤔"] as const;
+
+/** Identifiers for stored variables: latin letters, digits, underscore, max 32 chars. */
+export const MAX_VARIABLE_NAME = 32;
+
+/** Clamps a quiz correct-option index into the option list. */
+export function clampQuizCorrect(correct: number, optionCount: number): number {
+  const n = Math.round(Number.isFinite(correct) ? correct : 0);
+  return Math.min(Math.max(0, n), Math.max(0, optionCount - 1));
+}
+
+/** Normalizes a variable name: latin/digits/underscore, max 32 chars. */
+export function normalizeVariableName(name: string): string {
+  return name.replace(/[^a-zA-Z0-9_]/g, "").slice(0, MAX_VARIABLE_NAME);
+}
 
 function toInlineButtons(raw: unknown): InlineButton[] {
   if (!Array.isArray(raw)) return [{ label: "Кнопка 1", kind: "callback", value: "" }];
@@ -113,6 +171,47 @@ function normalizeBlock(raw: Record<string, unknown>): Block | null {
         question: typeof raw["question"] === "string" ? raw["question"] : "",
         options: toPollOptions(raw["options"]),
       };
+    case "quiz": {
+      const options = toPollOptions(raw["options"]);
+      return {
+        id,
+        type: "quiz",
+        question: typeof raw["question"] === "string" ? raw["question"] : "",
+        options,
+        correct: clampQuizCorrect(Number(raw["correct"]), options.length),
+        explanation: typeof raw["explanation"] === "string" ? raw["explanation"] : "",
+      };
+    }
+    case "reaction": {
+      const emoji =
+        typeof raw["emoji"] === "string" &&
+        (REACTION_EMOJIS as readonly string[]).includes(raw["emoji"])
+          ? raw["emoji"]
+          : REACTION_EMOJIS[0];
+      return { id, type: "reaction", emoji, big: raw["big"] === true };
+    }
+    case "ask":
+      return {
+        id,
+        type: "ask",
+        text: typeof raw["text"] === "string" ? raw["text"] : "",
+        variable: normalizeVariableName(typeof raw["variable"] === "string" ? raw["variable"] : ""),
+      };
+    case "http_request":
+      return {
+        id,
+        type: "http_request",
+        method: raw["method"] === "POST" ? "POST" : "GET",
+        url: typeof raw["url"] === "string" ? raw["url"] : "",
+        body: typeof raw["body"] === "string" ? raw["body"] : "",
+        variable: normalizeVariableName(typeof raw["variable"] === "string" ? raw["variable"] : ""),
+      };
+    case "goto":
+      return {
+        id,
+        type: "goto",
+        command: normalizeCommand(typeof raw["command"] === "string" ? raw["command"] : ""),
+      };
     case "delay":
       return { id, type: "delay", seconds: clampDelay(Number(raw["seconds"])) };
     // Removed kinds (media, image, location, contact, chat_action) and unknowns are dropped.
@@ -156,6 +255,23 @@ export function newBlock(type: BlockType): Block {
       return { id, type, text: "", buttons: [{ label: "Кнопка 1", kind: "callback", value: "" }] };
     case "poll":
       return { id, type, question: "", options: ["Вариант 1", "Вариант 2"] };
+    case "quiz":
+      return {
+        id,
+        type,
+        question: "",
+        options: ["Вариант 1", "Вариант 2"],
+        correct: 0,
+        explanation: "",
+      };
+    case "reaction":
+      return { id, type, emoji: REACTION_EMOJIS[0], big: false };
+    case "ask":
+      return { id, type, text: "", variable: "" };
+    case "http_request":
+      return { id, type, method: "GET", url: "", body: "", variable: "" };
+    case "goto":
+      return { id, type, command: "" };
     case "delay":
       return { id, type, seconds: 1 };
     case "reply_keyboard":

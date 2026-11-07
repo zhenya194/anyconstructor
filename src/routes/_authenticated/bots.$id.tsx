@@ -7,17 +7,22 @@ import {
   ArrowUp,
   ChevronDown,
   Clock,
+  CornerDownRight,
   GripVertical,
   Keyboard,
   KeyboardOff,
   LayoutGrid,
   Link2,
   MessageCircle,
+  MessageCircleQuestion,
   MessageSquare,
   Plus,
   Slash,
+  SmilePlus,
   Trash2,
+  Trophy,
   Vote,
+  Webhook,
   X,
 } from "lucide-react";
 import { getBot, saveBotFlow } from "@/lib/bots";
@@ -40,6 +45,7 @@ import {
 import {
   clampDelay,
   clampPollOptionCount,
+  clampQuizCorrect,
   MAX_KB_ROW_BUTTONS,
   MAX_KB_ROWS,
   MAX_POLL_OPTIONS,
@@ -47,7 +53,9 @@ import {
   MIN_POLL_OPTIONS,
   newBlock,
   normalizeCommand,
+  normalizeVariableName,
   parseFlow,
+  REACTION_EMOJIS,
   swap,
   uid,
   type Block,
@@ -72,22 +80,67 @@ export const Route = createFileRoute("/_authenticated/bots/$id")({
   component: Editor,
 });
 
-const BLOCK_META: { type: BlockType; label: string; icon: ReactNode }[] = [
-  { type: "message", label: "Сообщение", icon: <MessageSquare className="h-4 w-4" /> },
-  { type: "buttons", label: "Инлайн-кнопки", icon: <LayoutGrid className="h-4 w-4" /> },
+type BlockGroup = "message" | "keyboard" | "more";
+
+const BLOCK_META: { type: BlockType; label: string; icon: ReactNode; group: BlockGroup }[] = [
+  {
+    type: "message",
+    label: "Сообщение",
+    icon: <MessageSquare className="h-4 w-4" />,
+    group: "message",
+  },
+  {
+    type: "buttons",
+    label: "Инлайн-кнопки",
+    icon: <LayoutGrid className="h-4 w-4" />,
+    group: "message",
+  },
   {
     type: "reply_keyboard",
     label: "Клавиатура (под вводом)",
     icon: <Keyboard className="h-4 w-4" />,
+    group: "keyboard",
   },
   {
     type: "remove_keyboard",
     label: "Скрыть клавиатуру",
     icon: <KeyboardOff className="h-4 w-4" />,
+    group: "keyboard",
   },
-  { type: "poll", label: "Опрос", icon: <Vote className="h-4 w-4" /> },
-  { type: "delay", label: "Пауза", icon: <Clock className="h-4 w-4" /> },
+  { type: "poll", label: "Опрос", icon: <Vote className="h-4 w-4" />, group: "more" },
+  { type: "quiz", label: "Викторина", icon: <Trophy className="h-4 w-4" />, group: "more" },
+  {
+    type: "reaction",
+    label: "Реакция на сообщение",
+    icon: <SmilePlus className="h-4 w-4" />,
+    group: "more",
+  },
+  {
+    type: "ask",
+    label: "Спросить и сохранить",
+    icon: <MessageCircleQuestion className="h-4 w-4" />,
+    group: "more",
+  },
+  {
+    type: "http_request",
+    label: "HTTP-запрос",
+    icon: <Webhook className="h-4 w-4" />,
+    group: "more",
+  },
+  {
+    type: "goto",
+    label: "Переход к команде",
+    icon: <CornerDownRight className="h-4 w-4" />,
+    group: "more",
+  },
+  { type: "delay", label: "Пауза", icon: <Clock className="h-4 w-4" />, group: "more" },
 ];
+
+const BLOCK_GROUP_LABELS: Record<BlockGroup, string> = {
+  message: "Сообщение",
+  keyboard: "Клавиатуры",
+  more: "Ещё",
+};
 
 const TRIGGER_META: { trigger: TriggerKind; label: string; icon: ReactNode; hint: string }[] = [
   { trigger: "command", label: "Команда", icon: <Slash className="h-4 w-4" />, hint: "start" },
@@ -557,6 +610,241 @@ function Editor() {
             </p>
           </div>
         );
+      case "quiz":
+        return (
+          <div className="space-y-2">
+            <input
+              value={b.question}
+              placeholder="Вопрос викторины"
+              className={field}
+              onChange={(e) =>
+                updateBlock(c.id, b.id, (x) => {
+                  if (x.type === "quiz") x.question = e.target.value;
+                })
+              }
+            />
+            <div className="space-y-2">
+              {b.options.map((opt, i) => (
+                <div
+                  key={i}
+                  className="flex items-center gap-1 rounded-lg border bg-card pr-1 focus-within:border-primary"
+                >
+                  <input
+                    type="radio"
+                    name={`quiz-correct-${b.id}`}
+                    checked={b.correct === i}
+                    className="ml-2 accent-primary"
+                    title="Верный ответ"
+                    onChange={() =>
+                      updateBlock(c.id, b.id, (x) => {
+                        if (x.type === "quiz") x.correct = i;
+                      })
+                    }
+                  />
+                  <input
+                    value={opt}
+                    placeholder={`Вариант ${i + 1}`}
+                    className="w-full bg-transparent px-2 py-1.5 text-sm outline-none"
+                    onChange={(e) =>
+                      updateBlock(c.id, b.id, (x) => {
+                        if (x.type === "quiz") x.options[i] = e.target.value;
+                      })
+                    }
+                  />
+                  {b.options.length > MIN_POLL_OPTIONS && (
+                    <IconBtn
+                      label="Убрать вариант"
+                      onClick={() =>
+                        updateBlock(c.id, b.id, (x) => {
+                          if (x.type === "quiz") {
+                            x.options.splice(i, 1);
+                            x.correct = clampQuizCorrect(x.correct, x.options.length);
+                          }
+                        })
+                      }
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </IconBtn>
+                  )}
+                </div>
+              ))}
+              {b.options.length < MAX_POLL_OPTIONS && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateBlock(c.id, b.id, (x) => {
+                      if (x.type === "quiz")
+                        x.options.push(`Вариант ${clampPollOptionCount(x.options.length + 1)}`);
+                    })
+                  }
+                  className="rounded-lg border border-dashed px-3 py-1.5 text-sm text-primary"
+                >
+                  + Вариант
+                </button>
+              )}
+            </div>
+            <input
+              value={b.explanation}
+              placeholder="Пояснение после ответа (необязательно)"
+              className={field}
+              onChange={(e) =>
+                updateBlock(c.id, b.id, (x) => {
+                  if (x.type === "quiz") x.explanation = e.target.value;
+                })
+              }
+            />
+            <p className="text-xs text-muted-foreground">
+              Викторина Telegram: один верный вариант, отмечен точкой слева.
+            </p>
+          </div>
+        );
+      case "reaction":
+        return (
+          <div className="space-y-2">
+            <div className="flex flex-wrap gap-1">
+              {REACTION_EMOJIS.map((e) => (
+                <button
+                  key={e}
+                  type="button"
+                  onClick={() =>
+                    updateBlock(c.id, b.id, (x) => {
+                      if (x.type === "reaction") x.emoji = e;
+                    })
+                  }
+                  className={`h-9 w-9 rounded-lg border text-lg leading-none ${b.emoji === e ? "border-primary bg-primary/10" : "bg-card"}`}
+                >
+                  {e}
+                </button>
+              ))}
+            </div>
+            <label className="flex items-center gap-2 text-xs">
+              <input
+                type="checkbox"
+                checked={b.big}
+                className="accent-primary"
+                onChange={(e) =>
+                  updateBlock(c.id, b.id, (x) => {
+                    if (x.type === "reaction") x.big = e.target.checked;
+                  })
+                }
+              />
+              Крупная реакция
+            </label>
+            <p className="text-xs text-muted-foreground">
+              Поставит реакцию на сообщение пользователя (setMessageReaction).
+            </p>
+          </div>
+        );
+      case "ask":
+        return (
+          <div className="space-y-2">
+            <textarea
+              value={b.text}
+              rows={2}
+              placeholder="Вопрос пользователю"
+              className={`${field} resize-y`}
+              onChange={(e) =>
+                updateBlock(c.id, b.id, (x) => {
+                  if (x.type === "ask") x.text = e.target.value;
+                })
+              }
+            />
+            <input
+              value={b.variable}
+              placeholder="Имя переменной, напр. user_name"
+              className={field}
+              onChange={(e) =>
+                updateBlock(c.id, b.id, (x) => {
+                  if (x.type === "ask") x.variable = normalizeVariableName(e.target.value);
+                })
+              }
+            />
+            <p className="text-xs text-muted-foreground">
+              Спросит у пользователя и сохранит ответ в переменную (латиница, цифры, «_»).
+            </p>
+          </div>
+        );
+      case "http_request":
+        return (
+          <div className="space-y-2">
+            <div className="flex items-center gap-2">
+              <Select
+                value={b.method}
+                onValueChange={(v) =>
+                  updateBlock(c.id, b.id, (x) => {
+                    if (x.type === "http_request") x.method = v === "POST" ? "POST" : "GET";
+                  })
+                }
+              >
+                <SelectTrigger className="w-24">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="GET">GET</SelectItem>
+                  <SelectItem value="POST">POST</SelectItem>
+                </SelectContent>
+              </Select>
+              <input
+                value={b.url}
+                placeholder="https://api.example.com/…"
+                className={`${field} text-xs`}
+                onChange={(e) =>
+                  updateBlock(c.id, b.id, (x) => {
+                    if (x.type === "http_request") x.url = e.target.value;
+                  })
+                }
+              />
+            </div>
+            {b.method === "POST" && (
+              <textarea
+                value={b.body}
+                rows={2}
+                placeholder="Тело запроса (JSON, необязательно)"
+                className={`${field} resize-y text-xs`}
+                onChange={(e) =>
+                  updateBlock(c.id, b.id, (x) => {
+                    if (x.type === "http_request") x.body = e.target.value;
+                  })
+                }
+              />
+            )}
+            <input
+              value={b.variable}
+              placeholder="Сохранить ответ в переменную (необязательно)"
+              className={field}
+              onChange={(e) =>
+                updateBlock(c.id, b.id, (x) => {
+                  if (x.type === "http_request") x.variable = normalizeVariableName(e.target.value);
+                })
+              }
+            />
+            <p className="text-xs text-muted-foreground">
+              Вызов внешнего API: тело ответа можно записать в переменную.
+            </p>
+          </div>
+        );
+      case "goto":
+        return (
+          <div className="space-y-2">
+            <div className="flex items-center rounded-lg border bg-background pl-3 focus-within:border-primary">
+              <span className="text-muted-foreground">/</span>
+              <input
+                value={b.command}
+                placeholder="имя_команды"
+                maxLength={32}
+                className="w-full bg-transparent px-1 py-2 text-sm outline-none"
+                onChange={(e) =>
+                  updateBlock(c.id, b.id, (x) => {
+                    if (x.type === "goto") x.command = normalizeCommand(e.target.value);
+                  })
+                }
+              />
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Продолжит выполнение блоков указанной команды.
+            </p>
+          </div>
+        );
       case "delay":
         return (
           <label className="flex items-center gap-2 text-sm">
@@ -799,44 +1087,21 @@ function Editor() {
                         </button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="start" className="max-h-96 w-60 overflow-y-auto">
-                        <DropdownMenuLabel>Сообщение</DropdownMenuLabel>
-                        {BLOCK_META.filter((m) => m.type === "message" || m.type === "buttons").map(
-                          (m) => (
-                            <DropdownMenuItem
-                              key={m.type}
-                              onClick={() => addBlock(m.type, { cid: c.id })}
-                            >
-                              {m.icon}
-                              {m.label}
-                            </DropdownMenuItem>
-                          ),
-                        )}
-                        <DropdownMenuSeparator />
-                        <DropdownMenuLabel>Клавиатуры</DropdownMenuLabel>
-                        {BLOCK_META.filter(
-                          (m) => m.type === "reply_keyboard" || m.type === "remove_keyboard",
-                        ).map((m) => (
-                          <DropdownMenuItem
-                            key={m.type}
-                            onClick={() => addBlock(m.type, { cid: c.id })}
-                          >
-                            {m.icon}
-                            {m.label}
-                          </DropdownMenuItem>
+                        {(Object.keys(BLOCK_GROUP_LABELS) as BlockGroup[]).map((g, gi) => (
+                          <div key={g}>
+                            {gi > 0 && <DropdownMenuSeparator />}
+                            <DropdownMenuLabel>{BLOCK_GROUP_LABELS[g]}</DropdownMenuLabel>
+                            {BLOCK_META.filter((m) => m.group === g).map((m) => (
+                              <DropdownMenuItem
+                                key={m.type}
+                                onClick={() => addBlock(m.type, { cid: c.id })}
+                              >
+                                {m.icon}
+                                {m.label}
+                              </DropdownMenuItem>
+                            ))}
+                          </div>
                         ))}
-                        <DropdownMenuSeparator />
-                        <DropdownMenuLabel>Ещё</DropdownMenuLabel>
-                        {BLOCK_META.filter((m) => m.type === "poll" || m.type === "delay").map(
-                          (m) => (
-                            <DropdownMenuItem
-                              key={m.type}
-                              onClick={() => addBlock(m.type, { cid: c.id })}
-                            >
-                              {m.icon}
-                              {m.label}
-                            </DropdownMenuItem>
-                          ),
-                        )}
                       </DropdownMenuContent>
                     </DropdownMenu>
                     <button
@@ -954,6 +1219,56 @@ function PreviewBlock({ b }: { b: Block }) {
             ))}
           </div>
         </div>
+      );
+    case "quiz":
+      return (
+        <div className="max-w-[85%] space-y-1">
+          <p className={bubble}>{b.question || "Викторина"}</p>
+          <div className="space-y-1">
+            {b.options.map((o, i) => (
+              <div
+                key={i}
+                className={`flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs ${i === b.correct ? "bg-primary/15 text-foreground" : "bg-secondary text-primary"}`}
+              >
+                <span
+                  className={`h-2.5 w-2.5 shrink-0 rounded-full border border-primary ${i === b.correct ? "bg-primary" : ""}`}
+                />
+                <span className="truncate">{o || "…"}</span>
+              </div>
+            ))}
+          </div>
+          {b.explanation && <p className="text-[10px] text-muted-foreground">{b.explanation}</p>}
+        </div>
+      );
+    case "reaction":
+      return (
+        <p className="flex items-center gap-2 text-xs text-muted-foreground">
+          <span className={b.big ? "text-2xl" : "text-base"}>{b.emoji}</span> реакция на сообщение
+          пользователя
+        </p>
+      );
+    case "ask":
+      return (
+        <div className="max-w-[85%] space-y-1">
+          <p className={bubble}>{b.text || empty}</p>
+          <p className="flex items-center gap-1 text-[10px] text-muted-foreground">
+            <MessageCircleQuestion className="h-3 w-3" /> сохранит ответ
+            {b.variable ? ` в «${b.variable}»` : ""}
+          </p>
+        </div>
+      );
+    case "http_request":
+      return (
+        <p className="flex items-center gap-1 text-[10px] text-muted-foreground">
+          <Webhook className="h-3 w-3" /> {b.method} {b.url || "…"}
+          {b.variable ? ` → «${b.variable}»` : ""}
+        </p>
+      );
+    case "goto":
+      return (
+        <p className="flex items-center gap-1 text-[10px] text-muted-foreground">
+          <CornerDownRight className="h-3 w-3" /> переход к /{b.command || "…"}
+        </p>
       );
     case "delay":
       return <p className="text-center text-xs text-muted-foreground">⏱ пауза {b.seconds} сек.</p>;
