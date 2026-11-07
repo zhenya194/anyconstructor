@@ -148,6 +148,44 @@ describe("parseFlow", () => {
     });
     expect(blocks[5]).toEqual({ id: "b6", type: "goto", command: "othercmd" });
   });
+
+  it("normalizes admin blocks: user ids and permission buttons", () => {
+    const flow = parseFlow({
+      commands: [
+        {
+          id: "c1",
+          name: "start",
+          description: "",
+          blocks: [
+            {
+              id: "b1",
+              type: "admin",
+              admins: [
+                { userId: " 123-45abc ", permissions: ["broadcast", "nope", "stats"] },
+                { userId: 987654321, permissions: "all" },
+                "garbage",
+              ],
+            },
+            { id: "b2", type: "admin", admins: [] },
+          ],
+        },
+      ],
+    });
+    expect(flow.commands[0]!.blocks[0]).toEqual({
+      id: "b1",
+      type: "admin",
+      admins: [
+        { userId: "12345", permissions: ["broadcast", "stats"] },
+        { userId: "987654321", permissions: [] },
+        { userId: "", permissions: [] },
+      ],
+    });
+    expect(flow.commands[0]!.blocks[1]).toEqual({
+      id: "b2",
+      type: "admin",
+      admins: [{ userId: "", permissions: [] }],
+    });
+  });
 });
 
 describe("newBlock", () => {
