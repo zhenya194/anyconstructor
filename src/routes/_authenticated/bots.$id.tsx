@@ -13,6 +13,7 @@ import {
   KeyboardOff,
   LayoutGrid,
   Link2,
+  Menu,
   MessageCircle,
   MessageCircleQuestion,
   MessageSquare,
@@ -22,6 +23,7 @@ import {
   SmilePlus,
   Trash2,
   Trophy,
+  UserCheck,
   Vote,
   Webhook,
   X,
@@ -44,10 +46,15 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
+  blockContainsId,
   clampDelay,
   clampPollOptionCount,
   clampQuizCorrect,
+  extractBlockDeep,
+  findBlockDeep,
   ADMIN_PERMISSIONS,
+  isInitBlock,
+  isInitBlockType,
   MAX_ADMINS,
   MAX_KB_ROW_BUTTONS,
   MAX_KB_ROWS,
@@ -55,6 +62,7 @@ import {
   MAX_TRIGGER_TEXT,
   MIN_POLL_OPTIONS,
   newBlock,
+  newInitBlock,
   normalizeCommand,
   normalizeUserId,
   normalizeVariableName,
@@ -66,6 +74,8 @@ import {
   type BlockType,
   type CommandBlock,
   type Flow,
+  type InitBlock,
+  type InitBlockType,
   type InlineButtonKind,
   type TriggerKind,
 } from "@/lib/flow";
@@ -84,14 +94,28 @@ export const Route = createFileRoute("/_authenticated/bots/$id")({
   component: Editor,
 });
 
-type BlockGroup = "init" | "message" | "keyboard" | "more";
+type BlockGroup = "message" | "keyboard" | "more";
 
-const BLOCK_META: { type: BlockType; label: string; icon: ReactNode; group: BlockGroup }[] = [
+/** Standalone init blocks: bot-level settings outside commands (the «Инициализация» section). */
+const INIT_META: { type: InitBlockType; label: string; icon: ReactNode }[] = [
   {
     type: "admin",
     label: "Администратор",
     icon: <ShieldCheck className="h-4 w-4" />,
-    group: "init",
+  },
+  {
+    type: "commands_menu",
+    label: "Команды в меню",
+    icon: <Menu className="h-4 w-4" />,
+  },
+];
+
+const BLOCK_META: { type: BlockType; label: string; icon: ReactNode; group: BlockGroup }[] = [
+  {
+    type: "admin_if",
+    label: "Если админ",
+    icon: <UserCheck className="h-4 w-4" />,
+    group: "more",
   },
   {
     type: "message",
@@ -147,7 +171,6 @@ const BLOCK_META: { type: BlockType; label: string; icon: ReactNode; group: Bloc
 ];
 
 const BLOCK_GROUP_LABELS: Record<BlockGroup, string> = {
-  init: "Инициализация",
   message: "Сообщение",
   keyboard: "Клавиатуры",
   more: "Ещё",
@@ -163,9 +186,13 @@ const TRIGGER_META: { trigger: TriggerKind; label: string; icon: ReactNode; hint
   },
 ];
 
-const blockMeta = (b: Block) => BLOCK_META.find((m) => m.type === b.type)!;
+const blockMeta = (b: Block | InitBlock) =>
+  BLOCK_META.find((m) => m.type === b.type) ?? INIT_META.find((m) => m.type === b.type)!;
 const triggerMeta = (t: TriggerKind) => TRIGGER_META.find((m) => m.trigger === t)!;
 const DND = "application/x-botforge";
+
+/** Where a dropped payload lands: the init section, a command's block list, or a nested «Если админ» list. */
+type DropTarget = { kind: "init" } | { kind: "cmd"; cid: string; parentId: string | null };
 
 function Editor() {
   const { id } = Route.useParams();
@@ -175,7 +202,7 @@ function Editor() {
     queryFn: () => getBot({ data: { id } }),
   });
 
-  const [flow, setFlow] = useState<Flow>({ commands: [] });
+  const [flow, setFlow] = useState<Flow>({ commands: [], init: [] });
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [selId, setSelId] = useState<string | null>(null);
@@ -197,9 +224,15 @@ function Editor() {
       const c = f.commands.find((x) => x.id === cid);
       if (c) fn(c);
     });
+  // Deep find so blocks nested inside «Если админ» update the same way as top-level ones.
   const updateBlock = (cid: string, bid: string, fn: (b: Block) => void) =>
     updateCmd(cid, (c) => {
-      const b = c.blocks.find((x) => x.id === bid);
+      const b = findBlockDeep(c.blocks, bid);
+      if (b) fn(b);
+    });
+  const updateInit = (bid: string, fn: (b: InitBlock) => void) =>
+    update((f) => {
+      const b = f.init.find((x) => x.id === bid);
       if (b) fn(b);
     });
 
@@ -217,24 +250,32 @@ function Editor() {
     setSelId(c.id);
   }
 
-  function addBlock(type: BlockType, opts?: { cid?: string | null }) {
+  function addBlock(type: BlockType, opts?: { cid?: string | null; parentId?: string | null }) {
     const target = opts?.cid ?? selId ?? flow.commands[flow.commands.length - 1]?.id;
     if (!target) {
       toast.error("Сначала добавьте команду");
       return;
     }
-    updateCmd(target, (c) => {
-      c.blocks.push(newBlock(type));
-    });
+    if (opts?.parentId) {
+      updateBlock(target, opts.parentId, (x) => {
+        if (x.type === "admin_if") x.blocks.push(newBlock(type));
+      });
+    } else {
+      updateCmd(target, (c) => {
+        c.blocks.push(newBlock(type));
+      });
+    }
     setSelId(target);
   }
 
-  // Drag payload: "new:<type>" from the palette, "move:<cmdId>:<blockId>" for existing blocks.
-  function onDropToCommand(e: DragEvent, cid: string, index?: number) {
-    e.preventDefault();
-    e.stopPropagation();
-    setOverId(null);
-    const data = e.dataTransfer.getData(DND);
+  function addInit(type: InitBlockType, index?: number) {
+    update((f) => {
+      f.init.splice(index ?? f.init.length, 0, newInitBlock(type));
+    });
+  }
+
+  // Drag payloads: "new:<type>" from the palette, "move:<cmdId>:<blockId>" and "moveinit:<blockId>" for existing blocks.
+  function applyDrop(data: string, target: DropTarget, index?: number) {
     const parts = data.split(":");
     if (parts[0] === "new") {
       const type = parts[1]!;
@@ -242,25 +283,93 @@ function Editor() {
         addTrigger(type === "command" ? "command" : "message");
         return;
       }
-      updateCmd(cid, (c) => {
-        c.blocks.splice(index ?? c.blocks.length, 0, newBlock(type as BlockType));
-      });
-    } else if (parts[0] === "move") {
+      if (isInitBlockType(type)) {
+        addInit(type, target.kind === "init" ? index : undefined);
+        return;
+      }
+      if (target.kind === "init") {
+        toast.error("Этот блок добавляется в команду");
+        return;
+      }
+      const block = newBlock(type as BlockType);
+      if (target.parentId) {
+        updateBlock(target.cid, target.parentId, (x) => {
+          if (x.type === "admin_if") x.blocks.splice(index ?? x.blocks.length, 0, block);
+        });
+      } else {
+        updateCmd(target.cid, (c) => {
+          c.blocks.splice(index ?? c.blocks.length, 0, block);
+        });
+      }
+      return;
+    }
+    if (parts[0] === "move") {
       const fromCid = parts[1]!;
       const bid = parts[2]!;
+      if (target.kind === "init") {
+        toast.error("В «Инициализацию» можно добавить только блоки инициализации");
+        return;
+      }
       update((f) => {
         const from = f.commands.find((x) => x.id === fromCid);
-        const to = f.commands.find((x) => x.id === cid);
+        const to = f.commands.find((x) => x.id === target.cid);
         if (!from || !to) return;
-        const i = from.blocks.findIndex((b) => b.id === bid);
+        const moving = findBlockDeep(from.blocks, bid);
+        if (!moving) return;
+        // A block cannot be dropped into its own nested list.
+        if (target.parentId && blockContainsId(moving, target.parentId)) return;
+        const list: Block[] | null = target.parentId
+          ? (() => {
+              const p = findBlockDeep(to.blocks, target.parentId!);
+              return p && p.type === "admin_if" ? p.blocks : null;
+            })()
+          : to.blocks;
+        const res = extractBlockDeep(from.blocks, bid);
+        if (!res) return;
+        if (!list) {
+          res.list.splice(res.index, 0, res.block);
+          return;
+        }
+        let at = index ?? list.length;
+        if (index !== undefined && res.list === list && res.index < at) at--;
+        list.splice(at, 0, res.block);
+      });
+      return;
+    }
+    if (parts[0] === "moveinit") {
+      const bid = parts[1]!;
+      if (target.kind !== "init") {
+        toast.error("Блок инициализации нельзя добавить в команду");
+        return;
+      }
+      update((f) => {
+        const i = f.init.findIndex((x) => x.id === bid);
         if (i < 0) return;
-        const [b] = from.blocks.splice(i, 1);
-        let at = index ?? to.blocks.length;
-        if (from === to && i < at) at--;
-        to.blocks.splice(at, 0, b!);
+        const [b] = f.init.splice(i, 1);
+        let at = index ?? f.init.length;
+        if (index !== undefined && i < at) at--;
+        f.init.splice(at, 0, b!);
       });
     }
-    setSelId(cid);
+  }
+
+  function onDropToBlocks(
+    e: DragEvent,
+    target: { cid: string; parentId: string | null },
+    index?: number,
+  ) {
+    e.preventDefault();
+    e.stopPropagation();
+    setOverId(null);
+    applyDrop(e.dataTransfer.getData(DND), { kind: "cmd", ...target }, index);
+    setSelId(target.cid);
+  }
+
+  function onDropToInit(e: DragEvent, index?: number) {
+    e.preventDefault();
+    e.stopPropagation();
+    setOverId(null);
+    applyDrop(e.dataTransfer.getData(DND), { kind: "init" }, index);
   }
 
   async function save() {
@@ -302,7 +411,15 @@ function Editor() {
   const field =
     "w-full rounded-lg border bg-card px-3 py-2 text-sm outline-none focus:border-primary";
 
-  function renderBody(c: CommandBlock, b: Block) {
+  // `cid` is null for init blocks; nested «Если админ» blocks share their command's cid.
+  function renderBody(cid: string | null, b: Block | InitBlock) {
+    const upd = (fn: (x: Block | InitBlock) => void) => {
+      if (cid) updateBlock(cid, b.id, fn);
+      else updateInit(b.id, fn);
+    };
+    const drop = (e: DragEvent, parentId: string | null, index?: number) => {
+      if (cid) onDropToBlocks(e, { cid, parentId }, index);
+    };
     switch (b.type) {
       case "admin":
         return (
@@ -319,7 +436,7 @@ function Editor() {
                     inputMode="numeric"
                     className="w-full rounded-md border bg-background px-2 py-1.5 text-sm outline-none focus:border-orange-500"
                     onChange={(e) =>
-                      updateBlock(c.id, b.id, (x) => {
+                      upd((x) => {
                         if (x.type === "admin")
                           x.admins[ai]!.userId = normalizeUserId(e.target.value);
                       })
@@ -328,7 +445,7 @@ function Editor() {
                   <IconBtn
                     label="Убрать администратора"
                     onClick={() =>
-                      updateBlock(c.id, b.id, (x) => {
+                      upd((x) => {
                         if (x.type === "admin") x.admins.splice(ai, 1);
                       })
                     }
@@ -344,7 +461,7 @@ function Editor() {
                         key={p.key}
                         type="button"
                         onClick={() =>
-                          updateBlock(c.id, b.id, (x) => {
+                          upd((x) => {
                             if (x.type !== "admin") return;
                             const cur = x.admins[ai]!;
                             cur.permissions = on
@@ -369,7 +486,7 @@ function Editor() {
               <button
                 type="button"
                 onClick={() =>
-                  updateBlock(c.id, b.id, (x) => {
+                  upd((x) => {
                     if (x.type === "admin") x.admins.push({ userId: "", permissions: [] });
                   })
                 }
@@ -383,6 +500,136 @@ function Editor() {
             </p>
           </div>
         );
+      case "admin_if":
+        return (
+          <div className="space-y-3">
+            <div className="space-y-2">
+              {b.blocks.length === 0 && (
+                <div className="rounded-xl border border-dashed border-orange-500/40 p-3 text-center text-xs text-muted-foreground">
+                  Перетащите сюда блоки для администратора
+                </div>
+              )}
+              {b.blocks.map((inner, bi) => (
+                <BlockCard
+                  key={inner.id}
+                  b={inner}
+                  first={bi === 0}
+                  last={bi === b.blocks.length - 1}
+                  dragPayload={`move:${cid ?? ""}:${inner.id}`}
+                  onDropAt={(e) => drop(e, b.id, bi)}
+                  onUp={() =>
+                    upd((x) => {
+                      if (x.type === "admin_if") swap(x.blocks, bi, bi - 1);
+                    })
+                  }
+                  onDown={() =>
+                    upd((x) => {
+                      if (x.type === "admin_if") swap(x.blocks, bi, bi + 1);
+                    })
+                  }
+                  onDelete={() =>
+                    upd((x) => {
+                      if (x.type === "admin_if")
+                        x.blocks = x.blocks.filter((y) => y.id !== inner.id);
+                    })
+                  }
+                  body={renderBody(cid, inner)}
+                />
+              ))}
+            </div>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className="flex items-center gap-2 rounded-lg border border-orange-500/50 px-3 py-1.5 text-sm text-orange-600 hover:bg-orange-500/10 dark:text-orange-400"
+                >
+                  <Plus className="h-4 w-4" /> Блок{" "}
+                  <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="max-h-96 w-60 overflow-y-auto">
+                {(Object.keys(BLOCK_GROUP_LABELS) as BlockGroup[]).map((g, gi) => (
+                  <div key={g}>
+                    {gi > 0 && <DropdownMenuSeparator />}
+                    <DropdownMenuLabel>{BLOCK_GROUP_LABELS[g]}</DropdownMenuLabel>
+                    {BLOCK_META.filter((m) => m.group === g).map((m) => (
+                      <DropdownMenuItem
+                        key={m.type}
+                        onClick={() =>
+                          upd((x) => {
+                            if (x.type === "admin_if") x.blocks.push(newBlock(m.type));
+                          })
+                        }
+                      >
+                        {m.icon}
+                        {m.label}
+                      </DropdownMenuItem>
+                    ))}
+                  </div>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <p className="text-xs text-muted-foreground">
+              Блоки внутри выполняются, только если пользователь — администратор (см. блок
+              «Администратор»). Остальные пропускают этот блок.
+            </p>
+          </div>
+        );
+      case "commands_menu": {
+        const slash = flow.commands.filter((c) => c.trigger === "command");
+        const chip = (on: boolean) =>
+          `rounded-full border px-2.5 py-1 text-xs transition ${
+            on
+              ? "border-orange-500 bg-orange-500/15 text-orange-600 dark:text-orange-400"
+              : "border-border text-muted-foreground hover:border-orange-500/50 hover:text-foreground"
+          }`;
+        return (
+          <div className="space-y-2">
+            <div className="flex flex-wrap gap-1">
+              <button
+                type="button"
+                onClick={() =>
+                  upd((x) => {
+                    if (x.type === "commands_menu") x.all = true;
+                  })
+                }
+                className={chip(b.all)}
+              >
+                Все команды
+              </button>
+              {slash.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() =>
+                    upd((x) => {
+                      if (x.type !== "commands_menu") return;
+                      x.all = false;
+                      x.commands = x.commands.includes(c.name)
+                        ? x.commands.filter((n) => n !== c.name)
+                        : [...x.commands, c.name];
+                    })
+                  }
+                  className={chip(!b.all && b.commands.includes(c.name))}
+                >
+                  /{c.name || "…"}
+                </button>
+              ))}
+            </div>
+            {slash.length === 0 && (
+              <p className="text-xs text-muted-foreground">
+                Сначала добавьте команды — они появятся в этом списке.
+              </p>
+            )}
+            <p className="text-xs text-muted-foreground">
+              {b.all
+                ? "В меню Telegram будут показаны все команды."
+                : "В меню Telegram будут показаны только выбранные команды."}{" "}
+              Описание команды берётся из её поля «Описание».
+            </p>
+          </div>
+        );
+      }
       case "message":
         return (
           <textarea
@@ -391,7 +638,7 @@ function Editor() {
             placeholder="Текст сообщения"
             className={`${field} resize-y`}
             onChange={(e) =>
-              updateBlock(c.id, b.id, (x) => {
+              upd((x) => {
                 if (x.type === "message") x.text = e.target.value;
               })
             }
@@ -406,7 +653,7 @@ function Editor() {
               placeholder="Текст над кнопками"
               className={`${field} resize-y`}
               onChange={(e) =>
-                updateBlock(c.id, b.id, (x) => {
+                upd((x) => {
                   if (x.type === "buttons") x.text = e.target.value;
                 })
               }
@@ -420,7 +667,7 @@ function Editor() {
                       placeholder="Текст кнопки"
                       className="w-full bg-transparent px-2 py-1.5 text-sm outline-none"
                       onChange={(e) =>
-                        updateBlock(c.id, b.id, (x) => {
+                        upd((x) => {
                           if (x.type === "buttons") x.buttons[i]!.label = e.target.value;
                         })
                       }
@@ -428,7 +675,7 @@ function Editor() {
                     <IconBtn
                       label="Убрать кнопку"
                       onClick={() =>
-                        updateBlock(c.id, b.id, (x) => {
+                        upd((x) => {
                           if (x.type === "buttons") x.buttons.splice(i, 1);
                         })
                       }
@@ -440,7 +687,7 @@ function Editor() {
                     <Select
                       value={btn.kind}
                       onValueChange={(v) =>
-                        updateBlock(c.id, b.id, (x) => {
+                        upd((x) => {
                           if (x.type === "buttons") x.buttons[i]!.kind = v as InlineButtonKind;
                         })
                       }
@@ -458,7 +705,7 @@ function Editor() {
                       placeholder={btn.kind === "url" ? "https://…" : "callback_data"}
                       className={`${field} text-xs`}
                       onChange={(e) =>
-                        updateBlock(c.id, b.id, (x) => {
+                        upd((x) => {
                           if (x.type === "buttons") x.buttons[i]!.value = e.target.value;
                         })
                       }
@@ -470,7 +717,7 @@ function Editor() {
                 <button
                   type="button"
                   onClick={() =>
-                    updateBlock(c.id, b.id, (x) => {
+                    upd((x) => {
                       if (x.type === "buttons")
                         x.buttons.push({
                           label: `Кнопка ${x.buttons.length + 1}`,
@@ -496,7 +743,7 @@ function Editor() {
               placeholder="Сообщение, которое придёт вместе с клавиатурой"
               className={`${field} resize-y`}
               onChange={(e) =>
-                updateBlock(c.id, b.id, (x) => {
+                upd((x) => {
                   if (x.type === "reply_keyboard") x.text = e.target.value;
                 })
               }
@@ -515,7 +762,7 @@ function Editor() {
                           placeholder={`Кнопка ${bi + 1}`}
                           className="w-24 bg-transparent px-2 py-1.5 text-xs outline-none"
                           onChange={(e) =>
-                            updateBlock(c.id, b.id, (x) => {
+                            upd((x) => {
                               if (x.type === "reply_keyboard") x.rows[ri]![bi] = e.target.value;
                             })
                           }
@@ -523,7 +770,7 @@ function Editor() {
                         <IconBtn
                           label="Убрать кнопку"
                           onClick={() =>
-                            updateBlock(c.id, b.id, (x) => {
+                            upd((x) => {
                               if (x.type === "reply_keyboard") x.rows[ri]!.splice(bi, 1);
                             })
                           }
@@ -536,7 +783,7 @@ function Editor() {
                       <button
                         type="button"
                         onClick={() =>
-                          updateBlock(c.id, b.id, (x) => {
+                          upd((x) => {
                             if (x.type === "reply_keyboard")
                               x.rows[ri]!.push(`Кнопка ${x.rows[ri]!.length + 1}`);
                           })
@@ -550,7 +797,7 @@ function Editor() {
                       <IconBtn
                         label="Убрать ряд"
                         onClick={() =>
-                          updateBlock(c.id, b.id, (x) => {
+                          upd((x) => {
                             if (x.type === "reply_keyboard") x.rows.splice(ri, 1);
                           })
                         }
@@ -565,7 +812,7 @@ function Editor() {
                 <button
                   type="button"
                   onClick={() =>
-                    updateBlock(c.id, b.id, (x) => {
+                    upd((x) => {
                       if (x.type === "reply_keyboard") x.rows.push(["Кнопка 1"]);
                     })
                   }
@@ -580,7 +827,7 @@ function Editor() {
               placeholder="Подсказка в поле ввода (необязательно)"
               className={field}
               onChange={(e) =>
-                updateBlock(c.id, b.id, (x) => {
+                upd((x) => {
                   if (x.type === "reply_keyboard") x.placeholder = e.target.value;
                 })
               }
@@ -592,7 +839,7 @@ function Editor() {
                   checked={b.resize}
                   className="accent-primary"
                   onChange={(e) =>
-                    updateBlock(c.id, b.id, (x) => {
+                    upd((x) => {
                       if (x.type === "reply_keyboard") x.resize = e.target.checked;
                     })
                   }
@@ -605,7 +852,7 @@ function Editor() {
                   checked={b.oneTime}
                   className="accent-primary"
                   onChange={(e) =>
-                    updateBlock(c.id, b.id, (x) => {
+                    upd((x) => {
                       if (x.type === "reply_keyboard") x.oneTime = e.target.checked;
                     })
                   }
@@ -627,7 +874,7 @@ function Editor() {
               placeholder="Текст сообщения (необязательно)"
               className={field}
               onChange={(e) =>
-                updateBlock(c.id, b.id, (x) => {
+                upd((x) => {
                   if (x.type === "remove_keyboard") x.text = e.target.value;
                 })
               }
@@ -645,7 +892,7 @@ function Editor() {
               placeholder="Вопрос опроса"
               className={field}
               onChange={(e) =>
-                updateBlock(c.id, b.id, (x) => {
+                upd((x) => {
                   if (x.type === "poll") x.question = e.target.value;
                 })
               }
@@ -661,7 +908,7 @@ function Editor() {
                     placeholder={`Вариант ${i + 1}`}
                     className="w-full bg-transparent px-3 py-1.5 text-sm outline-none"
                     onChange={(e) =>
-                      updateBlock(c.id, b.id, (x) => {
+                      upd((x) => {
                         if (x.type === "poll") x.options[i] = e.target.value;
                       })
                     }
@@ -670,7 +917,7 @@ function Editor() {
                     <IconBtn
                       label="Убрать вариант"
                       onClick={() =>
-                        updateBlock(c.id, b.id, (x) => {
+                        upd((x) => {
                           if (x.type === "poll") x.options.splice(i, 1);
                         })
                       }
@@ -684,7 +931,7 @@ function Editor() {
                 <button
                   type="button"
                   onClick={() =>
-                    updateBlock(c.id, b.id, (x) => {
+                    upd((x) => {
                       if (x.type === "poll")
                         x.options.push(`Вариант ${clampPollOptionCount(x.options.length + 1)}`);
                     })
@@ -708,7 +955,7 @@ function Editor() {
               placeholder="Вопрос викторины"
               className={field}
               onChange={(e) =>
-                updateBlock(c.id, b.id, (x) => {
+                upd((x) => {
                   if (x.type === "quiz") x.question = e.target.value;
                 })
               }
@@ -726,7 +973,7 @@ function Editor() {
                     className="ml-2 accent-primary"
                     title="Верный ответ"
                     onChange={() =>
-                      updateBlock(c.id, b.id, (x) => {
+                      upd((x) => {
                         if (x.type === "quiz") x.correct = i;
                       })
                     }
@@ -736,7 +983,7 @@ function Editor() {
                     placeholder={`Вариант ${i + 1}`}
                     className="w-full bg-transparent px-2 py-1.5 text-sm outline-none"
                     onChange={(e) =>
-                      updateBlock(c.id, b.id, (x) => {
+                      upd((x) => {
                         if (x.type === "quiz") x.options[i] = e.target.value;
                       })
                     }
@@ -745,7 +992,7 @@ function Editor() {
                     <IconBtn
                       label="Убрать вариант"
                       onClick={() =>
-                        updateBlock(c.id, b.id, (x) => {
+                        upd((x) => {
                           if (x.type === "quiz") {
                             x.options.splice(i, 1);
                             x.correct = clampQuizCorrect(x.correct, x.options.length);
@@ -762,7 +1009,7 @@ function Editor() {
                 <button
                   type="button"
                   onClick={() =>
-                    updateBlock(c.id, b.id, (x) => {
+                    upd((x) => {
                       if (x.type === "quiz")
                         x.options.push(`Вариант ${clampPollOptionCount(x.options.length + 1)}`);
                     })
@@ -778,7 +1025,7 @@ function Editor() {
               placeholder="Пояснение после ответа (необязательно)"
               className={field}
               onChange={(e) =>
-                updateBlock(c.id, b.id, (x) => {
+                upd((x) => {
                   if (x.type === "quiz") x.explanation = e.target.value;
                 })
               }
@@ -797,7 +1044,7 @@ function Editor() {
                   key={e}
                   type="button"
                   onClick={() =>
-                    updateBlock(c.id, b.id, (x) => {
+                    upd((x) => {
                       if (x.type === "reaction") x.emoji = e;
                     })
                   }
@@ -813,7 +1060,7 @@ function Editor() {
                 checked={b.big}
                 className="accent-primary"
                 onChange={(e) =>
-                  updateBlock(c.id, b.id, (x) => {
+                  upd((x) => {
                     if (x.type === "reaction") x.big = e.target.checked;
                   })
                 }
@@ -834,7 +1081,7 @@ function Editor() {
               placeholder="Вопрос пользователю"
               className={`${field} resize-y`}
               onChange={(e) =>
-                updateBlock(c.id, b.id, (x) => {
+                upd((x) => {
                   if (x.type === "ask") x.text = e.target.value;
                 })
               }
@@ -844,7 +1091,7 @@ function Editor() {
               placeholder="Имя переменной, напр. user_name"
               className={field}
               onChange={(e) =>
-                updateBlock(c.id, b.id, (x) => {
+                upd((x) => {
                   if (x.type === "ask") x.variable = normalizeVariableName(e.target.value);
                 })
               }
@@ -861,7 +1108,7 @@ function Editor() {
               <Select
                 value={b.method}
                 onValueChange={(v) =>
-                  updateBlock(c.id, b.id, (x) => {
+                  upd((x) => {
                     if (x.type === "http_request") x.method = v === "POST" ? "POST" : "GET";
                   })
                 }
@@ -879,7 +1126,7 @@ function Editor() {
                 placeholder="https://api.example.com/…"
                 className={`${field} text-xs`}
                 onChange={(e) =>
-                  updateBlock(c.id, b.id, (x) => {
+                  upd((x) => {
                     if (x.type === "http_request") x.url = e.target.value;
                   })
                 }
@@ -892,7 +1139,7 @@ function Editor() {
                 placeholder="Тело запроса (JSON, необязательно)"
                 className={`${field} resize-y text-xs`}
                 onChange={(e) =>
-                  updateBlock(c.id, b.id, (x) => {
+                  upd((x) => {
                     if (x.type === "http_request") x.body = e.target.value;
                   })
                 }
@@ -903,7 +1150,7 @@ function Editor() {
               placeholder="Сохранить ответ в переменную (необязательно)"
               className={field}
               onChange={(e) =>
-                updateBlock(c.id, b.id, (x) => {
+                upd((x) => {
                   if (x.type === "http_request") x.variable = normalizeVariableName(e.target.value);
                 })
               }
@@ -924,7 +1171,7 @@ function Editor() {
                 maxLength={32}
                 className="w-full bg-transparent px-1 py-2 text-sm outline-none"
                 onChange={(e) =>
-                  updateBlock(c.id, b.id, (x) => {
+                  upd((x) => {
                     if (x.type === "goto") x.command = normalizeCommand(e.target.value);
                   })
                 }
@@ -946,7 +1193,7 @@ function Editor() {
               value={b.seconds}
               className="w-20 rounded-lg border bg-card px-2 py-1.5 outline-none focus:border-primary"
               onChange={(e) =>
-                updateBlock(c.id, b.id, (x) => {
+                upd((x) => {
                   if (x.type === "delay") x.seconds = clampDelay(Number(e.target.value));
                 })
               }
@@ -1004,13 +1251,22 @@ function Editor() {
                 onClick={() => addTrigger(t.trigger)}
               />
             ))}
+            {INIT_META.map((m) => (
+              <PaletteItem
+                key={m.type}
+                payload={`new:${m.type}`}
+                icon={m.icon}
+                label={m.label}
+                accent
+                onClick={() => addInit(m.type)}
+              />
+            ))}
             {BLOCK_META.map((b) => (
               <PaletteItem
                 key={b.type}
                 payload={`new:${b.type}`}
                 icon={b.icon}
                 label={b.label}
-                accent={b.group === "init"}
                 onClick={() => addBlock(b.type)}
               />
             ))}
@@ -1028,8 +1284,68 @@ function Editor() {
             }
           }}
         >
+          <div className="mx-auto max-w-xl">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              Инициализация
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Общие настройки бота — работают без привязки к команде.
+            </p>
+            <section className="mt-3 rounded-2xl border border-orange-500/40 bg-orange-500/[0.04] p-4">
+              <div
+                className="space-y-3"
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => onDropToInit(e)}
+              >
+                {flow.init.map((b, bi) => (
+                  <BlockCard
+                    key={b.id}
+                    b={b}
+                    first={bi === 0}
+                    last={bi === flow.init.length - 1}
+                    dragPayload={`moveinit:${b.id}`}
+                    onDropAt={(e) => onDropToInit(e, bi)}
+                    onUp={() => update((f) => swap(f.init, bi, bi - 1))}
+                    onDown={() => update((f) => swap(f.init, bi, bi + 1))}
+                    onDelete={() =>
+                      update((f) => {
+                        f.init = f.init.filter((x) => x.id !== b.id);
+                      })
+                    }
+                    body={renderBody(null, b)}
+                  />
+                ))}
+                {flow.init.length === 0 && (
+                  <div className="rounded-xl border border-dashed border-orange-500/40 p-4 text-center text-sm text-muted-foreground">
+                    Перетащите сюда «Администратора» или «Команды в меню» из списка слева.
+                  </div>
+                )}
+              </div>
+              <div className="mt-3">
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      className="flex items-center gap-2 rounded-lg border border-orange-500/50 px-3 py-1.5 text-sm text-orange-600 hover:bg-orange-500/10 dark:text-orange-400"
+                    >
+                      <Plus className="h-4 w-4" /> Блок{" "}
+                      <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="w-60">
+                    {INIT_META.map((m) => (
+                      <DropdownMenuItem key={m.type} onClick={() => addInit(m.type)}>
+                        {m.icon}
+                        {m.label}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            </section>
+          </div>
           {flow.commands.length === 0 && (
-            <div className="mx-auto mt-16 max-w-sm rounded-2xl border border-dashed p-10 text-center text-muted-foreground">
+            <div className="mx-auto mt-8 max-w-sm rounded-2xl border border-dashed p-10 text-center text-muted-foreground">
               Перетащите сюда «Команду» или «Реакцию на сообщение» из списка слева.
             </div>
           )}
@@ -1043,7 +1359,7 @@ function Editor() {
                   setOverId(c.id);
                 }}
                 onDragLeave={() => setOverId((o) => (o === c.id ? null : o))}
-                onDrop={(e) => onDropToCommand(e, c.id)}
+                onDrop={(e) => onDropToBlocks(e, { cid: c.id, parentId: null })}
                 className={`rounded-2xl border bg-card p-4 shadow-sm transition ${preview?.id === c.id ? "border-primary" : ""} ${overId === c.id ? "ring-2 ring-primary" : ""}`}
               >
                 <div className="flex items-center gap-3">
@@ -1117,60 +1433,22 @@ function Editor() {
                     </div>
                   )}
                   {c.blocks.map((b, bi) => (
-                    <div
+                    <BlockCard
                       key={b.id}
-                      draggable
-                      onDragStart={(e) => {
-                        e.stopPropagation();
-                        e.dataTransfer.setData(DND, `move:${c.id}:${b.id}`);
-                      }}
-                      onDragOver={(e) => e.preventDefault()}
-                      onDrop={(e) => onDropToCommand(e, c.id, bi)}
-                      className="rounded-xl border bg-background p-3"
-                    >
-                      <div className="flex items-center gap-2">
-                        <GripVertical className="h-4 w-4 cursor-grab text-muted-foreground" />
-                        <span
-                          className={`flex h-6 w-6 items-center justify-center rounded-md ${
-                            blockMeta(b).group === "init"
-                              ? "bg-orange-500/15 text-orange-600 dark:text-orange-400"
-                              : "bg-accent text-accent-foreground"
-                          }`}
-                        >
-                          {blockMeta(b).icon}
-                        </span>
-                        <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                          {blockMeta(b).label}
-                        </span>
-                        <div className="ml-auto flex gap-1">
-                          <IconBtn
-                            label="Выше"
-                            disabled={bi === 0}
-                            onClick={() => updateCmd(c.id, (x) => swap(x.blocks, bi, bi - 1))}
-                          >
-                            <ArrowUp className="h-3.5 w-3.5" />
-                          </IconBtn>
-                          <IconBtn
-                            label="Ниже"
-                            disabled={bi === c.blocks.length - 1}
-                            onClick={() => updateCmd(c.id, (x) => swap(x.blocks, bi, bi + 1))}
-                          >
-                            <ArrowDown className="h-3.5 w-3.5" />
-                          </IconBtn>
-                          <IconBtn
-                            label="Удалить блок"
-                            onClick={() =>
-                              updateCmd(c.id, (x) => {
-                                x.blocks = x.blocks.filter((y) => y.id !== b.id);
-                              })
-                            }
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </IconBtn>
-                        </div>
-                      </div>
-                      <div className="mt-2">{renderBody(c, b)}</div>
-                    </div>
+                      b={b}
+                      first={bi === 0}
+                      last={bi === c.blocks.length - 1}
+                      dragPayload={`move:${c.id}:${b.id}`}
+                      onDropAt={(e) => onDropToBlocks(e, { cid: c.id, parentId: null }, bi)}
+                      onUp={() => updateCmd(c.id, (x) => swap(x.blocks, bi, bi - 1))}
+                      onDown={() => updateCmd(c.id, (x) => swap(x.blocks, bi, bi + 1))}
+                      onDelete={() =>
+                        updateCmd(c.id, (x) => {
+                          x.blocks = x.blocks.filter((y) => y.id !== b.id);
+                        })
+                      }
+                      body={renderBody(c.id, b)}
+                    />
                   ))}
                   <div className="flex flex-wrap items-center gap-2">
                     <DropdownMenu>
@@ -1231,6 +1509,16 @@ function Editor() {
           <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             Предпросмотр
           </p>
+          {flow.init.length > 0 && (
+            <div className="mt-3 space-y-2 rounded-2xl border border-orange-500/40 bg-orange-500/[0.04] p-4">
+              <p className="text-xs font-semibold uppercase tracking-wider text-orange-600 dark:text-orange-400">
+                Инициализация
+              </p>
+              {flow.init.map((b) => (
+                <PreviewBlock key={b.id} b={b} />
+              ))}
+            </div>
+          )}
           <div className="mt-3 rounded-2xl border bg-card p-4">
             <div className="flex items-center gap-3 border-b pb-3">
               <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary font-bold text-primary-foreground">
@@ -1276,7 +1564,7 @@ function Editor() {
   );
 }
 
-function PreviewBlock({ b }: { b: Block }) {
+function PreviewBlock({ b }: { b: Block | InitBlock }) {
   const bubble =
     "w-fit max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-tl-sm bg-bubble px-3 py-2";
   const empty = <span className="text-muted-foreground">Пустое сообщение</span>;
@@ -1303,6 +1591,37 @@ function PreviewBlock({ b }: { b: Block }) {
       );
     case "message":
       return <p className={bubble}>{b.text || empty}</p>;
+    case "admin_if":
+      return (
+        <div className="max-w-[85%] space-y-1.5 rounded-2xl rounded-tl-sm border border-orange-500/40 bg-orange-500/10 px-3 py-2">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-orange-600 dark:text-orange-400">
+            <UserCheck className="h-3.5 w-3.5" /> Если пользователь админ
+          </p>
+          <div className="space-y-2 border-l-2 border-dashed border-orange-500/40 pl-3">
+            {b.blocks.length === 0 ? (
+              <p className="text-[10px] text-muted-foreground">Нет блоков</p>
+            ) : (
+              b.blocks.map((x) => <PreviewBlock key={x.id} b={x} />)
+            )}
+          </div>
+          <p className="text-[10px] text-muted-foreground">Не-админ пропускает блок</p>
+        </div>
+      );
+    case "commands_menu":
+      return (
+        <div className="max-w-[85%] space-y-1 rounded-2xl rounded-tl-sm border border-orange-500/40 bg-orange-500/10 px-3 py-2">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-orange-600 dark:text-orange-400">
+            <Menu className="h-3.5 w-3.5" /> Команды в меню
+          </p>
+          <p className="text-xs">
+            {b.all
+              ? "все команды"
+              : b.commands.length > 0
+                ? b.commands.map((n) => `/${n}`).join(" ")
+                : "не выбраны"}
+          </p>
+        </div>
+      );
     case "buttons":
       return (
         <div className="max-w-[85%] space-y-1">
@@ -1425,6 +1744,70 @@ function PreviewBlock({ b }: { b: Block }) {
         </div>
       );
   }
+}
+
+/** Shared card chrome for command blocks, nested «Если админ» blocks and init blocks. */
+function BlockCard({
+  b,
+  first,
+  last,
+  dragPayload,
+  onDropAt,
+  onUp,
+  onDown,
+  onDelete,
+  body,
+}: {
+  b: Block | InitBlock;
+  first: boolean;
+  last: boolean;
+  dragPayload: string;
+  onDropAt: (e: DragEvent) => void;
+  onUp: () => void;
+  onDown: () => void;
+  onDelete: () => void;
+  body: ReactNode;
+}) {
+  return (
+    <div
+      draggable
+      onDragStart={(e) => {
+        e.stopPropagation();
+        e.dataTransfer.setData(DND, dragPayload);
+      }}
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => onDropAt(e)}
+      className="rounded-xl border bg-background p-3"
+    >
+      <div className="flex items-center gap-2">
+        <GripVertical className="h-4 w-4 cursor-grab text-muted-foreground" />
+        <span
+          className={`flex h-6 w-6 items-center justify-center rounded-md ${
+            isInitBlock(b)
+              ? "bg-orange-500/15 text-orange-600 dark:text-orange-400"
+              : "bg-accent text-accent-foreground"
+          }`}
+        >
+          {blockMeta(b).icon}
+        </span>
+        <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          {blockMeta(b).label}
+        </span>
+        <div className="ml-auto flex gap-1">
+          <IconBtn label="Выше" disabled={first} onClick={onUp}>
+            <ArrowUp className="h-3.5 w-3.5" />
+          </IconBtn>
+          <IconBtn label="Ниже" disabled={last} onClick={onDown}>
+            <ArrowDown className="h-3.5 w-3.5" />
+          </IconBtn>
+          <IconBtn label="Удалить блок" onClick={onDelete}>
+            <Trash2 className="h-3.5 w-3.5" />
+          </IconBtn>
+        </div>
+      </div>
+      <div className="mt-2">{body}</div>
+    </div>
+  );
 }
 
 function PaletteItem({

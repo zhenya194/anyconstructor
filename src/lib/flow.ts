@@ -76,6 +76,23 @@ export type AdminBlock = {
   admins: AdminEntry[];
 };
 
+/** Runs the inner blocks only when the triggering user is a registered admin. */
+export type AdminIfBlock = {
+  id: string;
+  type: "admin_if";
+  blocks: Block[];
+};
+
+/** Slash commands shown in the Telegram command menu (setMyCommands). */
+export type CommandsMenuBlock = {
+  id: string;
+  type: "commands_menu";
+  /** true = every slash command of the flow («Все команды»). */
+  all: boolean;
+  /** Command names without a slash, used when `all` is false. */
+  commands: string[];
+};
+
 export type Block =
   | MessageBlock
   | ButtonsBlock
@@ -88,8 +105,12 @@ export type Block =
   | AskBlock
   | HttpRequestBlock
   | GotoBlock
-  | AdminBlock;
+  | AdminIfBlock;
 export type BlockType = Block["type"];
+
+/** Bot-level blocks that live outside commands (the «Инициализация» section). */
+export type InitBlock = AdminBlock | CommandsMenuBlock;
+export type InitBlockType = InitBlock["type"];
 
 /** What starts a handler: a /slash command or a specific incoming message. */
 export type TriggerKind = "command" | "message";
@@ -101,7 +122,7 @@ export type CommandBlock = {
   description: string;
   blocks: Block[];
 };
-export type Flow = { commands: CommandBlock[] };
+export type Flow = { commands: CommandBlock[]; init: InitBlock[] };
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
 
@@ -129,6 +150,55 @@ export const MAX_USER_ID = 20;
 export const MAX_ADMINS = 10;
 
 const ADMIN_PERMISSION_SET: ReadonlySet<string> = new Set(ADMIN_PERMISSIONS.map((p) => p.key));
+
+const INIT_BLOCK_TYPES: ReadonlySet<string> = new Set<InitBlockType>(["admin", "commands_menu"]);
+
+/** True for bot-level init blocks (the «Инициализация» section), false for command blocks. */
+export function isInitBlock(b: Block | InitBlock): b is InitBlock {
+  return INIT_BLOCK_TYPES.has(b.type);
+}
+
+/** True when a palette/drop payload names an init block type. */
+export function isInitBlockType(t: string): t is InitBlockType {
+  return INIT_BLOCK_TYPES.has(t);
+}
+
+/** Finds a block by id, descending into nested «Если админ» lists. */
+export function findBlockDeep(blocks: Block[], id: string): Block | undefined {
+  for (const b of blocks) {
+    if (b.id === id) return b;
+    if (b.type === "admin_if") {
+      const found = findBlockDeep(b.blocks, id);
+      if (found) return found;
+    }
+  }
+  return undefined;
+}
+
+/** Removes a block by id from anywhere in the tree; tells which list held it and at what index. */
+export function extractBlockDeep(
+  blocks: Block[],
+  id: string,
+): { block: Block; index: number; list: Block[] } | null {
+  for (let i = 0; i < blocks.length; i++) {
+    const b = blocks[i]!;
+    if (b.id === id) {
+      blocks.splice(i, 1);
+      return { block: b, index: i, list: blocks };
+    }
+    if (b.type === "admin_if") {
+      const found = extractBlockDeep(b.blocks, id);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+/** True when `id` is `b` itself or sits inside its nested blocks (guards against move cycles). */
+export function blockContainsId(b: Block, id: string): boolean {
+  if (b.id === id) return true;
+  return b.type === "admin_if" && b.blocks.some((x) => blockContainsId(x, id));
+}
 
 /** Normalizes a user id: digits only, max 20. */
 export function normalizeUserId(id: string): string {
@@ -197,7 +267,27 @@ function toAdminEntries(raw: unknown): AdminEntry[] {
   return admins.length > 0 ? admins : [{ userId: "", permissions: [] }];
 }
 
-function normalizeBlock(raw: Record<string, unknown>): Block | null {
+/** Command names for the Telegram menu: normalized, deduped, empties dropped. */
+function toCommandNames(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return [
+    ...new Set(
+      raw
+        .map((n) => normalizeCommand(typeof n === "string" ? n : ""))
+        .filter((n): n is string => n.length > 0),
+    ),
+  ];
+}
+
+/** Nested block lists keep command blocks only; stray init blocks are dropped. */
+function normalizeBlockList(raw: unknown): Block[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((b) => normalizeBlock(b as Record<string, unknown>))
+    .filter((b): b is Block => b !== null && !isInitBlock(b));
+}
+
+function normalizeBlock(raw: Record<string, unknown>): Block | InitBlock | null {
   const id = typeof raw["id"] === "string" ? raw["id"] : uid();
   switch (raw["type"]) {
     case "message":
@@ -282,6 +372,19 @@ function normalizeBlock(raw: Record<string, unknown>): Block | null {
         type: "admin",
         admins: toAdminEntries(raw["admins"]),
       };
+    case "admin_if":
+      return {
+        id,
+        type: "admin_if",
+        blocks: normalizeBlockList(raw["blocks"]),
+      };
+    case "commands_menu":
+      return {
+        id,
+        type: "commands_menu",
+        all: raw["all"] === true,
+        commands: toCommandNames(raw["commands"]),
+      };
     // Removed kinds (media, image, location, contact, chat_action) and unknowns are dropped.
     default:
       return null;
@@ -290,6 +393,7 @@ function normalizeBlock(raw: Record<string, unknown>): Block | null {
 
 export function parseFlow(raw: unknown): Flow {
   const f = raw as {
+    init?: unknown;
     commands?: {
       id?: string;
       trigger?: string;
@@ -298,19 +402,36 @@ export function parseFlow(raw: unknown): Flow {
       blocks?: unknown[];
     }[];
   } | null;
-  if (!f || !Array.isArray(f.commands)) return { commands: [] };
+  const init: InitBlock[] = [];
+  if (f && Array.isArray(f.init)) {
+    for (const b of f.init) {
+      const n = normalizeBlock(b as Record<string, unknown>);
+      if (n && isInitBlock(n)) init.push(n);
+    }
+  }
+  if (!f || !Array.isArray(f.commands)) return { commands: [], init };
   return {
-    commands: f.commands.map((c) => ({
-      id: typeof c.id === "string" ? c.id : uid(),
-      trigger: c.trigger === "message" ? ("message" as const) : ("command" as const),
-      name: typeof c.name === "string" ? c.name.trim() : "",
-      description: typeof c.description === "string" ? c.description : "",
-      blocks: Array.isArray(c.blocks)
-        ? c.blocks
-            .map((b) => normalizeBlock(b as Record<string, unknown>))
-            .filter((b): b is Block => b !== null)
-        : [],
-    })),
+    commands: f.commands.map((c) => {
+      const blocks: Block[] = [];
+      for (const b of Array.isArray(c.blocks) ? c.blocks : []) {
+        const n = normalizeBlock(b as Record<string, unknown>);
+        if (!n) continue;
+        // Flows saved before standalone init: admin blocks lived inside commands.
+        if (isInitBlock(n)) {
+          init.push(n);
+          continue;
+        }
+        blocks.push(n);
+      }
+      return {
+        id: typeof c.id === "string" ? c.id : uid(),
+        trigger: c.trigger === "message" ? ("message" as const) : ("command" as const),
+        name: typeof c.name === "string" ? c.name.trim() : "",
+        description: typeof c.description === "string" ? c.description : "",
+        blocks,
+      };
+    }),
+    init,
   };
 }
 
@@ -354,8 +475,19 @@ export function newBlock(type: BlockType): Block {
       };
     case "remove_keyboard":
       return { id, type, text: "" };
+    case "admin_if":
+      return { id, type, blocks: [] };
+  }
+}
+
+/** New bot-level init block for the «Инициализация» section. */
+export function newInitBlock(type: InitBlockType): InitBlock {
+  const id = uid();
+  switch (type) {
     case "admin":
       return { id, type, admins: [{ userId: "", permissions: [] }] };
+    case "commands_menu":
+      return { id, type, all: true, commands: [] };
   }
 }
 
