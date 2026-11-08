@@ -1,6 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, type DragEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type DragEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from "react";
 import { toast } from "sonner";
 import {
   ArrowDown,
@@ -191,6 +198,8 @@ const blockMeta = (b: Block | InitBlock) =>
   BLOCK_META.find((m) => m.type === b.type) ?? INIT_META.find((m) => m.type === b.type)!;
 const triggerMeta = (t: TriggerKind) => TRIGGER_META.find((m) => m.trigger === t)!;
 const DND = "application/x-botforge";
+const MIN_ZOOM = 0.35;
+const MAX_ZOOM = 2.5;
 
 /** Blocks save/download when a command is unnamed or names repeat. */
 function flowProblem(flow: Flow): string | null {
@@ -217,6 +226,55 @@ function Editor() {
   const [downloading, setDownloading] = useState(false);
   const [selId, setSelId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
+
+  // Canvas camera: wheel zooms toward the cursor, dragging the empty area pans.
+  const viewportRef = useRef<HTMLElement>(null);
+  const panRef = useRef<{ id: number; fromX: number; fromY: number; x: number; y: number } | null>(
+    null,
+  );
+  const [view, setView] = useState({ x: 0, y: 0, scale: 1 });
+
+  // Re-runs when the editor canvas mounts (it renders only after the bot loads).
+  useEffect(() => {
+    const el = viewportRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const rect = el.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      setView((v) => {
+        const scale = Math.min(
+          MAX_ZOOM,
+          Math.max(MIN_ZOOM, v.scale * Math.exp(-e.deltaY * 0.0015)),
+        );
+        return {
+          scale,
+          x: mx - ((mx - v.x) / v.scale) * scale,
+          y: my - ((my - v.y) / v.scale) * scale,
+        };
+      });
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [bot.data]);
+
+  function startPan(e: ReactPointerEvent<HTMLElement>) {
+    if (e.button !== 0) return;
+    if ((e.target as HTMLElement).closest("[data-card]")) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    panRef.current = { id: e.pointerId, fromX: e.clientX, fromY: e.clientY, x: view.x, y: view.y };
+  }
+
+  function movePan(e: ReactPointerEvent<HTMLElement>) {
+    const p = panRef.current;
+    if (!p || p.id !== e.pointerId) return;
+    setView((v) => ({ ...v, x: p.x + e.clientX - p.fromX, y: p.y + e.clientY - p.fromY }));
+  }
+
+  function endPan(e: ReactPointerEvent<HTMLElement>) {
+    if (panRef.current?.id === e.pointerId) panRef.current = null;
+  }
 
   useEffect(() => {
     if (bot.data) setFlow(parseFlow(bot.data.flow));
@@ -1335,7 +1393,12 @@ function Editor() {
         </aside>
 
         <main
-          className="bg-glow min-h-0 overflow-auto p-6"
+          ref={viewportRef}
+          className="bg-glow relative min-h-[70vh] overflow-hidden lg:min-h-0"
+          onPointerDown={startPan}
+          onPointerMove={movePan}
+          onPointerUp={endPan}
+          onPointerCancel={endPan}
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => {
             const data = e.dataTransfer.getData(DND);
@@ -1345,224 +1408,250 @@ function Editor() {
             }
           }}
         >
-          <div className="mx-auto max-w-xl">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              Инициализация
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Общие настройки бота — работают без привязки к команде.
-            </p>
-            <section className="mt-3 rounded-2xl border border-orange-500/40 bg-orange-500/[0.04] p-4">
-              <div
-                className="space-y-3"
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={(e) => onDropToInit(e)}
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0"
+            style={{
+              backgroundImage: "radial-gradient(circle, var(--color-border) 1px, transparent 1px)",
+              backgroundPosition: `${view.x}px ${view.y}px`,
+              backgroundSize: `${32 * view.scale}px ${32 * view.scale}px`,
+            }}
+          />
+          <div
+            className="absolute left-0 top-0 p-6"
+            style={{
+              transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`,
+              transformOrigin: "0 0",
+            }}
+          >
+            <div className="grid w-[1320px] cursor-default grid-cols-3 items-start gap-6">
+              <section
+                data-card
+                className="rounded-2xl border border-orange-500/40 bg-orange-500/[0.04] p-4"
               >
-                {flow.init.map((b, bi) => (
-                  <BlockCard
-                    key={b.id}
-                    b={b}
-                    first={bi === 0}
-                    last={bi === flow.init.length - 1}
-                    dragPayload={`moveinit:${b.id}`}
-                    onDropAt={(e) => onDropToInit(e, bi)}
-                    onUp={() => update((f) => swap(f.init, bi, bi - 1))}
-                    onDown={() => update((f) => swap(f.init, bi, bi + 1))}
-                    onDelete={() =>
-                      update((f) => {
-                        f.init = f.init.filter((x) => x.id !== b.id);
-                      })
-                    }
-                    body={renderBody(null, b)}
-                  />
-                ))}
-                {flow.init.length === 0 && (
-                  <div className="rounded-xl border border-dashed border-orange-500/40 p-4 text-center text-sm text-muted-foreground">
-                    Перетащите сюда «Администратора» или «Команды в меню» из списка слева.
-                  </div>
-                )}
-              </div>
-              <div className="mt-3">
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <button
-                      type="button"
-                      className="flex items-center gap-2 rounded-lg border border-orange-500/50 px-3 py-1.5 text-sm text-orange-600 hover:bg-orange-500/10 dark:text-orange-400"
-                    >
-                      <Plus className="h-4 w-4" /> Блок{" "}
-                      <ChevronDown className="h-3.5 w-3.5 opacity-60" />
-                    </button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="w-60">
-                    {INIT_META.map((m) => (
-                      <DropdownMenuItem key={m.type} onClick={() => addInit(m.type)}>
-                        {m.icon}
-                        {m.label}
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
-            </section>
-          </div>
-          {flow.commands.length === 0 && (
-            <div className="mx-auto mt-8 max-w-sm rounded-2xl border border-dashed p-10 text-center text-muted-foreground">
-              Перетащите сюда «Команду» или «Реакцию на сообщение» из списка слева.
-            </div>
-          )}
-          <div className="mx-auto flex max-w-xl flex-col gap-6">
-            {flow.commands.map((c, ci) => (
-              <div
-                key={c.id}
-                onClick={() => setSelId(c.id)}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setOverId(c.id);
-                }}
-                onDragLeave={() => setOverId((o) => (o === c.id ? null : o))}
-                onDrop={(e) => onDropToBlocks(e, { cid: c.id, parentId: null })}
-                className={`rounded-2xl border bg-card p-4 shadow-sm transition ${preview?.id === c.id ? "border-primary" : ""} ${overId === c.id ? "ring-2 ring-primary" : ""}`}
-              >
-                <div className="flex items-center gap-3">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                    {triggerMeta(c.trigger).icon}
-                  </span>
-                  <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                    {triggerMeta(c.trigger).label}
-                  </span>
-                  <div className="ml-auto flex gap-1">
-                    <IconBtn
-                      label="Выше"
-                      disabled={ci === 0}
-                      onClick={() => update((f) => swap(f.commands, ci, ci - 1))}
-                    >
-                      <ArrowUp className="h-4 w-4" />
-                    </IconBtn>
-                    <IconBtn
-                      label="Ниже"
-                      disabled={ci === flow.commands.length - 1}
-                      onClick={() => update((f) => swap(f.commands, ci, ci + 1))}
-                    >
-                      <ArrowDown className="h-4 w-4" />
-                    </IconBtn>
-                    <IconBtn
-                      label="Удалить"
-                      onClick={() =>
-                        update((f) => {
-                          f.commands = f.commands.filter((x) => x.id !== c.id);
-                        })
-                      }
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </IconBtn>
-                  </div>
-                </div>
-                <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                  <div className="flex items-center rounded-lg border bg-background pl-3 focus-within:border-primary">
-                    {c.trigger === "command" && <span className="text-muted-foreground">/</span>}
-                    <input
-                      value={c.name}
-                      placeholder={triggerMeta(c.trigger).hint}
-                      maxLength={c.trigger === "command" ? 32 : MAX_TRIGGER_TEXT}
-                      className="w-full bg-transparent px-1 py-2 text-sm outline-none"
-                      onChange={(e) =>
-                        updateCmd(c.id, (x) => {
-                          x.name =
-                            x.trigger === "command"
-                              ? normalizeCommand(e.target.value)
-                              : e.target.value;
-                        })
-                      }
-                    />
-                  </div>
-                  <input
-                    value={c.description}
-                    placeholder="Описание (необязательно)"
-                    className="w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
-                    onChange={(e) =>
-                      updateCmd(c.id, (x) => {
-                        x.description = e.target.value;
-                      })
-                    }
-                  />
-                </div>
-
-                <div className="ml-4 mt-4 space-y-3 border-l-2 border-dashed pl-5">
-                  {c.blocks.length === 0 && (
-                    <div className="rounded-xl border border-dashed p-4 text-center text-sm text-muted-foreground">
-                      Перетащите сюда блоки
-                    </div>
-                  )}
-                  {c.blocks.map((b, bi) => (
+                <p className="text-xs font-semibold uppercase tracking-wider text-orange-600 dark:text-orange-400">
+                  Инициализация
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Общие настройки бота — работают без привязки к команде.
+                </p>
+                <div
+                  className="mt-3 space-y-3"
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => onDropToInit(e)}
+                >
+                  {flow.init.map((b, bi) => (
                     <BlockCard
                       key={b.id}
                       b={b}
                       first={bi === 0}
-                      last={bi === c.blocks.length - 1}
-                      dragPayload={`move:${c.id}:${b.id}`}
-                      onDropAt={(e) => onDropToBlocks(e, { cid: c.id, parentId: null }, bi)}
-                      onUp={() => updateCmd(c.id, (x) => swap(x.blocks, bi, bi - 1))}
-                      onDown={() => updateCmd(c.id, (x) => swap(x.blocks, bi, bi + 1))}
+                      last={bi === flow.init.length - 1}
+                      dragPayload={`moveinit:${b.id}`}
+                      onDropAt={(e) => onDropToInit(e, bi)}
+                      onUp={() => update((f) => swap(f.init, bi, bi - 1))}
+                      onDown={() => update((f) => swap(f.init, bi, bi + 1))}
                       onDelete={() =>
-                        updateCmd(c.id, (x) => {
-                          x.blocks = x.blocks.filter((y) => y.id !== b.id);
+                        update((f) => {
+                          f.init = f.init.filter((x) => x.id !== b.id);
                         })
                       }
-                      body={renderBody(c.id, b)}
+                      body={renderBody(null, b)}
                     />
                   ))}
-                  <div className="flex flex-wrap items-center gap-2">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <button
-                          type="button"
-                          className="flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm hover:bg-secondary"
+                  {flow.init.length === 0 && (
+                    <div className="rounded-xl border border-dashed border-orange-500/40 p-4 text-center text-sm text-muted-foreground">
+                      Перетащите сюда «Администратора» или «Команды в меню» из списка слева.
+                    </div>
+                  )}
+                </div>
+                <div className="mt-3">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button
+                        type="button"
+                        className="flex items-center gap-2 rounded-lg border border-orange-500/50 px-3 py-1.5 text-sm text-orange-600 hover:bg-orange-500/10 dark:text-orange-400"
+                      >
+                        <Plus className="h-4 w-4" /> Блок{" "}
+                        <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start" className="w-60">
+                      {INIT_META.map((m) => (
+                        <DropdownMenuItem key={m.type} onClick={() => addInit(m.type)}>
+                          {m.icon}
+                          {m.label}
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+              </section>
+              {flow.commands.length === 0 && (
+                <div
+                  data-card
+                  className="rounded-2xl border border-dashed p-10 text-center text-muted-foreground"
+                >
+                  Перетащите сюда «Команду» или «Реакцию на сообщение» из списка слева.
+                </div>
+              )}
+              {flow.commands.map((c, ci) => (
+                <div
+                  data-card
+                  key={c.id}
+                  onClick={() => setSelId(c.id)}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setOverId(c.id);
+                  }}
+                  onDragLeave={() => setOverId((o) => (o === c.id ? null : o))}
+                  onDrop={(e) => onDropToBlocks(e, { cid: c.id, parentId: null })}
+                  className={`rounded-2xl border bg-card p-4 shadow-sm transition ${preview?.id === c.id ? "border-primary" : ""} ${overId === c.id ? "ring-2 ring-primary" : ""}`}
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+                      {triggerMeta(c.trigger).icon}
+                    </span>
+                    <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                      {triggerMeta(c.trigger).label}
+                    </span>
+                    <div className="ml-auto flex gap-1">
+                      <IconBtn
+                        label="Выше"
+                        disabled={ci === 0}
+                        onClick={() => update((f) => swap(f.commands, ci, ci - 1))}
+                      >
+                        <ArrowUp className="h-4 w-4" />
+                      </IconBtn>
+                      <IconBtn
+                        label="Ниже"
+                        disabled={ci === flow.commands.length - 1}
+                        onClick={() => update((f) => swap(f.commands, ci, ci + 1))}
+                      >
+                        <ArrowDown className="h-4 w-4" />
+                      </IconBtn>
+                      <IconBtn
+                        label="Удалить"
+                        onClick={() =>
+                          update((f) => {
+                            f.commands = f.commands.filter((x) => x.id !== c.id);
+                          })
+                        }
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </IconBtn>
+                    </div>
+                  </div>
+                  <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                    <div className="flex items-center rounded-lg border bg-background pl-3 focus-within:border-primary">
+                      {c.trigger === "command" && <span className="text-muted-foreground">/</span>}
+                      <input
+                        value={c.name}
+                        placeholder={triggerMeta(c.trigger).hint}
+                        maxLength={c.trigger === "command" ? 32 : MAX_TRIGGER_TEXT}
+                        className="w-full bg-transparent px-1 py-2 text-sm outline-none"
+                        onChange={(e) =>
+                          updateCmd(c.id, (x) => {
+                            x.name =
+                              x.trigger === "command"
+                                ? normalizeCommand(e.target.value)
+                                : e.target.value;
+                          })
+                        }
+                      />
+                    </div>
+                    <input
+                      value={c.description}
+                      placeholder="Описание (необязательно)"
+                      className="w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
+                      onChange={(e) =>
+                        updateCmd(c.id, (x) => {
+                          x.description = e.target.value;
+                        })
+                      }
+                    />
+                  </div>
+
+                  <div className="ml-4 mt-4 space-y-3 border-l-2 border-dashed pl-5">
+                    {c.blocks.length === 0 && (
+                      <div className="rounded-xl border border-dashed p-4 text-center text-sm text-muted-foreground">
+                        Перетащите сюда блоки
+                      </div>
+                    )}
+                    {c.blocks.map((b, bi) => (
+                      <BlockCard
+                        key={b.id}
+                        b={b}
+                        first={bi === 0}
+                        last={bi === c.blocks.length - 1}
+                        dragPayload={`move:${c.id}:${b.id}`}
+                        onDropAt={(e) => onDropToBlocks(e, { cid: c.id, parentId: null }, bi)}
+                        onUp={() => updateCmd(c.id, (x) => swap(x.blocks, bi, bi - 1))}
+                        onDown={() => updateCmd(c.id, (x) => swap(x.blocks, bi, bi + 1))}
+                        onDelete={() =>
+                          updateCmd(c.id, (x) => {
+                            x.blocks = x.blocks.filter((y) => y.id !== b.id);
+                          })
+                        }
+                        body={renderBody(c.id, b)}
+                      />
+                    ))}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <button
+                            type="button"
+                            className="flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm hover:bg-secondary"
+                          >
+                            <Plus className="h-4 w-4" /> Блок{" "}
+                            <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+                          </button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent
+                          align="start"
+                          className="max-h-96 w-60 overflow-y-auto"
                         >
-                          <Plus className="h-4 w-4" /> Блок{" "}
-                          <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
-                        </button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="start" className="max-h-96 w-60 overflow-y-auto">
-                        {(Object.keys(BLOCK_GROUP_LABELS) as BlockGroup[]).map((g, gi) => (
-                          <div key={g}>
-                            {gi > 0 && <DropdownMenuSeparator />}
-                            <DropdownMenuLabel>{BLOCK_GROUP_LABELS[g]}</DropdownMenuLabel>
-                            {BLOCK_META.filter((m) => m.group === g).map((m) => (
-                              <DropdownMenuItem
-                                key={m.type}
-                                onClick={() => addBlock(m.type, { cid: c.id })}
-                              >
-                                {m.icon}
-                                {m.label}
-                              </DropdownMenuItem>
-                            ))}
-                          </div>
-                        ))}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        addBlock("message", { cid: c.id });
-                      }}
-                      className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm text-primary hover:bg-secondary"
-                    >
-                      <Plus className="h-4 w-4" /> Сообщение
-                    </button>
+                          {(Object.keys(BLOCK_GROUP_LABELS) as BlockGroup[]).map((g, gi) => (
+                            <div key={g}>
+                              {gi > 0 && <DropdownMenuSeparator />}
+                              <DropdownMenuLabel>{BLOCK_GROUP_LABELS[g]}</DropdownMenuLabel>
+                              {BLOCK_META.filter((m) => m.group === g).map((m) => (
+                                <DropdownMenuItem
+                                  key={m.type}
+                                  onClick={() => addBlock(m.type, { cid: c.id })}
+                                >
+                                  {m.icon}
+                                  {m.label}
+                                </DropdownMenuItem>
+                              ))}
+                            </div>
+                          ))}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          addBlock("message", { cid: c.id });
+                        }}
+                        className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm text-primary hover:bg-secondary"
+                      >
+                        <Plus className="h-4 w-4" /> Сообщение
+                      </button>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
-            {flow.commands.length > 0 &&
-              TRIGGER_META.map((t) => (
-                <button
-                  key={t.trigger}
-                  onClick={() => addTrigger(t.trigger)}
-                  className="flex items-center justify-center gap-2 rounded-2xl border border-dashed p-4 text-sm text-muted-foreground hover:border-primary hover:text-foreground"
-                >
-                  <Plus className="h-4 w-4" /> {t.label}
-                </button>
               ))}
+              {flow.commands.length > 0 &&
+                TRIGGER_META.map((t) => (
+                  <button
+                    key={t.trigger}
+                    data-card
+                    onClick={() => addTrigger(t.trigger)}
+                    className="flex items-center justify-center gap-2 rounded-2xl border border-dashed p-4 text-sm text-muted-foreground hover:border-primary hover:text-foreground"
+                  >
+                    <Plus className="h-4 w-4" /> {t.label}
+                  </button>
+                ))}
+            </div>
           </div>
         </main>
 
