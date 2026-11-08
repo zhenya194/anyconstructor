@@ -227,7 +227,7 @@ function Editor() {
   const [selId, setSelId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
 
-  // Canvas camera: wheel zooms toward the cursor, dragging the empty area pans.
+  // Canvas camera: wheel zooms toward the cursor, holding the wheel (middle-drag) pans.
   const viewportRef = useRef<HTMLElement>(null);
   const panRef = useRef<{ id: number; fromX: number; fromY: number; x: number; y: number } | null>(
     null,
@@ -260,8 +260,9 @@ function Editor() {
   }, [bot.data]);
 
   function startPan(e: ReactPointerEvent<HTMLElement>) {
-    if (e.button !== 0) return;
-    if ((e.target as HTMLElement).closest("[data-card]")) return;
+    // Left button never moves the view; panning is done by holding the mouse wheel.
+    if (e.button !== 1) return;
+    e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
     panRef.current = { id: e.pointerId, fromX: e.clientX, fromY: e.clientY, x: view.x, y: view.y };
   }
