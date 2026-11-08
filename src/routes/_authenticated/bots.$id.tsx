@@ -8,6 +8,7 @@ import {
   ChevronDown,
   Clock,
   CornerDownRight,
+  Download,
   GripVertical,
   Keyboard,
   KeyboardOff,
@@ -28,7 +29,7 @@ import {
   Webhook,
   X,
 } from "lucide-react";
-import { getBot, saveBotFlow } from "@/lib/bots";
+import { downloadBotCode, getBot, saveBotFlow, type CodeStyle } from "@/lib/bots";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import {
   DropdownMenu,
@@ -191,6 +192,14 @@ const blockMeta = (b: Block | InitBlock) =>
 const triggerMeta = (t: TriggerKind) => TRIGGER_META.find((m) => m.trigger === t)!;
 const DND = "application/x-botforge";
 
+/** Blocks save/download when a command is unnamed or names repeat. */
+function flowProblem(flow: Flow): string | null {
+  const names = flow.commands.map((c) => c.name.trim());
+  if (names.some((n) => !n)) return "У команды должно быть название, у реакции — текст сообщения";
+  if (new Set(names).size !== names.length) return "Названия команд и тексты реакций повторяются";
+  return null;
+}
+
 /** Where a dropped payload lands: the init section, a command's block list, or a nested «Если админ» list. */
 type DropTarget = { kind: "init" } | { kind: "cmd"; cid: string; parentId: string | null };
 
@@ -205,6 +214,7 @@ function Editor() {
   const [flow, setFlow] = useState<Flow>({ commands: [], init: [] });
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const [selId, setSelId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
 
@@ -373,13 +383,9 @@ function Editor() {
   }
 
   async function save() {
-    const names = flow.commands.map((c) => c.name.trim());
-    if (names.some((n) => !n)) {
-      toast.error("У команды должно быть название, у реакции — текст сообщения");
-      return;
-    }
-    if (new Set(names).size !== names.length) {
-      toast.error("Названия команд и тексты реакций повторяются");
+    const problem = flowProblem(flow);
+    if (problem) {
+      toast.error(problem);
       return;
     }
     setSaving(true);
@@ -392,6 +398,29 @@ function Editor() {
       toast.error(err instanceof Error ? err.message : String(err));
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function downloadCode(style: CodeStyle) {
+    const problem = flowProblem(flow);
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
+    setDownloading(true);
+    try {
+      const { filename, content } = await downloadBotCode({ data: { id, flow, style } });
+      const bytes = Uint8Array.from(atob(content), (c) => c.charCodeAt(0));
+      const url = URL.createObjectURL(new Blob([bytes], { type: "application/zip" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err));
+    } finally {
+      setDownloading(false);
     }
   }
 
@@ -1221,6 +1250,38 @@ function Editor() {
           </div>
           <div className="flex items-center gap-3">
             <ThemeToggle />
+            {isDiscord ? (
+              <button
+                type="button"
+                disabled
+                title="Скачать код пока доступен только для Telegram"
+                className="rounded-full border px-5 py-2 text-sm font-semibold opacity-50"
+              >
+                Скачать код
+              </button>
+            ) : (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    disabled={downloading}
+                    className="flex items-center gap-2 rounded-full border px-5 py-2 text-sm font-semibold hover:bg-secondary disabled:opacity-50"
+                  >
+                    <Download className="h-4 w-4" />
+                    {downloading ? "Готовлю…" : "Скачать код"}
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuLabel>Стиль кода</DropdownMenuLabel>
+                  <DropdownMenuItem onClick={() => downloadCode("single")}>
+                    Один файл (bot.py)
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => downloadCode("multi")}>
+                    Несколько файлов
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
             <button
               onClick={save}
               disabled={saving || !dirty}
