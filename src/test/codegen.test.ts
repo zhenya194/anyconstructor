@@ -1,0 +1,276 @@
+import { inflateRawSync } from "node:zlib";
+import { describe, expect, it } from "vitest";
+
+import { generateBotFiles, type GeneratedFiles } from "@/lib/codegen";
+import type { Block, CommandBlock, Flow, InitBlock } from "@/lib/flow";
+import { zipFilesBase64 } from "@/lib/zip.server";
+
+const cmd = (
+  name: string,
+  blocks: Block[],
+  trigger: "command" | "message" = "command",
+): CommandBlock => ({
+  id: `id-${name}`,
+  trigger,
+  name,
+  description: "",
+  blocks,
+});
+
+const msg = (text: string): Block => ({ id: text, type: "message", text });
+const flow = (commands: CommandBlock[], init: InitBlock[] = []): Flow => ({ commands, init });
+
+describe("generateBotFiles: single style", () => {
+  it("packs bot.py, .env, requirements.txt and README", () => {
+    const files = generateBotFiles("Мой бот", flow([cmd("start", [msg("Привет!")])]), "single");
+    expect(Object.keys(files).sort()).toEqual([".env", "README.md", "bot.py", "requirements.txt"]);
+    expect(files[".env"]).toContain("BOT_TOKEN=");
+    expect(files["requirements.txt"]).toContain("aiogram>=3.31,<4");
+    expect(files["requirements.txt"]).toContain("python-dotenv>=1.0");
+  });
+
+  it("registers commands, message triggers and the reply capture in order", () => {
+    const files = generateBotFiles(
+      "demo",
+      flow([cmd("start", [msg("hi")]), cmd("Привет", [msg("и тебе привет")], "message")]),
+      "single",
+    );
+    const py = files["bot.py"]!;
+    expect(py).toContain('Command("start")');
+    expect(py).toContain('F.text == "Привет"');
+    expect(py).toContain("async def run_start(message: Message) -> None:");
+    expect(py).toContain("async def capture_reply(message: Message) -> None:");
+    // Commands are handled before the capture; message triggers after it.
+    expect(py.indexOf("Command(")).toBeLessThan(py.indexOf("capture_reply"));
+    expect(py.indexOf("capture_reply")).toBeLessThan(py.indexOf("F.text =="));
+  });
+
+  it("escapes quotes and newlines as valid Python string literals", () => {
+    const files = generateBotFiles("demo", flow([cmd("start", [msg('say "hi"\nnow')])]), "single");
+    expect(files["bot.py"]).toContain('await message.answer("say \\"hi\\"\\nnow")');
+  });
+
+  it("sends a zero-width space when a message text is empty", () => {
+    const files = generateBotFiles("demo", flow([cmd("start", [msg("")])]), "single");
+    expect(files["bot.py"]).toContain('await message.answer("\\u200b")');
+  });
+
+  it("generates quiz, reaction, ask, delay and inline buttons", () => {
+    const files = generateBotFiles(
+      "demo",
+      flow([
+        cmd("start", [
+          {
+            id: "q",
+            type: "quiz",
+            question: "Столица?",
+            options: ["Москва", "Париж"],
+            correct: 1,
+            explanation: "Это Париж",
+          },
+          { id: "r", type: "reaction", emoji: "👍", big: true },
+          { id: "a", type: "ask", text: "Как зовут?", variable: "user_name" },
+          { id: "d", type: "delay", seconds: 3 },
+          {
+            id: "b",
+            type: "buttons",
+            text: "Выбери",
+            buttons: [
+              { label: "Один", kind: "callback", value: "one" },
+              { label: "Два", kind: "url", value: "https://example.com" },
+            ],
+          },
+        ]),
+      ]),
+      "single",
+    );
+    const py = files["bot.py"]!;
+    expect(py).toContain(
+      'await message.answer_poll("Столица?", ["Москва", "Париж"], type="quiz", correct_option_ids=[1], explanation="Это Париж")',
+    );
+    expect(py).toContain('await message.react([ReactionTypeEmoji(emoji="👍")], is_big=True)');
+    expect(py).toContain('uvars["user_name"] = await wait_for_reply(message)');
+    expect(py).toContain("await asyncio.sleep(3)");
+    expect(py).toContain('InlineKeyboardButton(text="Один", callback_data="one")');
+    expect(py).toContain('InlineKeyboardButton(text="Два", url="https://example.com")');
+  });
+
+  it("indents admin-if bodies and keeps goto calls resolvable", () => {
+    const files = generateBotFiles(
+      "demo",
+      flow([
+        cmd("start", [
+          {
+            id: "g",
+            type: "goto",
+            command: "help",
+          },
+          {
+            id: "ai",
+            type: "admin_if",
+            blocks: [{ id: "m", type: "message", text: "секрет" }],
+          },
+        ]),
+        cmd("help", [msg("справка")]),
+      ]),
+      "single",
+    );
+    const py = files["bot.py"]!;
+    expect(py).toContain("await run_help(message)");
+    expect(py).toContain("if is_admin(uid):");
+    expect(py).toMatch(/if is_admin\(uid\):\n {8}await message\.answer\("секрет"\)/);
+  });
+
+  it("marks a missing goto target instead of crashing", () => {
+    const files = generateBotFiles(
+      "demo",
+      flow([cmd("start", [{ id: "g", type: "goto", command: "nope" }])]),
+      "single",
+    );
+    expect(files["bot.py"]).toContain("pass  # переход к «nope»: команда не найдена");
+  });
+
+  it("fills the Telegram command menu from the commands_menu block", () => {
+    const files = generateBotFiles(
+      "demo",
+      flow(
+        [cmd("start", [msg("hi")], "command"), cmd("help", [msg("h")], "command")],
+        [{ id: "menu", type: "commands_menu", all: false, commands: ["help"] }],
+      ),
+      "single",
+    );
+    const py = files["bot.py"]!;
+    expect(py).toContain('BotCommand(command="help"');
+    expect(py).not.toContain('BotCommand(command="start"');
+  });
+
+  it("collects admins from the admin init block", () => {
+    const files = generateBotFiles(
+      "demo",
+      flow(
+        [cmd("start", [msg("hi")])],
+        [
+          {
+            id: "adm",
+            type: "admin",
+            admins: [{ userId: "123", permissions: ["broadcast", "settings"] }],
+          },
+        ],
+      ),
+      "single",
+    );
+    expect(files["bot.py"]).toContain("ADMIN_PERMISSIONS: dict[int, set[str]] = {");
+    expect(files["bot.py"]).toContain('123: {"broadcast", "settings"},');
+    expect(files["bot.py"]).toContain("def is_admin(user_id: int) -> bool:");
+  });
+
+  it("adds aiohttp to requirements only when an HTTP block exists", () => {
+    const withoutHttp = generateBotFiles("demo", flow([cmd("start", [msg("hi")])]), "single");
+    expect(withoutHttp["requirements.txt"]).not.toContain("aiohttp");
+    const withHttp = generateBotFiles(
+      "demo",
+      flow([
+        cmd("start", [
+          {
+            id: "h1",
+            type: "http_request",
+            method: "GET",
+            url: "https://x",
+            body: "",
+            variable: "r",
+          },
+          {
+            id: "h2",
+            type: "http_request",
+            method: "POST",
+            url: "https://y",
+            body: '{"a":1}',
+            variable: "",
+          },
+        ]),
+      ]),
+      "single",
+    );
+    expect(withHttp["requirements.txt"]).toContain("aiohttp>=3.10");
+    expect(withHttp["bot.py"]).toContain('uvars["r"] = await http_request("GET", "https://x")');
+    expect(withHttp["bot.py"]).toContain('await http_request("POST", "https://y", "{\\"a\\":1}")');
+  });
+});
+
+describe("generateBotFiles: multi style", () => {
+  it("splits the bot into modules with one handler per trigger", () => {
+    const files = generateBotFiles(
+      "demo",
+      flow([cmd("start", [msg("hi")]), cmd("Привет", [msg("yo")], "message")]),
+      "multi",
+    );
+    expect(Object.keys(files).sort()).toEqual([
+      ".env",
+      "README.md",
+      "config.py",
+      "handlers/__init__.py",
+      "handlers/common.py",
+      "handlers/h_msg0.py",
+      "handlers/h_start.py",
+      "main.py",
+      "requirements.txt",
+      "storage.py",
+    ]);
+    expect(files["handlers/h_start.py"]).toContain('Command("start")');
+    expect(files["handlers/h_start.py"]).toContain("async def run(message: Message) -> None:");
+    expect(files["handlers/h_msg0.py"]).toContain('F.text == "Привет"');
+    expect(files["config.py"]).toContain("BOT_TOKEN");
+    expect(files["storage.py"]).toContain("PENDING_REPLIES");
+    expect(files["main.py"]).toContain("await dp.start_polling(bot)");
+  });
+
+  it("includes routers in handler precedence order", () => {
+    const files = generateBotFiles(
+      "demo",
+      flow([cmd("Привет", [msg("yo")], "message"), cmd("start", [msg("hi")])]),
+      "multi",
+    );
+    const init = files["handlers/__init__.py"]!;
+    expect(init.indexOf("h_start.router")).toBeLessThan(init.indexOf("common.router"));
+    expect(init.indexOf("common.router")).toBeLessThan(init.indexOf("h_msg0.router"));
+  });
+
+  it("wires goto through sibling modules", () => {
+    const files = generateBotFiles(
+      "demo",
+      flow([cmd("start", [{ id: "g", type: "goto", command: "help" }]), cmd("help", [msg("h")])]),
+      "multi",
+    );
+    expect(files["handlers/h_start.py"]).toContain("from .h_help import run as _goto");
+    expect(files["handlers/h_start.py"]).toContain("await _goto(message)");
+  });
+
+  it("keeps .env next to the code in both styles", () => {
+    for (const style of ["single", "multi"] as const) {
+      const files = generateBotFiles("demo", flow([cmd("start", [])]), style);
+      expect(files[".env"]).toContain("BOT_TOKEN=");
+    }
+  });
+});
+
+describe("zipFilesBase64", () => {
+  it("produces a zip archive carrying every file name", () => {
+    const files: GeneratedFiles = { "bot.py": "print('hi')\n", ".env": "BOT_TOKEN=\n" };
+    const raw = Buffer.from(zipFilesBase64(files), "base64");
+    expect(raw.subarray(0, 4).toString("latin1")).toBe("PK\u0003\u0004");
+    expect(raw.includes(Buffer.from("bot.py"))).toBe(true);
+    expect(raw.includes(Buffer.from(".env"))).toBe(true);
+    // End-of-central-directory signature sits at the very end.
+    expect(raw.subarray(-22, -18).toString("latin1")).toBe("PK\u0005\u0006");
+  });
+
+  it("round-trips content through deflate", () => {
+    const content = "await message.answer('hi')\n".repeat(50);
+    const raw = Buffer.from(zipFilesBase64({ "bot.py": content }), "base64");
+    // Local header: compressed size at 18, uncompressed at 22, name len at 26.
+    const nameLen = raw.readUInt16LE(26);
+    const compSize = raw.readUInt32LE(18);
+    const comp = raw.subarray(30 + nameLen, 30 + nameLen + compSize);
+    expect(inflateRawSync(comp).toString("utf8")).toBe(content);
+  });
+});

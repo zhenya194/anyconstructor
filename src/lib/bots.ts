@@ -1,6 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 
+import type { CodeStyle } from "./codegen";
 import { parseFlow, type Flow } from "./flow";
+
+export type { CodeStyle };
 
 export type Bot = {
   id: string;
@@ -71,3 +74,38 @@ export const deleteBot = createServerFn({ method: "POST" })
     db.deleteBot(user.id, data.id);
     return { ok: true };
   });
+
+export const downloadBotCode = createServerFn({ method: "POST" })
+  .validator((input: unknown): { id: string; style: CodeStyle; flow: unknown } => {
+    const i = input as { id?: unknown; style?: unknown; flow?: unknown } | null;
+    return {
+      ...parseId(i),
+      style: i?.style === "multi" ? "multi" : "single",
+      flow: i?.flow,
+    };
+  })
+  .handler(async ({ data }): Promise<{ filename: string; content: string }> => {
+    const db = await import("./db.server");
+    const user = db.currentSessionUser();
+    if (!user) throw new Error("Не авторизован");
+    const bot = db.getBot(user.id, data.id);
+    if (!bot) throw new Error("Бот не найден");
+    if (bot.platform !== "telegram") {
+      throw new Error("Скачать код пока можно только для Telegram-ботов");
+    }
+    const { generateBotFiles } = await import("./codegen");
+    const { zipFilesBase64 } = await import("./zip.server");
+    const files = generateBotFiles(bot.name, parseFlow(data.flow), data.style);
+    return {
+      filename: `${botSlug(bot.name)}-code.zip`,
+      content: zipFilesBase64(files),
+    };
+  });
+
+function botSlug(name: string): string {
+  const slug = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return slug.length > 0 ? slug : "bot";
+}
