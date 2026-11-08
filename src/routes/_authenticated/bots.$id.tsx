@@ -10,8 +10,6 @@ import {
 } from "react";
 import { toast } from "sonner";
 import {
-  ArrowDown,
-  ArrowUp,
   ChevronDown,
   Clock,
   CornerDownRight,
@@ -54,13 +52,29 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
+  ADMIN_IF_FOOTER_H,
+  ADMIN_PERMISSIONS,
   blockContainsId,
+  blockFootprint,
+  blockPixelSize,
+  CARD_FOOTER_H,
+  CARD_HEADER_H,
+  CARD_PAD,
+  CELL_H,
+  CELL_W,
   clampDelay,
   clampPollOptionCount,
   clampQuizCorrect,
+  commandFootprint,
+  commandPixelSize,
   extractBlockDeep,
   findBlockDeep,
-  ADMIN_PERMISSIONS,
+  findFreeCell,
+  gridExtent,
+  gridPixelSize,
+  INIT_HEADER_H,
+  initSectionFootprint,
+  initSectionPixelSize,
   isInitBlock,
   isInitBlockType,
   MAX_ADMINS,
@@ -75,16 +89,22 @@ import {
   normalizeUserId,
   normalizeVariableName,
   parseFlow,
+  placedItems,
   REACTION_EMOJIS,
-  swap,
+  syncFlowOrder,
+  TILE_H,
+  TILE_W,
   uid,
   type Block,
   type BlockType,
+  type Cell,
   type CommandBlock,
   type Flow,
   type InitBlock,
   type InitBlockType,
   type InlineButtonKind,
+  type Layout,
+  type PlacedItem,
   type TriggerKind,
 } from "@/lib/flow";
 
@@ -209,8 +229,9 @@ function flowProblem(flow: Flow): string | null {
   return null;
 }
 
-/** Where a dropped payload lands: the init section, a command's block list, or a nested «Если админ» list. */
-type DropTarget = { kind: "init" } | { kind: "cmd"; cid: string; parentId: string | null };
+/** Where a dropped payload lands: the plane, a command's block grid, or the init grid. */
+type DropTarget =
+  { kind: "plane" } | { kind: "cmd"; cid: string; parentId: string | null } | { kind: "init" };
 
 function Editor() {
   const { id } = Route.useParams();
@@ -220,7 +241,12 @@ function Editor() {
     queryFn: () => getBot({ data: { id } }),
   });
 
-  const [flow, setFlow] = useState<Flow>({ commands: [], init: [] });
+  const [flow, setFlow] = useState<Flow>({
+    commands: [],
+    init: [],
+    layout: {},
+    initPos: { c: 0, r: 0 },
+  });
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [downloading, setDownloading] = useState(false);
@@ -229,6 +255,7 @@ function Editor() {
 
   // Canvas camera: wheel zooms toward the cursor, holding the wheel (middle-drag) pans.
   const viewportRef = useRef<HTMLElement>(null);
+  const planeRef = useRef<HTMLDivElement>(null);
   const panRef = useRef<{ id: number; fromX: number; fromY: number; x: number; y: number } | null>(
     null,
   );
@@ -284,7 +311,9 @@ function Editor() {
   function update(fn: (f: Flow) => Flow | void) {
     setFlow((f) => {
       const c = structuredClone(f);
-      return fn(c) ?? c;
+      const out = fn(c) ?? c;
+      syncFlowOrder(out);
+      return out;
     });
     setDirty(true);
   }
@@ -305,7 +334,66 @@ function Editor() {
       if (b) fn(b);
     });
 
-  function addTrigger(trigger: TriggerKind) {
+  // --- Grid placement helpers (cells are computed on the flow copy inside `update`) ---
+
+  /** Cell under a screen point for the given grid element. */
+  function cellAt(el: HTMLElement | null, clientX: number, clientY: number): Cell {
+    if (!el) return { c: 0, r: 0 };
+    const rect = el.getBoundingClientRect();
+    return {
+      c: Math.max(0, Math.round((clientX - rect.left) / view.scale / CELL_W - 0.5)),
+      r: Math.max(0, Math.round((clientY - rect.top) / view.scale / CELL_H - 0.5)),
+    };
+  }
+
+  /** Cell at the middle of a grid — where click-added blocks land (not in a row). */
+  function centerCell(taken: PlacedItem[]): Cell {
+    const { cols, rows } = gridExtent(taken);
+    return { c: Math.floor((cols - 1) / 2), r: Math.floor((rows - 1) / 2) };
+  }
+
+  /** Cell in the middle of the visible part of the plane — where click-added cards land. */
+  function viewCenterCell(): Cell {
+    const vp = viewportRef.current?.getBoundingClientRect();
+    return cellAt(
+      planeRef.current,
+      (vp?.left ?? 0) + (vp?.width ?? 0) / 2,
+      (vp?.top ?? 0) + (vp?.height ?? 0) / 2,
+    );
+  }
+
+  /** The plane's placed items: the init section plus every command card. */
+  function planeItems(f: Flow): PlacedItem[] {
+    return [
+      { id: "__init__", pos: f.initPos, size: initSectionFootprint(f.init, f.layout) },
+      ...placedItems(f.commands, f.layout, (c) => commandFootprint(c, f.layout)),
+    ];
+  }
+
+  /** The block list of a command (or of a nested «Если админ») in placed form; null when the target is gone. */
+  function blockItems(
+    f: Flow,
+    cid: string,
+    parentId: string | null,
+  ): { list: Block[] | null; taken: PlacedItem[] } {
+    const cmd = f.commands.find((x) => x.id === cid);
+    if (!cmd) return { list: null, taken: [] };
+    let list: Block[] | null = cmd.blocks;
+    if (parentId) {
+      const p = findBlockDeep(cmd.blocks, parentId);
+      list = p && p.type === "admin_if" ? p.blocks : null;
+    }
+    return {
+      list,
+      taken: placedItems(list ?? [], f.layout, (x) => blockFootprint(x, f.layout)),
+    };
+  }
+
+  function initItems(f: Flow): PlacedItem[] {
+    return placedItems(f.init, f.layout, (x) => blockFootprint(x, f.layout));
+  }
+
+  function addTrigger(trigger: TriggerKind, cell?: Cell) {
     const c: CommandBlock = {
       id: uid(),
       trigger,
@@ -314,69 +402,81 @@ function Editor() {
       blocks: [],
     };
     update((f) => {
+      f.layout[c.id] = findFreeCell(
+        planeItems(f),
+        cell ?? viewCenterCell(),
+        commandFootprint(c, f.layout),
+        c.id,
+      );
       f.commands.push(c);
     });
     setSelId(c.id);
   }
 
-  function addBlock(type: BlockType, opts?: { cid?: string | null; parentId?: string | null }) {
+  function addBlock(
+    type: BlockType,
+    opts?: { cid?: string | null; parentId?: string | null; cell?: Cell },
+  ) {
     const target = opts?.cid ?? selId ?? flow.commands[flow.commands.length - 1]?.id;
     if (!target) {
       toast.error("Сначала добавьте команду");
       return;
     }
-    if (opts?.parentId) {
-      updateBlock(target, opts.parentId, (x) => {
-        if (x.type === "admin_if") x.blocks.push(newBlock(type));
-      });
-    } else {
-      updateCmd(target, (c) => {
-        c.blocks.push(newBlock(type));
-      });
-    }
+    update((f) => {
+      const { list, taken } = blockItems(f, target, opts?.parentId ?? null);
+      if (!list) return;
+      const block = newBlock(type);
+      f.layout[block.id] = findFreeCell(
+        taken,
+        opts?.cell ?? centerCell(taken),
+        blockFootprint(block, f.layout),
+        block.id,
+      );
+      list.push(block);
+    });
     setSelId(target);
   }
 
-  function addInit(type: InitBlockType, index?: number) {
+  function addInit(type: InitBlockType, cell?: Cell) {
     update((f) => {
-      f.init.splice(index ?? f.init.length, 0, newInitBlock(type));
+      const block = newInitBlock(type);
+      const taken = initItems(f);
+      f.layout[block.id] = findFreeCell(
+        taken,
+        cell ?? centerCell(taken),
+        blockFootprint(block, f.layout),
+        block.id,
+      );
+      f.init.push(block);
     });
   }
 
-  // Drag payloads: "new:<type>" from the palette, "move:<cmdId>:<blockId>" and "moveinit:<blockId>" for existing blocks.
-  function applyDrop(data: string, target: DropTarget, index?: number) {
+  // Drag payloads: "new:<type>" from the palette, "move:<cmdId>:<blockId>" and "moveinit:<blockId>"
+  // for blocks inside grids, "movecard:<cmdId>" / "moveinitcard" for the cards on the plane.
+  function applyDrop(data: string, target: DropTarget, cell: Cell, planeCell: Cell) {
     const parts = data.split(":");
     if (parts[0] === "new") {
       const type = parts[1]!;
       if (type === "command" || type === "message_trigger") {
-        addTrigger(type === "command" ? "command" : "message");
+        addTrigger(type === "command" ? "command" : "message", planeCell);
         return;
       }
       if (isInitBlockType(type)) {
-        addInit(type, target.kind === "init" ? index : undefined);
+        addInit(type, target.kind === "init" ? cell : undefined);
         return;
       }
-      if (target.kind === "init") {
+      if (target.kind !== "cmd") {
         toast.error("Этот блок добавляется в команду");
         return;
       }
-      const block = newBlock(type as BlockType);
-      if (target.parentId) {
-        updateBlock(target.cid, target.parentId, (x) => {
-          if (x.type === "admin_if") x.blocks.splice(index ?? x.blocks.length, 0, block);
-        });
-      } else {
-        updateCmd(target.cid, (c) => {
-          c.blocks.splice(index ?? c.blocks.length, 0, block);
-        });
-      }
+      addBlock(type as BlockType, { cid: target.cid, parentId: target.parentId, cell });
       return;
     }
     if (parts[0] === "move") {
       const fromCid = parts[1]!;
       const bid = parts[2]!;
-      if (target.kind === "init") {
-        toast.error("В «Инициализацию» можно добавить только блоки инициализации");
+      if (target.kind !== "cmd") {
+        toast.error("Перетащите блок в команду");
         return;
       }
       update((f) => {
@@ -387,21 +487,12 @@ function Editor() {
         if (!moving) return;
         // A block cannot be dropped into its own nested list.
         if (target.parentId && blockContainsId(moving, target.parentId)) return;
-        const list: Block[] | null = target.parentId
-          ? (() => {
-              const p = findBlockDeep(to.blocks, target.parentId!);
-              return p && p.type === "admin_if" ? p.blocks : null;
-            })()
-          : to.blocks;
+        const { list, taken } = blockItems(f, target.cid, target.parentId);
+        if (!list) return;
         const res = extractBlockDeep(from.blocks, bid);
         if (!res) return;
-        if (!list) {
-          res.list.splice(res.index, 0, res.block);
-          return;
-        }
-        let at = index ?? list.length;
-        if (index !== undefined && res.list === list && res.index < at) at--;
-        list.splice(at, 0, res.block);
+        f.layout[bid] = findFreeCell(taken, cell, blockFootprint(moving, f.layout), bid);
+        list.push(moving);
       });
       return;
     }
@@ -415,30 +506,46 @@ function Editor() {
         const i = f.init.findIndex((x) => x.id === bid);
         if (i < 0) return;
         const [b] = f.init.splice(i, 1);
-        let at = index ?? f.init.length;
-        if (index !== undefined && i < at) at--;
-        f.init.splice(at, 0, b!);
+        f.layout[bid] = findFreeCell(initItems(f), cell, blockFootprint(b!, f.layout), bid);
+        f.init.push(b!);
+      });
+      return;
+    }
+    if (parts[0] === "movecard") {
+      const cid = parts[1]!;
+      if (target.kind !== "plane") return;
+      update((f) => {
+        const c = f.commands.find((x) => x.id === cid);
+        if (!c) return;
+        f.layout[cid] = findFreeCell(planeItems(f), planeCell, commandFootprint(c, f.layout), cid);
+      });
+      return;
+    }
+    if (data === "moveinitcard") {
+      if (target.kind !== "plane") return;
+      update((f) => {
+        f.initPos = findFreeCell(
+          planeItems(f),
+          planeCell,
+          initSectionFootprint(f.init, f.layout),
+          "__init__",
+        );
       });
     }
   }
 
-  function onDropToBlocks(
-    e: DragEvent,
-    target: { cid: string; parentId: string | null },
-    index?: number,
-  ) {
+  /** Drop on any grid (or on a card around it): `gridEl` is the grid the cells belong to. */
+  function onDropToGrid(e: DragEvent, gridEl: HTMLElement | null, target: DropTarget) {
     e.preventDefault();
     e.stopPropagation();
     setOverId(null);
-    applyDrop(e.dataTransfer.getData(DND), { kind: "cmd", ...target }, index);
-    setSelId(target.cid);
-  }
-
-  function onDropToInit(e: DragEvent, index?: number) {
-    e.preventDefault();
-    e.stopPropagation();
-    setOverId(null);
-    applyDrop(e.dataTransfer.getData(DND), { kind: "init" }, index);
+    if (target.kind === "cmd") setSelId(target.cid);
+    applyDrop(
+      e.dataTransfer.getData(DND),
+      target,
+      cellAt(gridEl, e.clientX, e.clientY),
+      cellAt(planeRef.current, e.clientX, e.clientY),
+    );
   }
 
   async function save() {
@@ -499,14 +606,20 @@ function Editor() {
   const field =
     "w-full rounded-lg border bg-card px-3 py-2 text-sm outline-none focus:border-primary";
 
+  // Grid geometry of the plane and of the init card, straight from the flow (no DOM measuring).
+  const initSize = initSectionPixelSize(flow.init, flow.layout);
+  const initFp = initSectionFootprint(flow.init, flow.layout);
+  const planeSize = gridPixelSize(gridExtent(planeItems(flow)));
+
   // `cid` is null for init blocks; nested «Если админ» blocks share their command's cid.
   function renderBody(cid: string | null, b: Block | InitBlock) {
     const upd = (fn: (x: Block | InitBlock) => void) => {
       if (cid) updateBlock(cid, b.id, fn);
       else updateInit(b.id, fn);
     };
-    const drop = (e: DragEvent, parentId: string | null, index?: number) => {
-      if (cid) onDropToBlocks(e, { cid, parentId }, index);
+    const drop = (e: DragEvent, gridEl: HTMLElement | null, parentId: string | null) => {
+      if (cid) onDropToGrid(e, gridEl, { kind: "cmd", cid, parentId });
+      else onDropToGrid(e, gridEl, { kind: "init" });
     };
     switch (b.type) {
       case "admin":
@@ -590,77 +703,69 @@ function Editor() {
         );
       case "admin_if":
         return (
-          <div className="space-y-3">
-            <div className="space-y-2">
-              {b.blocks.length === 0 && (
-                <div className="rounded-xl border border-dashed border-orange-500/40 p-3 text-center text-xs text-muted-foreground">
+          <div>
+            <TileGrid
+              items={b.blocks}
+              layout={flow.layout}
+              onDropCell={(e, el) => drop(e, el, b.id)}
+              renderTile={(inner, bi) => {
+                const size = blockPixelSize(inner, flow.layout);
+                return (
+                  <BlockCard
+                    b={inner}
+                    order={bi + 1}
+                    dragPayload={`move:${cid ?? ""}:${inner.id}`}
+                    onDelete={() =>
+                      upd((x) => {
+                        if (x.type === "admin_if")
+                          x.blocks = x.blocks.filter((y) => y.id !== inner.id);
+                      })
+                    }
+                    width={size.w}
+                    height={size.h}
+                    body={renderBody(cid, inner)}
+                  />
+                );
+              }}
+              empty={
+                <div className="absolute inset-0 flex items-center justify-center rounded-xl border border-dashed border-orange-500/40 p-3 text-center text-xs text-muted-foreground">
                   Перетащите сюда блоки для администратора
                 </div>
-              )}
-              {b.blocks.map((inner, bi) => (
-                <BlockCard
-                  key={inner.id}
-                  b={inner}
-                  first={bi === 0}
-                  last={bi === b.blocks.length - 1}
-                  dragPayload={`move:${cid ?? ""}:${inner.id}`}
-                  onDropAt={(e) => drop(e, b.id, bi)}
-                  onUp={() =>
-                    upd((x) => {
-                      if (x.type === "admin_if") swap(x.blocks, bi, bi - 1);
-                    })
-                  }
-                  onDown={() =>
-                    upd((x) => {
-                      if (x.type === "admin_if") swap(x.blocks, bi, bi + 1);
-                    })
-                  }
-                  onDelete={() =>
-                    upd((x) => {
-                      if (x.type === "admin_if")
-                        x.blocks = x.blocks.filter((y) => y.id !== inner.id);
-                    })
-                  }
-                  body={renderBody(cid, inner)}
-                />
-              ))}
+              }
+            />
+            <div className="mt-2 flex items-center gap-2" style={{ height: ADMIN_IF_FOOTER_H - 8 }}>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    className="flex items-center gap-2 rounded-lg border border-orange-500/50 px-3 py-1.5 text-sm text-orange-600 hover:bg-orange-500/10 dark:text-orange-400"
+                  >
+                    <Plus className="h-4 w-4" /> Блок{" "}
+                    <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="max-h-96 w-60 overflow-y-auto">
+                  {(Object.keys(BLOCK_GROUP_LABELS) as BlockGroup[]).map((g, gi) => (
+                    <div key={g}>
+                      {gi > 0 && <DropdownMenuSeparator />}
+                      <DropdownMenuLabel>{BLOCK_GROUP_LABELS[g]}</DropdownMenuLabel>
+                      {BLOCK_META.filter((m) => m.group === g).map((m) => (
+                        <DropdownMenuItem
+                          key={m.type}
+                          onClick={() => addBlock(m.type, { cid, parentId: b.id })}
+                        >
+                          {m.icon}
+                          {m.label}
+                        </DropdownMenuItem>
+                      ))}
+                    </div>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <p className="text-[10px] text-muted-foreground">
+                Выполняется только для администраторов
+              </p>
             </div>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  className="flex items-center gap-2 rounded-lg border border-orange-500/50 px-3 py-1.5 text-sm text-orange-600 hover:bg-orange-500/10 dark:text-orange-400"
-                >
-                  <Plus className="h-4 w-4" /> Блок{" "}
-                  <ChevronDown className="h-3.5 w-3.5 opacity-60" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="max-h-96 w-60 overflow-y-auto">
-                {(Object.keys(BLOCK_GROUP_LABELS) as BlockGroup[]).map((g, gi) => (
-                  <div key={g}>
-                    {gi > 0 && <DropdownMenuSeparator />}
-                    <DropdownMenuLabel>{BLOCK_GROUP_LABELS[g]}</DropdownMenuLabel>
-                    {BLOCK_META.filter((m) => m.group === g).map((m) => (
-                      <DropdownMenuItem
-                        key={m.type}
-                        onClick={() =>
-                          upd((x) => {
-                            if (x.type === "admin_if") x.blocks.push(newBlock(m.type));
-                          })
-                        }
-                      >
-                        {m.icon}
-                        {m.label}
-                      </DropdownMenuItem>
-                    ))}
-                  </div>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <p className="text-xs text-muted-foreground">
-              Блоки внутри выполняются, только если пользователь — администратор (см. блок
-              «Администратор»). Остальные пропускают этот блок.
-            </p>
           </div>
         );
       case "commands_menu": {
@@ -1401,13 +1506,7 @@ function Editor() {
           onPointerUp={endPan}
           onPointerCancel={endPan}
           onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => {
-            const data = e.dataTransfer.getData(DND);
-            if (data === "new:command" || data === "new:message_trigger") {
-              e.preventDefault();
-              addTrigger(data === "new:command" ? "command" : "message");
-            }
-          }}
+          onDrop={(e) => onDropToGrid(e, planeRef.current, { kind: "plane" })}
         >
           <div
             aria-hidden
@@ -1419,53 +1518,79 @@ function Editor() {
             }}
           />
           <div
-            className="absolute left-0 top-0 p-6"
+            className="absolute left-0 top-0"
             style={{
               transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`,
               transformOrigin: "0 0",
             }}
           >
-            <div className="grid w-[1320px] cursor-default grid-cols-3 items-start gap-6">
+            <div
+              ref={planeRef}
+              data-grid
+              className="relative cursor-default"
+              style={{ width: planeSize.w, height: planeSize.h }}
+            >
               <section
                 data-card
-                className="rounded-2xl border border-orange-500/40 bg-orange-500/[0.04] p-4"
+                draggable
+                onDragStart={(e) => {
+                  e.stopPropagation();
+                  e.dataTransfer.setData(DND, "moveinitcard");
+                }}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) =>
+                  onDropToGrid(e, (e.currentTarget as HTMLElement).querySelector("[data-grid]"), {
+                    kind: "init",
+                  })
+                }
+                className="absolute rounded-2xl border border-orange-500/40 bg-orange-500/[0.04] p-6 shadow-sm"
+                style={{
+                  left: flow.initPos.c * CELL_W,
+                  top: flow.initPos.r * CELL_H,
+                  width: initSize.w,
+                }}
               >
-                <p className="text-xs font-semibold uppercase tracking-wider text-orange-600 dark:text-orange-400">
-                  Инициализация
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Общие настройки бота — работают без привязки к команде.
-                </p>
-                <div
-                  className="mt-3 space-y-3"
-                  onDragOver={(e) => e.preventDefault()}
-                  onDrop={(e) => onDropToInit(e)}
-                >
-                  {flow.init.map((b, bi) => (
-                    <BlockCard
-                      key={b.id}
-                      b={b}
-                      first={bi === 0}
-                      last={bi === flow.init.length - 1}
-                      dragPayload={`moveinit:${b.id}`}
-                      onDropAt={(e) => onDropToInit(e, bi)}
-                      onUp={() => update((f) => swap(f.init, bi, bi - 1))}
-                      onDown={() => update((f) => swap(f.init, bi, bi + 1))}
-                      onDelete={() =>
-                        update((f) => {
-                          f.init = f.init.filter((x) => x.id !== b.id);
-                        })
-                      }
-                      body={renderBody(null, b)}
-                    />
-                  ))}
-                  {flow.init.length === 0 && (
-                    <div className="rounded-xl border border-dashed border-orange-500/40 p-4 text-center text-sm text-muted-foreground">
+                <div className="flex items-start gap-3" style={{ height: INIT_HEADER_H }}>
+                  <div className="flex-1">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-orange-600 dark:text-orange-400">
+                      Инициализация
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Общие настройки бота — работают без привязки к команде.
+                    </p>
+                  </div>
+                  <GripVertical className="h-4 w-4 shrink-0 cursor-grab text-orange-500/60" />
+                </div>
+                <TileGrid
+                  items={flow.init}
+                  layout={flow.layout}
+                  onDropCell={(e, el) => onDropToGrid(e, el, { kind: "init" })}
+                  renderTile={(b, bi) => {
+                    const size = blockPixelSize(b, flow.layout);
+                    return (
+                      <BlockCard
+                        b={b}
+                        order={bi + 1}
+                        dragPayload={`moveinit:${b.id}`}
+                        onDelete={() =>
+                          update((f) => {
+                            f.init = f.init.filter((x) => x.id !== b.id);
+                            delete f.layout[b.id];
+                          })
+                        }
+                        width={size.w}
+                        height={size.h}
+                        body={renderBody(null, b)}
+                      />
+                    );
+                  }}
+                  empty={
+                    <div className="absolute inset-0 flex items-center justify-center rounded-xl border border-dashed border-orange-500/40 p-4 text-center text-sm text-muted-foreground">
                       Перетащите сюда «Администратора» или «Команды в меню» из списка слева.
                     </div>
-                  )}
-                </div>
-                <div className="mt-3">
+                  }
+                />
+                <div className="mt-2" style={{ height: CARD_FOOTER_H - 8 }}>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <button
@@ -1490,113 +1615,144 @@ function Editor() {
               {flow.commands.length === 0 && (
                 <div
                   data-card
-                  className="rounded-2xl border border-dashed p-10 text-center text-muted-foreground"
+                  className="absolute rounded-2xl border border-dashed p-10 text-center text-muted-foreground"
+                  style={{
+                    left: (flow.initPos.c + initFp.cw) * CELL_W,
+                    top: flow.initPos.r * CELL_H,
+                    width: 520,
+                  }}
                 >
                   Перетащите сюда «Команду» или «Реакцию на сообщение» из списка слева.
                 </div>
               )}
-              {flow.commands.map((c, ci) => (
-                <div
-                  data-card
-                  key={c.id}
-                  onClick={() => setSelId(c.id)}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setOverId(c.id);
-                  }}
-                  onDragLeave={() => setOverId((o) => (o === c.id ? null : o))}
-                  onDrop={(e) => onDropToBlocks(e, { cid: c.id, parentId: null })}
-                  className={`rounded-2xl border bg-card p-4 shadow-sm transition ${preview?.id === c.id ? "border-primary" : ""} ${overId === c.id ? "ring-2 ring-primary" : ""}`}
-                >
-                  <div className="flex items-center gap-3">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                      {triggerMeta(c.trigger).icon}
-                    </span>
-                    <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                      {triggerMeta(c.trigger).label}
-                    </span>
-                    <div className="ml-auto flex gap-1">
-                      <IconBtn
-                        label="Выше"
-                        disabled={ci === 0}
-                        onClick={() => update((f) => swap(f.commands, ci, ci - 1))}
-                      >
-                        <ArrowUp className="h-4 w-4" />
-                      </IconBtn>
-                      <IconBtn
-                        label="Ниже"
-                        disabled={ci === flow.commands.length - 1}
-                        onClick={() => update((f) => swap(f.commands, ci, ci + 1))}
-                      >
-                        <ArrowDown className="h-4 w-4" />
-                      </IconBtn>
-                      <IconBtn
-                        label="Удалить"
-                        onClick={() =>
-                          update((f) => {
-                            f.commands = f.commands.filter((x) => x.id !== c.id);
-                          })
-                        }
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </IconBtn>
+              {flow.commands.map((c, ci) => {
+                const cSize = commandPixelSize(c, flow.layout);
+                const cPos = flow.layout[c.id] ?? { c: 0, r: 0 };
+                return (
+                  <div
+                    data-card
+                    key={c.id}
+                    draggable
+                    onDragStart={(e) => {
+                      e.stopPropagation();
+                      e.dataTransfer.setData(DND, `movecard:${c.id}`);
+                    }}
+                    onClick={() => setSelId(c.id)}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setOverId(c.id);
+                    }}
+                    onDragLeave={() => setOverId((o) => (o === c.id ? null : o))}
+                    onDrop={(e) =>
+                      onDropToGrid(
+                        e,
+                        (e.currentTarget as HTMLElement).querySelector("[data-grid]"),
+                        { kind: "cmd", cid: c.id, parentId: null },
+                      )
+                    }
+                    className={`absolute rounded-2xl border bg-card p-6 shadow-sm transition ${preview?.id === c.id ? "border-primary" : ""} ${overId === c.id ? "ring-2 ring-primary" : ""}`}
+                    style={{
+                      left: cPos.c * CELL_W,
+                      top: cPos.r * CELL_H,
+                      width: cSize.w,
+                    }}
+                  >
+                    <div className="flex flex-col gap-2" style={{ height: CARD_HEADER_H }}>
+                      <div className="flex items-center gap-3">
+                        <GripVertical className="h-4 w-4 shrink-0 cursor-grab text-muted-foreground" />
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+                          {triggerMeta(c.trigger).icon}
+                        </span>
+                        <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                          {triggerMeta(c.trigger).label}
+                        </span>
+                        <span className="flex h-6 min-w-6 items-center justify-center rounded-full border px-1.5 text-xs text-muted-foreground">
+                          {ci + 1}
+                        </span>
+                        <div className="ml-auto flex gap-1">
+                          <IconBtn
+                            label="Удалить"
+                            onClick={() =>
+                              update((f) => {
+                                f.commands = f.commands.filter((x) => x.id !== c.id);
+                                delete f.layout[c.id];
+                              })
+                            }
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </IconBtn>
+                        </div>
+                      </div>
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        <div className="flex items-center rounded-lg border bg-background pl-3 focus-within:border-primary">
+                          {c.trigger === "command" && (
+                            <span className="text-muted-foreground">/</span>
+                          )}
+                          <input
+                            value={c.name}
+                            placeholder={triggerMeta(c.trigger).hint}
+                            maxLength={c.trigger === "command" ? 32 : MAX_TRIGGER_TEXT}
+                            className="w-full bg-transparent px-1 py-2 text-sm outline-none"
+                            onChange={(e) =>
+                              updateCmd(c.id, (x) => {
+                                x.name =
+                                  x.trigger === "command"
+                                    ? normalizeCommand(e.target.value)
+                                    : e.target.value;
+                              })
+                            }
+                          />
+                        </div>
+                        <input
+                          value={c.description}
+                          placeholder="Описание (необязательно)"
+                          className="w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
+                          onChange={(e) =>
+                            updateCmd(c.id, (x) => {
+                              x.description = e.target.value;
+                            })
+                          }
+                        />
+                      </div>
                     </div>
-                  </div>
-                  <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                    <div className="flex items-center rounded-lg border bg-background pl-3 focus-within:border-primary">
-                      {c.trigger === "command" && <span className="text-muted-foreground">/</span>}
-                      <input
-                        value={c.name}
-                        placeholder={triggerMeta(c.trigger).hint}
-                        maxLength={c.trigger === "command" ? 32 : MAX_TRIGGER_TEXT}
-                        className="w-full bg-transparent px-1 py-2 text-sm outline-none"
-                        onChange={(e) =>
-                          updateCmd(c.id, (x) => {
-                            x.name =
-                              x.trigger === "command"
-                                ? normalizeCommand(e.target.value)
-                                : e.target.value;
-                          })
-                        }
-                      />
-                    </div>
-                    <input
-                      value={c.description}
-                      placeholder="Описание (необязательно)"
-                      className="w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
-                      onChange={(e) =>
-                        updateCmd(c.id, (x) => {
-                          x.description = e.target.value;
-                        })
+
+                    <TileGrid
+                      items={c.blocks}
+                      layout={flow.layout}
+                      onDropCell={(e, el) =>
+                        onDropToGrid(e, el, { kind: "cmd", cid: c.id, parentId: null })
+                      }
+                      renderTile={(b, bi) => {
+                        const size = blockPixelSize(b, flow.layout);
+                        return (
+                          <BlockCard
+                            b={b}
+                            order={bi + 1}
+                            dragPayload={`move:${c.id}:${b.id}`}
+                            onDelete={() =>
+                              update((f) => {
+                                const cmd = f.commands.find((x) => x.id === c.id);
+                                if (!cmd) return;
+                                cmd.blocks = cmd.blocks.filter((y) => y.id !== b.id);
+                                delete f.layout[b.id];
+                              })
+                            }
+                            width={size.w}
+                            height={size.h}
+                            body={renderBody(c.id, b)}
+                          />
+                        );
+                      }}
+                      empty={
+                        <div className="absolute inset-0 flex items-center justify-center rounded-xl border border-dashed p-4 text-center text-sm text-muted-foreground">
+                          Перетащите сюда блоки
+                        </div>
                       }
                     />
-                  </div>
-
-                  <div className="ml-4 mt-4 space-y-3 border-l-2 border-dashed pl-5">
-                    {c.blocks.length === 0 && (
-                      <div className="rounded-xl border border-dashed p-4 text-center text-sm text-muted-foreground">
-                        Перетащите сюда блоки
-                      </div>
-                    )}
-                    {c.blocks.map((b, bi) => (
-                      <BlockCard
-                        key={b.id}
-                        b={b}
-                        first={bi === 0}
-                        last={bi === c.blocks.length - 1}
-                        dragPayload={`move:${c.id}:${b.id}`}
-                        onDropAt={(e) => onDropToBlocks(e, { cid: c.id, parentId: null }, bi)}
-                        onUp={() => updateCmd(c.id, (x) => swap(x.blocks, bi, bi - 1))}
-                        onDown={() => updateCmd(c.id, (x) => swap(x.blocks, bi, bi + 1))}
-                        onDelete={() =>
-                          updateCmd(c.id, (x) => {
-                            x.blocks = x.blocks.filter((y) => y.id !== b.id);
-                          })
-                        }
-                        body={renderBody(c.id, b)}
-                      />
-                    ))}
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div
+                      className="mt-2 flex flex-wrap items-center gap-2"
+                      style={{ height: CARD_FOOTER_H - 8 }}
+                    >
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <button
@@ -1639,19 +1795,8 @@ function Editor() {
                       </button>
                     </div>
                   </div>
-                </div>
-              ))}
-              {flow.commands.length > 0 &&
-                TRIGGER_META.map((t) => (
-                  <button
-                    key={t.trigger}
-                    data-card
-                    onClick={() => addTrigger(t.trigger)}
-                    className="flex items-center justify-center gap-2 rounded-2xl border border-dashed p-4 text-sm text-muted-foreground hover:border-primary hover:text-foreground"
-                  >
-                    <Plus className="h-4 w-4" /> {t.label}
-                  </button>
-                ))}
+                );
+              })}
             </div>
           </div>
         </main>
@@ -1897,26 +2042,68 @@ function PreviewBlock({ b }: { b: Block | InitBlock }) {
   }
 }
 
-/** Shared card chrome for command blocks, nested «Если админ» blocks and init blocks. */
+/** Grid of block tiles: a cell can hold one block, drops land on the nearest free cell. */
+function TileGrid({
+  items,
+  layout,
+  onDropCell,
+  renderTile,
+  empty,
+}: {
+  items: (Block | InitBlock)[];
+  layout: Layout;
+  onDropCell: (e: DragEvent, gridEl: HTMLElement) => void;
+  renderTile: (item: Block | InitBlock, index: number) => ReactNode;
+  empty?: ReactNode;
+}) {
+  const placed = placedItems(items, layout, (x) => blockFootprint(x, layout));
+  const size = gridPixelSize(gridExtent(placed));
+  return (
+    <div
+      data-grid
+      className="relative"
+      style={{ width: size.w, height: size.h }}
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        onDropCell(e, e.currentTarget as HTMLElement);
+      }}
+    >
+      {items.map((it, i) => {
+        const pos = layout[it.id] ?? { c: 0, r: 0 };
+        const box = blockPixelSize(it, layout);
+        return (
+          <div
+            key={it.id}
+            className="absolute"
+            style={{ left: pos.c * CELL_W, top: pos.r * CELL_H, width: box.w, height: box.h }}
+          >
+            {renderTile(it, i)}
+          </div>
+        );
+      })}
+      {items.length === 0 && empty}
+    </div>
+  );
+}
+
+/** Shared tile chrome for blocks on a grid (command blocks, nested «Если админ» blocks, init blocks). */
 function BlockCard({
   b,
-  first,
-  last,
+  order,
   dragPayload,
-  onDropAt,
-  onUp,
-  onDown,
   onDelete,
+  width,
+  height,
   body,
 }: {
   b: Block | InitBlock;
-  first: boolean;
-  last: boolean;
+  order: number;
   dragPayload: string;
-  onDropAt: (e: DragEvent) => void;
-  onUp: () => void;
-  onDown: () => void;
   onDelete: () => void;
+  width: number;
+  height: number;
   body: ReactNode;
 }) {
   return (
@@ -1926,14 +2113,13 @@ function BlockCard({
         e.stopPropagation();
         e.dataTransfer.setData(DND, dragPayload);
       }}
-      onDragOver={(e) => e.preventDefault()}
-      onDrop={(e) => onDropAt(e)}
-      className="rounded-xl border bg-background p-3"
+      className="flex flex-col rounded-xl border bg-background"
+      style={{ width, height }}
     >
-      <div className="flex items-center gap-2">
-        <GripVertical className="h-4 w-4 cursor-grab text-muted-foreground" />
+      <div className="flex items-center gap-2 border-b px-3 py-2">
+        <GripVertical className="h-4 w-4 shrink-0 cursor-grab text-muted-foreground" />
         <span
-          className={`flex h-6 w-6 items-center justify-center rounded-md ${
+          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${
             isInitBlock(b)
               ? "bg-orange-500/15 text-orange-600 dark:text-orange-400"
               : "bg-accent text-accent-foreground"
@@ -1941,22 +2127,17 @@ function BlockCard({
         >
           {blockMeta(b).icon}
         </span>
-        <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        <span className="truncate text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           {blockMeta(b).label}
         </span>
-        <div className="ml-auto flex gap-1">
-          <IconBtn label="Выше" disabled={first} onClick={onUp}>
-            <ArrowUp className="h-3.5 w-3.5" />
-          </IconBtn>
-          <IconBtn label="Ниже" disabled={last} onClick={onDown}>
-            <ArrowDown className="h-3.5 w-3.5" />
-          </IconBtn>
-          <IconBtn label="Удалить блок" onClick={onDelete}>
-            <Trash2 className="h-3.5 w-3.5" />
-          </IconBtn>
-        </div>
+        <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full border px-1 text-[10px] text-muted-foreground">
+          {order}
+        </span>
+        <IconBtn label="Удалить блок" onClick={onDelete}>
+          <Trash2 className="h-3.5 w-3.5" />
+        </IconBtn>
       </div>
-      <div className="mt-2">{body}</div>
+      <div className="flex-1 overflow-y-auto p-3">{body}</div>
     </div>
   );
 }
