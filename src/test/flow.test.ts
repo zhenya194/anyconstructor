@@ -4,17 +4,31 @@ import {
   clampDelay,
   clampPollOptionCount,
   clampQuizCorrect,
+  findFreeCell,
+  firstFreeCell,
+  isFreeCell,
   newBlock,
   newInitBlock,
   normalizeCommand,
   normalizeVariableName,
   parseFlow,
+  type PlacedItem,
 } from "@/lib/flow";
 
 describe("parseFlow", () => {
   it("returns an empty flow for garbage input", () => {
-    expect(parseFlow(null)).toEqual({ commands: [], init: [] });
-    expect(parseFlow({ commands: "nope" })).toEqual({ commands: [], init: [] });
+    expect(parseFlow(null)).toEqual({
+      commands: [],
+      init: [],
+      layout: {},
+      initPos: { c: 0, r: 0 },
+    });
+    expect(parseFlow({ commands: "nope" })).toEqual({
+      commands: [],
+      init: [],
+      layout: {},
+      initPos: { c: 0, r: 0 },
+    });
   });
 
   it("drops removed block kinds and keeps the rest", () => {
@@ -249,6 +263,106 @@ describe("parseFlow", () => {
         { id: "b4", type: "admin_if", blocks: [{ id: "b5", type: "goto", command: "panel" }] },
       ],
     });
+  });
+
+  it("auto-lays out legacy flows and sorts lists by their cells", () => {
+    const flow = parseFlow({
+      commands: [
+        {
+          id: "c1",
+          name: "start",
+          description: "",
+          blocks: [
+            { id: "m1", type: "message", text: "a" },
+            { id: "m2", type: "message", text: "b" },
+          ],
+        },
+        {
+          id: "c2",
+          name: "help",
+          description: "",
+          blocks: [{ id: "m3", type: "message", text: "c" }],
+        },
+      ],
+    });
+    // Every item got a cell, and the command cards do not share a cell.
+    expect(flow.layout["c1"]).toBeDefined();
+    expect(flow.layout["c2"]).toBeDefined();
+    expect(flow.layout["m1"]).toBeDefined();
+    expect(flow.layout["m2"]).toBeDefined();
+    expect(flow.layout["c1"]).not.toEqual(flow.layout["c2"]);
+    // Blocks of one command fill its grid in reading order.
+    const l1 = flow.layout["m1"]!;
+    const l2 = flow.layout["m2"]!;
+    expect(l1).toEqual({ c: 0, r: 0 });
+    expect(l2).toEqual({ c: 1, r: 0 });
+  });
+
+  it("keeps saved cells and pushes colliding items to the nearest free cell", () => {
+    const flow = parseFlow({
+      initPos: { c: 20, r: 20 },
+      layout: {
+        c1: { c: 1, r: 1 },
+        c2: { c: 1, r: 1 },
+        gone: { c: 9, r: 9 },
+      },
+      commands: [
+        { id: "c1", name: "start", description: "", blocks: [] },
+        { id: "c2", name: "help", description: "", blocks: [] },
+      ],
+    });
+    expect(flow.layout["c1"]).toEqual({ c: 1, r: 1 });
+    expect(flow.layout["c2"]).not.toEqual({ c: 1, r: 1 });
+    expect(flow.layout["gone"]).toBeUndefined();
+  });
+
+  it("keeps initPos and sorts commands by reading order", () => {
+    const flow = parseFlow({
+      initPos: { c: 2, r: 3 },
+      layout: { c2: { c: 0, r: 0 }, c1: { c: 5, r: 0 } },
+      commands: [
+        { id: "c1", name: "one", description: "", blocks: [] },
+        { id: "c2", name: "two", description: "", blocks: [] },
+      ],
+    });
+    expect(flow.initPos).toEqual({ c: 2, r: 3 });
+    expect(flow.commands.map((c) => c.id)).toEqual(["c2", "c1"]);
+  });
+});
+
+describe("grid placement", () => {
+  const at = (id: string, c: number, r: number, cw = 1, ch = 1): PlacedItem => ({
+    id,
+    pos: { c, r },
+    size: { cw, ch },
+  });
+
+  it("firstFreeCell fills cells in reading order", () => {
+    expect(firstFreeCell([], { cw: 1, ch: 1 })).toEqual({ c: 0, r: 0 });
+    expect(firstFreeCell([at("a", 0, 0), at("b", 1, 0), at("c", 2, 0)], { cw: 1, ch: 1 })).toEqual({
+      c: 3,
+      r: 0,
+    });
+  });
+
+  it("findFreeCell returns the wanted cell when it is free", () => {
+    expect(findFreeCell([at("a", 0, 0)], { c: 4, r: 5 }, { cw: 1, ch: 1 })).toEqual({ c: 4, r: 5 });
+  });
+
+  it("findFreeCell moves an occupied drop to the nearest free cell", () => {
+    const taken = [at("a", 0, 0), at("b", 1, 0), at("c", 2, 0), at("d", 0, 1)];
+    // (1,1) is the closest free cell to the occupied (2,0) drop on a 2-wide block.
+    expect(findFreeCell(taken, { c: 2, r: 0 }, { cw: 1, ch: 1 }, "c")).toEqual({ c: 2, r: 0 });
+    expect(findFreeCell(taken, { c: 1, r: 0 }, { cw: 1, ch: 1 })).toEqual({ c: 1, r: 1 });
+  });
+
+  it("findFreeCell respects multi-cell footprints and never leaves the lattice", () => {
+    const taken = [at("a", 0, 0, 2, 2)]; // covers (0,0) (1,0) (0,1) (1,1)
+    expect(findFreeCell(taken, { c: 1, r: 1 }, { cw: 1, ch: 1 })).toEqual({ c: 1, r: 2 });
+    const cell = findFreeCell(taken, { c: -3, r: -3 }, { cw: 1, ch: 1 });
+    expect(cell.c).toBeGreaterThanOrEqual(0);
+    expect(cell.r).toBeGreaterThanOrEqual(0);
+    expect(isFreeCell(taken, cell, { cw: 1, ch: 1 })).toBe(true);
   });
 });
 

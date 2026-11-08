@@ -18,7 +18,12 @@ const cmd = (
 });
 
 const msg = (text: string): Block => ({ id: text, type: "message", text });
-const flow = (commands: CommandBlock[], init: InitBlock[] = []): Flow => ({ commands, init });
+const flow = (commands: CommandBlock[], init: InitBlock[] = []): Flow => ({
+  commands,
+  init,
+  layout: {},
+  initPos: { c: 0, r: 0 },
+});
 
 describe("generateBotFiles: single style", () => {
   it("packs bot.py, .env, requirements.txt and README", () => {

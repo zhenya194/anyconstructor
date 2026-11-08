@@ -122,9 +122,209 @@ export type CommandBlock = {
   description: string;
   blocks: Block[];
 };
-export type Flow = { commands: CommandBlock[]; init: InitBlock[] };
+export type Flow = { commands: CommandBlock[]; init: InitBlock[]; layout: Layout; initPos: Cell };
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
+
+/** Integer lattice coordinates of an item's top-left cell. */
+export type Cell = { c: number; r: number };
+
+/** Visual placement of cards and blocks on the grid: item id → cell. */
+export type Layout = Record<string, Cell>;
+
+/** A block tile as it sits on its container's grid. */
+export type PlacedItem = { id: string; pos: Cell; size: Footprint };
+
+/** How many cells an item covers. */
+export type Footprint = { cw: number; ch: number };
+
+/** Leaf block tile size in plane px. */
+export const TILE_W = 320;
+export const TILE_H = 380;
+/** Gap between tiles; the lattice pitch is the tile plus the gap. */
+export const TILE_GAP = 16;
+export const CELL_W = TILE_W + TILE_GAP;
+export const CELL_H = TILE_H + TILE_GAP;
+
+/** Card chrome around a container's inner grid. */
+export const CARD_PAD = 24;
+export const CARD_HEADER_H = 120;
+export const CARD_FOOTER_H = 64;
+export const INIT_HEADER_H = 96;
+export const ADMIN_IF_HEADER_H = 56;
+export const ADMIN_IF_FOOTER_H = 64;
+
+/** Pseudo-id of the «Инициализация» card when it acts as a plane obstacle. */
+const INIT_SECTION_ID = "__init__";
+
+const cellKey = (c: number, r: number) => `${c},${r}`;
+
+/** Cells covered by `taken`, ignoring `selfId`. */
+function busyCells(taken: Iterable<PlacedItem>, selfId?: string): Set<string> {
+  const busy = new Set<string>();
+  for (const it of taken) {
+    if (selfId !== undefined && it.id === selfId) continue;
+    for (let dc = 0; dc < it.size.cw; dc++) {
+      for (let dr = 0; dr < it.size.ch; dr++) busy.add(cellKey(it.pos.c + dc, it.pos.r + dr));
+    }
+  }
+  return busy;
+}
+
+function fits(busy: Set<string>, cell: Cell, size: Footprint): boolean {
+  if (cell.c < 0 || cell.r < 0) return false;
+  for (let dc = 0; dc < size.cw; dc++) {
+    for (let dr = 0; dr < size.ch; dr++) {
+      if (busy.has(cellKey(cell.c + dc, cell.r + dr))) return false;
+    }
+  }
+  return true;
+}
+
+/** True when `size` at `cell` covers no taken cell (ignoring `selfId`). */
+export function isFreeCell(
+  taken: Iterable<PlacedItem>,
+  cell: Cell,
+  size: Footprint,
+  selfId?: string,
+): boolean {
+  return fits(busyCells(taken, selfId), cell, size);
+}
+
+/** Nearest cell to `want` where `size` fits: the cell itself, else the closest free one. */
+export function findFreeCell(
+  taken: Iterable<PlacedItem>,
+  want: Cell,
+  size: Footprint,
+  selfId?: string,
+): Cell {
+  const busy = busyCells(taken, selfId);
+  if (fits(busy, want, size)) return want;
+  const dist2 = (x: Cell) => (x.c - want.c) ** 2 + (x.r - want.r) ** 2;
+  for (let d = 1; d < 128; d++) {
+    const ring: Cell[] = [];
+    for (let dc = -d; dc <= d; dc++) {
+      ring.push({ c: want.c + dc, r: want.r - d });
+      ring.push({ c: want.c + dc, r: want.r + d });
+    }
+    for (let dr = -d + 1; dr <= d - 1; dr++) {
+      ring.push({ c: want.c - d, r: want.r + dr });
+      ring.push({ c: want.c + d, r: want.r + dr });
+    }
+    ring.sort((a, b) => dist2(a) - dist2(b));
+    for (const cell of ring) {
+      if (fits(busy, cell, size)) return cell;
+    }
+  }
+  return want;
+}
+
+/** First free cell in reading order — auto-layout for items without a saved cell. */
+export function firstFreeCell(taken: Iterable<PlacedItem>, size: Footprint): Cell {
+  const busy = busyCells(taken);
+  for (let r = 0; r < 256; r++) {
+    for (let c = 0; c < 256; c++) {
+      const cell = { c, r };
+      if (fits(busy, cell, size)) return cell;
+    }
+  }
+  return { c: 0, r: 0 };
+}
+
+/** Item list in placed form, ready for occupancy math. */
+export function placedItems<T extends { id: string }>(
+  items: T[],
+  layout: Layout,
+  sizeOf: (x: T) => Footprint,
+): PlacedItem[] {
+  return items.map((x) => ({ id: x.id, pos: layout[x.id] ?? { c: 0, r: 0 }, size: sizeOf(x) }));
+}
+
+/** Bounding size of a grid holding `items`, in cells (at least 1×1). */
+export function gridExtent(items: Iterable<{ pos: Cell; size: Footprint }>): {
+  cols: number;
+  rows: number;
+} {
+  let cols = 1;
+  let rows = 1;
+  for (const it of items) {
+    cols = Math.max(cols, it.pos.c + it.size.cw);
+    rows = Math.max(rows, it.pos.r + it.size.ch);
+  }
+  return { cols, rows };
+}
+
+/** Pixel size of a grid's content area (tiles plus the gaps between them). */
+export function gridPixelSize(extent: { cols: number; rows: number }): { w: number; h: number } {
+  return { w: extent.cols * CELL_W - TILE_GAP, h: extent.rows * CELL_H - TILE_GAP };
+}
+
+function toFootprint(w: number, h: number): Footprint {
+  return { cw: Math.max(1, Math.ceil(w / CELL_W)), ch: Math.max(1, Math.ceil(h / CELL_H)) };
+}
+
+/** Rendered size of a block tile: a leaf is one cell, «Если админ» wraps its inner grid. */
+export function blockPixelSize(b: Block | InitBlock, layout: Layout): { w: number; h: number } {
+  if (b.type !== "admin_if") return { w: TILE_W, h: TILE_H };
+  const inner = gridPixelSize(
+    gridExtent(placedItems(b.blocks, layout, (x) => blockFootprint(x, layout))),
+  );
+  return {
+    w: CARD_PAD * 2 + inner.w,
+    h: ADMIN_IF_HEADER_H + inner.h + ADMIN_IF_FOOTER_H + CARD_PAD,
+  };
+}
+
+export function blockFootprint(b: Block | InitBlock, layout: Layout): Footprint {
+  const s = blockPixelSize(b, layout);
+  return toFootprint(s.w, s.h);
+}
+
+/** Rendered size of a command card on the plane. */
+export function commandPixelSize(cmd: CommandBlock, layout: Layout): { w: number; h: number } {
+  const inner = gridPixelSize(
+    gridExtent(placedItems(cmd.blocks, layout, (x) => blockFootprint(x, layout))),
+  );
+  return {
+    w: CARD_PAD * 2 + inner.w,
+    h: CARD_HEADER_H + inner.h + CARD_FOOTER_H + CARD_PAD * 2,
+  };
+}
+
+export function commandFootprint(cmd: CommandBlock, layout: Layout): Footprint {
+  const s = commandPixelSize(cmd, layout);
+  return toFootprint(s.w, s.h);
+}
+
+/** Rendered size of the «Инициализация» card on the plane. */
+export function initSectionPixelSize(init: InitBlock[], layout: Layout): { w: number; h: number } {
+  const inner = gridPixelSize(gridExtent(placedItems(init, layout, () => ({ cw: 1, ch: 1 }))));
+  return {
+    w: CARD_PAD * 2 + inner.w,
+    h: INIT_HEADER_H + inner.h + CARD_FOOTER_H + CARD_PAD * 2,
+  };
+}
+
+export function initSectionFootprint(init: InitBlock[], layout: Layout): Footprint {
+  const s = initSectionPixelSize(init, layout);
+  return toFootprint(s.w, s.h);
+}
+
+/** Keeps item arrays in execution order: reading order of their grid cells. */
+export function syncFlowOrder(f: Flow): void {
+  const cmp = (a: { id: string }, b: { id: string }) => {
+    const pa = f.layout[a.id] ?? { c: 0, r: 0 };
+    const pb = f.layout[b.id] ?? { c: 0, r: 0 };
+    return pa.r - pb.r || pa.c - pb.c;
+  };
+  const sortBlocks = (blocks: Block[]) => {
+    blocks.sort(cmp);
+    for (const b of blocks) if (b.type === "admin_if") sortBlocks(b.blocks);
+  };
+  f.commands.sort(cmp);
+  f.init.sort(cmp);
+  for (const c of f.commands) sortBlocks(c.blocks);
+}
 
 /** Telegram accepts 2–10 poll answer options. */
 export const MIN_POLL_OPTIONS = 2;
@@ -391,9 +591,77 @@ function normalizeBlock(raw: Record<string, unknown>): Block | InitBlock | null 
   }
 }
 
+function toCell(raw: unknown): Cell | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const o = raw as Record<string, unknown>;
+  const c = o["c"];
+  const r = o["r"];
+  if (typeof c !== "number" || typeof r !== "number") return null;
+  if (!Number.isFinite(c) || !Number.isFinite(r)) return null;
+  const clamp = (n: number) => Math.min(1024, Math.max(0, Math.round(n)));
+  return { c: clamp(c), r: clamp(r) };
+}
+
+function toLayout(raw: unknown): Layout {
+  const out: Layout = {};
+  if (typeof raw !== "object" || raw === null) return out;
+  for (const [id, v] of Object.entries(raw as Record<string, unknown>)) {
+    const cell = toCell(v);
+    if (cell) out[id] = cell;
+  }
+  return out;
+}
+
+/** Gives every item a cell: saved ones win (collisions pushed aside), missing ones fill in reading order. */
+function placeList<T extends { id: string }>(
+  items: T[],
+  layout: Layout,
+  sizeOf: (x: T) => Footprint,
+  taken: PlacedItem[],
+): void {
+  for (const it of items) {
+    const size = sizeOf(it);
+    const want = layout[it.id] ?? firstFreeCell(taken, size);
+    const pos = findFreeCell(taken, want, size);
+    layout[it.id] = pos;
+    taken.push({ id: it.id, pos, size });
+  }
+}
+
+function placeBlocks(blocks: Block[], layout: Layout): void {
+  for (const b of blocks) if (b.type === "admin_if") placeBlocks(b.blocks, layout);
+  placeList(blocks, layout, (x) => blockFootprint(x, layout), []);
+}
+
+/** Assigns cells to unplaced items, resolves collisions, drops stale ids and sorts by cell. */
+function normalizeLayout(f: Flow): void {
+  const known = new Set<string>([INIT_SECTION_ID]);
+  const remember = (b: Block | InitBlock) => {
+    known.add(b.id);
+    if (b.type === "admin_if") for (const x of b.blocks) remember(x);
+  };
+  for (const b of f.init) remember(b);
+  for (const c of f.commands) {
+    known.add(c.id);
+    for (const b of c.blocks) remember(b);
+  }
+  for (const id of Object.keys(f.layout)) if (!known.has(id)) delete f.layout[id];
+
+  for (const c of f.commands) placeBlocks(c.blocks, f.layout);
+  placeList(f.init, f.layout, () => ({ cw: 1, ch: 1 }), []);
+
+  const initSize = initSectionFootprint(f.init, f.layout);
+  const taken: PlacedItem[] = [{ id: INIT_SECTION_ID, pos: f.initPos, size: initSize }];
+  placeList(f.commands, f.layout, (c) => commandFootprint(c, f.layout), taken);
+
+  syncFlowOrder(f);
+}
+
 export function parseFlow(raw: unknown): Flow {
   const f = raw as {
     init?: unknown;
+    layout?: unknown;
+    initPos?: unknown;
     commands?: {
       id?: string;
       trigger?: string;
@@ -409,30 +677,37 @@ export function parseFlow(raw: unknown): Flow {
       if (n && isInitBlock(n)) init.push(n);
     }
   }
-  if (!f || !Array.isArray(f.commands)) return { commands: [], init };
-  return {
-    commands: f.commands.map((c) => {
-      const blocks: Block[] = [];
-      for (const b of Array.isArray(c.blocks) ? c.blocks : []) {
-        const n = normalizeBlock(b as Record<string, unknown>);
-        if (!n) continue;
-        // Flows saved before standalone init: admin blocks lived inside commands.
-        if (isInitBlock(n)) {
-          init.push(n);
-          continue;
-        }
-        blocks.push(n);
-      }
-      return {
-        id: typeof c.id === "string" ? c.id : uid(),
-        trigger: c.trigger === "message" ? ("message" as const) : ("command" as const),
-        name: typeof c.name === "string" ? c.name.trim() : "",
-        description: typeof c.description === "string" ? c.description : "",
-        blocks,
-      };
-    }),
+  const commands: CommandBlock[] =
+    f && Array.isArray(f.commands)
+      ? f.commands.map((c) => {
+          const blocks: Block[] = [];
+          for (const b of Array.isArray(c.blocks) ? c.blocks : []) {
+            const n = normalizeBlock(b as Record<string, unknown>);
+            if (!n) continue;
+            // Flows saved before standalone init: admin blocks lived inside commands.
+            if (isInitBlock(n)) {
+              init.push(n);
+              continue;
+            }
+            blocks.push(n);
+          }
+          return {
+            id: typeof c.id === "string" ? c.id : uid(),
+            trigger: c.trigger === "message" ? ("message" as const) : ("command" as const),
+            name: typeof c.name === "string" ? c.name.trim() : "",
+            description: typeof c.description === "string" ? c.description : "",
+            blocks,
+          };
+        })
+      : [];
+  const flow: Flow = {
+    commands,
     init,
+    layout: toLayout(f?.layout),
+    initPos: toCell(f?.initPos) ?? { c: 0, r: 0 },
   };
+  normalizeLayout(flow);
+  return flow;
 }
 
 export function newBlock(type: BlockType): Block {
