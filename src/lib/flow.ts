@@ -37,6 +37,22 @@ export type ReactionBlock = { id: string; type: "reaction"; emoji: string; big: 
 /** Prompts the user for a reply and stores it in a variable. */
 export type AskBlock = { id: string; type: "ask"; text: string; variable: string };
 
+/** Writes a text (with {variable} substitution) into a variable. */
+export type SetVariableBlock = {
+  id: string;
+  type: "set_variable";
+  variable: string;
+  value: string;
+};
+
+/** Pins the last message the bot sent earlier in the same handler run. */
+export type PinMessageBlock = { id: string; type: "pin_message" };
+
+/** What a «Удалить сообщение» block removes: the bot's last message or the user's own. */
+export type MessageTarget = "bot_last" | "user";
+
+export type DeleteMessageBlock = { id: string; type: "delete_message"; target: MessageTarget };
+
 /** Calls an external endpoint and optionally stores the response body in a variable. */
 export type HttpRequestBlock = {
   id: string;
@@ -103,6 +119,9 @@ export type Block =
   | RemoveKeyboardBlock
   | ReactionBlock
   | AskBlock
+  | SetVariableBlock
+  | PinMessageBlock
+  | DeleteMessageBlock
   | HttpRequestBlock
   | GotoBlock
   | AdminIfBlock;
@@ -549,6 +568,21 @@ function normalizeBlock(raw: Record<string, unknown>): Block | InitBlock | null 
         text: typeof raw["text"] === "string" ? raw["text"] : "",
         variable: normalizeVariableName(typeof raw["variable"] === "string" ? raw["variable"] : ""),
       };
+    case "set_variable":
+      return {
+        id,
+        type: "set_variable",
+        variable: normalizeVariableName(typeof raw["variable"] === "string" ? raw["variable"] : ""),
+        value: typeof raw["value"] === "string" ? raw["value"] : "",
+      };
+    case "pin_message":
+      return { id, type: "pin_message" };
+    case "delete_message":
+      return {
+        id,
+        type: "delete_message",
+        target: raw["target"] === "user" ? ("user" as const) : ("bot_last" as const),
+      };
     case "http_request":
       return {
         id,
@@ -732,6 +766,12 @@ export function newBlock(type: BlockType): Block {
       return { id, type, emoji: REACTION_EMOJIS[0], big: false };
     case "ask":
       return { id, type, text: "", variable: "" };
+    case "set_variable":
+      return { id, type, variable: "", value: "" };
+    case "pin_message":
+      return { id, type };
+    case "delete_message":
+      return { id, type, target: "bot_last" };
     case "http_request":
       return { id, type, method: "GET", url: "", body: "", variable: "" };
     case "goto":

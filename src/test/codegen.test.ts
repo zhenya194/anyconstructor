@@ -169,6 +169,48 @@ describe("generateBotFiles: single style", () => {
     expect(files["bot.py"]).toContain("def is_admin(user_id: int) -> bool:");
   });
 
+  it("generates variable blocks, message pin/delete and {variable} substitution", () => {
+    const files = generateBotFiles(
+      "demo",
+      flow([
+        cmd("start", [
+          msg("Привет, {user_name}!"),
+          { id: "v", type: "set_variable", variable: "status", value: "active" },
+          { id: "v2", type: "set_variable", variable: "copy", value: "{status}!" },
+          { id: "p", type: "pin_message" },
+          { id: "d1", type: "delete_message", target: "bot_last" },
+          { id: "d2", type: "delete_message", target: "user" },
+        ]),
+      ]),
+      "single",
+    );
+    const py = files["bot.py"]!;
+    expect(py).toContain("def fmt(text: str, uvars: dict[str, str]) -> str:");
+    expect(py).toContain('sent_msg = await message.answer(fmt("Привет, {user_name}!", uvars))');
+    expect(py).toContain('uvars["status"] = "active"');
+    expect(py).toContain('uvars["copy"] = fmt("{status}!", uvars)');
+    expect(py).toContain("sent_msg = None");
+    expect(py).toContain("if sent_msg is not None:");
+    expect(py).toContain("await sent_msg.pin()");
+    expect(py).toContain("await sent_msg.delete()");
+    expect(py).toContain("await message.delete()");
+  });
+
+  it("keeps plain literals untouched and skips sent_msg tracking without pin/delete", () => {
+    const files = generateBotFiles("demo", flow([cmd("start", [msg("без переменных")])]), "single");
+    const py = files["bot.py"]!;
+    expect(py).toContain('await message.answer("без переменных")');
+    expect(py).not.toContain("sent_msg");
+  });
+
+  it("imports fmt in multi-file handlers only when a text uses variables", () => {
+    const plain = generateBotFiles("demo", flow([cmd("start", [msg("hi")])]), "multi");
+    expect(plain["handlers/h_start.py"]).not.toContain("fmt");
+    expect(plain["storage.py"]).toContain("def fmt");
+    const withVars = generateBotFiles("demo", flow([cmd("start", [msg("hi {name}")])]), "multi");
+    expect(withVars["handlers/h_start.py"]).toContain("from storage import user_vars_of, fmt");
+  });
+
   it("adds aiohttp to requirements only when an HTTP block exists", () => {
     const withoutHttp = generateBotFiles("demo", flow([cmd("start", [msg("hi")])]), "single");
     expect(withoutHttp["requirements.txt"]).not.toContain("aiohttp");

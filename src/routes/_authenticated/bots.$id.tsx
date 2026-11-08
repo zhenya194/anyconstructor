@@ -23,6 +23,8 @@ import {
   MessageCircle,
   MessageCircleQuestion,
   MessageSquare,
+  MessageSquareX,
+  Pin,
   Plus,
   ShieldCheck,
   Slash,
@@ -30,6 +32,7 @@ import {
   Trash2,
   Trophy,
   UserCheck,
+  Variable,
   Vote,
   Webhook,
   X,
@@ -178,9 +181,27 @@ const BLOCK_META: { type: BlockType; label: string; icon: ReactNode; group: Bloc
     group: "more",
   },
   {
+    type: "pin_message",
+    label: "Закрепить сообщение",
+    icon: <Pin className="h-4 w-4" />,
+    group: "more",
+  },
+  {
+    type: "delete_message",
+    label: "Удалить сообщение",
+    icon: <MessageSquareX className="h-4 w-4" />,
+    group: "more",
+  },
+  {
     type: "ask",
     label: "Спросить и сохранить",
     icon: <MessageCircleQuestion className="h-4 w-4" />,
+    group: "more",
+  },
+  {
+    type: "set_variable",
+    label: "Переменная",
+    icon: <Variable className="h-4 w-4" />,
     group: "more",
   },
   {
@@ -1294,6 +1315,65 @@ function Editor() {
             </p>
           </div>
         );
+      case "set_variable":
+        return (
+          <div className="space-y-2">
+            <input
+              value={b.variable}
+              placeholder="Имя переменной, напр. user_name"
+              className={field}
+              onChange={(e) =>
+                upd((x) => {
+                  if (x.type === "set_variable") x.variable = normalizeVariableName(e.target.value);
+                })
+              }
+            />
+            <input
+              value={b.value}
+              placeholder="Значение, можно {другая_переменная}"
+              className={field}
+              onChange={(e) =>
+                upd((x) => {
+                  if (x.type === "set_variable") x.value = e.target.value;
+                })
+              }
+            />
+            <p className="text-xs text-muted-foreground">
+              Запишет значение в переменную. В текстах сообщений её можно подставить как {"{имя}"}.
+            </p>
+          </div>
+        );
+      case "pin_message":
+        return (
+          <p className="text-xs text-muted-foreground">
+            Закрепит последнее сообщение бота, отправленное выше по сценарию (pinChatMessage).
+          </p>
+        );
+      case "delete_message":
+        return (
+          <div className="space-y-2">
+            <Select
+              value={b.target}
+              onValueChange={(v) =>
+                upd((x) => {
+                  if (x.type === "delete_message") x.target = v === "user" ? "user" : "bot_last";
+                })
+              }
+            >
+              <SelectTrigger className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="bot_last">Сообщение бота (последнее)</SelectItem>
+                <SelectItem value="user">Сообщение пользователя</SelectItem>
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              Удалит выбранное сообщение (deleteMessage). Свои сообщения бот удаляет в любом чате,
+              сообщения пользователей — только в группах, где он админ.
+            </p>
+          </div>
+        );
       case "http_request":
         return (
           <div className="space-y-2">
@@ -1988,6 +2068,25 @@ function PreviewBlock({ b }: { b: Block | InitBlock }) {
             {b.variable ? ` в «${b.variable}»` : ""}
           </p>
         </div>
+      );
+    case "set_variable":
+      return (
+        <p className="flex items-center gap-1 text-[10px] text-muted-foreground">
+          <Variable className="h-3 w-3" /> {b.variable || "…"} = {b.value || "…"}
+        </p>
+      );
+    case "pin_message":
+      return (
+        <p className="flex items-center gap-1 text-[10px] text-muted-foreground">
+          <Pin className="h-3 w-3" /> закрепит сообщение бота
+        </p>
+      );
+    case "delete_message":
+      return (
+        <p className="flex items-center gap-1 text-[10px] text-muted-foreground">
+          <MessageSquareX className="h-3 w-3" /> удалит{" "}
+          {b.target === "user" ? "сообщение пользователя" : "сообщение бота"}
+        </p>
       );
     case "http_request":
       return (
