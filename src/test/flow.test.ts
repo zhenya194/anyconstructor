@@ -164,6 +164,34 @@ describe("parseFlow", () => {
     expect(blocks[5]).toEqual({ id: "b6", type: "goto", command: "othercmd" });
   });
 
+  it("normalizes set_variable, pin and delete blocks", () => {
+    const flow = parseFlow({
+      commands: [
+        {
+          id: "c1",
+          name: "start",
+          description: "",
+          blocks: [
+            { id: "b1", type: "set_variable", variable: "my var!", value: "hi {name}" },
+            { id: "b2", type: "pin_message" },
+            { id: "b3", type: "delete_message", target: "user" },
+            { id: "b4", type: "delete_message", target: "nope" },
+          ],
+        },
+      ],
+    });
+    const blocks = flow.commands[0]!.blocks;
+    expect(blocks[0]).toEqual({
+      id: "b1",
+      type: "set_variable",
+      variable: "myvar",
+      value: "hi {name}",
+    });
+    expect(blocks[1]).toEqual({ id: "b2", type: "pin_message" });
+    expect(blocks[2]).toEqual({ id: "b3", type: "delete_message", target: "user" });
+    expect(blocks[3]).toEqual({ id: "b4", type: "delete_message", target: "bot_last" });
+  });
+
   it("lifts admin blocks from commands into init and normalizes them", () => {
     const flow = parseFlow({
       commands: [
@@ -398,6 +426,16 @@ describe("newBlock", () => {
     });
     expect(newBlock("reaction")).toMatchObject({ type: "reaction", emoji: "👍", big: false });
     expect(newBlock("ask")).toMatchObject({ type: "ask", text: "", variable: "" });
+    expect(newBlock("set_variable")).toMatchObject({
+      type: "set_variable",
+      variable: "",
+      value: "",
+    });
+    expect(newBlock("pin_message")).toMatchObject({ type: "pin_message" });
+    expect(newBlock("delete_message")).toMatchObject({
+      type: "delete_message",
+      target: "bot_last",
+    });
     expect(newBlock("http_request")).toMatchObject({
       type: "http_request",
       method: "GET",

@@ -19,6 +19,16 @@ function pyText(s: string): string {
   return s.length > 0 ? pyStr(s) : '"\\u200b"';
 }
 
+/** True when the text references a stored variable as {name}. */
+function hasVarRef(s: string): boolean {
+  return /\{[a-zA-Z_][a-zA-Z0-9_]*\}/.test(s);
+}
+
+/** Python expression for user-facing text: a plain literal, or fmt() when it references variables. */
+function emitText(s: string): string {
+  return hasVarRef(s) ? `fmt(${pyText(s)}, uvars)` : pyText(s);
+}
+
 /** Python identifier from arbitrary trigger text, with a fallback. */
 function pyIdent(name: string, fallback: string): string {
   const cleaned = name.replace(/[^a-zA-Z0-9_]/g, "_").replace(/^(\d)/, "_$1");
@@ -118,6 +128,8 @@ type Needs = {
   http: boolean;
   delay: boolean;
   adminIf: boolean;
+  fmt: boolean;
+  sent: boolean;
 };
 
 function newNeeds(): Needs {
@@ -130,11 +142,40 @@ function newNeeds(): Needs {
     http: false,
     delay: false,
     adminIf: false,
+    fmt: false,
+    sent: false,
   };
+}
+
+/** User-facing strings a block can carry; drives {variable} substitution. */
+function blockTexts(b: Block): string[] {
+  switch (b.type) {
+    case "message":
+      return [b.text];
+    case "buttons":
+      return [b.text, ...b.buttons.map((x) => x.label)];
+    case "reply_keyboard":
+      return [b.text, b.placeholder, ...b.rows.flat()];
+    case "remove_keyboard":
+      return [b.text];
+    case "poll":
+      return [b.question, ...b.options];
+    case "quiz":
+      return [b.question, ...b.options, b.explanation];
+    case "ask":
+      return [b.text];
+    case "set_variable":
+      return [b.value];
+    case "http_request":
+      return [b.url, b.body];
+    default:
+      return [];
+  }
 }
 
 function scanNeeds(blocks: Block[], n: Needs): void {
   for (const b of blocks) {
+    if (blockTexts(b).some(hasVarRef)) n.fmt = true;
     switch (b.type) {
       case "buttons":
         if (b.buttons.length > 0) n.inline = true;
@@ -157,6 +198,12 @@ function scanNeeds(blocks: Block[], n: Needs): void {
       case "delay":
         n.delay = true;
         break;
+      case "pin_message":
+        n.sent = true;
+        break;
+      case "delete_message":
+        if (b.target === "bot_last") n.sent = true;
+        break;
       case "admin_if":
         n.adminIf = true;
         scanNeeds(b.blocks, n);
@@ -175,6 +222,8 @@ function mergeNeeds(a: Needs, b: Needs): Needs {
     http: a.http || b.http,
     delay: a.delay || b.delay,
     adminIf: a.adminIf || b.adminIf,
+    fmt: a.fmt || b.fmt,
+    sent: a.sent || b.sent,
   };
 }
 
@@ -206,22 +255,24 @@ function gotoLines(target: string, level: number, ctx: Ctx): string[] {
   return [`${i}await run_${ctx.idents[idx]}(message)`];
 }
 
-function renderBlocks(blocks: Block[], level: number, ctx: Ctx): string[] {
+function renderBlocks(blocks: Block[], level: number, ctx: Ctx, track: boolean): string[] {
   const out: string[] = [];
-  for (const b of blocks) out.push(...renderBlock(b, level, ctx));
+  for (const b of blocks) out.push(...renderBlock(b, level, ctx, track));
   return out;
 }
 
-function renderBlock(b: Block, level: number, ctx: Ctx): string[] {
+function renderBlock(b: Block, level: number, ctx: Ctx, track: boolean): string[] {
   const i = INDENT.repeat(level);
+  // When pin/delete needs the bot's last message, every send stores it in `sent_msg`.
+  const lead = track ? "sent_msg = " : "";
   switch (b.type) {
     case "message":
-      return [`${i}await message.answer(${pyText(b.text)})`];
+      return [`${i}${lead}await message.answer(${emitText(b.text)})`];
     case "buttons": {
-      if (b.buttons.length === 0) return [`${i}await message.answer(${pyText(b.text)})`];
+      if (b.buttons.length === 0) return [`${i}${lead}await message.answer(${emitText(b.text)})`];
       const lines = [
-        `${i}await message.answer(`,
-        `${i}${INDENT}${pyText(b.text)},`,
+        `${i}${lead}await message.answer(`,
+        `${i}${INDENT}${emitText(b.text)},`,
         `${i}${INDENT}reply_markup=InlineKeyboardMarkup(`,
         `${i}${INDENT}${INDENT}inline_keyboard=[`,
       ];
@@ -231,7 +282,7 @@ function renderBlock(b: Block, level: number, ctx: Ctx): string[] {
             btn.kind === "url"
               ? `url=${pyStr(btn.value)}`
               : `callback_data=${pyStr(callbackData(btn))}`;
-          return `InlineKeyboardButton(text=${pyStr(btn.label)}, ${kw})`;
+          return `InlineKeyboardButton(text=${emitText(btn.label)}, ${kw})`;
         });
         lines.push(`${i}${INDENT}${INDENT}${INDENT}[${btns.join(", ")}],`);
       }
@@ -240,13 +291,13 @@ function renderBlock(b: Block, level: number, ctx: Ctx): string[] {
     }
     case "reply_keyboard": {
       const lines = [
-        `${i}await message.answer(`,
-        `${i}${INDENT}${pyText(b.text)},`,
+        `${i}${lead}await message.answer(`,
+        `${i}${INDENT}${emitText(b.text)},`,
         `${i}${INDENT}reply_markup=ReplyKeyboardMarkup(`,
         `${i}${INDENT}${INDENT}keyboard=[`,
       ];
       for (const row of b.rows) {
-        const btns = row.map((label) => `KeyboardButton(text=${pyText(label)})`);
+        const btns = row.map((label) => `KeyboardButton(text=${emitText(label)})`);
         lines.push(`${i}${INDENT}${INDENT}${INDENT}[${btns.join(", ")}],`);
       }
       lines.push(
@@ -255,26 +306,28 @@ function renderBlock(b: Block, level: number, ctx: Ctx): string[] {
         `${i}${INDENT}${INDENT}one_time_keyboard=${b.oneTime ? "True" : "False"},`,
       );
       if (b.placeholder.length > 0) {
-        lines.push(`${i}${INDENT}${INDENT}input_field_placeholder=${pyStr(b.placeholder)},`);
+        lines.push(`${i}${INDENT}${INDENT}input_field_placeholder=${emitText(b.placeholder)},`);
       }
       lines.push(`${i}${INDENT}),`, `${i})`);
       return lines;
     }
     case "remove_keyboard":
-      return [`${i}await message.answer(${pyText(b.text)}, reply_markup=ReplyKeyboardRemove())`];
+      return [
+        `${i}${lead}await message.answer(${emitText(b.text)}, reply_markup=ReplyKeyboardRemove())`,
+      ];
     case "poll":
       return [
-        `${i}await message.answer_poll(${pyText(b.question)}, [${b.options.map(pyText).join(", ")}])`,
+        `${i}${lead}await message.answer_poll(${emitText(b.question)}, [${b.options.map(emitText).join(", ")}])`,
       ];
     case "quiz": {
       const args = [
-        pyText(b.question),
-        `[${b.options.map(pyText).join(", ")}]`,
+        emitText(b.question),
+        `[${b.options.map(emitText).join(", ")}]`,
         'type="quiz"',
         `correct_option_ids=[${b.correct}]`,
       ];
-      if (b.explanation.length > 0) args.push(`explanation=${pyStr(b.explanation)}`);
-      return [`${i}await message.answer_poll(${args.join(", ")})`];
+      if (b.explanation.length > 0) args.push(`explanation=${emitText(b.explanation)}`);
+      return [`${i}${lead}await message.answer_poll(${args.join(", ")})`];
     }
     case "reaction":
       return [
@@ -282,12 +335,20 @@ function renderBlock(b: Block, level: number, ctx: Ctx): string[] {
       ];
     case "ask":
       return [
-        `${i}await message.answer(${pyText(b.text)})`,
+        `${i}${lead}await message.answer(${emitText(b.text)})`,
         `${i}uvars[${pyStr(b.variable)}] = await wait_for_reply(message)`,
       ];
+    case "set_variable":
+      return [`${i}uvars[${pyStr(b.variable)}] = ${emitText(b.value)}`];
+    case "pin_message":
+      return [`${i}if sent_msg is not None:`, `${i}${INDENT}await sent_msg.pin()`];
+    case "delete_message":
+      return b.target === "user"
+        ? [`${i}await message.delete()`]
+        : [`${i}if sent_msg is not None:`, `${i}${INDENT}await sent_msg.delete()`];
     case "http_request": {
-      const args = [pyStr(b.method), pyStr(b.url)];
-      if (b.body.length > 0) args.push(pyStr(b.body));
+      const args = [pyStr(b.method), emitText(b.url)];
+      if (b.body.length > 0) args.push(emitText(b.body));
       const call = `await http_request(${args.join(", ")})`;
       return [b.variable.length > 0 ? `${i}uvars[${pyStr(b.variable)}] = ${call}` : `${i}${call}`];
     }
@@ -298,17 +359,20 @@ function renderBlock(b: Block, level: number, ctx: Ctx): string[] {
     case "admin_if":
       return [
         `${i}if is_admin(uid):`,
-        ...suite(renderBlocks(b.blocks, level + 1, ctx)).map((l) => l),
+        ...suite(renderBlocks(b.blocks, level + 1, ctx, track)).map((l) => l),
       ];
   }
 }
 
 function renderRunnerBody(blocks: Block[], level: number, ctx: Ctx): string[] {
   const i = INDENT.repeat(level);
+  const n = newNeeds();
+  scanNeeds(blocks, n);
   return [
     `${i}uid = message.from_user.id if message.from_user else 0`,
     `${i}uvars = user_vars_of(uid)`,
-    ...renderBlocks(blocks, level, ctx),
+    ...(n.sent ? [`${i}sent_msg = None`] : []),
+    ...renderBlocks(blocks, level, ctx, n.sent),
   ];
 }
 
@@ -361,15 +425,21 @@ function pythonFile(doc: string, body: string): string {
 }
 
 const STORAGE_BODY = `import asyncio
+import re
 
 from aiogram.types import Message
 
 USER_VARS: dict[int, dict[str, str]] = {}
 PENDING_REPLIES: dict[int, asyncio.Future[str]] = {}
+_VAR_RE = re.compile(r"\\{([a-zA-Z_][a-zA-Z0-9_]*)\\}")
 
 
 def user_vars_of(user_id: int) -> dict[str, str]:
     return USER_VARS.setdefault(user_id, {})
+
+
+def fmt(text: str, uvars: dict[str, str]) -> str:
+    return _VAR_RE.sub(lambda m: uvars.get(m.group(1), m.group(0)), text)
 
 
 async def wait_for_reply(message: Message) -> str:
@@ -524,6 +594,7 @@ function moduleFile(cmd: CommandBlock, ctx: Ctx): string {
   if (n.http) local.push("from api import http_request");
   const fromStorage = ["user_vars_of"];
   if (n.ask) fromStorage.push("wait_for_reply");
+  if (n.fmt) fromStorage.push("fmt");
   local.push(`from storage import ${fromStorage.join(", ")}`);
   lines.push(...local.sort());
   lines.push("");
@@ -586,6 +657,7 @@ function singleFile(flow: Flow, allNeeds: Needs, ctx: Ctx, botName: string): str
   const lines: string[] = [];
   lines.push("import asyncio");
   lines.push("import os");
+  lines.push("import re");
   lines.push("from pathlib import Path");
   lines.push("");
   if (allNeeds.http) lines.push("import aiohttp");
@@ -622,6 +694,13 @@ function singleFile(flow: Flow, allNeeds: Needs, ctx: Ctx, botName: string): str
   lines.push(`${INDENT}${INDENT}old.set_result("")`);
   lines.push(`${INDENT}PENDING_REPLIES[uid] = fut`);
   lines.push(`${INDENT}return await fut`);
+  lines.push("");
+  lines.push("");
+  lines.push('_VAR_RE = re.compile(r"\\{([a-zA-Z_][a-zA-Z0-9_]*)\\}")');
+  lines.push("");
+  lines.push("");
+  lines.push("def fmt(text: str, uvars: dict[str, str]) -> str:");
+  lines.push(`${INDENT}return _VAR_RE.sub(lambda m: uvars.get(m.group(1), m.group(0)), text)`);
   if (allNeeds.http) {
     lines.push("");
     lines.push("");
