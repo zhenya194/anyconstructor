@@ -824,12 +824,3 @@ export function clampDelay(n: number): number {
 export function clampPollOptionCount(n: number): number {
   return Math.min(MAX_POLL_OPTIONS, Math.max(MIN_POLL_OPTIONS, n));
 }
-
-/** Swaps two items of an array in place (no-op when an index is out of range). */
-export function swap<T>(arr: T[], i: number, j: number) {
-  const a = arr[i],
-    b = arr[j];
-  if (a === undefined || b === undefined) return;
-  arr[i] = b;
-  arr[j] = a;
-}
