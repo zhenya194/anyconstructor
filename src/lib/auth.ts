@@ -37,7 +37,11 @@ export const signUp = createServerFn({ method: "POST" })
   .validator(parseSignUp)
   .handler(async ({ data }): Promise<SessionUser> => {
     const db = await import("./db.server");
-    if (db.findUserByEmail(data.email)) throw new Error("Такой email уже зарегистрирован — войдите");
+    const { SIGNUP_IP_LIMIT } = await import("./auth-rate");
+    // Count every signup attempt (success or not) so open-registration spam dies here.
+    db.enforceRateLimit(`signup:ip:${db.clientIp()}`, SIGNUP_IP_LIMIT);
+    if (db.findUserByEmail(data.email))
+      throw new Error("Такой email уже зарегистрирован — войдите");
     const user = db.createUser(data.email, data.password, data.name || null);
     db.setSessionCookie(db.createSession(user.id));
     return user;
@@ -47,18 +51,28 @@ export const signIn = createServerFn({ method: "POST" })
   .validator(parseSignIn)
   .handler(async ({ data }): Promise<SessionUser> => {
     const db = await import("./db.server");
+    const { LOGIN_EMAIL_LIMIT, LOGIN_IP_LIMIT } = await import("./auth-rate");
+    const ip = db.clientIp();
+    // Check both buckets first so a blocked account/IP never reaches password verify.
+    db.enforceRateLimit(`login:ip:${ip}`, LOGIN_IP_LIMIT);
+    db.enforceRateLimit(`login:email:${data.email}`, LOGIN_EMAIL_LIMIT);
     const user = db.findUserByEmail(data.email);
     if (!user || !db.verifyPassword(data.password, user.password_hash))
       throw new Error("Неверный email или пароль");
+    // Successful login resets the account (and IP) counters.
+    db.clearRateLimit(`login:email:${data.email}`);
+    db.clearRateLimit(`login:ip:${ip}`);
     db.setSessionCookie(db.createSession(user.id));
     return { id: user.id, email: user.email, display_name: user.display_name };
   });
 
-export const signOut = createServerFn({ method: "POST" }).handler(async (): Promise<{ ok: true }> => {
-  const db = await import("./db.server");
-  db.destroyCurrentSession();
-  return { ok: true };
-});
+export const signOut = createServerFn({ method: "POST" }).handler(
+  async (): Promise<{ ok: true }> => {
+    const db = await import("./db.server");
+    db.destroyCurrentSession();
+    return { ok: true };
+  },
+);
 
 export const getSessionUser = createServerFn({ method: "POST" }).handler(
   async (): Promise<SessionUser | null> => {
@@ -69,7 +83,10 @@ export const getSessionUser = createServerFn({ method: "POST" }).handler(
 
 export const updatePassword = createServerFn({ method: "POST" })
   .validator((input: unknown): { password: string } => {
-    const password = typeof (input as { password?: unknown } | null)?.password === "string" ? (input as { password: string }).password : "";
+    const password =
+      typeof (input as { password?: unknown } | null)?.password === "string"
+        ? (input as { password: string }).password
+        : "";
     if (password.length < 6) throw new Error("Пароль должен быть не короче 6 символов");
     return { password };
   })
@@ -82,7 +99,10 @@ export const updatePassword = createServerFn({ method: "POST" })
 
 export const updateDisplayName = createServerFn({ method: "POST" })
   .validator((input: unknown): { name: string } => {
-    const name = typeof (input as { name?: unknown } | null)?.name === "string" ? (input as { name: string }).name.trim() : "";
+    const name =
+      typeof (input as { name?: unknown } | null)?.name === "string"
+        ? (input as { name: string }).name.trim()
+        : "";
     return { name };
   })
   .handler(async ({ data }): Promise<{ ok: true }> => {

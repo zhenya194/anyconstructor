@@ -5,8 +5,9 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-import { deleteCookie, getCookie, setCookie } from "@tanstack/react-start/server";
+import { deleteCookie, getCookie, getRequestIP, setCookie } from "@tanstack/react-start/server";
 
+import { nextRateDecision, type RateLimitRule, type RateState } from "./auth-rate";
 import type { SessionUser } from "./auth";
 import type { Bot } from "./bots";
 
@@ -14,7 +15,12 @@ const DB_PATH = path.resolve(process.cwd(), "data", "app.db");
 mkdirSync(path.dirname(DB_PATH), { recursive: true });
 
 const db = new DatabaseSync(DB_PATH);
-db.exec(`
+
+// Ordered migrations applied once and recorded in schema_migrations.
+// Fresh DBs run every entry; existing pre-versioning DBs are stamped at 0 first
+// (the initial statements are CREATE IF NOT EXISTS, so re-running them is safe).
+const MIGRATIONS: string[] = [
+  `
   PRAGMA journal_mode = WAL;
   PRAGMA foreign_keys = ON;
 
@@ -43,7 +49,38 @@ db.exec(`
     is_active INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL
   );
-`);
+  `,
+  `
+  CREATE TABLE IF NOT EXISTS auth_rate_limits (
+    bucket TEXT PRIMARY KEY,
+    attempts INTEGER NOT NULL,
+    window_start INTEGER NOT NULL
+  );
+  `,
+];
+
+function migrate(database: DatabaseSync): void {
+  database.exec(`
+    CREATE TABLE IF NOT EXISTS schema_migrations (
+      version INTEGER PRIMARY KEY,
+      applied_at TEXT NOT NULL
+    );
+  `);
+  const row = database.prepare("SELECT MAX(version) AS v FROM schema_migrations").get() as {
+    v: number | null;
+  };
+  const applied = row.v ?? 0;
+  for (let version = applied + 1; version <= MIGRATIONS.length; version++) {
+    const sql = MIGRATIONS[version - 1];
+    if (!sql) throw new Error(`Missing migration ${version}`);
+    database.exec(sql);
+    database
+      .prepare("INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)")
+      .run(version, new Date().toISOString());
+  }
+}
+
+migrate(db);
 
 const SESSION_COOKIE = "session";
 const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
@@ -83,15 +120,15 @@ export function findUserByEmail(email: string): UserRow | undefined {
   return db.prepare("SELECT * FROM users WHERE email = ?").get(email) as UserRow | undefined;
 }
 
-export function createUser(email: string, password: string, displayName: string | null): SessionUser {
+export function createUser(
+  email: string,
+  password: string,
+  displayName: string | null,
+): SessionUser {
   const id = randomUUID();
-  db.prepare("INSERT INTO users (id, email, password_hash, display_name, created_at) VALUES (?, ?, ?, ?, ?)").run(
-    id,
-    email,
-    hashPassword(password),
-    displayName,
-    new Date().toISOString(),
-  );
+  db.prepare(
+    "INSERT INTO users (id, email, password_hash, display_name, created_at) VALUES (?, ?, ?, ?, ?)",
+  ).run(id, email, hashPassword(password), displayName, new Date().toISOString());
   return { id, email, display_name: displayName };
 }
 
@@ -111,7 +148,9 @@ export function createSession(userId: string): string {
   const token = randomBytes(32).toString("hex");
   const now = Date.now();
   db.prepare("DELETE FROM sessions WHERE expires_at <= ?").run(new Date(now).toISOString());
-  db.prepare("INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)").run(
+  db.prepare(
+    "INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)",
+  ).run(
     hashToken(token),
     userId,
     new Date(now + SESSION_TTL_MS).toISOString(),
@@ -163,25 +202,24 @@ function toBot(row: BotRow): Bot {
 }
 
 export function listBots(userId: string): Bot[] {
-  const rows = db.prepare("SELECT * FROM bots WHERE user_id = ? ORDER BY created_at DESC").all(userId) as BotRow[];
+  const rows = db
+    .prepare("SELECT * FROM bots WHERE user_id = ? ORDER BY created_at DESC")
+    .all(userId) as BotRow[];
   return rows.map(toBot);
 }
 
 export function getBot(userId: string, id: string): Bot | null {
-  const row = db.prepare("SELECT * FROM bots WHERE id = ? AND user_id = ?").get(id, userId) as BotRow | undefined;
+  const row = db.prepare("SELECT * FROM bots WHERE id = ? AND user_id = ?").get(id, userId) as
+    BotRow | undefined;
   return row ? toBot(row) : null;
 }
 
 export function createBot(userId: string, name: string, platform: string): Bot {
   const id = randomUUID();
   const createdAt = new Date().toISOString();
-  db.prepare("INSERT INTO bots (id, user_id, name, platform, created_at) VALUES (?, ?, ?, ?, ?)").run(
-    id,
-    userId,
-    name,
-    platform,
-    createdAt,
-  );
+  db.prepare(
+    "INSERT INTO bots (id, user_id, name, platform, created_at) VALUES (?, ?, ?, ?, ?)",
+  ).run(id, userId, name, platform, createdAt);
   return {
     id,
     user_id: userId,
@@ -195,9 +233,62 @@ export function createBot(userId: string, name: string, platform: string): Bot {
 }
 
 export function updateBotFlow(userId: string, id: string, flow: unknown): void {
-  db.prepare("UPDATE bots SET flow = ? WHERE id = ? AND user_id = ?").run(JSON.stringify(flow), id, userId);
+  db.prepare("UPDATE bots SET flow = ? WHERE id = ? AND user_id = ?").run(
+    JSON.stringify(flow),
+    id,
+    userId,
+  );
 }
 
 export function deleteBot(userId: string, id: string): void {
   db.prepare("DELETE FROM bots WHERE id = ? AND user_id = ?").run(id, userId);
+}
+
+/** Client IP for rate-limit buckets; X-Forwarded-For only behind a trusted proxy. */
+export function clientIp(): string {
+  return getRequestIP({ xForwardedFor: true }) ?? "unknown";
+}
+
+function readRateState(bucket: string): RateState | undefined {
+  const row = db
+    .prepare("SELECT attempts, window_start AS windowStart FROM auth_rate_limits WHERE bucket = ?")
+    .get(bucket) as RateState | undefined;
+  return row;
+}
+
+function writeRateState(bucket: string, state: RateState): void {
+  db.prepare(
+    `INSERT INTO auth_rate_limits (bucket, attempts, window_start) VALUES (?, ?, ?)
+     ON CONFLICT(bucket) DO UPDATE SET attempts = excluded.attempts, window_start = excluded.window_start`,
+  ).run(bucket, state.attempts, state.windowStart);
+}
+
+export function clearRateLimit(bucket: string): void {
+  db.prepare("DELETE FROM auth_rate_limits WHERE bucket = ?").run(bucket);
+}
+
+/**
+ * Persist one attempt for `bucket` and report whether the caller is blocked.
+ * `decide` maps the stored state to the next decision (see auth-rate.ts).
+ */
+export function applyRateLimit(
+  bucket: string,
+  decide: (
+    state: RateState | undefined,
+    now: number,
+  ) => { state: RateState; blocked: boolean; retryAfterMs: number },
+): { blocked: boolean; retryAfterMs: number } {
+  const now = Date.now();
+  const decision = decide(readRateState(bucket), now);
+  if (!decision.blocked) writeRateState(bucket, decision.state);
+  return { blocked: decision.blocked, retryAfterMs: decision.retryAfterMs };
+}
+
+/** Guard helper: throws a Russian user-facing error when the bucket is over its rule. */
+export function enforceRateLimit(bucket: string, rule: RateLimitRule): void {
+  const result = applyRateLimit(bucket, (state, now) => nextRateDecision(state, now, rule));
+  if (result.blocked) {
+    const minutes = Math.max(1, Math.ceil(result.retryAfterMs / 60_000));
+    throw new Error(`Слишком много попыток. Попробуйте через ${minutes} мин.`);
+  }
 }
