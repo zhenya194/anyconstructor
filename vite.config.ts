@@ -21,9 +21,11 @@ export default defineConfig(async ({ command }) => {
     }),
   ];
   if (command === "build") {
-    // Build-only: bundle the server for Cloudflare (the deploy target this app ships with).
+    // Build-only: bundle the server with nitro. Default preset is Cloudflare
+    // Workers, which cannot host the SQLite data layer — for a Node host with a
+    // real filesystem set NITRO_PRESET=node-server (see README deploy section).
     const { nitro } = await import("nitro/vite");
-    plugins.push(nitro({ defaultPreset: "cloudflare-module" }));
+    plugins.push(nitro({ defaultPreset: process.env.NITRO_PRESET ?? "cloudflare-module" }));
   }
   plugins.push(viteReact());
 
