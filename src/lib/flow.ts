@@ -1,5 +1,26 @@
 export type MessageBlock = { id: string; type: "message"; text: string };
 
+/** Bot platform: codegen, palette gating and command prefix depend on it. */
+export type Platform = "telegram" | "discord";
+
+/** Discord-only rich embed: title, description and an optional "#rrggbb" accent color. */
+export type EmbedBlock = {
+  id: string;
+  type: "embed";
+  title: string;
+  description: string;
+  color: string;
+};
+
+/** Gives or removes a Discord role from the user who triggered the handler. */
+export type SetRoleBlock = {
+  id: string;
+  type: "set_role";
+  action: "give" | "remove";
+  /** Discord role snowflake (up to 20 digits). */
+  roleId: string;
+};
+
 /** Inline keyboard button: "callback" posts data back to the bot, "url" opens a link. */
 export type InlineButtonKind = "callback" | "url";
 export type InlineButton = { label: string; kind: InlineButtonKind; value: string };
@@ -109,6 +130,44 @@ export type CommandsMenuBlock = {
   commands: string[];
 };
 
+/** Column type of a table created by the DB init block (SQLite affinity). */
+export type DbColumnType = "text" | "integer" | "real";
+export const DB_COLUMN_TYPES: readonly DbColumnType[] = ["text", "integer", "real"];
+
+export type DbColumn = { name: string; type: DbColumnType };
+export type DbTable = { name: string; columns: DbColumn[] };
+
+/** Creates the bot's SQLite tables when the bot starts (bot initialization). */
+export type DbInitBlock = { id: string; type: "db_init"; tables: DbTable[] };
+
+/** One «столбец → значение» pair: an INSERT/UPDATE value or a WHERE condition. */
+export type DbPair = { column: string; value: string };
+
+/** INSERT INTO … — appends a row. */
+export type DbInsertBlock = { id: string; type: "db_insert"; table: string; values: DbPair[] };
+
+/** SELECT … — stores the found value into a variable (empty column = the row's first column). */
+export type DbGetBlock = {
+  id: string;
+  type: "db_get";
+  table: string;
+  column: string;
+  conditions: DbPair[];
+  variable: string;
+};
+
+/** UPDATE … SET — changes the matching rows. */
+export type DbUpdateBlock = {
+  id: string;
+  type: "db_update";
+  table: string;
+  values: DbPair[];
+  conditions: DbPair[];
+};
+
+/** DELETE FROM … — removes the matching rows (no conditions = every row). */
+export type DbDeleteBlock = { id: string; type: "db_delete"; table: string; conditions: DbPair[] };
+
 export type Block =
   | MessageBlock
   | ButtonsBlock
@@ -124,11 +183,15 @@ export type Block =
   | DeleteMessageBlock
   | HttpRequestBlock
   | GotoBlock
-  | AdminIfBlock;
+  | AdminIfBlock
+  | DbInsertBlock
+  | DbGetBlock
+  | DbUpdateBlock
+  | DbDeleteBlock;
 export type BlockType = Block["type"];
 
 /** Bot-level blocks that live outside commands (the «Инициализация» section). */
-export type InitBlock = AdminBlock | CommandsMenuBlock;
+export type InitBlock = AdminBlock | CommandsMenuBlock | DbInitBlock;
 export type InitBlockType = InitBlock["type"];
 
 /** What starts a handler: a /slash command or a specific incoming message. */
@@ -368,9 +431,20 @@ export const MAX_USER_ID = 20;
 /** Reasonable cap on admins registered by one admin block. */
 export const MAX_ADMINS = 10;
 
+/** Caps for the SQLite tables/columns of the DB init block. */
+export const MAX_DB_TABLES = 10;
+export const MAX_DB_COLUMNS = 16;
+
+/** Cap for one insert/update values list or one conditions list of a DB block. */
+export const MAX_DB_PAIRS = 8;
+
 const ADMIN_PERMISSION_SET: ReadonlySet<string> = new Set(ADMIN_PERMISSIONS.map((p) => p.key));
 
-const INIT_BLOCK_TYPES: ReadonlySet<string> = new Set<InitBlockType>(["admin", "commands_menu"]);
+const INIT_BLOCK_TYPES: ReadonlySet<string> = new Set<InitBlockType>([
+  "admin",
+  "commands_menu",
+  "db_init",
+]);
 
 /** True for bot-level init blocks (the «Инициализация» section), false for command blocks. */
 export function isInitBlock(b: Block | InitBlock): b is InitBlock {
@@ -435,6 +509,11 @@ export function normalizeVariableName(name: string): string {
   return name.replace(/[^a-zA-Z0-9_]/g, "").slice(0, MAX_VARIABLE_NAME);
 }
 
+/** Normalizes a SQLite identifier (table/column): latin/digits/underscore, never starts with a digit. */
+export function normalizeDbName(name: string): string {
+  return normalizeVariableName(name).replace(/^(\d)/, "_$1");
+}
+
 function toInlineButtons(raw: unknown): InlineButton[] {
   if (!Array.isArray(raw)) return [{ label: "Кнопка 1", kind: "callback", value: "" }];
   return raw.map((b) => {
@@ -484,6 +563,39 @@ function toAdminEntries(raw: unknown): AdminEntry[] {
     };
   });
   return admins.length > 0 ? admins : [{ userId: "", permissions: [] }];
+}
+
+function toDbPairs(raw: unknown): DbPair[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.slice(0, MAX_DB_PAIRS).map((p) => {
+    const o = (p ?? {}) as Record<string, unknown>;
+    return {
+      column: normalizeDbName(typeof o["column"] === "string" ? o["column"] : ""),
+      value: typeof o["value"] === "string" ? o["value"] : "",
+    };
+  });
+}
+
+function toDbTables(raw: unknown): DbTable[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.slice(0, MAX_DB_TABLES).map((t) => {
+    const o = (t ?? {}) as Record<string, unknown>;
+    const columns = (Array.isArray(o["columns"]) ? o["columns"] : [])
+      .slice(0, MAX_DB_COLUMNS)
+      .map((c) => {
+        const co = (c ?? {}) as Record<string, unknown>;
+        const type =
+          typeof co["type"] === "string" &&
+          (DB_COLUMN_TYPES as readonly string[]).includes(co["type"])
+            ? (co["type"] as DbColumnType)
+            : "text";
+        return { name: normalizeDbName(typeof co["name"] === "string" ? co["name"] : ""), type };
+      });
+    return {
+      name: normalizeDbName(typeof o["name"] === "string" ? o["name"] : ""),
+      columns: columns.length > 0 ? columns : [{ name: "", type: "text" as const }],
+    };
+  });
 }
 
 /** Command names for the Telegram menu: normalized, deduped, empties dropped. */
@@ -618,6 +730,39 @@ function normalizeBlock(raw: Record<string, unknown>): Block | InitBlock | null 
         type: "commands_menu",
         all: raw["all"] === true,
         commands: toCommandNames(raw["commands"]),
+      };
+    case "db_init":
+      return { id, type: "db_init", tables: toDbTables(raw["tables"]) };
+    case "db_insert":
+      return {
+        id,
+        type: "db_insert",
+        table: normalizeDbName(typeof raw["table"] === "string" ? raw["table"] : ""),
+        values: toDbPairs(raw["values"]),
+      };
+    case "db_get":
+      return {
+        id,
+        type: "db_get",
+        table: normalizeDbName(typeof raw["table"] === "string" ? raw["table"] : ""),
+        column: normalizeDbName(typeof raw["column"] === "string" ? raw["column"] : ""),
+        conditions: toDbPairs(raw["conditions"]),
+        variable: normalizeVariableName(typeof raw["variable"] === "string" ? raw["variable"] : ""),
+      };
+    case "db_update":
+      return {
+        id,
+        type: "db_update",
+        table: normalizeDbName(typeof raw["table"] === "string" ? raw["table"] : ""),
+        values: toDbPairs(raw["values"]),
+        conditions: toDbPairs(raw["conditions"]),
+      };
+    case "db_delete":
+      return {
+        id,
+        type: "db_delete",
+        table: normalizeDbName(typeof raw["table"] === "string" ? raw["table"] : ""),
+        conditions: toDbPairs(raw["conditions"]),
       };
     // Removed kinds (media, image, location, contact, chat_action) and unknowns are dropped.
     default:
@@ -792,6 +937,27 @@ export function newBlock(type: BlockType): Block {
       return { id, type, text: "" };
     case "admin_if":
       return { id, type, blocks: [] };
+    case "db_insert":
+      return { id, type, table: "", values: [{ column: "", value: "" }] };
+    case "db_get":
+      return {
+        id,
+        type,
+        table: "",
+        column: "",
+        conditions: [{ column: "", value: "" }],
+        variable: "",
+      };
+    case "db_update":
+      return {
+        id,
+        type,
+        table: "",
+        values: [{ column: "", value: "" }],
+        conditions: [{ column: "", value: "" }],
+      };
+    case "db_delete":
+      return { id, type, table: "", conditions: [{ column: "", value: "" }] };
   }
 }
 
@@ -803,6 +969,8 @@ export function newInitBlock(type: InitBlockType): InitBlock {
       return { id, type, admins: [{ userId: "", permissions: [] }] };
     case "commands_menu":
       return { id, type, all: true, commands: [] };
+    case "db_init":
+      return { id, type, tables: [{ name: "", columns: [{ name: "", type: "text" }] }] };
   }
 }
 
