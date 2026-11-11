@@ -13,12 +13,15 @@ import {
   ChevronDown,
   Clock,
   CornerDownRight,
+  Database,
   Download,
+  Eraser,
   GripVertical,
   Keyboard,
   KeyboardOff,
   LayoutGrid,
   Link2,
+  ListPlus,
   Menu,
   MessageCircle,
   MessageCircleQuestion,
@@ -26,9 +29,11 @@ import {
   MessageSquareX,
   Pin,
   Plus,
+  Search,
   ShieldCheck,
   Slash,
   SmilePlus,
+  SquarePen,
   Trash2,
   Trophy,
   UserCheck,
@@ -70,6 +75,7 @@ import {
   clampQuizCorrect,
   commandFootprint,
   commandPixelSize,
+  DB_COLUMN_TYPES,
   extractBlockDeep,
   findBlockDeep,
   findFreeCell,
@@ -81,6 +87,9 @@ import {
   isInitBlock,
   isInitBlockType,
   MAX_ADMINS,
+  MAX_DB_COLUMNS,
+  MAX_DB_PAIRS,
+  MAX_DB_TABLES,
   MAX_KB_ROW_BUTTONS,
   MAX_KB_ROWS,
   MAX_POLL_OPTIONS,
@@ -89,6 +98,7 @@ import {
   newBlock,
   newInitBlock,
   normalizeCommand,
+  normalizeDbName,
   normalizeUserId,
   normalizeVariableName,
   parseFlow,
@@ -102,6 +112,7 @@ import {
   type BlockType,
   type Cell,
   type CommandBlock,
+  type DbColumnType,
   type Flow,
   type InitBlock,
   type InitBlockType,
@@ -125,7 +136,7 @@ export const Route = createFileRoute("/_authenticated/bots/$id")({
   component: Editor,
 });
 
-type BlockGroup = "message" | "keyboard" | "more";
+type BlockGroup = "message" | "keyboard" | "db" | "more";
 
 /** Standalone init blocks: bot-level settings outside commands (the «Инициализация» section). */
 const INIT_META: { type: InitBlockType; label: string; icon: ReactNode }[] = [
@@ -138,6 +149,11 @@ const INIT_META: { type: InitBlockType; label: string; icon: ReactNode }[] = [
     type: "commands_menu",
     label: "Команды в меню",
     icon: <Menu className="h-4 w-4" />,
+  },
+  {
+    type: "db_init",
+    label: "База данных",
+    icon: <Database className="h-4 w-4" />,
   },
 ];
 
@@ -211,6 +227,30 @@ const BLOCK_META: { type: BlockType; label: string; icon: ReactNode; group: Bloc
     group: "more",
   },
   {
+    type: "db_insert",
+    label: "Добавить в БД",
+    icon: <ListPlus className="h-4 w-4" />,
+    group: "db",
+  },
+  {
+    type: "db_get",
+    label: "Получить из БД",
+    icon: <Search className="h-4 w-4" />,
+    group: "db",
+  },
+  {
+    type: "db_update",
+    label: "Обновить в БД",
+    icon: <SquarePen className="h-4 w-4" />,
+    group: "db",
+  },
+  {
+    type: "db_delete",
+    label: "Удалить из БД",
+    icon: <Eraser className="h-4 w-4" />,
+    group: "db",
+  },
+  {
     type: "goto",
     label: "Переход к команде",
     icon: <CornerDownRight className="h-4 w-4" />,
@@ -222,6 +262,7 @@ const BLOCK_META: { type: BlockType; label: string; icon: ReactNode; group: Bloc
 const BLOCK_GROUP_LABELS: Record<BlockGroup, string> = {
   message: "Сообщение",
   keyboard: "Клавиатуры",
+  db: "База данных",
   more: "Ещё",
 };
 
@@ -241,6 +282,22 @@ const triggerMeta = (t: TriggerKind) => TRIGGER_META.find((m) => m.trigger === t
 const DND = "application/x-botforge";
 const MIN_ZOOM = 0.35;
 const MAX_ZOOM = 2.5;
+
+/** Tile accent: DB command blocks are yellow, init blocks orange, the rest default. */
+function blockTone(b: Block | InitBlock): "orange" | "yellow" | undefined {
+  if (isInitBlock(b)) return "orange";
+  return b.type.startsWith("db_") ? "yellow" : undefined;
+}
+
+/** Input classes of the yellow DB blocks (block-level fields). */
+const dbField =
+  "w-full rounded-lg border bg-card px-3 py-2 text-sm outline-none focus:border-yellow-500";
+/** Same, for two DB inputs side by side in a row. */
+const dbFieldFlex =
+  "min-w-0 flex-1 rounded-lg border bg-card px-3 py-2 text-sm outline-none focus:border-yellow-500";
+/** Column/value pair inputs inside the DB block bodies. */
+const dbPairField =
+  "min-w-0 flex-1 rounded-lg border bg-card px-2 py-1.5 text-xs outline-none focus:border-yellow-500";
 
 /** Blocks save/download when a command is unnamed or names repeat. */
 function flowProblem(flow: Flow): string | null {
@@ -1474,6 +1531,330 @@ function Editor() {
             сек.
           </label>
         );
+      case "db_init":
+        return (
+          <div className="space-y-2">
+            {b.tables.map((t, ti) => (
+              <div
+                key={ti}
+                className="space-y-2 rounded-lg border border-orange-500/40 bg-orange-500/[0.06] p-2"
+              >
+                <div className="flex items-center gap-1">
+                  <input
+                    value={t.name}
+                    placeholder="Имя таблицы, напр. users"
+                    className="min-w-0 flex-1 rounded-md border bg-background px-2 py-1.5 text-sm outline-none focus:border-orange-500"
+                    onChange={(e) =>
+                      upd((x) => {
+                        if (x.type === "db_init")
+                          x.tables[ti]!.name = normalizeDbName(e.target.value);
+                      })
+                    }
+                  />
+                  <IconBtn
+                    label="Убрать таблицу"
+                    onClick={() =>
+                      upd((x) => {
+                        if (x.type === "db_init") x.tables.splice(ti, 1);
+                      })
+                    }
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </IconBtn>
+                </div>
+                {t.columns.map((c, ci) => (
+                  <div key={ci} className="flex items-center gap-1">
+                    <input
+                      value={c.name}
+                      placeholder="Столбец"
+                      className="min-w-0 flex-1 rounded-md border bg-background px-2 py-1.5 text-sm outline-none focus:border-orange-500"
+                      onChange={(e) =>
+                        upd((x) => {
+                          if (x.type === "db_init")
+                            x.tables[ti]!.columns[ci]!.name = normalizeDbName(e.target.value);
+                        })
+                      }
+                    />
+                    <Select
+                      value={c.type}
+                      onValueChange={(v) =>
+                        upd((x) => {
+                          if (
+                            x.type === "db_init" &&
+                            (DB_COLUMN_TYPES as readonly string[]).includes(v)
+                          )
+                            x.tables[ti]!.columns[ci]!.type = v as DbColumnType;
+                        })
+                      }
+                    >
+                      <SelectTrigger className="w-24 text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="text">Текст</SelectItem>
+                        <SelectItem value="integer">Число</SelectItem>
+                        <SelectItem value="real">Дробное</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <IconBtn
+                      label="Убрать столбец"
+                      onClick={() =>
+                        upd((x) => {
+                          if (x.type === "db_init") x.tables[ti]!.columns.splice(ci, 1);
+                        })
+                      }
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </IconBtn>
+                  </div>
+                ))}
+                {t.columns.length < MAX_DB_COLUMNS && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      upd((x) => {
+                        if (x.type === "db_init")
+                          x.tables[ti]!.columns.push({ name: "", type: "text" });
+                      })
+                    }
+                    className="rounded-lg border border-dashed border-orange-500/50 px-3 py-1 text-xs text-orange-600 dark:text-orange-400"
+                  >
+                    + Столбец
+                  </button>
+                )}
+              </div>
+            ))}
+            {b.tables.length < MAX_DB_TABLES && (
+              <button
+                type="button"
+                onClick={() =>
+                  upd((x) => {
+                    if (x.type === "db_init")
+                      x.tables.push({ name: "", columns: [{ name: "", type: "text" }] });
+                  })
+                }
+                className="rounded-lg border border-dashed border-orange-500/50 px-3 py-1.5 text-sm text-orange-600 dark:text-orange-400"
+              >
+                + Таблица
+              </button>
+            )}
+            <p className="text-xs text-muted-foreground">
+              Таблицы создаются при запуске бота (SQLite, CREATE TABLE). Столбец — текст, число или
+              дробное; у каждой таблицы есть столбец id (авто), если не задан свой.
+            </p>
+          </div>
+        );
+      case "db_insert":
+        return (
+          <div className="space-y-2">
+            <input
+              value={b.table}
+              placeholder="Таблица, напр. users"
+              className={dbField}
+              onChange={(e) =>
+                upd((x) => {
+                  if (x.type === "db_insert") x.table = normalizeDbName(e.target.value);
+                })
+              }
+            />
+            <DbPairs
+              pairs={b.values}
+              colPlaceholder="Столбец"
+              valuePlaceholder="Значение, можно {переменную}"
+              addLabel="+ Значение"
+              max={MAX_DB_PAIRS}
+              onPatch={(i, patch) =>
+                upd((x) => {
+                  if (x.type === "db_insert") Object.assign(x.values[i] ?? {}, patch);
+                })
+              }
+              onAdd={() =>
+                upd((x) => {
+                  if (x.type === "db_insert") x.values.push({ column: "", value: "" });
+                })
+              }
+              onRemove={(i) =>
+                upd((x) => {
+                  if (x.type === "db_insert") x.values.splice(i, 1);
+                })
+              }
+            />
+            <p className="text-xs text-muted-foreground">
+              Добавит строку в таблицу. Таблица создаётся блоком «База данных» в Инициализации.
+            </p>
+          </div>
+        );
+      case "db_get":
+        return (
+          <div className="space-y-2">
+            <div className="flex gap-2">
+              <input
+                value={b.table}
+                placeholder="Таблица"
+                className={dbFieldFlex}
+                onChange={(e) =>
+                  upd((x) => {
+                    if (x.type === "db_get") x.table = normalizeDbName(e.target.value);
+                  })
+                }
+              />
+              <input
+                value={b.column}
+                placeholder="Столбец (пусто = первый)"
+                className={dbFieldFlex}
+                onChange={(e) =>
+                  upd((x) => {
+                    if (x.type === "db_get") x.column = normalizeDbName(e.target.value);
+                  })
+                }
+              />
+            </div>
+            <input
+              value={b.variable}
+              placeholder="Сохранить в переменную, напр. user_name"
+              className={dbField}
+              onChange={(e) =>
+                upd((x) => {
+                  if (x.type === "db_get") x.variable = normalizeVariableName(e.target.value);
+                })
+              }
+            />
+            <DbPairs
+              pairs={b.conditions}
+              colPlaceholder="Столбец условия"
+              valuePlaceholder="Значение"
+              addLabel="+ Условие"
+              max={MAX_DB_PAIRS}
+              onPatch={(i, patch) =>
+                upd((x) => {
+                  if (x.type === "db_get") Object.assign(x.conditions[i] ?? {}, patch);
+                })
+              }
+              onAdd={() =>
+                upd((x) => {
+                  if (x.type === "db_get") x.conditions.push({ column: "", value: "" });
+                })
+              }
+              onRemove={(i) =>
+                upd((x) => {
+                  if (x.type === "db_get") x.conditions.splice(i, 1);
+                })
+              }
+            />
+            <p className="text-xs text-muted-foreground">
+              Найдёт первую подходящую строку и запишет значение в переменную. Без условий — первая
+              строка таблицы.
+            </p>
+          </div>
+        );
+      case "db_update":
+        return (
+          <div className="space-y-2">
+            <input
+              value={b.table}
+              placeholder="Таблица"
+              className={dbField}
+              onChange={(e) =>
+                upd((x) => {
+                  if (x.type === "db_update") x.table = normalizeDbName(e.target.value);
+                })
+              }
+            />
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-yellow-600 dark:text-yellow-400">
+              Новые значения
+            </p>
+            <DbPairs
+              pairs={b.values}
+              colPlaceholder="Столбец"
+              valuePlaceholder="Значение, можно {переменную}"
+              addLabel="+ Значение"
+              max={MAX_DB_PAIRS}
+              onPatch={(i, patch) =>
+                upd((x) => {
+                  if (x.type === "db_update") Object.assign(x.values[i] ?? {}, patch);
+                })
+              }
+              onAdd={() =>
+                upd((x) => {
+                  if (x.type === "db_update") x.values.push({ column: "", value: "" });
+                })
+              }
+              onRemove={(i) =>
+                upd((x) => {
+                  if (x.type === "db_update") x.values.splice(i, 1);
+                })
+              }
+            />
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-yellow-600 dark:text-yellow-400">
+              Условия
+            </p>
+            <DbPairs
+              pairs={b.conditions}
+              colPlaceholder="Столбец условия"
+              valuePlaceholder="Значение"
+              addLabel="+ Условие"
+              max={MAX_DB_PAIRS}
+              onPatch={(i, patch) =>
+                upd((x) => {
+                  if (x.type === "db_update") Object.assign(x.conditions[i] ?? {}, patch);
+                })
+              }
+              onAdd={() =>
+                upd((x) => {
+                  if (x.type === "db_update") x.conditions.push({ column: "", value: "" });
+                })
+              }
+              onRemove={(i) =>
+                upd((x) => {
+                  if (x.type === "db_update") x.conditions.splice(i, 1);
+                })
+              }
+            />
+            <p className="text-xs text-muted-foreground">
+              Изменит строки, подходящие под условия. Без условий — все строки таблицы.
+            </p>
+          </div>
+        );
+      case "db_delete":
+        return (
+          <div className="space-y-2">
+            <input
+              value={b.table}
+              placeholder="Таблица"
+              className={dbField}
+              onChange={(e) =>
+                upd((x) => {
+                  if (x.type === "db_delete") x.table = normalizeDbName(e.target.value);
+                })
+              }
+            />
+            <DbPairs
+              pairs={b.conditions}
+              colPlaceholder="Столбец условия"
+              valuePlaceholder="Значение"
+              addLabel="+ Условие"
+              max={MAX_DB_PAIRS}
+              onPatch={(i, patch) =>
+                upd((x) => {
+                  if (x.type === "db_delete") Object.assign(x.conditions[i] ?? {}, patch);
+                })
+              }
+              onAdd={() =>
+                upd((x) => {
+                  if (x.type === "db_delete") x.conditions.push({ column: "", value: "" });
+                })
+              }
+              onRemove={(i) =>
+                upd((x) => {
+                  if (x.type === "db_delete") x.conditions.splice(i, 1);
+                })
+              }
+            />
+            <p className="text-xs text-muted-foreground">
+              Удалит строки по условиям. Без условий — удалит все записи таблицы.
+            </p>
+          </div>
+        );
     }
   }
 
@@ -1562,7 +1943,7 @@ function Editor() {
                 payload={`new:${m.type}`}
                 icon={m.icon}
                 label={m.label}
-                accent
+                tone="orange"
                 onClick={() => addInit(m.type)}
               />
             ))}
@@ -1572,6 +1953,7 @@ function Editor() {
                 payload={`new:${b.type}`}
                 icon={b.icon}
                 label={b.label}
+                tone={b.group === "db" ? "yellow" : undefined}
                 onClick={() => addBlock(b.type)}
               />
             ))}
@@ -1666,7 +2048,8 @@ function Editor() {
                   }}
                   empty={
                     <div className="absolute inset-0 flex items-center justify-center rounded-xl border border-dashed border-orange-500/40 p-4 text-center text-sm text-muted-foreground">
-                      Перетащите сюда «Администратора» или «Команды в меню» из списка слева.
+                      Перетащите сюда «Администратора», «Команды в меню» или «Базу данных» из списка
+                      слева.
                     </div>
                   }
                 />
@@ -2138,6 +2521,79 @@ function PreviewBlock({ b }: { b: Block | InitBlock }) {
           </p>
         </div>
       );
+    case "db_init":
+      return (
+        <div className="max-w-[85%] space-y-1 rounded-2xl rounded-tl-sm border border-orange-500/40 bg-orange-500/10 px-3 py-2">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-orange-600 dark:text-orange-400">
+            <Database className="h-3.5 w-3.5" /> Таблицы БД
+          </p>
+          {b.tables.length === 0 && (
+            <p className="text-[10px] text-muted-foreground">таблицы не заданы</p>
+          )}
+          {b.tables.map((t, i) => (
+            <p key={i} className="truncate text-xs">
+              <span className="font-medium">{t.name || "…"}</span>{" "}
+              <span className="text-muted-foreground">
+                {t.columns
+                  .filter((c) => c.name)
+                  .map((c) => `${c.name}:${c.type}`)
+                  .join(", ") || "без столбцов"}
+              </span>
+            </p>
+          ))}
+        </div>
+      );
+    case "db_insert":
+      return (
+        <p className="flex items-center gap-1 text-[10px] text-yellow-600 dark:text-yellow-400">
+          <ListPlus className="h-3 w-3" /> в {b.table || "…"}:{" "}
+          {b.values
+            .filter((v) => v.column)
+            .map((v) => `${v.column}=${v.value || "…"}`)
+            .join(", ") || "…"}
+        </p>
+      );
+    case "db_get":
+      return (
+        <p className="flex items-center gap-1 text-[10px] text-yellow-600 dark:text-yellow-400">
+          <Search className="h-3 w-3" /> из {b.table || "…"}.{b.column || "*"}
+          {b.conditions.some((c) => c.column)
+            ? ` (${b.conditions
+                .filter((c) => c.column)
+                .map((c) => `${c.column}=${c.value || "…"}`)
+                .join(" и ")})`
+            : ""}{" "}
+          → «{b.variable || "…"}»
+        </p>
+      );
+    case "db_update":
+      return (
+        <p className="flex items-center gap-1 text-[10px] text-yellow-600 dark:text-yellow-400">
+          <SquarePen className="h-3 w-3" /> {b.table || "…"}:{" "}
+          {b.values
+            .filter((v) => v.column)
+            .map((v) => `${v.column}=${v.value || "…"}`)
+            .join(", ") || "…"}
+          {b.conditions.some((c) => c.column)
+            ? ` (${b.conditions
+                .filter((c) => c.column)
+                .map((c) => `${c.column}=${c.value || "…"}`)
+                .join(" и ")})`
+            : ""}
+        </p>
+      );
+    case "db_delete":
+      return (
+        <p className="flex items-center gap-1 text-[10px] text-yellow-600 dark:text-yellow-400">
+          <Eraser className="h-3 w-3" /> удалить из {b.table || "…"}
+          {b.conditions.some((c) => c.column)
+            ? ` (${b.conditions
+                .filter((c) => c.column)
+                .map((c) => `${c.column}=${c.value || "…"}`)
+                .join(" и ")})`
+            : " (все записи)"}
+        </p>
+      );
   }
 }
 
@@ -2219,9 +2675,11 @@ function BlockCard({
         <GripVertical className="h-4 w-4 shrink-0 cursor-grab text-muted-foreground" />
         <span
           className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${
-            isInitBlock(b)
+            blockTone(b) === "orange"
               ? "bg-orange-500/15 text-orange-600 dark:text-orange-400"
-              : "bg-accent text-accent-foreground"
+              : blockTone(b) === "yellow"
+                ? "bg-yellow-500/15 text-yellow-600 dark:text-yellow-400"
+                : "bg-accent text-accent-foreground"
           }`}
         >
           {blockMeta(b).icon}
@@ -2247,38 +2705,93 @@ function PaletteItem({
   label,
   onClick,
   primary,
-  accent,
+  tone,
 }: {
   payload: string;
   icon: ReactNode;
   label: string;
   onClick: () => void;
   primary?: boolean;
-  accent?: boolean;
+  tone?: "orange" | "yellow" | undefined;
 }) {
+  const border =
+    tone === "orange"
+      ? "border-orange-500/40 hover:border-orange-500"
+      : tone === "yellow"
+        ? "border-yellow-500/40 hover:border-yellow-500"
+        : "hover:border-primary";
+  const chip = primary
+    ? "bg-primary text-primary-foreground"
+    : tone === "orange"
+      ? "bg-orange-500/15 text-orange-600 dark:text-orange-400"
+      : tone === "yellow"
+        ? "bg-yellow-500/15 text-yellow-600 dark:text-yellow-400"
+        : "bg-accent text-accent-foreground";
   return (
     <button
       type="button"
       draggable
       onClick={onClick}
       onDragStart={(e) => e.dataTransfer.setData(DND, payload)}
-      className={`flex w-full cursor-grab items-center gap-3 rounded-xl border bg-card p-3 text-left text-sm active:cursor-grabbing ${
-        accent ? "border-orange-500/40 hover:border-orange-500" : "hover:border-primary"
-      }`}
+      className={`flex w-full cursor-grab items-center gap-3 rounded-xl border bg-card p-3 text-left text-sm active:cursor-grabbing ${border}`}
     >
-      <span
-        className={`flex h-8 w-8 items-center justify-center rounded-lg ${
-          primary
-            ? "bg-primary text-primary-foreground"
-            : accent
-              ? "bg-orange-500/15 text-orange-600 dark:text-orange-400"
-              : "bg-accent text-accent-foreground"
-        }`}
-      >
-        {icon}
-      </span>
+      <span className={`flex h-8 w-8 items-center justify-center rounded-lg ${chip}`}>{icon}</span>
       {label}
     </button>
+  );
+}
+
+/** Column/value pair rows shared by the insert/update/get/delete DB blocks (yellow accent). */
+function DbPairs({
+  pairs,
+  colPlaceholder,
+  valuePlaceholder,
+  addLabel,
+  max,
+  onPatch,
+  onAdd,
+  onRemove,
+}: {
+  pairs: { column: string; value: string }[];
+  colPlaceholder: string;
+  valuePlaceholder: string;
+  addLabel: string;
+  max: number;
+  onPatch: (i: number, patch: { column?: string; value?: string }) => void;
+  onAdd: () => void;
+  onRemove: (i: number) => void;
+}) {
+  return (
+    <div className="space-y-1">
+      {pairs.map((p, i) => (
+        <div key={i} className="flex items-center gap-1">
+          <input
+            value={p.column}
+            placeholder={colPlaceholder}
+            className={dbPairField}
+            onChange={(e) => onPatch(i, { column: normalizeDbName(e.target.value) })}
+          />
+          <input
+            value={p.value}
+            placeholder={valuePlaceholder}
+            className={dbPairField}
+            onChange={(e) => onPatch(i, { value: e.target.value })}
+          />
+          <IconBtn label="Убрать строку" onClick={() => onRemove(i)}>
+            <X className="h-3.5 w-3.5" />
+          </IconBtn>
+        </div>
+      ))}
+      {pairs.length < max && (
+        <button
+          type="button"
+          onClick={onAdd}
+          className="rounded-lg border border-dashed border-yellow-500/50 px-3 py-1.5 text-sm text-yellow-600 dark:text-yellow-400"
+        >
+          {addLabel}
+        </button>
+      )}
+    </div>
   );
 }
 

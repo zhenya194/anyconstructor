@@ -242,6 +242,94 @@ describe("generateBotFiles: single style", () => {
     expect(withHttp["bot.py"]).toContain('uvars["r"] = await http_request("GET", "https://x")');
     expect(withHttp["bot.py"]).toContain('await http_request("POST", "https://y", "{\\"a\\":1}")');
   });
+
+  it("generates SQLite helpers, init_db and the four DB queries in one file", () => {
+    const files = generateBotFiles(
+      "demo",
+      flow(
+        [
+          cmd("start", [
+            {
+              id: "ins",
+              type: "db_insert",
+              table: "users",
+              values: [
+                { column: "name", value: "{user_name}" },
+                { column: "age", value: "18" },
+              ],
+            },
+            {
+              id: "get",
+              type: "db_get",
+              table: "users",
+              column: "name",
+              conditions: [{ column: "id", value: "1" }],
+              variable: "found",
+            },
+            {
+              id: "upd",
+              type: "db_update",
+              table: "users",
+              values: [{ column: "age", value: "19" }],
+              conditions: [{ column: "id", value: "1" }],
+            },
+            {
+              id: "del",
+              type: "db_delete",
+              table: "users",
+              conditions: [{ column: "id", value: "2" }],
+            },
+            msg("Готово: {found}"),
+          ]),
+        ],
+        [
+          {
+            id: "dbi",
+            type: "db_init",
+            tables: [
+              {
+                name: "users",
+                columns: [
+                  { name: "id", type: "integer" },
+                  { name: "name", type: "text" },
+                ],
+              },
+            ],
+          },
+        ],
+      ),
+      "single",
+    );
+    const py = files["bot.py"]!;
+    expect(py).toContain("import sqlite3");
+    expect(py).toContain("def db_exec(sql: str, params: tuple = ()) -> None:");
+    expect(py).toContain("def init_db() -> None:");
+    expect(py).toContain(
+      'db_exec("CREATE TABLE IF NOT EXISTS \\"users\\" (\\"id\\" INTEGER, \\"name\\" TEXT)")',
+    );
+    expect(py).toContain("    init_db()");
+    expect(py).toContain(
+      'db_exec("INSERT INTO \\"users\\" (\\"name\\", \\"age\\") VALUES (?, ?)", (fmt("{user_name}", uvars), "18"))',
+    );
+    expect(py).toContain(
+      '_db_row = db_fetch_one("SELECT \\"name\\" FROM \\"users\\" WHERE \\"id\\" = ?", ("1",))',
+    );
+    expect(py).toContain(
+      'uvars["found"] = str(_db_row[0]) if _db_row is not None and _db_row[0] is not None else ""',
+    );
+    expect(py).toContain(
+      'db_exec("UPDATE \\"users\\" SET \\"age\\" = ? WHERE \\"id\\" = ?", ("19", "1"))',
+    );
+    expect(py).toContain('db_exec("DELETE FROM \\"users\\" WHERE \\"id\\" = ?", ("2",))');
+    expect(files["README.md"]).toContain("bot.db");
+  });
+
+  it("skips all SQLite code when the flow has no DB blocks", () => {
+    const files = generateBotFiles("demo", flow([cmd("start", [msg("hi")])]), "single");
+    expect(files["bot.py"]).not.toContain("sqlite3");
+    expect(files["bot.py"]).not.toContain("init_db");
+    expect(files["README.md"]).not.toContain("bot.db");
+  });
 });
 
 describe("generateBotFiles: multi style", () => {
@@ -297,6 +385,54 @@ describe("generateBotFiles: multi style", () => {
       const files = generateBotFiles("demo", flow([cmd("start", [])]), style);
       expect(files[".env"]).toContain("BOT_TOKEN=");
     }
+  });
+
+  it("emits db.py and wires init_db into main and the handler imports", () => {
+    const files = generateBotFiles(
+      "demo",
+      flow(
+        [
+          cmd("start", [
+            {
+              id: "get",
+              type: "db_get",
+              table: "users",
+              column: "",
+              conditions: [],
+              variable: "v",
+            },
+            msg("hi {v}"),
+          ]),
+        ],
+        [
+          {
+            id: "dbi",
+            type: "db_init",
+            tables: [{ name: "users", columns: [{ name: "name", type: "text" }] }],
+          },
+        ],
+      ),
+      "multi",
+    );
+    expect(files["db.py"]).toContain("def db_fetch_one");
+    expect(files["db.py"]).toContain("def init_db() -> None:");
+    // No user-defined `id` column: the generator prepends an autoincrement primary key.
+    expect(files["db.py"]).toContain(
+      'db_exec("CREATE TABLE IF NOT EXISTS \\"users\\" (\\"id\\" INTEGER PRIMARY KEY AUTOINCREMENT, \\"name\\" TEXT)")',
+    );
+    expect(files["handlers/h_start.py"]).toContain("from db import db_exec, db_fetch_one");
+    expect(files["main.py"]).toContain("from db import init_db");
+    expect(files["main.py"]).toContain("    init_db()");
+    // A SELECT without a named column reads the row's first column.
+    expect(files["handlers/h_start.py"]).toContain(
+      '_db_row = db_fetch_one("SELECT * FROM \\"users\\"", ())',
+    );
+  });
+
+  it("omits db.py when no block touches the database", () => {
+    const files = generateBotFiles("demo", flow([cmd("start", [msg("hi")])]), "multi");
+    expect(files["db.py"]).toBeUndefined();
+    expect(files["main.py"]).not.toContain("init_db");
   });
 });
 

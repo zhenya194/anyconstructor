@@ -35,6 +35,19 @@ function pyIdent(name: string, fallback: string): string {
   return /[a-zA-Z]/.test(cleaned) ? cleaned : fallback;
 }
 
+/** Python tuple literal for SQL parameters (a one-element tuple needs a trailing comma). */
+function pyTuple(items: string[]): string {
+  if (items.length === 0) return "()";
+  if (items.length === 1) return `(${items[0]},)`;
+  return `(${items.join(", ")})`;
+}
+
+/** ` WHERE a = ? AND b = ?` for the given conditions (empty when there are none). */
+function whereSql(conds: { column: string }[]): string {
+  if (conds.length === 0) return "";
+  return ` WHERE ${conds.map((c) => `"${c.column}" = ?`).join(" AND ")}`;
+}
+
 /** callback_data must be 1–64 bytes; fall back to the label and clip. */
 function callbackData(btn: InlineButton): string {
   const s = btn.value.length > 0 ? btn.value : btn.label;
@@ -130,6 +143,7 @@ type Needs = {
   adminIf: boolean;
   fmt: boolean;
   sent: boolean;
+  db: boolean;
 };
 
 function newNeeds(): Needs {
@@ -144,6 +158,7 @@ function newNeeds(): Needs {
     adminIf: false,
     fmt: false,
     sent: false,
+    db: false,
   };
 }
 
@@ -168,6 +183,14 @@ function blockTexts(b: Block): string[] {
       return [b.value];
     case "http_request":
       return [b.url, b.body];
+    case "db_insert":
+      return b.values.map((v) => v.value);
+    case "db_get":
+      return b.conditions.map((c) => c.value);
+    case "db_update":
+      return [...b.values.map((v) => v.value), ...b.conditions.map((c) => c.value)];
+    case "db_delete":
+      return b.conditions.map((c) => c.value);
     default:
       return [];
   }
@@ -208,6 +231,12 @@ function scanNeeds(blocks: Block[], n: Needs): void {
         n.adminIf = true;
         scanNeeds(b.blocks, n);
         break;
+      case "db_insert":
+      case "db_get":
+      case "db_update":
+      case "db_delete":
+        n.db = true;
+        break;
     }
   }
 }
@@ -224,6 +253,7 @@ function mergeNeeds(a: Needs, b: Needs): Needs {
     adminIf: a.adminIf || b.adminIf,
     fmt: a.fmt || b.fmt,
     sent: a.sent || b.sent,
+    db: a.db || b.db,
   };
 }
 
@@ -361,6 +391,41 @@ function renderBlock(b: Block, level: number, ctx: Ctx, track: boolean): string[
         `${i}if is_admin(uid):`,
         ...suite(renderBlocks(b.blocks, level + 1, ctx, track)).map((l) => l),
       ];
+    case "db_insert": {
+      const vals = b.values.filter((v) => v.column.length > 0);
+      if (b.table.length === 0 || vals.length === 0)
+        return [`${i}pass  # укажите таблицу и столбцы`];
+      const sql = `INSERT INTO "${b.table}" (${vals.map((v) => `"${v.column}"`).join(", ")}) VALUES (${vals.map(() => "?").join(", ")})`;
+      return [`${i}db_exec(${pyStr(sql)}, ${pyTuple(vals.map((v) => emitText(v.value)))})`];
+    }
+    case "db_get": {
+      if (b.table.length === 0 || b.variable.length === 0)
+        return [`${i}pass  # укажите таблицу и переменную`];
+      const conds = b.conditions.filter((c) => c.column.length > 0);
+      const sql = `SELECT ${b.column.length > 0 ? `"${b.column}"` : "*"} FROM "${b.table}"${whereSql(conds)}`;
+      return [
+        `${i}_db_row = db_fetch_one(${pyStr(sql)}, ${pyTuple(conds.map((c) => emitText(c.value)))})`,
+        `${i}uvars[${pyStr(b.variable)}] = str(_db_row[0]) if _db_row is not None and _db_row[0] is not None else ""`,
+      ];
+    }
+    case "db_update": {
+      const sets = b.values.filter((v) => v.column.length > 0);
+      const conds = b.conditions.filter((c) => c.column.length > 0);
+      if (b.table.length === 0 || sets.length === 0)
+        return [`${i}pass  # укажите таблицу и столбцы`];
+      const sql = `UPDATE "${b.table}" SET ${sets.map((v) => `"${v.column}" = ?`).join(", ")}${whereSql(conds)}`;
+      const params = [
+        ...sets.map((v) => emitText(v.value)),
+        ...conds.map((c) => emitText(c.value)),
+      ];
+      return [`${i}db_exec(${pyStr(sql)}, ${pyTuple(params)})`];
+    }
+    case "db_delete": {
+      if (b.table.length === 0) return [`${i}pass  # укажите таблицу`];
+      const conds = b.conditions.filter((c) => c.column.length > 0);
+      const sql = `DELETE FROM "${b.table}"${whereSql(conds)}`;
+      return [`${i}db_exec(${pyStr(sql)}, ${pyTuple(conds.map((c) => emitText(c.value)))})`];
+    }
   }
 }
 
@@ -394,7 +459,7 @@ function menuSetup(menu: CommandBlock[]): string[] {
   return lines;
 }
 
-function readme(entry: string): string {
+function readme(entry: string, withDb: boolean): string {
   return [
     "# Бот из BotForge",
     "",
@@ -408,6 +473,7 @@ function readme(entry: string): string {
     "4. Впишите токен бота (от [@BotFather](https://t.me/BotFather)) в файл `.env`:",
     "   `BOT_TOKEN=`",
     `5. Запустите бота: \`python ${entry}\`.`,
+    ...(withDb ? ["   Файл базы данных `bot.db` создастся рядом с кодом при первом запуске."] : []),
     "",
   ].join("\n");
 }
@@ -467,6 +533,49 @@ async def http_request(method: str, url: str, body: str = "") -> str:
         async with session.get(url) as resp:
             return await resp.text()`;
 
+/** SQLite helpers shared by the multi-style db.py and the single-file bot.py. */
+const DB_HELPERS_BODY = `DB_PATH = Path(__file__).with_name("bot.db")
+
+
+def db_exec(sql: str, params: tuple = ()) -> None:
+    conn = sqlite3.connect(DB_PATH)
+    try:
+        conn.execute(sql, params)
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def db_fetch_one(sql: str, params: tuple = ()) -> sqlite3.Row | None:
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    try:
+        return conn.execute(sql, params).fetchone()
+    finally:
+        conn.close()`;
+
+/** `def init_db()` with a CREATE TABLE per table of the flow's DB init blocks. */
+function initDbDef(flow: Flow): string[] {
+  const lines: string[] = ["def init_db() -> None:"];
+  const body: string[] = [];
+  for (const b of flow.init) {
+    if (b.type !== "db_init") continue;
+    for (const t of b.tables) {
+      if (t.name.length === 0) continue;
+      const cols = t.columns.filter((c) => c.name.length > 0);
+      if (cols.length === 0) continue;
+      // Every table gets an auto id unless the user declared their own `id` column.
+      const decls = [
+        ...(cols.some((c) => c.name === "id") ? [] : ['"id" INTEGER PRIMARY KEY AUTOINCREMENT']),
+        ...cols.map((c) => `"${c.name}" ${c.type.toUpperCase()}`),
+      ];
+      const sql = `CREATE TABLE IF NOT EXISTS "${t.name}" (${decls.join(", ")})`;
+      body.push(`${INDENT}db_exec(${pyStr(sql)})`);
+    }
+  }
+  return [...lines, ...suite(body)];
+}
+
 const COMMON_BODY = `from aiogram import Router
 from aiogram.types import CallbackQuery, Message
 
@@ -502,10 +611,13 @@ export function generateBotFiles(botName: string, flow: Flow, style: CodeStyle):
     })
     .reduce(mergeNeeds, newNeeds());
 
+  const hasDbInit = flow.init.some((b) => b.type === "db_init");
+  const needsDb = allNeeds.db || hasDbInit;
+
   const files: GeneratedFiles = {
     ".env": ENV_FILE,
     "requirements.txt": requirements(allNeeds.http),
-    "README.md": readme(style === "single" ? "bot.py" : "main.py"),
+    "README.md": readme(style === "single" ? "bot.py" : "main.py", needsDb),
   };
 
   if (style === "single") {
@@ -534,6 +646,19 @@ def is_admin(user_id: int) -> bool:
   );
   files["storage.py"] = pythonFile("Переменные пользователей и ожидание их ответов.", STORAGE_BODY);
   if (allNeeds.http) files["api.py"] = pythonFile("HTTP-запросы к внешним API.", API_BODY);
+  if (needsDb) {
+    files["db.py"] = pythonFile(
+      "SQLite: таблицы и данные бота.",
+      [
+        "import sqlite3",
+        "from pathlib import Path",
+        "",
+        DB_HELPERS_BODY,
+        "",
+        ...initDbDef(flow),
+      ].join("\n"),
+    );
+  }
   files["handlers/common.py"] = pythonFile(
     "Ответы на кнопки и сбор ответов пользователя.",
     COMMON_BODY,
@@ -569,7 +694,7 @@ def is_admin(user_id: int) -> bool:
 
   files["main.py"] = pythonFile(
     "Точка входа: запуск бота.",
-    mainBody(flow, { menu: hasMenuBlock(flow), fromConfig: true }),
+    mainBody(flow, { menu: hasMenuBlock(flow), fromConfig: true, dbInit: hasDbInit }),
   );
   return files;
 }
@@ -592,6 +717,7 @@ function moduleFile(cmd: CommandBlock, ctx: Ctx): string {
   const local: string[] = [];
   if (n.adminIf) local.push("from config import is_admin");
   if (n.http) local.push("from api import http_request");
+  if (n.db) local.push("from db import db_exec, db_fetch_one");
   const fromStorage = ["user_vars_of"];
   if (n.ask) fromStorage.push("wait_for_reply");
   if (n.fmt) fromStorage.push("fmt");
@@ -617,7 +743,10 @@ function moduleFile(cmd: CommandBlock, ctx: Ctx): string {
   return pythonFile(doc, lines.join("\n"));
 }
 
-function mainBody(flow: Flow, opts: { menu: boolean; fromConfig: boolean }): string {
+function mainBody(
+  flow: Flow,
+  opts: { menu: boolean; fromConfig: boolean; dbInit: boolean },
+): string {
   const lines: string[] = [];
   lines.push("import asyncio");
   lines.push("");
@@ -625,6 +754,7 @@ function mainBody(flow: Flow, opts: { menu: boolean; fromConfig: boolean }): str
   if (opts.menu) lines.push("from aiogram.types import BotCommand");
   lines.push("");
   if (opts.fromConfig) lines.push("from config import BOT_TOKEN");
+  if (opts.dbInit) lines.push("from db import init_db");
   lines.push("from handlers import router");
   lines.push("");
   lines.push("dp = Dispatcher()");
@@ -633,6 +763,7 @@ function mainBody(flow: Flow, opts: { menu: boolean; fromConfig: boolean }): str
   lines.push("");
   lines.push("async def main() -> None:");
   lines.push(`${INDENT}bot = Bot(BOT_TOKEN)`);
+  if (opts.dbInit) lines.push(`${INDENT}init_db()`);
   if (opts.menu) lines.push(...menuSetup(menuCommands(flow)));
   lines.push(`${INDENT}await dp.start_polling(bot)`);
   lines.push("");
@@ -649,6 +780,8 @@ function singleFile(flow: Flow, allNeeds: Needs, ctx: Ctx, botName: string): str
   const msgIdx = flow.commands
     .map((c, i) => i)
     .filter((i) => flow.commands[i]!.trigger === "message");
+  const hasDbInit = flow.init.some((b) => b.type === "db_init");
+  const needsDb = allNeeds.db || hasDbInit;
 
   const types = typeImports(allNeeds, { menu: hasMenuBlock(flow), callbacks: true });
   const aiogram = ["Bot", "Dispatcher", "Router"];
@@ -658,6 +791,7 @@ function singleFile(flow: Flow, allNeeds: Needs, ctx: Ctx, botName: string): str
   lines.push("import asyncio");
   lines.push("import os");
   lines.push("import re");
+  if (needsDb) lines.push("import sqlite3");
   lines.push("from pathlib import Path");
   lines.push("");
   if (allNeeds.http) lines.push("import aiohttp");
@@ -706,6 +840,16 @@ function singleFile(flow: Flow, allNeeds: Needs, ctx: Ctx, botName: string): str
     lines.push("");
     // API_BODY minus its `import aiohttp` header: the def and its body.
     for (const l of API_BODY.split("\n").slice(3)) lines.push(l);
+  }
+  if (needsDb) {
+    lines.push("");
+    lines.push("");
+    for (const l of DB_HELPERS_BODY.split("\n")) lines.push(l);
+    if (hasDbInit) {
+      lines.push("");
+      lines.push("");
+      lines.push(...initDbDef(flow));
+    }
   }
   lines.push("");
   lines.push("");
@@ -761,6 +905,7 @@ function singleFile(flow: Flow, allNeeds: Needs, ctx: Ctx, botName: string): str
   lines.push("");
   lines.push("async def main() -> None:");
   lines.push(`${INDENT}bot = Bot(BOT_TOKEN)`);
+  if (hasDbInit) lines.push(`${INDENT}init_db()`);
   if (hasMenuBlock(flow)) lines.push(...menuSetup(menuCommands(flow)));
   lines.push(`${INDENT}await dp.start_polling(bot)`);
   lines.push("");

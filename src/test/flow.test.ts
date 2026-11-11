@@ -234,6 +234,90 @@ describe("parseFlow", () => {
     ]);
   });
 
+  it("normalizes SQLite DB blocks and lifts a legacy db_init out of a command", () => {
+    const flow = parseFlow({
+      init: [
+        {
+          id: "d1",
+          type: "db_init",
+          tables: [
+            {
+              name: "Users!",
+              columns: [
+                { name: "1id", type: "bogus" },
+                { name: "age", type: "integer" },
+                "garbage",
+              ],
+            },
+            "garbage",
+          ],
+        },
+      ],
+      commands: [
+        {
+          id: "c1",
+          name: "start",
+          description: "",
+          blocks: [
+            { id: "b0", type: "db_init", tables: [] },
+            {
+              id: "b1",
+              type: "db_insert",
+              table: "9users",
+              values: [{ column: "Na me", value: "x" }, "garbage"],
+            },
+            {
+              id: "b2",
+              type: "db_get",
+              table: "users",
+              column: "Nick name",
+              conditions: [{ column: "id", value: "1" }],
+              variable: "found-name",
+            },
+            { id: "b3", type: "db_delete", table: "old", conditions: "garbage" },
+          ],
+        },
+      ],
+    });
+    // A db_init saved inside a command is an init block: parseFlow lifts it like admin blocks.
+    expect(flow.init.map((b) => b.id)).toEqual(["d1", "b0"]);
+    expect(flow.init[0]).toEqual({
+      id: "d1",
+      type: "db_init",
+      tables: [
+        {
+          name: "Users",
+          columns: [
+            { name: "_1id", type: "text" },
+            { name: "age", type: "integer" },
+            { name: "", type: "text" },
+          ],
+        },
+        { name: "", columns: [{ name: "", type: "text" }] },
+      ],
+    });
+    expect(flow.commands[0]!.blocks).toEqual([
+      {
+        id: "b1",
+        type: "db_insert",
+        table: "_9users",
+        values: [
+          { column: "Name", value: "x" },
+          { column: "", value: "" },
+        ],
+      },
+      {
+        id: "b2",
+        type: "db_get",
+        table: "users",
+        column: "Nickname",
+        conditions: [{ column: "id", value: "1" }],
+        variable: "foundname",
+      },
+      { id: "b3", type: "db_delete", table: "old", conditions: [] },
+    ]);
+  });
+
   it("normalizes init blocks: commands_menu picks and admin ids", () => {
     const flow = parseFlow({
       init: [
@@ -456,6 +540,36 @@ describe("newBlock", () => {
       type: "commands_menu",
       all: true,
       commands: [],
+    });
+  });
+
+  it("creates the SQLite DB blocks", () => {
+    expect(newBlock("db_insert")).toMatchObject({
+      type: "db_insert",
+      table: "",
+      values: [{ column: "", value: "" }],
+    });
+    expect(newBlock("db_get")).toMatchObject({
+      type: "db_get",
+      table: "",
+      column: "",
+      variable: "",
+      conditions: [{ column: "", value: "" }],
+    });
+    expect(newBlock("db_update")).toMatchObject({
+      type: "db_update",
+      table: "",
+      values: [{ column: "", value: "" }],
+      conditions: [{ column: "", value: "" }],
+    });
+    expect(newBlock("db_delete")).toMatchObject({
+      type: "db_delete",
+      table: "",
+      conditions: [{ column: "", value: "" }],
+    });
+    expect(newInitBlock("db_init")).toMatchObject({
+      type: "db_init",
+      tables: [{ name: "", columns: [{ name: "", type: "text" }] }],
     });
   });
 });
