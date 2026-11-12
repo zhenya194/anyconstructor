@@ -27,6 +27,7 @@ import {
   MessageCircleQuestion,
   MessageSquare,
   MessageSquareX,
+  PanelTop,
   Pin,
   Plus,
   Search,
@@ -34,6 +35,7 @@ import {
   Slash,
   SmilePlus,
   SquarePen,
+  Tag,
   Trash2,
   Trophy,
   UserCheck,
@@ -65,6 +67,7 @@ import {
   blockContainsId,
   blockFootprint,
   blockPixelSize,
+  blockSupportedOn,
   CARD_FOOTER_H,
   CARD_HEADER_H,
   CARD_PAD,
@@ -82,6 +85,7 @@ import {
   gridExtent,
   gridPixelSize,
   INIT_HEADER_H,
+  initBlockSupportedOn,
   initSectionFootprint,
   initSectionPixelSize,
   isInitBlock,
@@ -99,6 +103,7 @@ import {
   newInitBlock,
   normalizeCommand,
   normalizeDbName,
+  normalizeHexColor,
   normalizeUserId,
   normalizeVariableName,
   parseFlow,
@@ -119,6 +124,7 @@ import {
   type InlineButtonKind,
   type Layout,
   type PlacedItem,
+  type Platform,
   type TriggerKind,
 } from "@/lib/flow";
 
@@ -165,6 +171,12 @@ const BLOCK_META: { type: BlockType; label: string; icon: ReactNode; group: Bloc
     group: "more",
   },
   {
+    type: "set_role",
+    label: "Выдать/забрать роль",
+    icon: <Tag className="h-4 w-4" />,
+    group: "more",
+  },
+  {
     type: "message",
     label: "Сообщение",
     icon: <MessageSquare className="h-4 w-4" />,
@@ -174,6 +186,12 @@ const BLOCK_META: { type: BlockType; label: string; icon: ReactNode; group: Bloc
     type: "buttons",
     label: "Инлайн-кнопки",
     icon: <LayoutGrid className="h-4 w-4" />,
+    group: "message",
+  },
+  {
+    type: "embed",
+    label: "Embed-карточка",
+    icon: <PanelTop className="h-4 w-4" />,
     group: "message",
   },
   {
@@ -823,21 +841,32 @@ function Editor() {
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" className="max-h-96 w-60 overflow-y-auto">
-                  {(Object.keys(BLOCK_GROUP_LABELS) as BlockGroup[]).map((g, gi) => (
-                    <div key={g}>
-                      {gi > 0 && <DropdownMenuSeparator />}
-                      <DropdownMenuLabel>{BLOCK_GROUP_LABELS[g]}</DropdownMenuLabel>
-                      {BLOCK_META.filter((m) => m.group === g).map((m) => (
-                        <DropdownMenuItem
-                          key={m.type}
-                          onClick={() => addBlock(m.type, { cid, parentId: b.id })}
-                        >
-                          {m.icon}
-                          {m.label}
-                        </DropdownMenuItem>
-                      ))}
-                    </div>
-                  ))}
+                  {(Object.keys(BLOCK_GROUP_LABELS) as BlockGroup[])
+                    .filter((g) =>
+                      BLOCK_META.some(
+                        (m) =>
+                          m.group === g && blockSupportedOn(m.type, bot.data.platform as Platform),
+                      ),
+                    )
+                    .map((g, gi) => (
+                      <div key={g}>
+                        {gi > 0 && <DropdownMenuSeparator />}
+                        <DropdownMenuLabel>{BLOCK_GROUP_LABELS[g]}</DropdownMenuLabel>
+                        {BLOCK_META.filter(
+                          (m) =>
+                            m.group === g &&
+                            blockSupportedOn(m.type, bot.data.platform as Platform),
+                        ).map((m) => (
+                          <DropdownMenuItem
+                            key={m.type}
+                            onClick={() => addBlock(m.type, { cid, parentId: b.id })}
+                          >
+                            {m.icon}
+                            {m.label}
+                          </DropdownMenuItem>
+                        ))}
+                      </div>
+                    ))}
                 </DropdownMenuContent>
               </DropdownMenu>
               <p className="text-[10px] text-muted-foreground">
@@ -1855,6 +1884,110 @@ function Editor() {
             </p>
           </div>
         );
+      case "embed":
+        return (
+          <div className="space-y-3">
+            <div>
+              <p className="text-xs font-medium text-muted-foreground">Заголовок</p>
+              <input
+                value={b.title}
+                placeholder="Заголовок embed-сообщения"
+                className={field}
+                onChange={(e) =>
+                  upd((x) => {
+                    if (x.type === "embed") x.title = e.target.value;
+                  })
+                }
+              />
+            </div>
+            <div>
+              <p className="text-xs font-medium text-muted-foreground">Описание</p>
+              <textarea
+                value={b.description}
+                rows={3}
+                placeholder="Текст embed (можно использовать {переменные})"
+                className={`${field} resize-y`}
+                onChange={(e) =>
+                  upd((x) => {
+                    if (x.type === "embed") x.description = e.target.value;
+                  })
+                }
+              />
+            </div>
+            <div>
+              <p className="text-xs font-medium text-muted-foreground">Цвет полоски (HEX)</p>
+              <div className="flex items-center gap-2">
+                <input
+                  type="color"
+                  value={b.color || "#5865f2"}
+                  onChange={(e) =>
+                    upd((x) => {
+                      if (x.type === "embed") x.color = normalizeHexColor(e.target.value);
+                    })
+                  }
+                  className="h-9 w-10 cursor-pointer rounded border bg-transparent p-0.5"
+                />
+                <input
+                  value={b.color}
+                  placeholder="#5865f2"
+                  className={field}
+                  onChange={(e) =>
+                    upd((x) => {
+                      if (x.type === "embed") x.color = normalizeHexColor(e.target.value);
+                    })
+                  }
+                />
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Карточка с цветной полосой сбоку. Доступно только в Discord.
+            </p>
+          </div>
+        );
+      case "set_role":
+        return (
+          <div className="space-y-3">
+            <div>
+              <p className="text-xs font-medium text-muted-foreground">Действие</p>
+              <Select
+                value={b.action}
+                onValueChange={(v) =>
+                  upd((x) => {
+                    if (x.type === "set_role" && (v === "give" || v === "remove")) {
+                      x.action = v;
+                    }
+                  })
+                }
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="give">Выдать роль</SelectItem>
+                  <SelectItem value="remove">Забрать роль</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <p className="text-xs font-medium text-muted-foreground">ID роли (Snowflake)</p>
+              <input
+                value={b.roleId}
+                placeholder="ID роли, напр. 123456789012345678"
+                inputMode="numeric"
+                className={field}
+                onChange={(e) =>
+                  upd((x) => {
+                    if (x.type === "set_role") x.roleId = normalizeUserId(e.target.value);
+                  })
+                }
+              />
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Выдаёт или забирает роль у пользователя. Бот должен иметь право «Управление ролями»
+              (Manage Roles), а его роль на сервере должна быть выше выдаваемой.
+            </p>
+          </div>
+        );
     }
   }
 
@@ -1875,38 +2008,27 @@ function Editor() {
           </div>
           <div className="flex items-center gap-3">
             <ThemeToggle />
-            {isDiscord ? (
-              <button
-                type="button"
-                disabled
-                title="Скачать код пока доступен только для Telegram"
-                className="rounded-full border px-5 py-2 text-sm font-semibold opacity-50"
-              >
-                Скачать код
-              </button>
-            ) : (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    disabled={downloading}
-                    className="flex items-center gap-2 rounded-full border px-5 py-2 text-sm font-semibold hover:bg-secondary disabled:opacity-50"
-                  >
-                    <Download className="h-4 w-4" />
-                    {downloading ? "Готовлю…" : "Скачать код"}
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuLabel>Стиль кода</DropdownMenuLabel>
-                  <DropdownMenuItem onClick={() => downloadCode("single")}>
-                    Один файл (bot.py)
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => downloadCode("multi")}>
-                    Несколько файлов
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  disabled={downloading}
+                  className="flex items-center gap-2 rounded-full border px-5 py-2 text-sm font-semibold hover:bg-secondary disabled:opacity-50"
+                >
+                  <Download className="h-4 w-4" />
+                  {downloading ? "Готовлю…" : "Скачать код"}
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuLabel>Стиль кода</DropdownMenuLabel>
+                <DropdownMenuItem onClick={() => downloadCode("single")}>
+                  Один файл (bot.py)
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => downloadCode("multi")}>
+                  Несколько файлов
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
             <button
               onClick={save}
               disabled={saving || !dirty}
@@ -1937,7 +2059,9 @@ function Editor() {
                 onClick={() => addTrigger(t.trigger)}
               />
             ))}
-            {INIT_META.map((m) => (
+            {INIT_META.filter((m) =>
+              initBlockSupportedOn(m.type, bot.data.platform as Platform),
+            ).map((m) => (
               <PaletteItem
                 key={m.type}
                 payload={`new:${m.type}`}
@@ -1947,16 +2071,18 @@ function Editor() {
                 onClick={() => addInit(m.type)}
               />
             ))}
-            {BLOCK_META.map((b) => (
-              <PaletteItem
-                key={b.type}
-                payload={`new:${b.type}`}
-                icon={b.icon}
-                label={b.label}
-                tone={b.group === "db" ? "yellow" : undefined}
-                onClick={() => addBlock(b.type)}
-              />
-            ))}
+            {BLOCK_META.filter((b) => blockSupportedOn(b.type, bot.data.platform as Platform)).map(
+              (b) => (
+                <PaletteItem
+                  key={b.type}
+                  payload={`new:${b.type}`}
+                  icon={b.icon}
+                  label={b.label}
+                  tone={b.group === "db" ? "yellow" : undefined}
+                  onClick={() => addBlock(b.type)}
+                />
+              ),
+            )}
           </div>
         </aside>
 
@@ -2230,21 +2356,33 @@ function Editor() {
                           align="start"
                           className="max-h-96 w-60 overflow-y-auto"
                         >
-                          {(Object.keys(BLOCK_GROUP_LABELS) as BlockGroup[]).map((g, gi) => (
-                            <div key={g}>
-                              {gi > 0 && <DropdownMenuSeparator />}
-                              <DropdownMenuLabel>{BLOCK_GROUP_LABELS[g]}</DropdownMenuLabel>
-                              {BLOCK_META.filter((m) => m.group === g).map((m) => (
-                                <DropdownMenuItem
-                                  key={m.type}
-                                  onClick={() => addBlock(m.type, { cid: c.id })}
-                                >
-                                  {m.icon}
-                                  {m.label}
-                                </DropdownMenuItem>
-                              ))}
-                            </div>
-                          ))}
+                          {(Object.keys(BLOCK_GROUP_LABELS) as BlockGroup[])
+                            .filter((g) =>
+                              BLOCK_META.some(
+                                (m) =>
+                                  m.group === g &&
+                                  blockSupportedOn(m.type, bot.data.platform as Platform),
+                              ),
+                            )
+                            .map((g, gi) => (
+                              <div key={g}>
+                                {gi > 0 && <DropdownMenuSeparator />}
+                                <DropdownMenuLabel>{BLOCK_GROUP_LABELS[g]}</DropdownMenuLabel>
+                                {BLOCK_META.filter(
+                                  (m) =>
+                                    m.group === g &&
+                                    blockSupportedOn(m.type, bot.data.platform as Platform),
+                                ).map((m) => (
+                                  <DropdownMenuItem
+                                    key={m.type}
+                                    onClick={() => addBlock(m.type, { cid: c.id })}
+                                  >
+                                    {m.icon}
+                                    {m.label}
+                                  </DropdownMenuItem>
+                                ))}
+                              </div>
+                            ))}
                         </DropdownMenuContent>
                       </DropdownMenu>
                       <button
@@ -2592,6 +2730,30 @@ function PreviewBlock({ b }: { b: Block | InitBlock }) {
                 .map((c) => `${c.column}=${c.value || "…"}`)
                 .join(" и ")})`
             : " (все записи)"}
+        </p>
+      );
+    case "embed":
+      return (
+        <div
+          className="max-w-[85%] rounded-r-lg border-l-4 bg-muted/50 p-2 text-xs shadow-xs"
+          style={{ borderLeftColor: b.color || "var(--color-primary)" }}
+        >
+          {b.title && <p className="truncate font-semibold">{b.title}</p>}
+          {b.description && (
+            <p className="line-clamp-2 whitespace-pre-wrap text-muted-foreground">
+              {b.description}
+            </p>
+          )}
+          {!b.title && !b.description && (
+            <p className="italic text-muted-foreground">Embed-сообщение</p>
+          )}
+        </div>
+      );
+    case "set_role":
+      return (
+        <p className="flex items-center gap-1 text-[10px] text-muted-foreground">
+          <Tag className="h-3 w-3" />
+          {b.action === "give" ? "Выдать роль" : "Забрать роль"}: {b.roleId || "ID роли"}
         </p>
       );
   }

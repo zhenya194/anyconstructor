@@ -4,8 +4,12 @@
 
 @custom-variant dark (&:is(.dark *));
 
-html { color-scheme: light; }
-html.dark { color-scheme: dark; }
+html {
+  color-scheme: light;
+}
+html.dark {
+  color-scheme: dark;
+}
 
 @theme inline {
   --font-display: "Unbounded", sans-serif;
@@ -86,13 +90,21 @@ html.dark { color-scheme: dark; }
 }
 
 @layer base {
-  * { border-color: var(--color-border); }
+  * {
+    border-color: var(--color-border);
+  }
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
     font-family: var(--font-sans);
   }
-  h1, h2, h3 { font-family: var(--font-display); }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+  }
 }
 
-@utility bg-glow { background-image: var(--gradient-glow); }
+@utility bg-glow {
+  background-image: var(--gradient-glow);
+}

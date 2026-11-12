@@ -1,15 +1,18 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  blockSupportedOn,
   clampDelay,
   clampPollOptionCount,
   clampQuizCorrect,
   findFreeCell,
   firstFreeCell,
+  initBlockSupportedOn,
   isFreeCell,
   newBlock,
   newInitBlock,
   normalizeCommand,
+  normalizeHexColor,
   normalizeVariableName,
   parseFlow,
   type PlacedItem,
@@ -601,5 +604,80 @@ describe("clamps", () => {
 
   it("normalizes command names", () => {
     expect(normalizeCommand("/Start Name!")).toBe("startname");
+    expect(normalizeCommand("!help")).toBe("help");
+    expect(normalizeCommand("///ping")).toBe("ping");
+  });
+
+  it("normalizes hex colors", () => {
+    expect(normalizeHexColor("#5865F2")).toBe("#5865f2");
+    expect(normalizeHexColor("5865f2")).toBe("#5865f2");
+    expect(normalizeHexColor("invalid")).toBe("");
+    expect(normalizeHexColor("")).toBe("");
+  });
+});
+
+describe("Discord support in flow", () => {
+  it("parses embed and set_role blocks", () => {
+    const flow = parseFlow({
+      commands: [
+        {
+          id: "c1",
+          name: "info",
+          description: "",
+          blocks: [
+            {
+              id: "b1",
+              type: "embed",
+              title: "Hello",
+              description: "World",
+              color: "#5865F2",
+            },
+            {
+              id: "b2",
+              type: "set_role",
+              action: "give",
+              roleId: "123456789012345678",
+            },
+          ],
+        },
+      ],
+    });
+    expect(flow.commands[0]!.blocks).toEqual([
+      {
+        id: "b1",
+        type: "embed",
+        title: "Hello",
+        description: "World",
+        color: "#5865f2",
+      },
+      {
+        id: "b2",
+        type: "set_role",
+        action: "give",
+        roleId: "123456789012345678",
+      },
+    ]);
+  });
+
+  it("filters supported blocks by platform", () => {
+    expect(blockSupportedOn("embed", "discord")).toBe(true);
+    expect(blockSupportedOn("set_role", "discord")).toBe(true);
+    expect(blockSupportedOn("message", "discord")).toBe(true);
+    expect(blockSupportedOn("reply_keyboard", "discord")).toBe(false);
+    expect(blockSupportedOn("remove_keyboard", "discord")).toBe(false);
+    expect(blockSupportedOn("quiz", "discord")).toBe(false);
+
+    expect(blockSupportedOn("embed", "telegram")).toBe(false);
+    expect(blockSupportedOn("set_role", "telegram")).toBe(false);
+    expect(blockSupportedOn("reply_keyboard", "telegram")).toBe(true);
+    expect(blockSupportedOn("quiz", "telegram")).toBe(true);
+  });
+
+  it("filters supported init blocks by platform", () => {
+    expect(initBlockSupportedOn("admin", "discord")).toBe(true);
+    expect(initBlockSupportedOn("db_init", "discord")).toBe(true);
+    expect(initBlockSupportedOn("commands_menu", "discord")).toBe(false);
+
+    expect(initBlockSupportedOn("commands_menu", "telegram")).toBe(true);
   });
 });

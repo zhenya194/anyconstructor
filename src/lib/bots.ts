@@ -90,12 +90,10 @@ export const downloadBotCode = createServerFn({ method: "POST" })
     if (!user) throw new Error("Не авторизован");
     const bot = db.getBot(user.id, data.id);
     if (!bot) throw new Error("Бот не найден");
-    if (bot.platform !== "telegram") {
-      throw new Error("Скачать код пока можно только для Telegram-ботов");
-    }
+    const platform = bot.platform === "discord" ? "discord" : "telegram";
     const { generateBotFiles } = await import("./codegen");
     const { zipFilesBase64 } = await import("./zip.server");
-    const files = generateBotFiles(bot.name, parseFlow(data.flow), data.style);
+    const files = generateBotFiles(bot.name, parseFlow(data.flow), data.style, platform);
     return {
       filename: `${botSlug(bot.name)}-code.zip`,
       content: zipFilesBase64(files),

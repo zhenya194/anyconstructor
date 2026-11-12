@@ -187,7 +187,9 @@ export type Block =
   | DbInsertBlock
   | DbGetBlock
   | DbUpdateBlock
-  | DbDeleteBlock;
+  | DbDeleteBlock
+  | EmbedBlock
+  | SetRoleBlock;
 export type BlockType = Block["type"];
 
 /** Bot-level blocks that live outside commands (the «Инициализация» section). */
@@ -509,6 +511,28 @@ export function normalizeVariableName(name: string): string {
   return name.replace(/[^a-zA-Z0-9_]/g, "").slice(0, MAX_VARIABLE_NAME);
 }
 
+/** Normalizes an embed accent color to "#rrggbb" (empty when it isn't one). */
+export function normalizeHexColor(color: string): string {
+  const s = color.trim();
+  const m = /^#?([0-9a-fA-F]{6})$/.exec(s);
+  return m ? `#${m[1]!.toLowerCase()}` : "";
+}
+
+/** Blocks the palette offers on the given platform (codegen skips the rest). */
+export function blockSupportedOn(type: BlockType, platform: Platform): boolean {
+  if (platform === "telegram") {
+    return type !== "embed" && type !== "set_role";
+  }
+  // Discord has no reply keyboard, quiz polls or a Telegram-style command menu.
+  return type !== "reply_keyboard" && type !== "remove_keyboard" && type !== "quiz";
+}
+
+/** Init blocks the palette offers on the given platform. */
+export function initBlockSupportedOn(type: InitBlockType, platform: Platform): boolean {
+  if (platform === "discord") return type !== "commands_menu";
+  return true;
+}
+
 /** Normalizes a SQLite identifier (table/column): latin/digits/underscore, never starts with a digit. */
 export function normalizeDbName(name: string): string {
   return normalizeVariableName(name).replace(/^(\d)/, "_$1");
@@ -764,6 +788,21 @@ function normalizeBlock(raw: Record<string, unknown>): Block | InitBlock | null 
         table: normalizeDbName(typeof raw["table"] === "string" ? raw["table"] : ""),
         conditions: toDbPairs(raw["conditions"]),
       };
+    case "embed":
+      return {
+        id,
+        type: "embed",
+        title: typeof raw["title"] === "string" ? raw["title"] : "",
+        description: typeof raw["description"] === "string" ? raw["description"] : "",
+        color: normalizeHexColor(typeof raw["color"] === "string" ? raw["color"] : ""),
+      };
+    case "set_role":
+      return {
+        id,
+        type: "set_role",
+        action: raw["action"] === "remove" ? ("remove" as const) : ("give" as const),
+        roleId: normalizeUserId(typeof raw["roleId"] === "string" ? raw["roleId"] : ""),
+      };
     // Removed kinds (media, image, location, contact, chat_action) and unknowns are dropped.
     default:
       return null;
@@ -958,6 +997,10 @@ export function newBlock(type: BlockType): Block {
       };
     case "db_delete":
       return { id, type, table: "", conditions: [{ column: "", value: "" }] };
+    case "embed":
+      return { id, type, title: "", description: "", color: "" };
+    case "set_role":
+      return { id, type, action: "give", roleId: "" };
   }
 }
 
@@ -974,10 +1017,10 @@ export function newInitBlock(type: InitBlockType): InitBlock {
   }
 }
 
-/** Normalizes a command name: lowercase latin/digits/underscore, max 32 chars, no leading slash. */
+/** Normalizes a command name: lowercase latin/digits/underscore, max 32 chars, no leading "/" or "!". */
 export function normalizeCommand(name: string): string {
   return name
-    .replace(/^\/+/, "")
+    .replace(/^[!/]+/, "")
     .toLowerCase()
     .replace(/[^a-z0-9_]/g, "")
     .slice(0, 32);
