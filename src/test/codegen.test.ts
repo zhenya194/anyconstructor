@@ -436,6 +436,122 @@ describe("generateBotFiles: multi style", () => {
   });
 });
 
+describe("generateBotFiles: Discord platform", () => {
+  it("packs Discord project in single-file style", () => {
+    const files = generateBotFiles(
+      "ДС бот",
+      flow([
+        cmd("start", [
+          msg("Привет из Discord!"),
+          {
+            id: "emb1",
+            type: "embed",
+            title: "Инфо",
+            description: "Описание {user_name}",
+            color: "#5865f2",
+          },
+          {
+            id: "role1",
+            type: "set_role",
+            action: "give",
+            roleId: "987654321098765432",
+          },
+        ]),
+      ]),
+      "single",
+      "discord",
+    );
+
+    expect(Object.keys(files).sort()).toEqual([".env", "README.md", "bot.py", "requirements.txt"]);
+    expect(files[".env"]).toContain("DISCORD_TOKEN=");
+    expect(files["requirements.txt"]).toContain("discord.py>=2.3");
+    expect(files["README.md"]).toContain("Discord");
+
+    const py = files["bot.py"]!;
+    expect(py).toContain("import discord");
+    expect(py).toContain("from discord.ext import commands");
+    expect(py).toContain('DISCORD_TOKEN = os.getenv("DISCORD_TOKEN", "")');
+    expect(py).toContain('commands.Bot(command_prefix=["!", "/"]');
+    expect(py).toContain('await message.channel.send("Привет из Discord!")');
+    expect(py).toContain('title="Инфо"');
+    expect(py).toContain("description=fmt(");
+    expect(py).toContain("color=0x5865f2");
+    expect(py).toContain("message.guild.get_role(987654321098765432)");
+    expect(py).toContain("await message.author.add_roles(_role)");
+    expect(py).toContain('@bot.command(name="start")');
+    expect(py).toContain("async def on_message(message: discord.Message) -> None:");
+    expect(py).toContain("bot.run(DISCORD_TOKEN)");
+  });
+
+  it("generates buttons, poll, reactions, and ask in Discord", () => {
+    const files = generateBotFiles(
+      "demo",
+      flow([
+        cmd("menu", [
+          {
+            id: "btn1",
+            type: "buttons",
+            text: "Выберите действие",
+            buttons: [
+              { label: "Сайт", kind: "url", value: "https://example.com" },
+              { label: "Клик", kind: "callback", value: "act_click" },
+            ],
+          },
+          {
+            id: "poll1",
+            type: "poll",
+            question: "Как дела?",
+            options: ["Хорошо", "Отлично"],
+          },
+          {
+            id: "react1",
+            type: "reaction",
+            emoji: "🔥",
+            big: false,
+          },
+          {
+            id: "ask1",
+            type: "ask",
+            text: "Как тебя зовут?",
+            variable: "name",
+          },
+        ]),
+      ]),
+      "single",
+      "discord",
+    );
+
+    const py = files["bot.py"]!;
+    expect(py).toContain("def make_buttons_view");
+    expect(py).toContain('view=make_buttons_view([("Сайт", "url", "https://example.com")');
+    expect(py).toContain('await message.add_reaction("🔥")');
+    expect(py).toContain("await wait_for_reply(message)");
+    expect(py).toContain('uvars["name"] = await wait_for_reply(message)');
+  });
+
+  it("packs Discord project in multi-file style", () => {
+    const files = generateBotFiles(
+      "demo",
+      flow([cmd("start", [msg("hi")]), cmd("Привет", [msg("ку")], "message")]),
+      "multi",
+      "discord",
+    );
+
+    expect(files["main.py"]).toBeDefined();
+    expect(files["config.py"]).toBeDefined();
+    expect(files["storage.py"]).toBeDefined();
+    expect(files["handlers/__init__.py"]).toBeDefined();
+    expect(files["handlers/h_start.py"]).toBeDefined();
+    expect(files["handlers/h_msg0.py"]).toBeDefined();
+
+    expect(files["config.py"]).toContain("DISCORD_TOKEN");
+    expect(files["main.py"]).toContain("setup_handlers(bot)");
+    expect(files["main.py"]).toContain("bot.run(config.DISCORD_TOKEN)");
+    expect(files["handlers/__init__.py"]).toContain('@bot.command(name="start")');
+    expect(files["handlers/__init__.py"]).toContain('if message.content == "Привет":');
+  });
+});
+
 describe("zipFilesBase64", () => {
   it("produces a zip archive carrying every file name", () => {
     const files: GeneratedFiles = { "bot.py": "print('hi')\n", ".env": "BOT_TOKEN=\n" };

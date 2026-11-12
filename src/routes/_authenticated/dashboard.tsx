@@ -10,7 +10,10 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
     meta: [
       { title: "Мои боты — BotForge" },
-      { name: "description", content: "Личный кабинет BotForge: ваши боты для Telegram и Discord." },
+      {
+        name: "description",
+        content: "Личный кабинет BotForge: ваши боты для Telegram и Discord.",
+      },
       { property: "og:title", content: "Личный кабинет — BotForge" },
       { property: "og:description", content: "Управляйте ботами для Telegram и Discord." },
       { property: "og:type", content: "website" },
@@ -36,7 +39,11 @@ function Dashboard() {
     mutationFn: async () => {
       await createBot({ data: { name: name.trim(), platform } });
     },
-    onSuccess: () => { setName(""); toast.success("Бот создан"); qc.invalidateQueries({ queryKey: ["bots"] }); },
+    onSuccess: () => {
+      setName("");
+      toast.success("Бот создан");
+      qc.invalidateQueries({ queryKey: ["bots"] });
+    },
     onError: (e) => toast.error(e.message),
   });
 
@@ -44,7 +51,10 @@ function Dashboard() {
     mutationFn: async (id: string) => {
       await deleteBot({ data: { id } });
     },
-    onSuccess: () => { toast.success("Бот удалён"); qc.invalidateQueries({ queryKey: ["bots"] }); },
+    onSuccess: () => {
+      toast.success("Бот удалён");
+      qc.invalidateQueries({ queryKey: ["bots"] });
+    },
   });
 
   async function signOutUser() {
@@ -67,12 +77,24 @@ function Dashboard() {
     <div className="min-h-screen">
       <header className="border-b">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-          <Link to="/" className="font-display text-xl font-bold">Bot<span className="text-primary">Forge</span></Link>
+          <Link to="/" className="font-display text-xl font-bold">
+            Bot<span className="text-primary">Forge</span>
+          </Link>
           <div className="flex items-center gap-4 text-sm">
             <span className="hidden text-muted-foreground sm:inline">{user.email}</span>
             <ThemeToggle />
-            <Link to="/account" className="rounded-full bg-secondary px-4 py-2 font-semibold hover:bg-muted">Настройки</Link>
-            <button onClick={signOutUser} className="rounded-full bg-secondary px-4 py-2 font-semibold hover:bg-muted">Выйти</button>
+            <Link
+              to="/account"
+              className="rounded-full bg-secondary px-4 py-2 font-semibold hover:bg-muted"
+            >
+              Настройки
+            </Link>
+            <button
+              onClick={signOutUser}
+              className="rounded-full bg-secondary px-4 py-2 font-semibold hover:bg-muted"
+            >
+              Выйти
+            </button>
           </div>
         </div>
       </header>
@@ -82,7 +104,11 @@ function Dashboard() {
         <p className="mt-2 text-muted-foreground">Здесь ваши боты для Telegram и Discord.</p>
 
         <div className="mt-8 grid gap-4 sm:grid-cols-3">
-          {[["Всего ботов", list.length], ["Telegram", tg], ["Discord", list.length - tg]].map(([l, v]) => (
+          {[
+            ["Всего ботов", list.length],
+            ["Telegram", tg],
+            ["Discord", list.length - tg],
+          ].map(([l, v]) => (
             <div key={l} className="rounded-2xl border bg-card p-6">
               <p className="text-sm text-muted-foreground">{l}</p>
               <p className="mt-2 font-display text-4xl font-bold">{v}</p>
@@ -90,18 +116,33 @@ function Dashboard() {
           ))}
         </div>
 
-        <form onSubmit={submit} className="mt-10 flex flex-col gap-3 rounded-2xl border bg-card p-6 md:flex-row">
-          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Название бота" required
-            className="flex-1 rounded-xl border bg-background px-4 py-3 text-sm outline-none focus:border-primary" />
+        <form
+          onSubmit={submit}
+          className="mt-10 flex flex-col gap-3 rounded-2xl border bg-card p-6 md:flex-row"
+        >
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Название бота"
+            required
+            className="flex-1 rounded-xl border bg-background px-4 py-3 text-sm outline-none focus:border-primary"
+          />
           <div className="flex rounded-xl border p-1">
             {(["telegram", "discord"] as const).map((p) => (
-              <button type="button" key={p} onClick={() => setPlatform(p)}
-                className={`rounded-lg px-4 py-2 text-sm font-semibold ${platform === p ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
+              <button
+                type="button"
+                key={p}
+                onClick={() => setPlatform(p)}
+                className={`rounded-lg px-4 py-2 text-sm font-semibold ${platform === p ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
+              >
                 {p === "telegram" ? "Telegram" : "Discord"}
               </button>
             ))}
           </div>
-          <button disabled={create.isPending} className="rounded-xl bg-primary px-6 py-3 font-semibold text-primary-foreground disabled:opacity-50">
+          <button
+            disabled={create.isPending}
+            className="rounded-xl bg-primary px-6 py-3 font-semibold text-primary-foreground disabled:opacity-50"
+          >
             Создать бота
           </button>
         </form>
@@ -114,19 +155,39 @@ function Dashboard() {
             </div>
           )}
           {list.map((b) => (
-            <div key={b.id} className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-card p-5">
+            <div
+              key={b.id}
+              className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-card p-5"
+            >
               <div className="flex items-center gap-4">
                 <div className="flex h-11 w-11 items-center justify-center rounded-full bg-primary font-bold text-primary-foreground">
                   {b.name[0]?.toUpperCase()}
                 </div>
                 <div>
-                  <Link to="/bots/$id" params={{ id: b.id }} className="font-semibold hover:text-primary">{b.name}</Link>
-                  <p className="text-sm text-muted-foreground">{b.platform === "discord" ? "Discord" : "Telegram"} · черновик</p>
+                  <Link
+                    to="/bots/$id"
+                    params={{ id: b.id }}
+                    className="font-semibold hover:text-primary"
+                  >
+                    {b.name}
+                  </Link>
+                  <p className="text-sm text-muted-foreground">
+                    {b.platform === "discord" ? "Discord" : "Telegram"} · черновик
+                  </p>
                 </div>
               </div>
               <div className="flex items-center gap-3">
-                <Link to="/bots/$id" params={{ id: b.id }} className="rounded-full border px-4 py-1.5 text-sm hover:bg-secondary">Редактор</Link>
-                <button onClick={() => remove.mutate(b.id)} className="rounded-full px-3 py-1.5 text-sm text-destructive hover:bg-secondary">
+                <Link
+                  to="/bots/$id"
+                  params={{ id: b.id }}
+                  className="rounded-full border px-4 py-1.5 text-sm hover:bg-secondary"
+                >
+                  Редактор
+                </Link>
+                <button
+                  onClick={() => remove.mutate(b.id)}
+                  className="rounded-full px-3 py-1.5 text-sm text-destructive hover:bg-secondary"
+                >
                   Удалить
                 </button>
               </div>
