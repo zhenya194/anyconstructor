@@ -332,6 +332,185 @@ describe("generateBotFiles: single style", () => {
   });
 });
 
+describe("generateBotFiles: FSM dialog steps", () => {
+  const fsmFlow = (blocks: Block[]): Flow => flow([cmd("start", blocks)]);
+
+  it("emits the dialog-step storage helpers only when FSM blocks are used", () => {
+    const withFsm = generateBotFiles(
+      "demo",
+      fsmFlow([{ id: "s", type: "fsm_set", step: "ask" }]),
+      "single",
+    );
+    const py = withFsm["bot.py"]!;
+    expect(py).toContain("USER_STEPS: dict[int, str] = {}");
+    expect(py).toContain("def user_step_of(user_id: int) -> str:");
+    expect(py).toContain("def set_user_step(user_id: int, step: str) -> None:");
+    expect(py).toContain("def clear_user_step(user_id: int) -> None:");
+
+    const withoutFsm = generateBotFiles("demo", fsmFlow([msg("hi")]), "single");
+    expect(withoutFsm["bot.py"]).not.toContain("USER_STEPS");
+    expect(withoutFsm["bot.py"]).not.toContain("user_step_of");
+  });
+
+  it("sets and resets the current step", () => {
+    const files = generateBotFiles(
+      "demo",
+      fsmFlow([
+        { id: "s", type: "fsm_set", step: "ask_name" },
+        msg("Как тебя зовут?"),
+        { id: "r", type: "fsm_reset" },
+      ]),
+      "single",
+    );
+    const py = files["bot.py"]!;
+    expect(py).toContain('set_user_step(uid, "ask_name")');
+    expect(py).toContain("clear_user_step(uid)");
+  });
+
+  it("hoists step listeners into a handler before message triggers and after reply capture", () => {
+    const files = generateBotFiles(
+      "demo",
+      flow([
+        cmd("start", [
+          {
+            id: "l",
+            type: "fsm_listen",
+            step: "ask_name",
+            variable: "answer",
+            blocks: [msg("Привет, {answer}!")],
+          },
+        ]),
+        cmd("Привет", [msg("yo")], "message"),
+      ]),
+      "single",
+    );
+    const py = files["bot.py"]!;
+    expect(py).toContain('user_step_of(m.from_user.id) == "ask_name"');
+    expect(py).toContain("async def on_dialog_step0(message: Message) -> None:");
+    expect(py).toContain('uvars["answer"] = message.text or message.caption or ""');
+    // The in-command block is just a comment; the real work lives in the hoisted handler.
+    expect(py).toContain("# шаг «ask_name»: сообщения обрабатывает отдельный обработчик");
+    expect(py.indexOf("capture_reply")).toBeLessThan(py.indexOf("on_dialog_step0"));
+    expect(py.indexOf("on_dialog_step0")).toBeLessThan(py.indexOf('F.text == "Привет"'));
+  });
+
+  it("keeps the enclosing admin guard for listeners nested in «Если админ»", () => {
+    const files = generateBotFiles(
+      "demo",
+      fsmFlow([
+        {
+          id: "ai",
+          type: "admin_if",
+          blocks: [
+            {
+              id: "l",
+              type: "fsm_listen",
+              step: "ask_token",
+              variable: "",
+              blocks: [msg("ok")],
+            },
+          ],
+        },
+      ]),
+      "single",
+    );
+    const py = files["bot.py"]!;
+    expect(py).toMatch(
+      /on_dialog_step0[\s\S]*?if is_admin\(uid\):\n {8}await message\.answer\("ok"\)/,
+    );
+  });
+
+  it("skips listeners without a step instead of generating a broken handler", () => {
+    const files = generateBotFiles(
+      "demo",
+      fsmFlow([{ id: "l", type: "fsm_listen", step: "  ", variable: "", blocks: [msg("never")] }]),
+      "single",
+    );
+    const py = files["bot.py"]!;
+    expect(py).not.toContain("on_dialog_step");
+    expect(py).toContain("# не указан шаг — обработчик сообщения не добавлен");
+  });
+
+  it("renders «Если шаг» as a guarded suite", () => {
+    const files = generateBotFiles(
+      "demo",
+      fsmFlow([
+        {
+          id: "fi",
+          type: "fsm_if",
+          step: "ask_name",
+          blocks: [msg("вы на шаге")],
+        },
+      ]),
+      "single",
+    );
+    expect(files["bot.py"]).toMatch(
+      /if user_step_of\(uid\) == "ask_name":\n {8}await message\.answer\("вы на шаге"\)/,
+    );
+  });
+
+  it("writes handlers/steps.py in the multi style between common and message triggers", () => {
+    const files = generateBotFiles(
+      "demo",
+      flow([
+        cmd("start", [
+          {
+            id: "l",
+            type: "fsm_listen",
+            step: "ask_name",
+            variable: "",
+            blocks: [{ id: "m", type: "message", text: "ok" }],
+          },
+        ]),
+        cmd("Привет", [msg("yo")], "message"),
+      ]),
+      "multi",
+    );
+    expect(files["handlers/steps.py"]).toContain("router = Router()");
+    expect(files["handlers/steps.py"]).toContain('user_step_of(m.from_user.id) == "ask_name"');
+    expect(files["handlers/steps.py"]).toContain("async def step0(message: Message) -> None:");
+    expect(files["handlers/common.py"]).toBeDefined();
+    const init = files["handlers/__init__.py"]!;
+    expect(init.indexOf("common.router")).toBeLessThan(init.indexOf("steps.router"));
+    expect(init.indexOf("steps.router")).toBeLessThan(init.indexOf("h_msg0.router"));
+    expect(files["storage.py"]).toContain("USER_STEPS");
+    expect(files["handlers/h_start.py"]).toContain(
+      "from storage import user_vars_of, user_step_of, set_user_step, clear_user_step",
+    );
+  });
+
+  it("omits handlers/steps.py and the storage helpers when no listener is configured", () => {
+    const files = generateBotFiles("demo", fsmFlow([msg("hi")]), "multi");
+    expect(files["handlers/steps.py"]).toBeUndefined();
+    expect(files["storage.py"]).not.toContain("USER_STEPS");
+  });
+
+  it("emits a Discord-unsupported comment instead of the block", () => {
+    const files = generateBotFiles(
+      "demo",
+      fsmFlow([
+        {
+          id: "s",
+          type: "fsm_set",
+          step: "ask",
+        },
+        {
+          id: "fi",
+          type: "fsm_if",
+          step: "ask",
+          blocks: [msg("внутренняя")],
+        },
+      ]),
+      "single",
+      "discord",
+    );
+    const py = files["bot.py"]!;
+    expect(py).toContain("pass  # блок не поддерживается в Discord");
+    expect(py).not.toContain("set_user_step");
+    expect(py).not.toContain("USER_STEPS");
+  });
+});
+
 describe("generateBotFiles: multi style", () => {
   it("splits the bot into modules with one handler per trigger", () => {
     const files = generateBotFiles(

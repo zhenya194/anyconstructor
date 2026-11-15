@@ -163,11 +163,16 @@ export interface Translation {
       db_delete: string;
       goto: string;
       delay: string;
+      fsm_set: string;
+      fsm_listen: string;
+      fsm_if: string;
+      fsm_reset: string;
     };
     blockGroups: {
       message: string;
       keyboard: string;
       db: string;
+      dialog: string;
       more: string;
     };
     triggers: {
@@ -326,11 +331,16 @@ const translations: Record<Locale, Translation> = {
         db_delete: "Удалить из БД",
         goto: "Переход к команде",
         delay: "Пауза",
+        fsm_set: "Перейти к шагу",
+        fsm_listen: "Любое сообщение на шаге",
+        fsm_if: "Если текущий шаг",
+        fsm_reset: "Сбросить шаг",
       },
       blockGroups: {
         message: "Сообщение",
         keyboard: "Клавиатуры",
         db: "База данных",
+        dialog: "Шаги диалога",
         more: "Ещё",
       },
       triggers: {
@@ -489,11 +499,16 @@ const translations: Record<Locale, Translation> = {
         db_delete: "Delete from DB",
         goto: "Go to command",
         delay: "Delay",
+        fsm_set: "Go to step",
+        fsm_listen: "Any message at step",
+        fsm_if: "If current step",
+        fsm_reset: "Reset step",
       },
       blockGroups: {
         message: "Message",
         keyboard: "Keyboards",
         db: "Database",
+        dialog: "Dialog steps",
         more: "More",
       },
       triggers: {
@@ -655,11 +670,16 @@ const translations: Record<Locale, Translation> = {
         db_delete: "Aus DB löschen",
         goto: "Zu Befehl springen",
         delay: "Verzögerung",
+        fsm_set: "Zu Schritt springen",
+        fsm_listen: "Beliebige Nachricht im Schritt",
+        fsm_if: "Wenn aktueller Schritt",
+        fsm_reset: "Schritt zurücksetzen",
       },
       blockGroups: {
         message: "Nachricht",
         keyboard: "Tastaturen",
         db: "Datenbank",
+        dialog: "Dialogschritte",
         more: "Mehr",
       },
       triggers: {
@@ -820,11 +840,16 @@ const translations: Record<Locale, Translation> = {
         db_delete: "Eliminar de BD",
         goto: "Ir al comando",
         delay: "Retraso",
+        fsm_set: "Ir al paso",
+        fsm_listen: "Cualquier mensaje en el paso",
+        fsm_if: "Si el paso actual",
+        fsm_reset: "Restablecer paso",
       },
       blockGroups: {
         message: "Mensaje",
         keyboard: "Teclados",
         db: "Base de datos",
+        dialog: "Pasos del diálogo",
         more: "Más",
       },
       triggers: {
@@ -985,11 +1010,16 @@ const translations: Record<Locale, Translation> = {
         db_delete: "Видалити з БД",
         goto: "Перейти до команди",
         delay: "Пауза",
+        fsm_set: "Перейти до кроку",
+        fsm_listen: "Будь-яке повідомлення на кроці",
+        fsm_if: "Якщо поточний крок",
+        fsm_reset: "Скинути крок",
       },
       blockGroups: {
         message: "Повідомлення",
         keyboard: "Клавіатури",
         db: "База даних",
+        dialog: "Кроки діалогу",
         more: "Ще",
       },
       triggers: {

@@ -9,10 +9,12 @@ import {
   firstFreeCell,
   initBlockSupportedOn,
   isFreeCell,
+  MAX_STEP_NAME,
   newBlock,
   newInitBlock,
   normalizeCommand,
   normalizeHexColor,
+  normalizeStepName,
   normalizeVariableName,
   parseFlow,
   type PlacedItem,
@@ -679,5 +681,90 @@ describe("Discord support in flow", () => {
     expect(initBlockSupportedOn("commands_menu", "discord")).toBe(false);
 
     expect(initBlockSupportedOn("commands_menu", "telegram")).toBe(true);
+  });
+});
+
+describe("FSM/dialog steps in flow", () => {
+  it("creates the FSM block defaults", () => {
+    expect(newBlock("fsm_set")).toMatchObject({ type: "fsm_set", step: "" });
+    expect(newBlock("fsm_reset")).toMatchObject({ type: "fsm_reset" });
+    expect(newBlock("fsm_if")).toMatchObject({ type: "fsm_if", step: "", blocks: [] });
+    expect(newBlock("fsm_listen")).toMatchObject({
+      type: "fsm_listen",
+      step: "",
+      variable: "",
+      blocks: [],
+    });
+  });
+
+  it("normalizes step names", () => {
+    expect(normalizeStepName("  шаг   вопрос  ")).toBe("шаг вопрос");
+    expect(normalizeStepName("x".repeat(MAX_STEP_NAME + 10))).toHaveLength(MAX_STEP_NAME);
+  });
+
+  it("keeps only FSM blocks Telegram-only and normalizes them on parse", () => {
+    expect(blockSupportedOn("fsm_set", "telegram")).toBe(true);
+    expect(blockSupportedOn("fsm_listen", "telegram")).toBe(true);
+    expect(blockSupportedOn("fsm_if", "telegram")).toBe(true);
+    expect(blockSupportedOn("fsm_reset", "telegram")).toBe(true);
+
+    expect(blockSupportedOn("fsm_set", "discord")).toBe(false);
+    expect(blockSupportedOn("fsm_listen", "discord")).toBe(false);
+    expect(blockSupportedOn("fsm_if", "discord")).toBe(false);
+    expect(blockSupportedOn("fsm_reset", "discord")).toBe(false);
+
+    const flow = parseFlow({
+      commands: [
+        {
+          id: "c1",
+          name: "start",
+          description: "",
+          blocks: [
+            { id: "b1", type: "fsm_set", step: "  ask\t name " },
+            {
+              id: "b2",
+              type: "fsm_listen",
+              step: "ask name",
+              variable: "my var!",
+              blocks: [{ id: "b3", type: "message", text: "hi" }],
+            },
+            {
+              id: "b4",
+              type: "fsm_if",
+              step: "ask name",
+              blocks: [{ id: "b5", type: "fsm_set", step: "done" }],
+            },
+            { id: "b6", type: "fsm_reset" },
+            {
+              id: "b7",
+              type: "admin_if",
+              blocks: [{ id: "b8", type: "fsm_set", step: "panel" }],
+            },
+          ],
+        },
+      ],
+    });
+    expect(flow.commands[0]!.blocks).toEqual([
+      { id: "b1", type: "fsm_set", step: "ask name" },
+      {
+        id: "b2",
+        type: "fsm_listen",
+        step: "ask name",
+        variable: "myvar",
+        blocks: [{ id: "b3", type: "message", text: "hi" }],
+      },
+      {
+        id: "b4",
+        type: "fsm_if",
+        step: "ask name",
+        blocks: [{ id: "b5", type: "fsm_set", step: "done" }],
+      },
+      { id: "b6", type: "fsm_reset" },
+      {
+        id: "b7",
+        type: "admin_if",
+        blocks: [{ id: "b8", type: "fsm_set", step: "panel" }],
+      },
+    ]);
   });
 });

@@ -16,7 +16,10 @@ import {
   Database,
   Download,
   Eraser,
+  Flag,
+  GitBranch,
   GripVertical,
+  Hourglass,
   Keyboard,
   KeyboardOff,
   LayoutGrid,
@@ -30,6 +33,7 @@ import {
   PanelTop,
   Pin,
   Plus,
+  RotateCcw,
   Search,
   ShieldCheck,
   Slash,
@@ -89,6 +93,7 @@ import {
   initBlockSupportedOn,
   initSectionFootprint,
   initSectionPixelSize,
+  isContainerBlock,
   isInitBlock,
   isInitBlockType,
   MAX_ADMINS,
@@ -98,13 +103,16 @@ import {
   MAX_KB_ROW_BUTTONS,
   MAX_KB_ROWS,
   MAX_POLL_OPTIONS,
+  MAX_STEP_NAME,
   MAX_TRIGGER_TEXT,
   MIN_POLL_OPTIONS,
+  nestedBlocks,
   newBlock,
   newInitBlock,
   normalizeCommand,
   normalizeDbName,
   normalizeHexColor,
+  normalizeStepName,
   normalizeUserId,
   normalizeVariableName,
   parseFlow,
@@ -118,6 +126,7 @@ import {
   type BlockType,
   type Cell,
   type CommandBlock,
+  type ContainerBlock,
   type DbColumnType,
   type Flow,
   type InitBlock,
@@ -141,7 +150,7 @@ export const Route = createFileRoute("/_authenticated/bots/$id")({
   component: Editor,
 });
 
-type BlockGroup = "message" | "keyboard" | "db" | "more";
+type BlockGroup = "message" | "keyboard" | "db" | "dialog" | "more";
 
 function getInitMeta(t: Translation): { type: InitBlockType; label: string; icon: ReactNode }[] {
   return [
@@ -285,6 +294,30 @@ function getBlockMeta(
       icon: <Clock className="h-4 w-4" />,
       group: "more",
     },
+    {
+      type: "fsm_set",
+      label: t.editor.blockMeta.fsm_set,
+      icon: <Flag className="h-4 w-4" />,
+      group: "dialog",
+    },
+    {
+      type: "fsm_listen",
+      label: t.editor.blockMeta.fsm_listen,
+      icon: <Hourglass className="h-4 w-4" />,
+      group: "dialog",
+    },
+    {
+      type: "fsm_if",
+      label: t.editor.blockMeta.fsm_if,
+      icon: <GitBranch className="h-4 w-4" />,
+      group: "dialog",
+    },
+    {
+      type: "fsm_reset",
+      label: t.editor.blockMeta.fsm_reset,
+      icon: <RotateCcw className="h-4 w-4" />,
+      group: "dialog",
+    },
   ];
 }
 
@@ -293,6 +326,7 @@ function getBlockGroupLabels(t: Translation): Record<BlockGroup, string> {
     message: t.editor.blockGroups.message,
     keyboard: t.editor.blockGroups.keyboard,
     db: t.editor.blockGroups.db,
+    dialog: t.editor.blockGroups.dialog,
     more: t.editor.blockGroups.more,
   };
 }
@@ -320,10 +354,12 @@ const DND = "application/x-botforge";
 const MIN_ZOOM = 0.35;
 const MAX_ZOOM = 2.5;
 
-/** Tile accent: DB command blocks are yellow, init blocks orange, the rest default. */
-function blockTone(b: Block | InitBlock): "orange" | "yellow" | undefined {
+/** Tile accent: init blocks orange, DB command blocks yellow, dialog steps sky. */
+function blockTone(b: Block | InitBlock): "orange" | "yellow" | "sky" | undefined {
   if (isInitBlock(b)) return "orange";
-  return b.type.startsWith("db_") ? "yellow" : undefined;
+  if (b.type.startsWith("db_")) return "yellow";
+  if (b.type.startsWith("fsm_")) return "sky";
+  return undefined;
 }
 
 /** Input classes of the yellow DB blocks (block-level fields). */
@@ -504,7 +540,7 @@ function Editor() {
     let list: Block[] | null = cmd.blocks;
     if (parentId) {
       const p = findBlockDeep(cmd.blocks, parentId);
-      list = p && p.type === "admin_if" ? p.blocks : null;
+      list = p ? nestedBlocks(p) : null;
     }
     return {
       list,
@@ -744,6 +780,95 @@ function Editor() {
       if (cid) onDropToGrid(e, gridEl, { kind: "cmd", cid, parentId });
       else onDropToGrid(e, gridEl, { kind: "init" });
     };
+    // Shared nested-block grid used by the container blocks («Если админ», «Если шаг», «Любое сообщение»).
+    function renderNestedBlocks(
+      container: ContainerBlock,
+      opts: { accent: "orange" | "sky"; emptyText: string; footerNote: string },
+    ) {
+      const accentBorder = opts.accent === "orange" ? "border-orange-500/40" : "border-sky-500/40";
+      const accentBtn =
+        opts.accent === "orange"
+          ? "border-orange-500/50 text-orange-600 hover:bg-orange-500/10 dark:text-orange-400"
+          : "border-sky-500/50 text-sky-600 hover:bg-sky-500/10 dark:text-sky-400";
+      return (
+        <div>
+          <TileGrid
+            items={container.blocks}
+            layout={flow.layout}
+            onDropCell={(e, el) => drop(e, el, container.id)}
+            renderTile={(inner, bi) => {
+              const size = blockPixelSize(inner, flow.layout);
+              const meta = blockMeta(inner);
+              return (
+                <BlockCard
+                  b={inner}
+                  label={meta.label}
+                  icon={meta.icon}
+                  order={bi + 1}
+                  dragPayload={`move:${cid ?? ""}:${inner.id}`}
+                  onDelete={() =>
+                    upd((x) => {
+                      if (isContainerBlock(x)) x.blocks = x.blocks.filter((y) => y.id !== inner.id);
+                    })
+                  }
+                  width={size.w}
+                  height={size.h}
+                  body={renderBody(cid, inner)}
+                />
+              );
+            }}
+            empty={
+              <div
+                className={`absolute inset-0 flex items-center justify-center rounded-xl border border-dashed ${accentBorder} p-3 text-center text-xs text-muted-foreground`}
+              >
+                {opts.emptyText}
+              </div>
+            }
+          />
+          <div className="mt-2 flex items-center gap-2" style={{ height: ADMIN_IF_FOOTER_H - 8 }}>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  className={`flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm ${accentBtn}`}
+                >
+                  <Plus className="h-4 w-4" /> Блок{" "}
+                  <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="max-h-96 w-60 overflow-y-auto">
+                {(Object.keys(BLOCK_GROUP_LABELS) as BlockGroup[])
+                  .filter((g) =>
+                    BLOCK_META.some(
+                      (m) =>
+                        m.group === g && blockSupportedOn(m.type, bot.data.platform as Platform),
+                    ),
+                  )
+                  .map((g, gi) => (
+                    <div key={g}>
+                      {gi > 0 && <DropdownMenuSeparator />}
+                      <DropdownMenuLabel>{BLOCK_GROUP_LABELS[g]}</DropdownMenuLabel>
+                      {BLOCK_META.filter(
+                        (m) =>
+                          m.group === g && blockSupportedOn(m.type, bot.data.platform as Platform),
+                      ).map((m) => (
+                        <DropdownMenuItem
+                          key={m.type}
+                          onClick={() => addBlock(m.type, { cid, parentId: container.id })}
+                        >
+                          {m.icon}
+                          {m.label}
+                        </DropdownMenuItem>
+                      ))}
+                    </div>
+                  ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <p className="text-[10px] text-muted-foreground">{opts.footerNote}</p>
+          </div>
+        </div>
+      );
+    }
     switch (b.type) {
       case "admin":
         return (
@@ -825,84 +950,93 @@ function Editor() {
           </div>
         );
       case "admin_if":
+        return renderNestedBlocks(b, {
+          accent: "orange",
+          emptyText: "Перетащите сюда блоки для администратора",
+          footerNote: "Выполняется только для администраторов",
+        });
+      case "fsm_set":
         return (
-          <div>
-            <TileGrid
-              items={b.blocks}
-              layout={flow.layout}
-              onDropCell={(e, el) => drop(e, el, b.id)}
-              renderTile={(inner, bi) => {
-                const size = blockPixelSize(inner, flow.layout);
-                const meta = blockMeta(inner);
-                return (
-                  <BlockCard
-                    b={inner}
-                    label={meta.label}
-                    icon={meta.icon}
-                    order={bi + 1}
-                    dragPayload={`move:${cid ?? ""}:${inner.id}`}
-                    onDelete={() =>
-                      upd((x) => {
-                        if (x.type === "admin_if")
-                          x.blocks = x.blocks.filter((y) => y.id !== inner.id);
-                      })
-                    }
-                    width={size.w}
-                    height={size.h}
-                    body={renderBody(cid, inner)}
-                  />
-                );
-              }}
-              empty={
-                <div className="absolute inset-0 flex items-center justify-center rounded-xl border border-dashed border-orange-500/40 p-3 text-center text-xs text-muted-foreground">
-                  Перетащите сюда блоки для администратора
-                </div>
+          <div className="space-y-2">
+            <input
+              value={b.step}
+              placeholder="напр. contact_phone"
+              maxLength={MAX_STEP_NAME}
+              className={field}
+              onChange={(e) =>
+                upd((x) => {
+                  if (x.type === "fsm_set") x.step = normalizeStepName(e.target.value);
+                })
               }
             />
-            <div className="mt-2 flex items-center gap-2" style={{ height: ADMIN_IF_FOOTER_H - 8 }}>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    className="flex items-center gap-2 rounded-lg border border-orange-500/50 px-3 py-1.5 text-sm text-orange-600 hover:bg-orange-500/10 dark:text-orange-400"
-                  >
-                    <Plus className="h-4 w-4" /> Блок{" "}
-                    <ChevronDown className="h-3.5 w-3.5 opacity-60" />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="max-h-96 w-60 overflow-y-auto">
-                  {(Object.keys(BLOCK_GROUP_LABELS) as BlockGroup[])
-                    .filter((g) =>
-                      BLOCK_META.some(
-                        (m) =>
-                          m.group === g && blockSupportedOn(m.type, bot.data.platform as Platform),
-                      ),
-                    )
-                    .map((g, gi) => (
-                      <div key={g}>
-                        {gi > 0 && <DropdownMenuSeparator />}
-                        <DropdownMenuLabel>{BLOCK_GROUP_LABELS[g]}</DropdownMenuLabel>
-                        {BLOCK_META.filter(
-                          (m) =>
-                            m.group === g &&
-                            blockSupportedOn(m.type, bot.data.platform as Platform),
-                        ).map((m) => (
-                          <DropdownMenuItem
-                            key={m.type}
-                            onClick={() => addBlock(m.type, { cid, parentId: b.id })}
-                          >
-                            {m.icon}
-                            {m.label}
-                          </DropdownMenuItem>
-                        ))}
-                      </div>
-                    ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-              <p className="text-[10px] text-muted-foreground">
-                Выполняется только для администраторов
-              </p>
-            </div>
+            <p className="text-xs text-muted-foreground">
+              Запоминает, на каком шаге диалога остановился пользователь.
+            </p>
+          </div>
+        );
+      case "fsm_reset":
+        return (
+          <p className="text-xs text-muted-foreground">
+            Стирает текущий шаг пользователя — следующие сообщения больше не будут обрабатываться
+            как часть этого диалога.
+          </p>
+        );
+      case "fsm_if":
+        return (
+          <div className="space-y-2">
+            <input
+              value={b.step}
+              placeholder="напр. contact_phone"
+              maxLength={MAX_STEP_NAME}
+              className={field}
+              onChange={(e) =>
+                upd((x) => {
+                  if (x.type === "fsm_if") x.step = normalizeStepName(e.target.value);
+                })
+              }
+            />
+            {renderNestedBlocks(b, {
+              accent: "sky",
+              emptyText: "Перетащите сюда блоки для этого шага",
+              footerNote: "Выполняется, только если пользователь на этом шаге",
+            })}
+          </div>
+        );
+      case "fsm_listen":
+        return (
+          <div className="space-y-2">
+            <input
+              value={b.step}
+              placeholder="напр. contact_phone"
+              maxLength={MAX_STEP_NAME}
+              className={field}
+              onChange={(e) =>
+                upd((x) => {
+                  if (x.type === "fsm_listen") x.step = normalizeStepName(e.target.value);
+                })
+              }
+            />
+            <label className="block space-y-1">
+              <span className="text-xs font-medium text-muted-foreground">
+                Переменная для текста сообщения
+              </span>
+              <input
+                value={b.variable}
+                placeholder="необязательно, напр. answer"
+                maxLength={32}
+                className={field}
+                onChange={(e) =>
+                  upd((x) => {
+                    if (x.type === "fsm_listen") x.variable = normalizeVariableName(e.target.value);
+                  })
+                }
+              />
+            </label>
+            {renderNestedBlocks(b, {
+              accent: "sky",
+              emptyText: "Перетащите сюда блоки — они выполнятся на любое сообщение пользователя",
+              footerNote: "Срабатывает на любое сообщение на этом шаге",
+            })}
           </div>
         );
       case "commands_menu": {
@@ -2537,6 +2671,53 @@ function PreviewBlock({ b }: { b: Block | InitBlock }) {
           <p className="text-[10px] text-muted-foreground">Не-админ пропускает блок</p>
         </div>
       );
+    case "fsm_set":
+      return (
+        <div className="max-w-[85%] rounded-2xl rounded-tl-sm border border-sky-500/40 bg-sky-500/10 px-3 py-2">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-sky-600 dark:text-sky-400">
+            <Flag className="h-3.5 w-3.5" /> Шаг: {b.step || "не указан"}
+          </p>
+        </div>
+      );
+    case "fsm_reset":
+      return (
+        <div className="max-w-[85%] rounded-2xl rounded-tl-sm border border-sky-500/40 bg-sky-500/10 px-3 py-2">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-sky-600 dark:text-sky-400">
+            <RotateCcw className="h-3.5 w-3.5" /> Сброс шага
+          </p>
+        </div>
+      );
+    case "fsm_if":
+      return (
+        <div className="max-w-[85%] space-y-1.5 rounded-2xl rounded-tl-sm border border-sky-500/40 bg-sky-500/10 px-3 py-2">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-sky-600 dark:text-sky-400">
+            <GitBranch className="h-3.5 w-3.5" /> Если шаг: {b.step || "не указан"}
+          </p>
+          <div className="space-y-2 border-l-2 border-dashed border-sky-500/40 pl-3">
+            {b.blocks.length === 0 ? (
+              <p className="text-[10px] text-muted-foreground">Нет блоков</p>
+            ) : (
+              b.blocks.map((x) => <PreviewBlock key={x.id} b={x} />)
+            )}
+          </div>
+        </div>
+      );
+    case "fsm_listen":
+      return (
+        <div className="max-w-[85%] space-y-1.5 rounded-2xl rounded-tl-sm border border-sky-500/40 bg-sky-500/10 px-3 py-2">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-sky-600 dark:text-sky-400">
+            <Hourglass className="h-3.5 w-3.5" /> Любое сообщение на шаге: {b.step || "не указан"}
+          </p>
+          {b.variable && <p className="text-[10px] text-muted-foreground">Текст → {b.variable}</p>}
+          <div className="space-y-2 border-l-2 border-dashed border-sky-500/40 pl-3">
+            {b.blocks.length === 0 ? (
+              <p className="text-[10px] text-muted-foreground">Нет блоков</p>
+            ) : (
+              b.blocks.map((x) => <PreviewBlock key={x.id} b={x} />)
+            )}
+          </div>
+        </div>
+      );
     case "commands_menu":
       return (
         <div className="max-w-[85%] space-y-1 rounded-2xl rounded-tl-sm border border-orange-500/40 bg-orange-500/10 px-3 py-2">
@@ -2878,7 +3059,9 @@ function BlockCard({
               ? "bg-orange-500/15 text-orange-600 dark:text-orange-400"
               : blockTone(b) === "yellow"
                 ? "bg-yellow-500/15 text-yellow-600 dark:text-yellow-400"
-                : "bg-accent text-accent-foreground"
+                : blockTone(b) === "sky"
+                  ? "bg-sky-500/15 text-sky-600 dark:text-sky-400"
+                  : "bg-accent text-accent-foreground"
           }`}
         >
           {icon}

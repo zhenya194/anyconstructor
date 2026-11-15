@@ -69,13 +69,13 @@ function chunk<T>(arr: T[], size: number): T[][] {
   return out;
 }
 
-/** Indented suite body; adds `pass` when the body holds no statement. */
-function suite(lines: string[]): string[] {
+/** Indented suite body; adds `pass` (at the body's own level) when it holds no statement. */
+function suite(lines: string[], level: number): string[] {
   const hasStmt = lines.some((l) => {
     const t = l.trim();
     return t.length > 0 && !t.startsWith("#");
   });
-  return hasStmt ? lines : [...lines, `${INDENT}pass`];
+  return hasStmt ? lines : [...lines, `${INDENT.repeat(level)}pass`];
 }
 
 /** Unique python-safe identifier per command, in flow order. */
@@ -144,6 +144,7 @@ type Needs = {
   fmt: boolean;
   sent: boolean;
   db: boolean;
+  fsm: boolean;
 };
 
 function newNeeds(): Needs {
@@ -159,6 +160,7 @@ function newNeeds(): Needs {
     fmt: false,
     sent: false,
     db: false,
+    fsm: false,
   };
 }
 
@@ -233,6 +235,15 @@ function scanNeeds(blocks: Block[], n: Needs): void {
         n.adminIf = true;
         scanNeeds(b.blocks, n);
         break;
+      case "fsm_if":
+      case "fsm_listen":
+        n.fsm = true;
+        scanNeeds(b.blocks, n);
+        break;
+      case "fsm_set":
+      case "fsm_reset":
+        n.fsm = true;
+        break;
       case "db_insert":
       case "db_get":
       case "db_update":
@@ -256,6 +267,7 @@ function mergeNeeds(a: Needs, b: Needs): Needs {
     fmt: a.fmt || b.fmt,
     sent: a.sent || b.sent,
     db: a.db || b.db,
+    fsm: a.fsm || b.fsm,
   };
 }
 
@@ -285,6 +297,74 @@ function gotoLines(target: string, level: number, ctx: Ctx): string[] {
     return [`${i}from .${ctx.modules[idx]} import run as _goto`, `${i}await _goto(message)`];
   }
   return [`${i}await run_${ctx.idents[idx]}(message)`];
+}
+
+/** One hoisted «message on step» handler: its step, the optional variable and the inner blocks. */
+type StepListener = { step: string; variable: string; blocks: Block[]; guards: string[] };
+
+/**
+ * Collects every configured step listener of a block tree. `guards` are the enclosing
+ * container conditions (outermost first), so a listener nested in «Если админ» keeps that check.
+ * Listeners without a step name are disabled together with their subtree.
+ */
+function collectStepListeners(blocks: Block[], guards: string[], out: StepListener[]): void {
+  for (const b of blocks) {
+    switch (b.type) {
+      case "fsm_listen": {
+        const step = b.step.trim();
+        if (step.length > 0) {
+          out.push({ step, variable: b.variable, blocks: b.blocks, guards });
+          collectStepListeners(b.blocks, guards, out);
+        }
+        break;
+      }
+      case "admin_if":
+        collectStepListeners(b.blocks, [...guards, "is_admin(uid)"], out);
+        break;
+      case "fsm_if": {
+        const step = b.step.trim();
+        if (step.length > 0) {
+          collectStepListeners(b.blocks, [...guards, `user_step_of(uid) == ${pyStr(step)}`], out);
+        }
+        break;
+      }
+    }
+  }
+}
+
+/** Listeners of a whole flow, in command order. */
+function stepListenersOf(flow: Flow): StepListener[] {
+  const out: StepListener[] = [];
+  for (const c of flow.commands) collectStepListeners(c.blocks, [], out);
+  return out;
+}
+
+/** Body of a hoisted step listener: uid/uvars, the optional message capture and the guarded blocks. */
+function renderListenerBody(l: StepListener, ctx: Ctx): string[] {
+  const n = newNeeds();
+  scanNeeds(l.blocks, n);
+  const level = 1 + l.guards.length;
+  const body = [
+    ...(l.variable.length > 0
+      ? [
+          `${INDENT.repeat(level)}uvars[${pyStr(l.variable)}] = message.text or message.caption or ""`,
+        ]
+      : []),
+    ...renderBlocks(l.blocks, level, ctx, n.sent),
+  ];
+  const lines = [
+    `${INDENT}uid = message.from_user.id if message.from_user else 0`,
+    `${INDENT}uvars = user_vars_of(uid)`,
+    ...(n.sent ? [`${INDENT}sent_msg = None`] : []),
+  ];
+  for (let g = 0; g < l.guards.length; g++) lines.push(`${INDENT.repeat(1 + g)}if ${l.guards[g]}:`);
+  lines.push(...suite(body, level));
+  return lines;
+}
+
+/** Decorator that fires a listener while the user is on its step. */
+function listenerDecorator(step: string): string {
+  return `@router.message(lambda m: m.from_user is not None and user_step_of(m.from_user.id) == ${pyStr(step)})`;
 }
 
 function renderBlocks(blocks: Block[], level: number, ctx: Ctx, track: boolean): string[] {
@@ -388,10 +468,31 @@ function renderBlock(b: Block, level: number, ctx: Ctx, track: boolean): string[
       return gotoLines(b.command, level, ctx);
     case "delay":
       return [`${i}await asyncio.sleep(${b.seconds})`];
+    case "fsm_set":
+      return b.step.trim().length > 0
+        ? [`${i}set_user_step(uid, ${pyStr(b.step.trim())})`]
+        : [`${i}pass  # укажите шаг диалога`];
+    case "fsm_reset":
+      return [`${i}clear_user_step(uid)`];
+    case "fsm_if": {
+      const step = b.step.trim();
+      if (step.length === 0) return [`${i}pass  # укажите шаг диалога`];
+      return [
+        `${i}if user_step_of(uid) == ${pyStr(step)}:`,
+        ...suite(renderBlocks(b.blocks, level + 1, ctx, track), level + 1),
+      ];
+    }
+    case "fsm_listen":
+      // Hoisted into its own top-level handler by stepListenersOf().
+      return [
+        b.step.trim().length > 0
+          ? `${i}# шаг «${b.step.trim()}»: сообщения обрабатывает отдельный обработчик`
+          : `${i}# не указан шаг — обработчик сообщения не добавлен`,
+      ];
     case "admin_if":
       return [
         `${i}if is_admin(uid):`,
-        ...suite(renderBlocks(b.blocks, level + 1, ctx, track)).map((l) => l),
+        ...suite(renderBlocks(b.blocks, level + 1, ctx, track), level + 1),
       ];
     case "db_insert": {
       const vals = b.values.filter((v) => v.column.length > 0);
@@ -523,6 +624,21 @@ async def wait_for_reply(message: Message) -> str:
     PENDING_REPLIES[uid] = fut
     return await fut`;
 
+/** Dialog step helpers appended to storage.py when the flow uses the FSM blocks. */
+const STEP_BODY = `USER_STEPS: dict[int, str] = {}
+
+
+def user_step_of(user_id: int) -> str:
+    return USER_STEPS.get(user_id, "")
+
+
+def set_user_step(user_id: int, step: str) -> None:
+    USER_STEPS[user_id] = step
+
+
+def clear_user_step(user_id: int) -> None:
+    USER_STEPS.pop(user_id, None)`;
+
 const API_BODY = `import aiohttp
 
 
@@ -579,7 +695,7 @@ function initDbDef(flow: Flow): string[] {
       body.push(`${INDENT}db_exec(${pyStr(sql)})`);
     }
   }
-  return [...lines, ...suite(body)];
+  return [...lines, ...suite(body, 1)];
 }
 
 const COMMON_BODY = `from aiogram import Router
@@ -650,7 +766,10 @@ ${adminDict(flow)}
 def is_admin(user_id: int) -> bool:
     return user_id in ADMIN_PERMISSIONS`,
   );
-  files["storage.py"] = pythonFile("Переменные пользователей и ожидание их ответов.", STORAGE_BODY);
+  files["storage.py"] = pythonFile(
+    "Переменные пользователей и ожидание их ответов.",
+    allNeeds.fsm ? `${STORAGE_BODY}\n\n${STEP_BODY}` : STORAGE_BODY,
+  );
   if (allNeeds.http) files["api.py"] = pythonFile("HTTP-запросы к внешним API.", API_BODY);
   if (needsDb) {
     files["db.py"] = pythonFile(
@@ -678,15 +797,17 @@ def is_admin(user_id: int) -> bool:
     .filter((i) => flow.commands[i]!.trigger === "message");
 
   const modNames = [...cmdIdx, ...msgIdx].map((i) => modules[i]!);
+  const listeners = stepListenersOf(flow);
   const imports = [
     "from aiogram import Router",
-    `from . import ${[...modNames, "common"].sort().join(", ")}`,
+    `from . import ${[...modNames, ...(listeners.length > 0 ? ["steps"] : []), "common"].sort().join(", ")}`,
   ];
 
-  // Handler precedence: commands, then reply capture (common), then message triggers.
+  // Handler precedence: commands, then reply capture (common), then step listeners, then triggers.
   const initLines = ["router = Router()"];
   for (const i of cmdIdx) initLines.push(`router.include_router(${modules[i]}.router)`);
   initLines.push("router.include_router(common.router)");
+  if (listeners.length > 0) initLines.push("router.include_router(steps.router)");
   for (const i of msgIdx) initLines.push(`router.include_router(${modules[i]}.router)`);
   files["handlers/__init__.py"] = pythonFile(
     "Обработчики бота.",
@@ -697,6 +818,7 @@ def is_admin(user_id: int) -> bool:
     const cmd = flow.commands[i]!;
     files[`handlers/${modules[i]}.py`] = moduleFile(cmd, ctx);
   }
+  if (listeners.length > 0) files["handlers/steps.py"] = stepsModuleFile(listeners, ctx);
 
   files["main.py"] = pythonFile(
     "Точка входа: запуск бота.",
@@ -727,6 +849,7 @@ function moduleFile(cmd: CommandBlock, ctx: Ctx): string {
   const fromStorage = ["user_vars_of"];
   if (n.ask) fromStorage.push("wait_for_reply");
   if (n.fmt) fromStorage.push("fmt");
+  if (n.fsm) fromStorage.push("user_step_of", "set_user_step", "clear_user_step");
   local.push(`from storage import ${fromStorage.join(", ")}`);
   lines.push(...local.sort());
   lines.push("");
@@ -747,6 +870,39 @@ function moduleFile(cmd: CommandBlock, ctx: Ctx): string {
   lines.push(`${INDENT}await run(message)`);
 
   return pythonFile(doc, lines.join("\n"));
+}
+
+/** handlers/steps.py: one router handling messages that arrive while a dialog step is active. */
+function stepsModuleFile(listeners: StepListener[], ctx: Ctx): string {
+  const n = newNeeds();
+  for (const l of listeners) scanNeeds(l.blocks, n);
+  const viaAdmin = listeners.some((l) => l.guards.some((g) => g.startsWith("is_admin")));
+
+  const lines: string[] = [];
+  if (n.delay) lines.push("import asyncio");
+  lines.push("from aiogram import Router");
+  lines.push("from aiogram.types import Message");
+  lines.push("");
+  const local: string[] = [];
+  if (viaAdmin || n.adminIf) local.push("from config import is_admin");
+  if (n.http) local.push("from api import http_request");
+  if (n.db) local.push("from db import db_exec, db_fetch_one");
+  const fromStorage = ["user_vars_of", "user_step_of", "set_user_step", "clear_user_step"];
+  if (n.ask) fromStorage.push("wait_for_reply");
+  if (n.fmt) fromStorage.push("fmt");
+  local.push(`from storage import ${fromStorage.join(", ")}`);
+  lines.push(...local.sort());
+  lines.push("");
+  lines.push("router = Router()");
+  listeners.forEach((l, li) => {
+    lines.push("");
+    lines.push("");
+    lines.push(listenerDecorator(l.step));
+    lines.push(`async def step${li}(message: Message) -> None:`);
+    lines.push(...renderListenerBody(l, ctx));
+  });
+
+  return pythonFile("Сообщения на шагах диалога.", lines.join("\n"));
 }
 
 function mainBody(
@@ -824,6 +980,23 @@ function singleFile(flow: Flow, allNeeds: Needs, ctx: Ctx, botName: string): str
   lines.push("");
   lines.push("def user_vars_of(user_id: int) -> dict[str, str]:");
   lines.push(`${INDENT}return USER_VARS.setdefault(user_id, {})`);
+  if (allNeeds.fsm) {
+    lines.push("");
+    lines.push("");
+    lines.push("USER_STEPS: dict[int, str] = {}");
+    lines.push("");
+    lines.push("");
+    lines.push("def user_step_of(user_id: int) -> str:");
+    lines.push(`${INDENT}return USER_STEPS.get(user_id, "")`);
+    lines.push("");
+    lines.push("");
+    lines.push("def set_user_step(user_id: int, step: str) -> None:");
+    lines.push(`${INDENT}USER_STEPS[user_id] = step`);
+    lines.push("");
+    lines.push("");
+    lines.push("def clear_user_step(user_id: int) -> None:");
+    lines.push(`${INDENT}USER_STEPS.pop(user_id, None)`);
+  }
   lines.push("");
   lines.push("");
   lines.push("async def wait_for_reply(message: Message) -> str:");
@@ -901,6 +1074,21 @@ function singleFile(flow: Flow, allNeeds: Needs, ctx: Ctx, botName: string): str
   lines.push("@router.callback_query()");
   lines.push("async def on_callback(callback: CallbackQuery) -> None:");
   lines.push(`${INDENT}await callback.answer()`);
+
+  // Step listeners run after the reply capture and before the exact-text message triggers.
+  const listeners = stepListenersOf(flow);
+  if (listeners.length > 0) {
+    lines.push("");
+    lines.push("");
+    lines.push("# Сообщения на шагах диалога");
+    listeners.forEach((l, li) => {
+      lines.push("");
+      lines.push("");
+      lines.push(listenerDecorator(l.step));
+      lines.push(`async def on_dialog_step${li}(message: Message) -> None:`);
+      lines.push(...renderListenerBody(l, ctx));
+    });
+  }
 
   for (const i of msgIdx) emitPair(i);
 
@@ -1232,10 +1420,15 @@ function renderDiscordBlock(b: Block, level: number, ctx: Ctx, track: boolean): 
       return gotoLines(b.command, level, ctx);
     case "delay":
       return [`${i}await asyncio.sleep(${b.seconds})`];
+    case "fsm_set":
+    case "fsm_reset":
+    case "fsm_if":
+    case "fsm_listen":
+      return [`${i}pass  # блок не поддерживается в Discord`];
     case "admin_if":
       return [
         `${i}if is_admin(uid):`,
-        ...suite(renderDiscordBlocks(b.blocks, level + 1, ctx, track)),
+        ...suite(renderDiscordBlocks(b.blocks, level + 1, ctx, track), level + 1),
       ];
     case "db_insert": {
       const vals = b.values.filter((v) => v.column.length > 0);
