@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { signOut, updateDisplayName, updateLocale, updatePassword } from "@/lib/auth";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { MailButton } from "@/components/MailButton";
 import { useTranslation, LOCALES, type Locale } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/account")({
@@ -95,6 +96,7 @@ function AccountPage() {
             {t.account.backToBots}
           </Link>
           <div className="flex items-center gap-4">
+            <MailButton />
             <ThemeToggle />
             <button
               onClick={signOutUser}

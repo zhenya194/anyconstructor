@@ -50,6 +50,7 @@ import {
 } from "lucide-react";
 import { downloadBotCode, getBot, saveBotFlow, type CodeStyle } from "@/lib/bots";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { MailButton } from "@/components/MailButton";
 import { useTranslation, type Translation } from "@/lib/i18n";
 import {
   DropdownMenu,
@@ -2172,6 +2173,7 @@ function Editor() {
             </div>
           </div>
           <div className="flex items-center gap-3">
+            <MailButton />
             <ThemeToggle />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>

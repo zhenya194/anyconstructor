@@ -7,6 +7,7 @@ import { signOut } from "@/lib/auth";
 import { createBot, deleteBot, listBots, filterBots, type BotPlatformFilter } from "@/lib/bots";
 import { TEMPLATE_IDS, type TemplateId } from "@/lib/templates";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { MailButton } from "@/components/MailButton";
 import { useTranslation } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
@@ -119,6 +120,7 @@ function Dashboard() {
           </Link>
           <div className="flex items-center gap-4 text-sm">
             <span className="hidden text-muted-foreground sm:inline">{user.email}</span>
+            <MailButton />
             <ThemeToggle />
             <Link
               to="/account"
