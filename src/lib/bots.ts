@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 
 import type { CodeStyle } from "./codegen";
 import { parseFlow, type Flow } from "./flow";
+import { isTemplateId, templateFlow, type TemplateId } from "./templates";
 
 export type { CodeStyle };
 
@@ -52,17 +53,24 @@ export const listBots = createServerFn({ method: "POST" }).handler(async (): Pro
 });
 
 export const createBot = createServerFn({ method: "POST" })
-  .validator((input: unknown): { name: string; platform: string } => {
-    const i = input as { name?: unknown; platform?: unknown } | null;
-    const name = typeof i?.name === "string" ? i.name.trim() : "";
-    if (!name) throw new Error("Введите название бота");
-    return { name, platform: i?.platform === "discord" ? "discord" : "telegram" };
-  })
+  .validator(
+    (input: unknown): { name: string; platform: "telegram" | "discord"; template: TemplateId } => {
+      const i = input as { name?: unknown; platform?: unknown; template?: unknown } | null;
+      const name = typeof i?.name === "string" ? i.name.trim() : "";
+      if (!name) throw new Error("Введите название бота");
+      return {
+        name,
+        platform: i?.platform === "discord" ? "discord" : "telegram",
+        template: isTemplateId(i?.template) ? i.template : "base",
+      };
+    },
+  )
   .handler(async ({ data }): Promise<Bot> => {
     const db = await import("./db.server");
     const user = db.currentSessionUser();
     if (!user) throw new Error("Не авторизован");
-    return db.createBot(user.id, data.name, data.platform);
+    const flow = parseFlow(templateFlow(data.template, data.platform));
+    return db.createBot(user.id, data.name, data.platform, flow);
   });
 
 export const getBot = createServerFn({ method: "POST" })

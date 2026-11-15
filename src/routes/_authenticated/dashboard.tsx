@@ -5,6 +5,7 @@ import { Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { signOut } from "@/lib/auth";
 import { createBot, deleteBot, listBots, filterBots, type BotPlatformFilter } from "@/lib/bots";
+import { TEMPLATE_IDS, type TemplateId } from "@/lib/templates";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useTranslation } from "@/lib/i18n";
 
@@ -27,6 +28,7 @@ function Dashboard() {
   const { t } = useTranslation();
   const [name, setName] = useState("");
   const [platform, setPlatform] = useState<"telegram" | "discord">("telegram");
+  const [template, setTemplate] = useState<TemplateId>("base");
   const [searchQuery, setSearchQuery] = useState("");
   const [platformFilter, setPlatformFilter] = useState<BotPlatformFilter>("all");
 
@@ -37,7 +39,7 @@ function Dashboard() {
 
   const create = useMutation({
     mutationFn: async () => {
-      await createBot({ data: { name: name.trim(), platform } });
+      await createBot({ data: { name: name.trim(), platform, template } });
     },
     onSuccess: () => {
       setName("");
@@ -126,35 +128,58 @@ function Dashboard() {
           ))}
         </div>
 
-        <form
-          onSubmit={submit}
-          className="mt-10 flex flex-col gap-3 rounded-2xl border bg-card p-6 md:flex-row"
-        >
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder={t.dashboard.botNamePlaceholder}
-            required
-            className="flex-1 rounded-xl border bg-background px-4 py-3 text-sm outline-none focus:border-primary"
-          />
-          <div className="flex rounded-xl border p-1">
-            {(["telegram", "discord"] as const).map((p) => (
-              <button
-                type="button"
-                key={p}
-                onClick={() => setPlatform(p)}
-                className={`rounded-lg px-4 py-2 text-sm font-semibold ${platform === p ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
-              >
-                {p === "telegram" ? "Telegram" : "Discord"}
-              </button>
-            ))}
+        <form onSubmit={submit} className="mt-10 rounded-2xl border bg-card p-6">
+          <div className="flex flex-col gap-3 md:flex-row">
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder={t.dashboard.botNamePlaceholder}
+              required
+              className="flex-1 rounded-xl border bg-background px-4 py-3 text-sm outline-none focus:border-primary"
+            />
+            <div className="flex rounded-xl border p-1">
+              {(["telegram", "discord"] as const).map((p) => (
+                <button
+                  type="button"
+                  key={p}
+                  onClick={() => setPlatform(p)}
+                  className={`rounded-lg px-4 py-2 text-sm font-semibold ${platform === p ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
+                >
+                  {p === "telegram" ? "Telegram" : "Discord"}
+                </button>
+              ))}
+            </div>
+            <button
+              disabled={create.isPending}
+              className="rounded-xl bg-primary px-6 py-3 font-semibold text-primary-foreground disabled:opacity-50"
+            >
+              {t.dashboard.createBot}
+            </button>
           </div>
-          <button
-            disabled={create.isPending}
-            className="rounded-xl bg-primary px-6 py-3 font-semibold text-primary-foreground disabled:opacity-50"
-          >
-            {t.dashboard.createBot}
-          </button>
+
+          <div className="mt-5">
+            <p className="text-sm font-semibold">{t.dashboard.templateLabel}</p>
+            <div className="mt-2 grid gap-2 sm:grid-cols-3">
+              {TEMPLATE_IDS.map((id) => {
+                const active = template === id;
+                const info = t.dashboard.templates[id];
+                return (
+                  <button
+                    type="button"
+                    key={id}
+                    onClick={() => setTemplate(id)}
+                    aria-pressed={active}
+                    className={`rounded-xl border p-3 text-left transition-colors ${
+                      active ? "border-primary bg-primary/5" : "bg-background hover:bg-secondary"
+                    }`}
+                  >
+                    <span className="block text-sm font-semibold">{info.name}</span>
+                    <span className="mt-1 block text-xs text-muted-foreground">{info.desc}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </form>
 
         {list.length > 0 && (

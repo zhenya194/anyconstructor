@@ -229,19 +229,24 @@ export function getBot(userId: string, id: string): Bot | null {
   return row ? toBot(row) : null;
 }
 
-export function createBot(userId: string, name: string, platform: string): Bot {
+export function createBot(
+  userId: string,
+  name: string,
+  platform: string,
+  flow: unknown = { commands: [] },
+): Bot {
   const id = randomUUID();
   const createdAt = new Date().toISOString();
   db.prepare(
-    "INSERT INTO bots (id, user_id, name, platform, created_at) VALUES (?, ?, ?, ?, ?)",
-  ).run(id, userId, name, platform, createdAt);
+    "INSERT INTO bots (id, user_id, name, platform, created_at, flow) VALUES (?, ?, ?, ?, ?, ?)",
+  ).run(id, userId, name, platform, createdAt, JSON.stringify(flow));
   return {
     id,
     user_id: userId,
     name,
     platform,
     username: null,
-    flow: { commands: [] },
+    flow,
     is_active: false,
     created_at: createdAt,
   };
