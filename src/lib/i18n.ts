@@ -61,6 +61,12 @@ export interface Translation {
     totalBots: string;
     botNamePlaceholder: string;
     createBot: string;
+    templateLabel: string;
+    templates: {
+      quiz: { name: string; desc: string };
+      support: { name: string; desc: string };
+      base: { name: string; desc: string };
+    };
     loading: string;
     noBots: string;
     draft: string;
@@ -217,6 +223,12 @@ const translations: Record<Locale, Translation> = {
       totalBots: "Всего ботов",
       botNamePlaceholder: "Название бота",
       createBot: "Создать бота",
+      templateLabel: "Шаблон",
+      templates: {
+        quiz: { name: "Quiz bot", desc: "Викторина с вопросами и ответами" },
+        support: { name: "Support bot", desc: "Приём обращений и база данных" },
+        base: { name: "Base bot", desc: "Почти пустой проект: /start, база данных и меню команд" },
+      },
       loading: "Загрузка…",
       noBots: "Пока нет ботов. Создайте первого выше.",
       draft: "черновик",
@@ -372,6 +384,15 @@ const translations: Record<Locale, Translation> = {
       totalBots: "Total bots",
       botNamePlaceholder: "Bot name",
       createBot: "Create bot",
+      templateLabel: "Template",
+      templates: {
+        quiz: { name: "Quiz bot", desc: "A quiz with questions and answers" },
+        support: { name: "Support bot", desc: "Ticket intake with a database" },
+        base: {
+          name: "Base bot",
+          desc: "Nearly empty project: /start, database and command menu",
+        },
+      },
       loading: "Loading…",
       noBots: "No bots yet. Create your first one above.",
       draft: "draft",
@@ -527,6 +548,15 @@ const translations: Record<Locale, Translation> = {
       totalBots: "Bots gesamt",
       botNamePlaceholder: "Bot-Name",
       createBot: "Bot erstellen",
+      templateLabel: "Vorlage",
+      templates: {
+        quiz: { name: "Quiz bot", desc: "Ein Quiz mit Fragen und Antworten" },
+        support: { name: "Support bot", desc: "Ticketannahme mit Datenbank" },
+        base: {
+          name: "Base bot",
+          desc: "Fast leeres Projekt: /start, Datenbank und Befehlsmenü",
+        },
+      },
       loading: "Wird geladen…",
       noBots: "Noch keine Bots. Erstellen Sie oben den ersten.",
       draft: "Entwurf",
@@ -683,6 +713,15 @@ const translations: Record<Locale, Translation> = {
       totalBots: "Total de bots",
       botNamePlaceholder: "Nombre del bot",
       createBot: "Crear bot",
+      templateLabel: "Plantilla",
+      templates: {
+        quiz: { name: "Quiz bot", desc: "Un quiz con preguntas y respuestas" },
+        support: { name: "Support bot", desc: "Gestión de consultas con base de datos" },
+        base: {
+          name: "Base bot",
+          desc: "Proyecto casi vacío: /start, base de datos y menú de comandos",
+        },
+      },
       loading: "Cargando…",
       noBots: "Aún no hay bots. Crea el primero arriba.",
       draft: "borrador",
@@ -840,6 +879,15 @@ const translations: Record<Locale, Translation> = {
       totalBots: "Всього ботів",
       botNamePlaceholder: "Назва бота",
       createBot: "Створити бота",
+      templateLabel: "Шаблон",
+      templates: {
+        quiz: { name: "Quiz bot", desc: "Вікторина з питаннями та відповідями" },
+        support: { name: "Support bot", desc: "Прийом звернень і база даних" },
+        base: {
+          name: "Base bot",
+          desc: "Майже порожній проєкт: /start, база даних і меню команд",
+        },
+      },
       loading: "Завантаження…",
       noBots: "Поки немає ботів. Створіть першого вище.",
       draft: "чернетка",

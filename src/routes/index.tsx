@@ -64,7 +64,7 @@ const miniBots: MiniBot[] = [
   {
     name: "Support Bot",
     avatar: "S",
-    subtitle: "поддержка",
+    subtitle: "бот",
     chat: [
       { kind: "bot", text: "Здравствуйте! С чем вам помочь?" },
       {
@@ -78,7 +78,7 @@ const miniBots: MiniBot[] = [
   {
     name: "Quiz Bot",
     avatar: "Q",
-    subtitle: "мини-игра",
+    subtitle: "бот",
     chat: [
       { kind: "bot", text: "Раунд 1 из 5 🧠 Сколько будет 7 × 8?" },
       { kind: "buttons", items: ["48", "54", "56", "64"] },
@@ -89,26 +89,12 @@ const miniBots: MiniBot[] = [
   {
     name: "Delivery Bot",
     avatar: "D",
-    subtitle: "доставка",
+    subtitle: "бот",
     chat: [
       { kind: "bot", text: "Ваш заказ №1042 уже в пути 🚚" },
       { kind: "buttons", items: ["📍 Где курьер", "📞 Позвонить", "🔁 Перенести", "❌ Отменить"] },
       { kind: "user", text: "📍 Где курьер" },
       { kind: "bot", text: "Курьер будет у вас сегодня до 18:00." },
-    ],
-  },
-  {
-    name: "Clinic Bot",
-    avatar: "C",
-    subtitle: "запись",
-    chat: [
-      { kind: "bot", text: "Добро пожаловать! Запись к врачу 🩺" },
-      {
-        kind: "buttons",
-        items: ["🩺 Терапевт", "🦷 Стоматолог", "👁 Окулист", "📅 Мои записи"],
-      },
-      { kind: "user", text: "🦷 Стоматолог" },
-      { kind: "bot", text: "Завтра есть свободно в 11:30 — записать?" },
     ],
   },
 ];
@@ -117,7 +103,7 @@ const BOT_ROTATE_MS = 8000;
 
 function MiniBotCard({ bot }: { bot: MiniBot }) {
   return (
-    <div className="rounded-3xl border bg-card p-5 shadow-2xl animate-in fade-in-0 duration-500">
+    <div className="rounded-3xl border bg-card p-5 shadow-2xl animate-in fade-in-0 slide-in-from-bottom-4 duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]">
       <div className="flex items-center gap-3 border-b pb-4">
         <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary font-bold text-primary-foreground">
           {bot.avatar}
