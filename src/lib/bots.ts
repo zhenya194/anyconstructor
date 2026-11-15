@@ -216,17 +216,20 @@ export const addCollaborator = createServerFn({ method: "POST" })
     }
     const inviterName = user.display_name || user.email;
     const target = db.findUserByEmail(data.email);
+    if (!target) {
+      throw new Error("Пользователь с такой почтой не зарегистрирован");
+    }
     if (target && db.isCollaborator(data.botId, target.id)) {
       throw new Error("Этот пользователь уже соавтор");
     }
     // Pending invite for the same bot+email: resend the mail instead of erroring.
     const pending = db.findPendingInvite(data.botId, data.email);
     if (pending) {
-      if (target) sendInviteMail(db, target.id, inviterName, bot.name, pending.token);
+      sendInviteMail(db, target.id, inviterName, bot.name, pending.token);
       return { ok: true };
     }
     const { token } = db.createInvite(data.botId, data.email, user.id);
-    if (target) sendInviteMail(db, target.id, inviterName, bot.name, token);
+    sendInviteMail(db, target.id, inviterName, bot.name, token);
     return { ok: true };
   });
 
