@@ -103,6 +103,17 @@ export interface Translation {
     saveLanguage: string;
     languageSaved: string;
   };
+  mail: {
+    title: string;
+    empty: string;
+    clearAll: string;
+    markAllRead: string;
+    markRead: string;
+    markUnread: string;
+    delete: string;
+    confirmClear: string;
+    join: string;
+  };
   editor: {
     backToBots: string;
     draft: string;
@@ -270,6 +281,17 @@ const translations: Record<Locale, Translation> = {
       languageHint: "Язык интерфейса приложения.",
       saveLanguage: "Сохранить язык",
       languageSaved: "Язык сохранён",
+    },
+    mail: {
+      title: "Почта",
+      empty: "Писем пока нет",
+      clearAll: "Очистить",
+      markAllRead: "Прочитать все",
+      markRead: "Прочитано",
+      markUnread: "Не прочитано",
+      delete: "Удалить",
+      confirmClear: "Удалить все письма?",
+      join: "Присоединиться",
     },
     editor: {
       backToBots: "← Боты",
@@ -441,6 +463,17 @@ const translations: Record<Locale, Translation> = {
       saveLanguage: "Save language",
       languageSaved: "Language saved",
     },
+    mail: {
+      title: "Mail",
+      empty: "No messages yet",
+      clearAll: "Clear",
+      markAllRead: "Mark all read",
+      markRead: "Mark as read",
+      markUnread: "Mark as unread",
+      delete: "Delete",
+      confirmClear: "Delete all messages?",
+      join: "Join",
+    },
     editor: {
       backToBots: "← Bots",
       draft: "draft",
@@ -610,6 +643,17 @@ const translations: Record<Locale, Translation> = {
       languageHint: "Sprache der Anwendungsoberfläche.",
       saveLanguage: "Sprache speichern",
       languageSaved: "Sprache gespeichert",
+    },
+    mail: {
+      title: "Posteingang",
+      empty: "Noch keine Nachrichten",
+      clearAll: "Leeren",
+      markAllRead: "Alle als gelesen markieren",
+      markRead: "Als gelesen markieren",
+      markUnread: "Als ungelesen markieren",
+      delete: "Löschen",
+      confirmClear: "Alle Nachrichten löschen?",
+      join: "Beitreten",
     },
     editor: {
       backToBots: "← Bots",
@@ -782,6 +826,17 @@ const translations: Record<Locale, Translation> = {
       saveLanguage: "Guardar idioma",
       languageSaved: "Idioma guardado",
     },
+    mail: {
+      title: "Correo",
+      empty: "Aún no hay mensajes",
+      clearAll: "Borrar",
+      markAllRead: "Marcar todos como leídos",
+      markRead: "Marcar como leído",
+      markUnread: "Marcar como no leído",
+      delete: "Eliminar",
+      confirmClear: "¿Eliminar todos los mensajes?",
+      join: "Unirse",
+    },
     editor: {
       backToBots: "← Bots",
       draft: "borrador",
@@ -953,6 +1008,17 @@ const translations: Record<Locale, Translation> = {
       languageHint: "Мова інтерфейсу застосунку.",
       saveLanguage: "Зберегти мову",
       languageSaved: "Мову збережено",
+    },
+    mail: {
+      title: "Пошта",
+      empty: "Листів поки немає",
+      clearAll: "Очистити",
+      markAllRead: "Прочитати всі",
+      markRead: "Прочитано",
+      markUnread: "Не прочитано",
+      delete: "Видалити",
+      confirmClear: "Видалити всі листи?",
+      join: "Приєднатися",
     },
     editor: {
       backToBots: "← Боти",

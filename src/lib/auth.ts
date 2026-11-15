@@ -44,6 +44,12 @@ export const signUp = createServerFn({ method: "POST" })
     if (db.findUserByEmail(data.email))
       throw new Error("Такой email уже зарегистрирован — войдите");
     const user = db.createUser(data.email, data.password, data.name || null);
+    db.createMail(
+      user.id,
+      "Добро пожаловать в BotForge!",
+      `Здравствуйте${data.name ? `, ${data.name}` : ""}!\n\nСпасибо за регистрацию в BotForge. Здесь вы можете создавать ботов для Telegram и Discord без программирования.\n\nЕсли у вас возникнут вопросы — напишите в поддержку.\n\nС уважением,\nкоманда BotForge`,
+      "welcome",
+    );
     db.setSessionCookie(db.createSession(user.id));
     return user;
   });
@@ -100,6 +106,12 @@ export const updatePassword = createServerFn({ method: "POST" })
     const db = await import("./db.server");
     const user = requireUser(db.currentSessionUser());
     db.updateUserPassword(user.id, data.password);
+    db.createMail(
+      user.id,
+      "Пароль изменён",
+      "Ваш пароль был успешно изменён.\n\nЕсли это были не вы, немедленно восстановите доступ и обратитесь в поддержку.",
+      "password_changed",
+    );
     return { ok: true };
   });
 

@@ -60,6 +60,18 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE users ADD COLUMN locale TEXT;
   `,
+  `
+  CREATE TABLE IF NOT EXISTS mails (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    subject TEXT NOT NULL,
+    body TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'general',
+    meta TEXT,
+    read INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+  );
+  `,
 ];
 
 function migrate(database: DatabaseSync): void {
@@ -201,6 +213,81 @@ export function destroyCurrentSession(): void {
   const token = getCookie(SESSION_COOKIE);
   if (token) db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(hashToken(token));
   deleteCookie(SESSION_COOKIE, { path: "/" });
+}
+
+type MailRow = {
+  id: string;
+  user_id: string;
+  subject: string;
+  body: string;
+  kind: string;
+  meta: string | null;
+  read: number;
+  created_at: string;
+};
+
+export type MailRecord = Omit<MailRow, "read"> & { read: boolean };
+
+function toMail(row: MailRow): MailRecord {
+  return { ...row, read: row.read === 1 };
+}
+
+export function createMail(
+  userId: string,
+  subject: string,
+  body: string,
+  kind = "general",
+  meta?: string | null,
+): MailRecord {
+  const id = randomUUID();
+  const createdAt = new Date().toISOString();
+  db.prepare(
+    "INSERT INTO mails (id, user_id, subject, body, kind, meta, read, created_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?)",
+  ).run(id, userId, subject, body, kind, meta ?? null, createdAt);
+  return {
+    id,
+    user_id: userId,
+    subject,
+    body,
+    kind,
+    meta: meta ?? null,
+    read: false,
+    created_at: createdAt,
+  };
+}
+
+export function listMails(userId: string): MailRecord[] {
+  const rows = db
+    .prepare("SELECT * FROM mails WHERE user_id = ? ORDER BY created_at DESC")
+    .all(userId) as MailRow[];
+  return rows.map(toMail);
+}
+
+export function countUnreadMails(userId: string): number {
+  const row = db
+    .prepare("SELECT COUNT(*) AS count FROM mails WHERE user_id = ? AND read = 0")
+    .get(userId) as { count: number };
+  return row.count;
+}
+
+export function markMailRead(userId: string, id: string, read: boolean): void {
+  db.prepare("UPDATE mails SET read = ? WHERE id = ? AND user_id = ?").run(
+    read ? 1 : 0,
+    id,
+    userId,
+  );
+}
+
+export function markAllMailsRead(userId: string): void {
+  db.prepare("UPDATE mails SET read = 1 WHERE user_id = ? AND read = 0").run(userId);
+}
+
+export function deleteMail(userId: string, id: string): void {
+  db.prepare("DELETE FROM mails WHERE id = ? AND user_id = ?").run(id, userId);
+}
+
+export function clearMails(userId: string): void {
+  db.prepare("DELETE FROM mails WHERE user_id = ?").run(userId);
 }
 
 function toBot(row: BotRow): Bot {
