@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, useMemo, type FormEvent } from "react";
+import { useState, useMemo, useRef, useLayoutEffect, type FormEvent } from "react";
 import { Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { signOut } from "@/lib/auth";
@@ -31,6 +31,9 @@ function Dashboard() {
   const [template, setTemplate] = useState<TemplateId>("base");
   const [searchQuery, setSearchQuery] = useState("");
   const [platformFilter, setPlatformFilter] = useState<BotPlatformFilter>("all");
+
+  const filterRefs = useRef<Partial<Record<BotPlatformFilter, HTMLButtonElement | null>>>({});
+  const [pill, setPill] = useState({ left: 0, width: 0 });
 
   const bots = useQuery({
     queryKey: ["bots"],
@@ -84,6 +87,19 @@ function Dashboard() {
   }, [list, searchQuery, platformFilter]);
 
   const isFiltered = searchQuery.trim() !== "" || platformFilter !== "all";
+
+  // Measure the active filter button so the blue pill can slide to it.
+  useLayoutEffect(() => {
+    const el = filterRefs.current[platformFilter];
+    if (el) setPill({ left: el.offsetLeft, width: el.offsetWidth });
+  }, [
+    platformFilter,
+    tg,
+    dc,
+    t.dashboard.filterAll,
+    t.dashboard.filterTelegram,
+    t.dashboard.filterDiscord,
+  ]);
 
   return (
     <div className="min-h-screen">
@@ -206,7 +222,12 @@ function Dashboard() {
                 )}
               </div>
 
-              <div className="flex shrink-0 rounded-xl border bg-card p-1">
+              <div className="relative flex shrink-0 rounded-xl border bg-card p-1">
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute bottom-1 top-1 z-0 rounded-lg bg-primary shadow-xs transition-all duration-300 ease-out"
+                  style={{ left: pill.left, width: pill.width }}
+                />
                 {(
                   [
                     { id: "all", label: t.dashboard.filterAll, count: list.length },
@@ -219,10 +240,13 @@ function Dashboard() {
                     <button
                       type="button"
                       key={f.id}
+                      ref={(el) => {
+                        filterRefs.current[f.id] = el;
+                      }}
                       onClick={() => setPlatformFilter(f.id)}
-                      className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors ${
+                      className={`relative z-10 flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors ${
                         active
-                          ? "bg-primary text-primary-foreground shadow-xs"
+                          ? "text-primary-foreground"
                           : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
