@@ -141,6 +141,13 @@ export type Collaborator = {
   created_at: string;
 };
 
+export type PendingInvite = {
+  id: string;
+  email: string;
+  display_name: string | null;
+  created_at: string;
+};
+
 function parseBotId(input: unknown): { botId: string } {
   const botId = (input as { botId?: unknown } | null)?.botId;
   if (typeof botId !== "string" || !botId) throw new Error("Некорректный id бота");
@@ -170,6 +177,13 @@ function parseRemoveCollaborator(input: unknown): { botId: string; userId: strin
   return { botId, userId };
 }
 
+function parseCancelInvite(input: unknown): { botId: string; inviteId: string } {
+  const { botId } = parseBotId(input);
+  const inviteId = (input as { inviteId?: unknown } | null)?.inviteId;
+  if (typeof inviteId !== "string" || !inviteId) throw new Error("Некорректный id приглашения");
+  return { botId, inviteId };
+}
+
 export function inviteMailContent(
   inviterName: string,
   botName: string,
@@ -193,6 +207,28 @@ function sendInviteMail(
   const { subject, body } = inviteMailContent(inviterName, botName);
   db.createMail(userId, subject, body, "invite", JSON.stringify({ token, botName }));
 }
+
+export const listPendingInvites = createServerFn({ method: "POST" })
+  .validator(parseBotId)
+  .handler(async ({ data }): Promise<PendingInvite[]> => {
+    const db = await import("./db.server");
+    const user = db.currentSessionUser();
+    if (!user) throw new Error("Не авторизован");
+    db.requireBotAccess(user.id, data.botId);
+    return db.listPendingInvites(data.botId);
+  });
+
+export const cancelInvite = createServerFn({ method: "POST" })
+  .validator(parseCancelInvite)
+  .handler(async ({ data }): Promise<{ ok: true }> => {
+    const db = await import("./db.server");
+    const user = db.currentSessionUser();
+    if (!user) throw new Error("Не авторизован");
+    db.requireBotOwner(user.id, data.botId);
+    const ok = db.cancelInvite(data.botId, data.inviteId);
+    if (!ok) throw new Error("Приглашение не найдено или уже принято");
+    return { ok: true };
+  });
 
 export const listCollaborators = createServerFn({ method: "POST" })
   .validator(parseBotId)
@@ -222,11 +258,10 @@ export const addCollaborator = createServerFn({ method: "POST" })
     if (target && db.isCollaborator(data.botId, target.id)) {
       throw new Error("Этот пользователь уже соавтор");
     }
-    // Pending invite for the same bot+email: resend the mail instead of erroring.
+    // Pending invite for the same bot+email: block duplicate sends.
     const pending = db.findPendingInvite(data.botId, data.email);
     if (pending) {
-      sendInviteMail(db, target.id, inviterName, bot.name, pending.token);
-      return { ok: true };
+      throw new Error("Приглашение этому пользователю уже отправлено");
     }
     const { token } = db.createInvite(data.botId, data.email, user.id);
     sendInviteMail(db, target.id, inviterName, bot.name, token);

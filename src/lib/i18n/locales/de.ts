@@ -108,6 +108,9 @@ export const de: Translation = {
     youAreEditor: "Du bist Mitautor — du kannst den Bot bearbeiten",
     youAreOwner: "Du bist der Besitzer dieses Bots",
     sharedBadge: "Mitautor",
+    pendingBadge: "Eingeladen",
+    cancelInvite: "Einladung zurückziehen",
+    cancelInviteConfirm: "Einladung zurückziehen? Die E-Mail wird beim Benutzer gelöscht.",
     invitePageTitle: "Einladung zum Projekt",
     invitePageText:
       "Du wurdest eingeladen, einem Bot-Projekt als Mitautor beizutreten. Klicke auf die Schaltfläche unten, um die Einladung anzunehmen.",

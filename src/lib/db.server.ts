@@ -460,6 +460,64 @@ export function listCollaborators(botId: string): Collaborator[] {
     .all(botId) as Collaborator[];
 }
 
+export type PendingInvite = {
+  id: string;
+  email: string;
+  display_name: string | null;
+  created_at: string;
+};
+
+export function listPendingInvites(botId: string): PendingInvite[] {
+  return db
+    .prepare(
+      `SELECT i.id, i.email, u.display_name, i.created_at
+       FROM bot_invites i
+       LEFT JOIN users u ON u.email = i.email
+       WHERE i.bot_id = ? AND i.accepted_at IS NULL
+       ORDER BY i.created_at ASC`,
+    )
+    .all(botId) as PendingInvite[];
+}
+
+/** Cancels a pending invite and deletes the invite mail from the invited user's mailbox. */
+export function cancelInvite(botId: string, inviteId: string): boolean {
+  const invite = db
+    .prepare(
+      "SELECT id, token, email FROM bot_invites WHERE id = ? AND bot_id = ? AND accepted_at IS NULL",
+    )
+    .get(inviteId, botId) as { id: string; token: string; email: string } | undefined;
+  if (!invite) return false;
+  db.exec("BEGIN");
+  try {
+    db.prepare("DELETE FROM bot_invites WHERE id = ?").run(invite.id);
+    const target = db.prepare("SELECT id FROM users WHERE email = ?").get(invite.email) as
+      { id: string } | undefined;
+    if (target) deleteInviteMails(target.id, invite.token);
+    db.exec("COMMIT");
+  } catch (err) {
+    db.exec("ROLLBACK");
+    throw err;
+  }
+  return true;
+}
+
+/** Deletes this user's invite mails carrying `token`. */
+export function deleteInviteMails(userId: string, token: string): void {
+  const rows = db
+    .prepare("SELECT id, meta FROM mails WHERE user_id = ? AND kind = 'invite'")
+    .all(userId) as { id: string; meta: string | null }[];
+  for (const row of rows) {
+    try {
+      const meta = row.meta ? (JSON.parse(row.meta) as { token?: unknown }) : null;
+      if (meta && meta.token === token) {
+        db.prepare("DELETE FROM mails WHERE id = ?").run(row.id);
+      }
+    } catch {
+      // Ignore unparsable meta payloads.
+    }
+  }
+}
+
 export type InvitePreview = {
   token: string;
   bot_id: string;
