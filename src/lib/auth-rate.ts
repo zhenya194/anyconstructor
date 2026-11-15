@@ -23,10 +23,10 @@ export type RateDecision = {
 };
 
 /** Failed sign-ins from one IP. Generous vs. email: NAT/shared IPs must not lock out everyone. */
-export const LOGIN_IP_LIMIT: RateLimitRule = { max: 15, windowMs: 15 * 60_000 };
+export const LOGIN_IP_LIMIT: RateLimitRule = { max: 15, windowMs: 10_000 };
 
 /** Failed sign-ins for one account — the actual brute-force guard. */
-export const LOGIN_EMAIL_LIMIT: RateLimitRule = { max: 5, windowMs: 15 * 60_000 };
+export const LOGIN_EMAIL_LIMIT: RateLimitRule = { max: 5, windowMs: 10_000 };
 
 /** Sign-ups from one IP — blocks mass account creation. */
 export const SIGNUP_IP_LIMIT: RateLimitRule = { max: 5, windowMs: 60 * 60_000 };

@@ -607,7 +607,11 @@ export function applyRateLimit(
 export function enforceRateLimit(bucket: string, rule: RateLimitRule): void {
   const result = applyRateLimit(bucket, (state, now) => nextRateDecision(state, now, rule));
   if (result.blocked) {
-    const minutes = Math.max(1, Math.ceil(result.retryAfterMs / 60_000));
-    throw new Error(`Слишком много попыток. Попробуйте через ${minutes} мин.`);
+    const seconds = Math.ceil(result.retryAfterMs / 1000);
+    const message =
+      seconds < 60
+        ? `Слишком много попыток. Попробуйте через ${seconds} сек.`
+        : `Слишком много попыток. Попробуйте через ${Math.ceil(seconds / 60)} мин.`;
+    throw new Error(message);
   }
 }
