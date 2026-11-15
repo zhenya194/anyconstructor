@@ -124,6 +124,13 @@ function Editor() {
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  // Refs for the autosave interval: it needs the latest flow/dirty without re-subscribing.
+  const flowRef = useRef(flow);
+  flowRef.current = flow;
+  const dirtyRef = useRef(dirty);
+  dirtyRef.current = dirty;
+  const autoSavingRef = useRef(false);
+  const lastAutoErrorRef = useRef<string | null>(null);
   const [selId, setSelId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
 
@@ -422,24 +429,51 @@ function Editor() {
     );
   }
 
-  async function save() {
-    const problem = flowProblem(flow, t);
+  // `auto` saves are silent (no toast on success) and skip invalid flows instead of nagging.
+  async function persistFlow(auto: boolean) {
+    const current = flowRef.current;
+    const problem = flowProblem(current, t);
     if (problem) {
-      toast.error(problem);
+      if (!auto) toast.error(problem);
       return;
     }
-    setSaving(true);
+    if (auto) {
+      if (autoSavingRef.current || !dirtyRef.current) return;
+      autoSavingRef.current = true;
+    } else {
+      setSaving(true);
+    }
     try {
-      await saveBotFlow({ data: { id, flow } });
-      setDirty(false);
-      toast.success(t.editor.saved);
-      qc.invalidateQueries({ queryKey: ["bot", id] });
+      await saveBotFlow({ data: { id, flow: current } });
+      // Keep the dirty flag if the user edited while the save was in flight.
+      if (flowRef.current === current) setDirty(false);
+      lastAutoErrorRef.current = null;
+      if (!auto) {
+        toast.success(t.editor.saved);
+        qc.invalidateQueries({ queryKey: ["bot", id] });
+      }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : String(err));
+      const msg = err instanceof Error ? err.message : String(err);
+      // Avoid spamming the same error toast every 15 seconds.
+      if (!auto || lastAutoErrorRef.current !== msg) toast.error(msg);
+      lastAutoErrorRef.current = msg;
     } finally {
-      setSaving(false);
+      if (auto) autoSavingRef.current = false;
+      else setSaving(false);
     }
   }
+
+  async function save() {
+    await persistFlow(false);
+  }
+
+  // Autosave every 15 seconds while there are unsaved changes.
+  const persistFlowRef = useRef(persistFlow);
+  persistFlowRef.current = persistFlow;
+  useEffect(() => {
+    const interval = setInterval(() => void persistFlowRef.current(true), 15_000);
+    return () => clearInterval(interval);
+  }, []);
 
   async function downloadCode(style: CodeStyle) {
     const problem = flowProblem(flow, t);
