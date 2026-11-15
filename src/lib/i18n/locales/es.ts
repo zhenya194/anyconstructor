@@ -107,6 +107,9 @@ export const es: Translation = {
     youAreEditor: "Eres coautor — puedes editar el bot",
     youAreOwner: "Eres el propietario de este bot",
     sharedBadge: "Coautor",
+    pendingBadge: "Invitado",
+    cancelInvite: "Cancelar invitación",
+    cancelInviteConfirm: "¿Cancelar la invitación? El correo se eliminará para el usuario.",
     invitePageTitle: "Invitación al proyecto",
     invitePageText:
       "Te han invitado a unirte a un proyecto de bot como coautor. Pulsa el botón de abajo para aceptar la invitación.",

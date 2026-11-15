@@ -106,6 +106,9 @@ export interface Translation {
     youAreEditor: string;
     youAreOwner: string;
     sharedBadge: string;
+    pendingBadge: string;
+    cancelInvite: string;
+    cancelInviteConfirm: string;
     invitePageTitle: string;
     invitePageText: string;
     inviteJoin: string;

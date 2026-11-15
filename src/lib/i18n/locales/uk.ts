@@ -108,6 +108,9 @@ export const uk: Translation = {
     youAreEditor: "Ви співавтор — можете редагувати бота",
     youAreOwner: "Ви власник цього бота",
     sharedBadge: "Співавтор",
+    pendingBadge: "Запрошено",
+    cancelInvite: "Скасувати запрошення",
+    cancelInviteConfirm: "Скасувати запрошення? Лист буде видалено у користувача.",
     invitePageTitle: "Запрошення до проєкту",
     invitePageText:
       "Вас запросили приєднатися до проєкту-бота як співавтора. Натисніть кнопку нижче, щоб прийняти запрошення.",
