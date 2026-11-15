@@ -116,6 +116,7 @@ export interface Translation {
     saved: string;
     blocksSidebar: string;
     dragHint: string;
+    fsmCategory: string;
     preview: string;
     initializationLabel: string;
     initSubtitle: string;
@@ -283,6 +284,7 @@ const translations: Record<Locale, Translation> = {
       saved: "Сохранено",
       blocksSidebar: "Блоки",
       dragHint: "Перетащите блок в команду или нажмите на него.",
+      fsmCategory: "FSM · Диалог (Telegram)",
       preview: "Предпросмотр",
       initializationLabel: "Инициализация",
       initSubtitle: "Общие настройки бота — работают без привязки к команде.",
@@ -452,6 +454,7 @@ const translations: Record<Locale, Translation> = {
       saved: "Saved",
       blocksSidebar: "Blocks",
       dragHint: "Drag a block into a command or click it.",
+      fsmCategory: "FSM · Dialog (Telegram)",
       preview: "Preview",
       initializationLabel: "Initialization",
       initSubtitle: "General bot settings — work without being tied to a command.",
@@ -621,6 +624,7 @@ const translations: Record<Locale, Translation> = {
       saved: "Gespeichert",
       blocksSidebar: "Blöcke",
       dragHint: "Ziehen Sie einen Block in einen Befehl oder klicken Sie darauf.",
+      fsmCategory: "FSM · Dialog (Telegram)",
       preview: "Vorschau",
       initializationLabel: "Initialisierung",
       initSubtitle: "Allgemeine Bot-Einstellungen — funktionieren ohne Befehlsbindung.",
@@ -791,6 +795,7 @@ const translations: Record<Locale, Translation> = {
       saved: "Guardado",
       blocksSidebar: "Bloques",
       dragHint: "Arrastra un bloque a un comando o haz clic en él.",
+      fsmCategory: "FSM · Diálogo (Telegram)",
       preview: "Vista previa",
       initializationLabel: "Inicialización",
       initSubtitle: "Configuración general del bot — funciona sin estar vinculado a un comando.",
@@ -962,6 +967,7 @@ const translations: Record<Locale, Translation> = {
       saved: "Збережено",
       blocksSidebar: "Блоки",
       dragHint: "Перетягніть блок у команду або натисніть на нього.",
+      fsmCategory: "FSM · Діалог (Telegram)",
       preview: "Попередній перегляд",
       initializationLabel: "Ініціалізація",
       initSubtitle: "Загальні налаштування бота — працюють без прив'язки до команди.",

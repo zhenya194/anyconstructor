@@ -354,11 +354,11 @@ const DND = "application/x-botforge";
 const MIN_ZOOM = 0.35;
 const MAX_ZOOM = 2.5;
 
-/** Tile accent: init blocks orange, DB command blocks yellow, dialog steps sky. */
-function blockTone(b: Block | InitBlock): "orange" | "yellow" | "sky" | undefined {
+/** Tile accent: init blocks orange, DB command blocks yellow, dialog (FSM) blocks dark green. */
+function blockTone(b: Block | InitBlock): "orange" | "yellow" | "green" | undefined {
   if (isInitBlock(b)) return "orange";
   if (b.type.startsWith("db_")) return "yellow";
-  if (b.type.startsWith("fsm_")) return "sky";
+  if (b.type.startsWith("fsm_")) return "green";
   return undefined;
 }
 
@@ -783,13 +783,14 @@ function Editor() {
     // Shared nested-block grid used by the container blocks («Если админ», «Если шаг», «Любое сообщение»).
     function renderNestedBlocks(
       container: ContainerBlock,
-      opts: { accent: "orange" | "sky"; emptyText: string; footerNote: string },
+      opts: { accent: "orange" | "green"; emptyText: string; footerNote: string },
     ) {
-      const accentBorder = opts.accent === "orange" ? "border-orange-500/40" : "border-sky-500/40";
+      const accentBorder =
+        opts.accent === "orange" ? "border-orange-500/40" : "border-green-800/40";
       const accentBtn =
         opts.accent === "orange"
           ? "border-orange-500/50 text-orange-600 hover:bg-orange-500/10 dark:text-orange-400"
-          : "border-sky-500/50 text-sky-600 hover:bg-sky-500/10 dark:text-sky-400";
+          : "border-green-800/50 text-green-800 hover:bg-green-800/10 dark:text-green-500";
       return (
         <div>
           <TileGrid
@@ -996,7 +997,7 @@ function Editor() {
               }
             />
             {renderNestedBlocks(b, {
-              accent: "sky",
+              accent: "green",
               emptyText: "Перетащите сюда блоки для этого шага",
               footerNote: "Выполняется, только если пользователь на этом шаге",
             })}
@@ -1033,7 +1034,7 @@ function Editor() {
               />
             </label>
             {renderNestedBlocks(b, {
-              accent: "sky",
+              accent: "green",
               emptyText: "Перетащите сюда блоки — они выполнятся на любое сообщение пользователя",
               footerNote: "Срабатывает на любое сообщение на этом шаге",
             })}
@@ -2233,18 +2234,46 @@ function Editor() {
                 onClick={() => addInit(m.type)}
               />
             ))}
-            {BLOCK_META.filter((b) => blockSupportedOn(b.type, bot.data.platform as Platform)).map(
-              (b) => (
-                <PaletteItem
-                  key={b.type}
-                  payload={`new:${b.type}`}
-                  icon={b.icon}
-                  label={b.label}
-                  tone={b.group === "db" ? "yellow" : undefined}
-                  onClick={() => addBlock(b.type)}
-                />
-              ),
-            )}
+            {(() => {
+              const supported = BLOCK_META.filter((b) =>
+                blockSupportedOn(b.type, bot.data.platform as Platform),
+              );
+              const regular = supported.filter((b) => b.group !== "dialog");
+              const fsm = supported.filter((b) => b.group === "dialog");
+              return (
+                <>
+                  {regular.map((b) => (
+                    <PaletteItem
+                      key={b.type}
+                      payload={`new:${b.type}`}
+                      icon={b.icon}
+                      label={b.label}
+                      tone={b.group === "db" ? "yellow" : undefined}
+                      onClick={() => addBlock(b.type)}
+                    />
+                  ))}
+                  {fsm.length > 0 && (
+                    <>
+                      <div className="border-t border-green-800/30 pt-3">
+                        <p className="text-xs font-semibold uppercase tracking-wider text-green-800 dark:text-green-500">
+                          {t.editor.fsmCategory}
+                        </p>
+                      </div>
+                      {fsm.map((b) => (
+                        <PaletteItem
+                          key={b.type}
+                          payload={`new:${b.type}`}
+                          icon={b.icon}
+                          label={b.label}
+                          tone="green"
+                          onClick={() => addBlock(b.type)}
+                        />
+                      ))}
+                    </>
+                  )}
+                </>
+              );
+            })()}
           </div>
         </aside>
 
@@ -2673,27 +2702,27 @@ function PreviewBlock({ b }: { b: Block | InitBlock }) {
       );
     case "fsm_set":
       return (
-        <div className="max-w-[85%] rounded-2xl rounded-tl-sm border border-sky-500/40 bg-sky-500/10 px-3 py-2">
-          <p className="flex items-center gap-1.5 text-xs font-semibold text-sky-600 dark:text-sky-400">
+        <div className="max-w-[85%] rounded-2xl rounded-tl-sm border border-green-800/40 bg-green-800/10 px-3 py-2">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-green-800 dark:text-green-500">
             <Flag className="h-3.5 w-3.5" /> Шаг: {b.step || "не указан"}
           </p>
         </div>
       );
     case "fsm_reset":
       return (
-        <div className="max-w-[85%] rounded-2xl rounded-tl-sm border border-sky-500/40 bg-sky-500/10 px-3 py-2">
-          <p className="flex items-center gap-1.5 text-xs font-semibold text-sky-600 dark:text-sky-400">
+        <div className="max-w-[85%] rounded-2xl rounded-tl-sm border border-green-800/40 bg-green-800/10 px-3 py-2">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-green-800 dark:text-green-500">
             <RotateCcw className="h-3.5 w-3.5" /> Сброс шага
           </p>
         </div>
       );
     case "fsm_if":
       return (
-        <div className="max-w-[85%] space-y-1.5 rounded-2xl rounded-tl-sm border border-sky-500/40 bg-sky-500/10 px-3 py-2">
-          <p className="flex items-center gap-1.5 text-xs font-semibold text-sky-600 dark:text-sky-400">
+        <div className="max-w-[85%] space-y-1.5 rounded-2xl rounded-tl-sm border border-green-800/40 bg-green-800/10 px-3 py-2">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-green-800 dark:text-green-500">
             <GitBranch className="h-3.5 w-3.5" /> Если шаг: {b.step || "не указан"}
           </p>
-          <div className="space-y-2 border-l-2 border-dashed border-sky-500/40 pl-3">
+          <div className="space-y-2 border-l-2 border-dashed border-green-800/40 pl-3">
             {b.blocks.length === 0 ? (
               <p className="text-[10px] text-muted-foreground">Нет блоков</p>
             ) : (
@@ -2704,12 +2733,12 @@ function PreviewBlock({ b }: { b: Block | InitBlock }) {
       );
     case "fsm_listen":
       return (
-        <div className="max-w-[85%] space-y-1.5 rounded-2xl rounded-tl-sm border border-sky-500/40 bg-sky-500/10 px-3 py-2">
-          <p className="flex items-center gap-1.5 text-xs font-semibold text-sky-600 dark:text-sky-400">
+        <div className="max-w-[85%] space-y-1.5 rounded-2xl rounded-tl-sm border border-green-800/40 bg-green-800/10 px-3 py-2">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-green-800 dark:text-green-500">
             <Hourglass className="h-3.5 w-3.5" /> Любое сообщение на шаге: {b.step || "не указан"}
           </p>
           {b.variable && <p className="text-[10px] text-muted-foreground">Текст → {b.variable}</p>}
-          <div className="space-y-2 border-l-2 border-dashed border-sky-500/40 pl-3">
+          <div className="space-y-2 border-l-2 border-dashed border-green-800/40 pl-3">
             {b.blocks.length === 0 ? (
               <p className="text-[10px] text-muted-foreground">Нет блоков</p>
             ) : (
@@ -3059,8 +3088,8 @@ function BlockCard({
               ? "bg-orange-500/15 text-orange-600 dark:text-orange-400"
               : blockTone(b) === "yellow"
                 ? "bg-yellow-500/15 text-yellow-600 dark:text-yellow-400"
-                : blockTone(b) === "sky"
-                  ? "bg-sky-500/15 text-sky-600 dark:text-sky-400"
+                : blockTone(b) === "green"
+                  ? "bg-green-800/15 text-green-800 dark:text-green-500"
                   : "bg-accent text-accent-foreground"
           }`}
         >
@@ -3094,21 +3123,25 @@ function PaletteItem({
   label: string;
   onClick: () => void;
   primary?: boolean;
-  tone?: "orange" | "yellow" | undefined;
+  tone?: "orange" | "yellow" | "green" | undefined;
 }) {
   const border =
     tone === "orange"
       ? "border-orange-500/40 hover:border-orange-500"
       : tone === "yellow"
         ? "border-yellow-500/40 hover:border-yellow-500"
-        : "hover:border-primary";
+        : tone === "green"
+          ? "border-green-800/40 hover:border-green-700"
+          : "hover:border-primary";
   const chip = primary
     ? "bg-primary text-primary-foreground"
     : tone === "orange"
       ? "bg-orange-500/15 text-orange-600 dark:text-orange-400"
       : tone === "yellow"
         ? "bg-yellow-500/15 text-yellow-600 dark:text-yellow-400"
-        : "bg-accent text-accent-foreground";
+        : tone === "green"
+          ? "bg-green-800/15 text-green-800 dark:text-green-500"
+          : "bg-accent text-accent-foreground";
   return (
     <button
       type="button"
