@@ -1,0 +1,96 @@
+import { createContext, createElement, useContext, useState, type ReactNode } from "react";
+import type { Locale, Translation } from "./types";
+import { de } from "./locales/de";
+import { en } from "./locales/en";
+import { es } from "./locales/es";
+import { ru } from "./locales/ru";
+import { uk } from "./locales/uk";
+
+export type { Locale, Translation } from "./types";
+
+// ---------------------------------------------------------------------------
+// Locale types & metadata
+// ---------------------------------------------------------------------------
+export const LOCALES: { code: Locale; label: string; nativeLabel: string }[] = [
+  { code: "ru", label: "Russian", nativeLabel: "Русский" },
+  { code: "en", label: "English", nativeLabel: "English" },
+  { code: "de", label: "German", nativeLabel: "Deutsch" },
+  { code: "es", label: "Spanish", nativeLabel: "Español" },
+  { code: "uk", label: "Ukrainian", nativeLabel: "Українська" },
+];
+
+const translations: Record<Locale, Translation> = { ru, en, de, es, uk };
+
+// ---------------------------------------------------------------------------
+// Context
+// ---------------------------------------------------------------------------
+
+interface LocaleContextValue {
+  locale: Locale;
+  setLocale: (locale: Locale) => void;
+  t: Translation;
+}
+
+export const LocaleContext = createContext<LocaleContextValue | null>(null);
+
+interface LocaleProviderProps {
+  initialLocale?: Locale;
+  children: ReactNode;
+}
+
+export function LocaleProvider({ initialLocale, children }: LocaleProviderProps) {
+  const [locale, setLocaleState] = useState<Locale>(() => {
+    if (initialLocale && SUPPORTED.has(initialLocale)) return initialLocale;
+    if (typeof localStorage !== "undefined") {
+      const stored = localStorage.getItem("locale");
+      if (stored && SUPPORTED.has(stored)) return stored as Locale;
+    }
+    return getSystemLocale();
+  });
+
+  function setLocale(next: Locale) {
+    setLocaleState(next);
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem("locale", next);
+    }
+    if (typeof document !== "undefined") {
+      document.documentElement.lang = next;
+    }
+  }
+
+  const value: LocaleContextValue = {
+    locale,
+    setLocale,
+    t: translations[locale] ?? translations.en,
+  };
+
+  return createElement(LocaleContext.Provider, { value }, children);
+}
+
+// ---------------------------------------------------------------------------
+// Hook
+// ---------------------------------------------------------------------------
+
+export function useTranslation() {
+  const ctx = useContext(LocaleContext);
+  if (!ctx) throw new Error("useTranslation must be used within a LocaleProvider");
+  return ctx;
+}
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+const SUPPORTED = new Set<string>(LOCALES.map((l) => l.code));
+
+export function getSystemLocale(): Locale {
+  if (typeof navigator === "undefined") return "en";
+  const lang = navigator.language ?? "";
+  const code = lang.split("-")[0]?.toLowerCase() ?? "";
+  return SUPPORTED.has(code) ? (code as Locale) : "en";
+}
+
+export function resolveInitialLocale(storedLocale: string | null): Locale {
+  if (storedLocale && SUPPORTED.has(storedLocale)) return storedLocale as Locale;
+  return getSystemLocale();
+}
