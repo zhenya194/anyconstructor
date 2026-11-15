@@ -33,7 +33,10 @@ function Dashboard() {
   const [platformFilter, setPlatformFilter] = useState<BotPlatformFilter>("all");
 
   const filterRefs = useRef<Partial<Record<BotPlatformFilter, HTMLButtonElement | null>>>({});
-  const [pill, setPill] = useState({ left: 0, width: 0 });
+  const [filterPill, setFilterPill] = useState({ left: 0, width: 0 });
+
+  const platformRefs = useRef<Partial<Record<typeof platform, HTMLButtonElement | null>>>({});
+  const [platformPill, setPlatformPill] = useState({ left: 0, width: 0 });
 
   const bots = useQuery({
     queryKey: ["bots"],
@@ -91,7 +94,7 @@ function Dashboard() {
   // Measure the active filter button so the blue pill can slide to it.
   useLayoutEffect(() => {
     const el = filterRefs.current[platformFilter];
-    if (el) setPill({ left: el.offsetLeft, width: el.offsetWidth });
+    if (el) setFilterPill({ left: el.offsetLeft, width: el.offsetWidth });
   }, [
     platformFilter,
     tg,
@@ -100,6 +103,12 @@ function Dashboard() {
     t.dashboard.filterTelegram,
     t.dashboard.filterDiscord,
   ]);
+
+  // Same sliding pill for the platform toggle in the create-bot form.
+  useLayoutEffect(() => {
+    const el = platformRefs.current[platform];
+    if (el) setPlatformPill({ left: el.offsetLeft, width: el.offsetWidth });
+  }, [platform]);
 
   return (
     <div className="min-h-screen">
@@ -153,13 +162,25 @@ function Dashboard() {
               required
               className="flex-1 rounded-xl border bg-background px-4 py-3 text-sm outline-none focus:border-primary"
             />
-            <div className="flex rounded-xl border p-1">
+            <div className="relative flex rounded-xl border p-1">
+              <span
+                aria-hidden
+                className="pointer-events-none absolute bottom-1 top-1 z-0 rounded-lg bg-primary shadow-xs transition-all duration-300 ease-out"
+                style={{ left: platformPill.left, width: platformPill.width }}
+              />
               {(["telegram", "discord"] as const).map((p) => (
                 <button
                   type="button"
                   key={p}
+                  ref={(el) => {
+                    platformRefs.current[p] = el;
+                  }}
                   onClick={() => setPlatform(p)}
-                  className={`rounded-lg px-4 py-2 text-sm font-semibold ${platform === p ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
+                  className={`relative z-10 rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
+                    platform === p
+                      ? "text-primary-foreground"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
                 >
                   {p === "telegram" ? "Telegram" : "Discord"}
                 </button>
@@ -226,7 +247,7 @@ function Dashboard() {
                 <span
                   aria-hidden
                   className="pointer-events-none absolute bottom-1 top-1 z-0 rounded-lg bg-primary shadow-xs transition-all duration-300 ease-out"
-                  style={{ left: pill.left, width: pill.width }}
+                  style={{ left: filterPill.left, width: filterPill.width }}
                 />
                 {(
                   [
