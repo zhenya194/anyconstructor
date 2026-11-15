@@ -118,25 +118,12 @@ function Dashboard() {
             { id: "all", label: t.dashboard.totalBots, count: list.length },
             { id: "telegram", label: "Telegram", count: tg },
             { id: "discord", label: "Discord", count: dc },
-          ].map((item) => {
-            const isSelected = platformFilter === item.id;
-            return (
-              <button
-                type="button"
-                key={item.id}
-                onClick={() => setPlatformFilter(item.id as BotPlatformFilter)}
-                className={`rounded-2xl border bg-card p-6 text-left transition-all hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                  isSelected ? "border-primary ring-2 ring-primary/20 shadow-xs" : ""
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <p className="text-sm text-muted-foreground">{item.label}</p>
-                  {isSelected && <span className="h-2 w-2 rounded-full bg-primary" />}
-                </div>
-                <p className="mt-2 font-display text-4xl font-bold">{item.count}</p>
-              </button>
-            );
-          })}
+          ].map((item) => (
+            <div key={item.id} className="rounded-2xl border bg-card p-6 text-left shadow-xs">
+              <p className="text-sm text-muted-foreground">{item.label}</p>
+              <p className="mt-2 font-display text-4xl font-bold">{item.count}</p>
+            </div>
+          ))}
         </div>
 
         <form
