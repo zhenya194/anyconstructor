@@ -72,6 +72,25 @@ const MIGRATIONS: string[] = [
     created_at TEXT NOT NULL
   );
   `,
+  `
+  CREATE TABLE IF NOT EXISTS bot_collaborators (
+    id TEXT PRIMARY KEY,
+    bot_id TEXT NOT NULL REFERENCES bots(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL,
+    UNIQUE(bot_id, user_id)
+  );
+
+  CREATE TABLE IF NOT EXISTS bot_invites (
+    id TEXT PRIMARY KEY,
+    token TEXT NOT NULL UNIQUE,
+    bot_id TEXT NOT NULL REFERENCES bots(id) ON DELETE CASCADE,
+    email TEXT NOT NULL,
+    invited_by TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL,
+    accepted_at TEXT
+  );
+  `,
 ];
 
 function migrate(database: DatabaseSync): void {
@@ -290,7 +309,7 @@ export function clearMails(userId: string): void {
   db.prepare("DELETE FROM mails WHERE user_id = ?").run(userId);
 }
 
-function toBot(row: BotRow): Bot {
+function toBot(row: BotRow, role: "owner" | "editor" = "owner"): Bot {
   return {
     id: row.id,
     user_id: row.user_id,
@@ -300,20 +319,68 @@ function toBot(row: BotRow): Bot {
     flow: JSON.parse(row.flow) as unknown,
     is_active: row.is_active === 1,
     created_at: row.created_at,
+    role,
+    shared: role === "editor",
   };
 }
 
 export function listBots(userId: string): Bot[] {
-  const rows = db
+  const owned = db
     .prepare("SELECT * FROM bots WHERE user_id = ? ORDER BY created_at DESC")
     .all(userId) as BotRow[];
-  return rows.map(toBot);
+  const shared = db
+    .prepare(
+      `SELECT b.* FROM bots b
+       JOIN bot_collaborators c ON c.bot_id = b.id
+       WHERE c.user_id = ?
+       ORDER BY b.created_at DESC`,
+    )
+    .all(userId) as BotRow[];
+  return [...owned.map((r) => toBot(r, "owner")), ...shared.map((r) => toBot(r, "editor"))].sort(
+    (a, b) => b.created_at.localeCompare(a.created_at),
+  );
 }
 
+export function listSharedBots(userId: string): Bot[] {
+  const rows = db
+    .prepare(
+      `SELECT b.* FROM bots b
+       JOIN bot_collaborators c ON c.bot_id = b.id
+       WHERE c.user_id = ?
+       ORDER BY b.created_at DESC`,
+    )
+    .all(userId) as BotRow[];
+  return rows.map((r) => toBot(r, "editor"));
+}
+
+function fetchBotRow(id: string): BotRow | undefined {
+  return db.prepare("SELECT * FROM bots WHERE id = ?").get(id) as BotRow | undefined;
+}
+
+/** Returns the bot when `userId` owns it or collaborates on it; otherwise null. */
 export function getBot(userId: string, id: string): Bot | null {
-  const row = db.prepare("SELECT * FROM bots WHERE id = ? AND user_id = ?").get(id, userId) as
-    BotRow | undefined;
-  return row ? toBot(row) : null;
+  const row = fetchBotRow(id);
+  if (!row) return null;
+  if (row.user_id === userId) return toBot(row, "owner");
+  if (isCollaborator(id, userId)) return toBot(row, "editor");
+  return null;
+}
+
+/** Like getBot but throws a Russian user-facing error when access is denied. */
+export function requireBotAccess(
+  userId: string,
+  id: string,
+): { bot: Bot; role: "owner" | "editor" } {
+  const bot = getBot(userId, id);
+  if (!bot) throw new Error("Бот не найден");
+  return { bot, role: bot.role ?? "owner" };
+}
+
+export function requireBotOwner(userId: string, id: string): Bot {
+  const row = fetchBotRow(id);
+  if (!row) throw new Error("Бот не найден");
+  if (row.user_id !== userId) throw new Error("Только владелец может выполнить это действие");
+  return toBot(row, "owner");
 }
 
 export function createBot(
@@ -336,19 +403,164 @@ export function createBot(
     flow,
     is_active: false,
     created_at: createdAt,
+    role: "owner",
+    shared: false,
   };
 }
 
 export function updateBotFlow(userId: string, id: string, flow: unknown): void {
-  db.prepare("UPDATE bots SET flow = ? WHERE id = ? AND user_id = ?").run(
-    JSON.stringify(flow),
-    id,
-    userId,
-  );
+  const { bot } = requireBotAccess(userId, id);
+  db.prepare("UPDATE bots SET flow = ? WHERE id = ?").run(JSON.stringify(flow), bot.id);
 }
 
 export function deleteBot(userId: string, id: string): void {
-  db.prepare("DELETE FROM bots WHERE id = ? AND user_id = ?").run(id, userId);
+  requireBotOwner(userId, id);
+  db.prepare("DELETE FROM bots WHERE id = ?").run(id);
+}
+
+// ---------------------------------------------------------------------------
+// Co-authors (bot collaborators) and invites
+// ---------------------------------------------------------------------------
+
+export type Collaborator = {
+  id: string;
+  email: string;
+  display_name: string | null;
+  created_at: string;
+};
+
+export function addCollaborator(botId: string, userId: string): void {
+  db.prepare(
+    `INSERT INTO bot_collaborators (id, bot_id, user_id, created_at)
+     VALUES (?, ?, ?, ?)
+     ON CONFLICT(bot_id, user_id) DO NOTHING`,
+  ).run(randomUUID(), botId, userId, new Date().toISOString());
+}
+
+export function removeCollaborator(botId: string, userId: string): void {
+  db.prepare("DELETE FROM bot_collaborators WHERE bot_id = ? AND user_id = ?").run(botId, userId);
+}
+
+export function isCollaborator(botId: string, userId: string): boolean {
+  const row = db
+    .prepare("SELECT 1 AS ok FROM bot_collaborators WHERE bot_id = ? AND user_id = ?")
+    .get(botId, userId) as { ok: number } | undefined;
+  return !!row;
+}
+
+export function listCollaborators(botId: string): Collaborator[] {
+  return db
+    .prepare(
+      `SELECT u.id, u.email, u.display_name, c.created_at
+       FROM bot_collaborators c
+       JOIN users u ON u.id = c.user_id
+       WHERE c.bot_id = ?
+       ORDER BY c.created_at ASC`,
+    )
+    .all(botId) as Collaborator[];
+}
+
+export type InvitePreview = {
+  token: string;
+  bot_id: string;
+  botName: string;
+  inviterName: string;
+  email: string;
+  accepted: boolean;
+};
+
+function toInvitePreview(row: {
+  token: string;
+  bot_id: string;
+  botName: string;
+  inviterName: string;
+  email: string;
+  accepted_at: string | null;
+}): InvitePreview {
+  return {
+    token: row.token,
+    bot_id: row.bot_id,
+    botName: row.botName,
+    inviterName: row.inviterName,
+    email: row.email,
+    accepted: row.accepted_at !== null,
+  };
+}
+
+const INVITE_SELECT = `
+  SELECT i.token, i.bot_id, i.email, i.accepted_at,
+         b.name AS botName,
+         COALESCE(NULLIF(u.display_name, ''), u.email) AS inviterName
+  FROM bot_invites i
+  JOIN bots b ON b.id = i.bot_id
+  JOIN users u ON u.id = i.invited_by
+`;
+
+export function createInvite(botId: string, email: string, invitedBy: string): { token: string } {
+  const token = randomBytes(24).toString("hex");
+  db.prepare(
+    `INSERT INTO bot_invites (id, token, bot_id, email, invited_by, created_at)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+  ).run(randomUUID(), token, botId, email, invitedBy, new Date().toISOString());
+  return { token };
+}
+
+export function findInviteByToken(token: string): InvitePreview | null {
+  const row = db.prepare(`${INVITE_SELECT} WHERE i.token = ?`).get(token) as unknown as
+    (InvitePreview & { accepted_at: string | null }) | undefined;
+  return row ? toInvitePreview(row) : null;
+}
+
+export function findPendingInvite(botId: string, email: string): InvitePreview | null {
+  const row = db
+    .prepare(`${INVITE_SELECT} WHERE i.bot_id = ? AND i.email = ? AND i.accepted_at IS NULL`)
+    .get(botId, email) as unknown as (InvitePreview & { accepted_at: string | null }) | undefined;
+  return row ? toInvitePreview(row) : null;
+}
+
+export function pendingInvitesForEmail(email: string): InvitePreview[] {
+  const rows = db
+    .prepare(
+      `${INVITE_SELECT} WHERE i.email = ? AND i.accepted_at IS NULL ORDER BY i.created_at ASC`,
+    )
+    .all(email) as unknown as (InvitePreview & { accepted_at: string | null })[];
+  return rows.map(toInvitePreview);
+}
+
+export function acceptInvite(token: string, userId: string): { botId: string } | null {
+  const invite = findInviteByToken(token);
+  if (!invite) return null;
+  if (invite.accepted) return { botId: invite.bot_id };
+  db.exec("BEGIN");
+  try {
+    addCollaborator(invite.bot_id, userId);
+    db.prepare(
+      "UPDATE bot_invites SET accepted_at = ? WHERE token = ? AND accepted_at IS NULL",
+    ).run(new Date().toISOString(), token);
+    db.exec("COMMIT");
+  } catch (err) {
+    db.exec("ROLLBACK");
+    throw err;
+  }
+  markInviteMailsRead(userId, token);
+  return { botId: invite.bot_id };
+}
+
+/** Marks this user's invite mails carrying `token` as read. */
+export function markInviteMailsRead(userId: string, token: string): void {
+  const rows = db
+    .prepare("SELECT id, meta FROM mails WHERE user_id = ? AND kind = 'invite' AND read = 0")
+    .all(userId) as { id: string; meta: string | null }[];
+  for (const row of rows) {
+    try {
+      const meta = row.meta ? (JSON.parse(row.meta) as { token?: unknown }) : null;
+      if (meta && meta.token === token) {
+        db.prepare("UPDATE mails SET read = 1 WHERE id = ?").run(row.id);
+      }
+    } catch {
+      // Ignore unparsable meta payloads.
+    }
+  }
 }
 
 /** Client IP for rate-limit buckets; X-Forwarded-For only behind a trusted proxy. */

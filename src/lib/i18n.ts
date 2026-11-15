@@ -114,6 +114,23 @@ export interface Translation {
     confirmClear: string;
     join: string;
   };
+  collab: {
+    title: string;
+    invitePlaceholder: string;
+    invite: string;
+    inviteSent: string;
+    remove: string;
+    removeConfirm: string;
+    youAreEditor: string;
+    youAreOwner: string;
+    sharedBadge: string;
+    invitePageTitle: string;
+    invitePageText: string;
+    inviteJoin: string;
+    inviteAccepted: string;
+    inviteNotFound: string;
+    inviteWrongAccount: string;
+  };
   editor: {
     backToBots: string;
     draft: string;
@@ -292,6 +309,25 @@ const translations: Record<Locale, Translation> = {
       delete: "Удалить",
       confirmClear: "Удалить все письма?",
       join: "Присоединиться",
+    },
+    collab: {
+      title: "Соавторы",
+      invitePlaceholder: "email соавтора",
+      invite: "Пригласить",
+      inviteSent: "Приглашение отправлено",
+      remove: "Убрать",
+      removeConfirm: "Убрать этого соавтора?",
+      youAreEditor: "Вы соавтор — можете редактировать бота",
+      youAreOwner: "Вы владелец этого бота",
+      sharedBadge: "Соавтор",
+      invitePageTitle: "Приглашение в проект",
+      invitePageText:
+        "Вас пригласили присоединиться к проекту-боту в качестве соавтора. Нажмите кнопку ниже, чтобы принять приглашение.",
+      inviteJoin: "Присоединиться",
+      inviteAccepted: "Вы присоединились к проекту",
+      inviteNotFound: "Приглашение не найдено или уже использовано",
+      inviteWrongAccount:
+        "Это приглашение отправлено на другой адрес. Войдите под нужным аккаунтом.",
     },
     editor: {
       backToBots: "← Боты",
@@ -474,6 +510,25 @@ const translations: Record<Locale, Translation> = {
       confirmClear: "Delete all messages?",
       join: "Join",
     },
+    collab: {
+      title: "Co-authors",
+      invitePlaceholder: "collaborator email",
+      invite: "Invite",
+      inviteSent: "Invitation sent",
+      remove: "Remove",
+      removeConfirm: "Remove this co-author?",
+      youAreEditor: "You are a co-author — you can edit the bot",
+      youAreOwner: "You own this bot",
+      sharedBadge: "Co-author",
+      invitePageTitle: "Project invitation",
+      invitePageText:
+        "You have been invited to join a bot project as a co-author. Click the button below to accept the invitation.",
+      inviteJoin: "Join",
+      inviteAccepted: "You joined the project",
+      inviteNotFound: "Invitation not found or already used",
+      inviteWrongAccount:
+        "This invitation was sent to a different address. Sign in with the right account.",
+    },
     editor: {
       backToBots: "← Bots",
       draft: "draft",
@@ -654,6 +709,25 @@ const translations: Record<Locale, Translation> = {
       delete: "Löschen",
       confirmClear: "Alle Nachrichten löschen?",
       join: "Beitreten",
+    },
+    collab: {
+      title: "Mitautoren",
+      invitePlaceholder: "E-Mail des Mitautoren",
+      invite: "Einladen",
+      inviteSent: "Einladung gesendet",
+      remove: "Entfernen",
+      removeConfirm: "Diesen Mitautor entfernen?",
+      youAreEditor: "Du bist Mitautor — du kannst den Bot bearbeiten",
+      youAreOwner: "Du bist der Besitzer dieses Bots",
+      sharedBadge: "Mitautor",
+      invitePageTitle: "Einladung zum Projekt",
+      invitePageText:
+        "Du wurdest eingeladen, einem Bot-Projekt als Mitautor beizutreten. Klicke auf die Schaltfläche unten, um die Einladung anzunehmen.",
+      inviteJoin: "Beitreten",
+      inviteAccepted: "Du bist dem Projekt beigetreten",
+      inviteNotFound: "Einladung nicht gefunden oder bereits verwendet",
+      inviteWrongAccount:
+        "Diese Einladung wurde an eine andere Adresse gesendet. Melde dich mit dem richtigen Konto an.",
     },
     editor: {
       backToBots: "← Bots",
@@ -837,6 +911,25 @@ const translations: Record<Locale, Translation> = {
       confirmClear: "¿Eliminar todos los mensajes?",
       join: "Unirse",
     },
+    collab: {
+      title: "Coautores",
+      invitePlaceholder: "email del coautor",
+      invite: "Invitar",
+      inviteSent: "Invitación enviada",
+      remove: "Eliminar",
+      removeConfirm: "¿Eliminar a este coautor?",
+      youAreEditor: "Eres coautor — puedes editar el bot",
+      youAreOwner: "Eres el propietario de este bot",
+      sharedBadge: "Coautor",
+      invitePageTitle: "Invitación al proyecto",
+      invitePageText:
+        "Te han invitado a unirte a un proyecto de bot como coautor. Pulsa el botón de abajo para aceptar la invitación.",
+      inviteJoin: "Unirme",
+      inviteAccepted: "Te has unido al proyecto",
+      inviteNotFound: "Invitación no encontrada o ya utilizada",
+      inviteWrongAccount:
+        "Esta invitación se envió a otra dirección. Inicia sesión con la cuenta correcta.",
+    },
     editor: {
       backToBots: "← Bots",
       draft: "borrador",
@@ -1019,6 +1112,25 @@ const translations: Record<Locale, Translation> = {
       delete: "Видалити",
       confirmClear: "Видалити всі листи?",
       join: "Приєднатися",
+    },
+    collab: {
+      title: "Співавтори",
+      invitePlaceholder: "email співавтора",
+      invite: "Запросити",
+      inviteSent: "Запрошення надіслано",
+      remove: "Прибрати",
+      removeConfirm: "Прибрати цього співавтора?",
+      youAreEditor: "Ви співавтор — можете редагувати бота",
+      youAreOwner: "Ви власник цього бота",
+      sharedBadge: "Співавтор",
+      invitePageTitle: "Запрошення до проєкту",
+      invitePageText:
+        "Вас запросили приєднатися до проєкту-бота як співавтора. Натисніть кнопку нижче, щоб прийняти запрошення.",
+      inviteJoin: "Приєднатися",
+      inviteAccepted: "Ви приєдналися до проєкту",
+      inviteNotFound: "Запрошення не знайдено або вже використано",
+      inviteWrongAccount:
+        "Це запрошення надіслано на іншу адресу. Увійдіть під потрібним обліковим записом.",
     },
     editor: {
       backToBots: "← Боти",

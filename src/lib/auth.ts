@@ -44,6 +44,23 @@ export const signUp = createServerFn({ method: "POST" })
     if (db.findUserByEmail(data.email))
       throw new Error("Такой email уже зарегистрирован — войдите");
     const user = db.createUser(data.email, data.password, data.name || null);
+    // Best-effort: deliver pending bot invitations for this email. Never fail signup.
+    try {
+      const { inviteMailContent } = await import("./bots");
+      const pending = db.pendingInvitesForEmail(user.email);
+      for (const invite of pending) {
+        const { subject, body } = inviteMailContent(invite.inviterName, invite.botName);
+        db.createMail(
+          user.id,
+          subject,
+          body,
+          "invite",
+          JSON.stringify({ token: invite.token, botName: invite.botName }),
+        );
+      }
+    } catch (err) {
+      console.error("Failed to deliver pending bot invites on signup", err);
+    }
     db.createMail(
       user.id,
       "Добро пожаловать в BotForge!",
