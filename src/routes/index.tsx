@@ -49,14 +49,6 @@ function Index() {
         <span className="font-display text-xl font-bold">
           Bot<span className="text-primary">Forge</span>
         </span>
-        <nav className="hidden gap-8 text-sm text-muted-foreground md:flex">
-          <a href="#features" className="hover:text-foreground">
-            {t.landing.navFeatures}
-          </a>
-          <a href="#how" className="hover:text-foreground">
-            {t.landing.navHow}
-          </a>
-        </nav>
         <div className="flex items-center gap-3">
           <ThemeToggle />
           <Link
@@ -153,19 +145,6 @@ function Index() {
               <p className="mt-2 text-muted-foreground">{d}</p>
             </div>
           ))}
-        </div>
-      </section>
-
-      <section className="mx-auto max-w-6xl px-6 pb-24">
-        <div className="rounded-3xl bg-primary px-8 py-16 text-center text-primary-foreground">
-          <h2 className="text-3xl font-bold md:text-4xl">{t.landing.ctaTitle}</h2>
-          <p className="mt-4 opacity-80">{t.landing.ctaSubtitle}</p>
-          <Link
-            to="/dashboard"
-            className="mt-8 inline-block rounded-full bg-background px-8 py-3.5 font-semibold text-foreground hover:opacity-90"
-          >
-            {t.landing.start}
-          </Link>
         </div>
       </section>
 
