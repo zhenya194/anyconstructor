@@ -4,6 +4,7 @@ export type SessionUser = {
   id: string;
   email: string;
   display_name: string | null;
+  locale: string | null;
 };
 
 type SignUpInput = { email: string; password: string; name: string };
@@ -63,7 +64,12 @@ export const signIn = createServerFn({ method: "POST" })
     db.clearRateLimit(`login:email:${data.email}`);
     db.clearRateLimit(`login:ip:${ip}`);
     db.setSessionCookie(db.createSession(user.id));
-    return { id: user.id, email: user.email, display_name: user.display_name };
+    return {
+      id: user.id,
+      email: user.email,
+      display_name: user.display_name,
+      locale: user.locale ?? null,
+    };
   });
 
 export const signOut = createServerFn({ method: "POST" }).handler(
@@ -109,5 +115,23 @@ export const updateDisplayName = createServerFn({ method: "POST" })
     const db = await import("./db.server");
     const user = requireUser(db.currentSessionUser());
     db.updateUserName(user.id, data.name || null);
+    return { ok: true };
+  });
+
+export const updateLocale = createServerFn({ method: "POST" })
+  .validator((input: unknown): { locale: string } => {
+    const locale =
+      typeof (input as { locale?: unknown } | null)?.locale === "string"
+        ? (input as { locale: string }).locale.trim().toLowerCase()
+        : "";
+    if (!["ru", "en", "de", "es", "uk"].includes(locale)) {
+      throw new Error("Invalid locale");
+    }
+    return { locale };
+  })
+  .handler(async ({ data }): Promise<{ ok: true }> => {
+    const db = await import("./db.server");
+    const user = requireUser(db.currentSessionUser());
+    db.updateUserLocale(user.id, data.locale);
     return { ok: true };
   });

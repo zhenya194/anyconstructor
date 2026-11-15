@@ -5,17 +5,13 @@ import { toast } from "sonner";
 import { signOut } from "@/lib/auth";
 import { createBot, deleteBot, listBots } from "@/lib/bots";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { useTranslation } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
     meta: [
-      { title: "Мои боты — BotForge" },
-      {
-        name: "description",
-        content: "Личный кабинет BotForge: ваши боты для Telegram и Discord.",
-      },
-      { property: "og:title", content: "Личный кабинет — BotForge" },
-      { property: "og:description", content: "Управляйте ботами для Telegram и Discord." },
+      { title: "BotForge" },
+      { property: "og:title", content: "BotForge" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -27,6 +23,7 @@ function Dashboard() {
   const { user } = Route.useRouteContext();
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const { t } = useTranslation();
   const [name, setName] = useState("");
   const [platform, setPlatform] = useState<"telegram" | "discord">("telegram");
 
@@ -41,7 +38,7 @@ function Dashboard() {
     },
     onSuccess: () => {
       setName("");
-      toast.success("Бот создан");
+      toast.success(t.dashboard.botCreated);
       qc.invalidateQueries({ queryKey: ["bots"] });
     },
     onError: (e) => toast.error(e.message),
@@ -52,7 +49,7 @@ function Dashboard() {
       await deleteBot({ data: { id } });
     },
     onSuccess: () => {
-      toast.success("Бот удалён");
+      toast.success(t.dashboard.botDeleted);
       qc.invalidateQueries({ queryKey: ["bots"] });
     },
   });
@@ -87,29 +84,29 @@ function Dashboard() {
               to="/account"
               className="rounded-full bg-secondary px-4 py-2 font-semibold hover:bg-muted"
             >
-              Настройки
+              {t.dashboard.settingsLink}
             </Link>
             <button
               onClick={signOutUser}
               className="rounded-full bg-secondary px-4 py-2 font-semibold hover:bg-muted"
             >
-              Выйти
+              {t.dashboard.signOut}
             </button>
           </div>
         </div>
       </header>
 
       <main className="mx-auto max-w-6xl px-6 py-10">
-        <h1 className="text-3xl font-bold">Привет, {displayName}!</h1>
-        <p className="mt-2 text-muted-foreground">Здесь ваши боты для Telegram и Discord.</p>
+        <h1 className="text-3xl font-bold">{t.dashboard.greeting(displayName)}</h1>
+        <p className="mt-2 text-muted-foreground">{t.dashboard.subtitle}</p>
 
         <div className="mt-8 grid gap-4 sm:grid-cols-3">
           {[
-            ["Всего ботов", list.length],
+            [t.dashboard.totalBots, list.length],
             ["Telegram", tg],
             ["Discord", list.length - tg],
           ].map(([l, v]) => (
-            <div key={l} className="rounded-2xl border bg-card p-6">
+            <div key={l as string} className="rounded-2xl border bg-card p-6">
               <p className="text-sm text-muted-foreground">{l}</p>
               <p className="mt-2 font-display text-4xl font-bold">{v}</p>
             </div>
@@ -123,7 +120,7 @@ function Dashboard() {
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Название бота"
+            placeholder={t.dashboard.botNamePlaceholder}
             required
             className="flex-1 rounded-xl border bg-background px-4 py-3 text-sm outline-none focus:border-primary"
           />
@@ -143,15 +140,15 @@ function Dashboard() {
             disabled={create.isPending}
             className="rounded-xl bg-primary px-6 py-3 font-semibold text-primary-foreground disabled:opacity-50"
           >
-            Создать бота
+            {t.dashboard.createBot}
           </button>
         </form>
 
         <div className="mt-6 space-y-3">
-          {bots.isLoading && <p className="text-muted-foreground">Загрузка…</p>}
+          {bots.isLoading && <p className="text-muted-foreground">{t.dashboard.loading}</p>}
           {!bots.isLoading && list.length === 0 && (
             <div className="rounded-2xl border border-dashed p-10 text-center text-muted-foreground">
-              Пока нет ботов. Создайте первого выше.
+              {t.dashboard.noBots}
             </div>
           )}
           {list.map((b) => (
@@ -172,7 +169,7 @@ function Dashboard() {
                     {b.name}
                   </Link>
                   <p className="text-sm text-muted-foreground">
-                    {b.platform === "discord" ? "Discord" : "Telegram"} · черновик
+                    {b.platform === "discord" ? "Discord" : "Telegram"} · {t.dashboard.draft}
                   </p>
                 </div>
               </div>
@@ -182,13 +179,13 @@ function Dashboard() {
                   params={{ id: b.id }}
                   className="rounded-full border px-4 py-1.5 text-sm hover:bg-secondary"
                 >
-                  Редактор
+                  {t.dashboard.editor}
                 </Link>
                 <button
                   onClick={() => remove.mutate(b.id)}
                   className="rounded-full px-3 py-1.5 text-sm text-destructive hover:bg-secondary"
                 >
-                  Удалить
+                  {t.dashboard.delete}
                 </button>
               </div>
             </div>

@@ -2,21 +2,13 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useEffect, useState } from "react";
 import { getSessionUser } from "@/lib/auth";
+import { useTranslation } from "@/lib/i18n";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "BotForge — конструктор ботов для Telegram и Discord" },
-      {
-        name: "description",
-        content:
-          "Собирайте ботов для Telegram и Discord в визуальном редакторе — без программирования.",
-      },
-      { property: "og:title", content: "BotForge — конструктор ботов для Telegram и Discord" },
-      {
-        property: "og:description",
-        content: "Визуальный конструктор ботов для Telegram и Discord.",
-      },
+      { title: "BotForge" },
+      { property: "og:title", content: "BotForge" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -47,6 +39,7 @@ const steps = [
 
 function Index() {
   const [signedIn, setSignedIn] = useState(false);
+  const { t } = useTranslation();
   useEffect(() => {
     getSessionUser().then((user) => setSignedIn(!!user));
   }, []);
@@ -58,10 +51,10 @@ function Index() {
         </span>
         <nav className="hidden gap-8 text-sm text-muted-foreground md:flex">
           <a href="#features" className="hover:text-foreground">
-            Возможности
+            {t.landing.navFeatures}
           </a>
           <a href="#how" className="hover:text-foreground">
-            Как это работает
+            {t.landing.navHow}
           </a>
         </nav>
         <div className="flex items-center gap-3">
@@ -70,7 +63,7 @@ function Index() {
             to={signedIn ? "/dashboard" : "/auth"}
             className="rounded-full bg-secondary px-5 py-2 text-sm font-semibold hover:bg-muted"
           >
-            {signedIn ? "Личный кабинет" : "Войти"}
+            {signedIn ? t.landing.dashboard : t.landing.signIn}
           </Link>
         </div>
       </header>
@@ -79,27 +72,26 @@ function Index() {
         <div className="mx-auto grid max-w-6xl items-center gap-12 px-6 py-20 md:grid-cols-2 md:py-28">
           <div>
             <span className="inline-block rounded-full border px-3 py-1 text-xs text-muted-foreground">
-              Telegram · Discord · Без кода
+              {t.landing.badge}
             </span>
             <h1 className="mt-6 text-4xl font-bold leading-tight md:text-6xl">
-              Боты для Telegram
-              <br />и <span className="text-accent">Discord</span>
+              {t.landing.heroTitle1}
+              <br />
+              {t.landing.heroTitle2}
             </h1>
-            <p className="mt-6 max-w-md text-lg text-muted-foreground">
-              Собирайте ботов для сообществ, поддержки и продаж в одном визуальном редакторе.
-            </p>
+            <p className="mt-6 max-w-md text-lg text-muted-foreground">{t.landing.heroSubtitle}</p>
             <div id="start" className="mt-10 flex flex-wrap gap-4">
               <Link
                 to="/dashboard"
                 className="rounded-full bg-primary px-7 py-3.5 font-semibold text-primary-foreground transition hover:opacity-90"
               >
-                Создать бота бесплатно
+                {t.landing.createFree}
               </Link>
               <a
                 href="#how"
                 className="rounded-full border px-7 py-3.5 font-semibold hover:bg-secondary"
               >
-                Как это работает
+                {t.landing.howItWorks}
               </a>
             </div>
           </div>
@@ -137,11 +129,14 @@ function Index() {
       </section>
 
       <section id="features" className="mx-auto max-w-6xl px-6 py-24">
-        <h2 className="text-3xl font-bold md:text-4xl">Всё для создания бота</h2>
+        <h2 className="text-3xl font-bold md:text-4xl">{t.landing.featuresTitle}</h2>
         <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {features.map(([t, d]) => (
-            <div key={t} className="rounded-2xl border bg-card p-6 transition hover:border-primary">
-              <h3 className="text-lg font-semibold">{t}</h3>
+          {features.map(([title, d]) => (
+            <div
+              key={title}
+              className="rounded-2xl border bg-card p-6 transition hover:border-primary"
+            >
+              <h3 className="text-lg font-semibold">{title}</h3>
               <p className="mt-3 text-sm text-muted-foreground">{d}</p>
             </div>
           ))}
@@ -149,12 +144,12 @@ function Index() {
       </section>
 
       <section id="how" className="mx-auto max-w-6xl px-6 pb-24">
-        <h2 className="text-3xl font-bold md:text-4xl">Три шага до готового бота</h2>
+        <h2 className="text-3xl font-bold md:text-4xl">{t.landing.stepsTitle}</h2>
         <div className="mt-12 grid gap-8 md:grid-cols-3">
-          {steps.map(([n, t, d]) => (
+          {steps.map(([n, title, d]) => (
             <div key={n}>
               <span className="font-display text-5xl font-bold text-accent">{n}</span>
-              <h3 className="mt-4 text-xl font-semibold">{t}</h3>
+              <h3 className="mt-4 text-xl font-semibold">{title}</h3>
               <p className="mt-2 text-muted-foreground">{d}</p>
             </div>
           ))}
@@ -163,13 +158,13 @@ function Index() {
 
       <section className="mx-auto max-w-6xl px-6 pb-24">
         <div className="rounded-3xl bg-primary px-8 py-16 text-center text-primary-foreground">
-          <h2 className="text-3xl font-bold md:text-4xl">Соберите первого бота сегодня</h2>
-          <p className="mt-4 opacity-80">Регистрация бесплатная.</p>
+          <h2 className="text-3xl font-bold md:text-4xl">{t.landing.ctaTitle}</h2>
+          <p className="mt-4 opacity-80">{t.landing.ctaSubtitle}</p>
           <Link
             to="/dashboard"
             className="mt-8 inline-block rounded-full bg-background px-8 py-3.5 font-semibold text-foreground hover:opacity-90"
           >
-            Начать
+            {t.landing.start}
           </Link>
         </div>
       </section>

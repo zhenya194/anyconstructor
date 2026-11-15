@@ -57,6 +57,9 @@ const MIGRATIONS: string[] = [
     window_start INTEGER NOT NULL
   );
   `,
+  `
+  ALTER TABLE users ADD COLUMN locale TEXT;
+  `,
 ];
 
 function migrate(database: DatabaseSync): void {
@@ -91,6 +94,7 @@ type UserRow = {
   email: string;
   password_hash: string;
   display_name: string | null;
+  locale: string | null;
   created_at: string;
 };
 
@@ -124,12 +128,13 @@ export function createUser(
   email: string,
   password: string,
   displayName: string | null,
+  locale: string | null = null,
 ): SessionUser {
   const id = randomUUID();
   db.prepare(
-    "INSERT INTO users (id, email, password_hash, display_name, created_at) VALUES (?, ?, ?, ?, ?)",
-  ).run(id, email, hashPassword(password), displayName, new Date().toISOString());
-  return { id, email, display_name: displayName };
+    "INSERT INTO users (id, email, password_hash, display_name, locale, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+  ).run(id, email, hashPassword(password), displayName, locale, new Date().toISOString());
+  return { id, email, display_name: displayName, locale };
 }
 
 export function updateUserPassword(userId: string, password: string): void {
@@ -138,6 +143,16 @@ export function updateUserPassword(userId: string, password: string): void {
 
 export function updateUserName(userId: string, displayName: string | null): void {
   db.prepare("UPDATE users SET display_name = ? WHERE id = ?").run(displayName, userId);
+}
+
+export function updateUserLocale(userId: string, locale: string | null): void {
+  db.prepare("UPDATE users SET locale = ? WHERE id = ?").run(locale, userId);
+}
+
+export function getUserLocale(userId: string): string | null {
+  const row = db.prepare("SELECT locale FROM users WHERE id = ?").get(userId) as
+    { locale: string | null } | undefined;
+  return row?.locale ?? null;
 }
 
 function hashToken(token: string): string {
@@ -162,7 +177,7 @@ export function createSession(userId: string): string {
 function userByToken(token: string): SessionUser | null {
   const row = db
     .prepare(
-      "SELECT u.id, u.email, u.display_name FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?",
+      "SELECT u.id, u.email, u.display_name, u.locale FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?",
     )
     .get(hashToken(token), new Date().toISOString()) as SessionUser | undefined;
   return row ?? null;

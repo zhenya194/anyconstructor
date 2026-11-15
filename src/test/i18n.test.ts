@@ -1,0 +1,82 @@
+import { describe, expect, it } from "vitest";
+import { LOCALES, getSystemLocale, resolveInitialLocale, type Locale } from "../lib/i18n";
+
+describe("i18n localization system", () => {
+  it("defines all 5 required locales: ru, en, de, es, uk", () => {
+    const codes = LOCALES.map((l) => l.code);
+    expect(codes).toEqual(["ru", "en", "de", "es", "uk"]);
+  });
+
+  it("falls back to 'en' when system language cannot be determined or is unsupported", () => {
+    const originalNavigator = globalThis.navigator;
+
+    // @ts-expect-error mocking navigator
+    delete globalThis.navigator;
+    expect(getSystemLocale()).toBe("en");
+
+    // Unsupported languages
+    Object.defineProperty(globalThis, "navigator", {
+      value: { language: "fr-FR" },
+      configurable: true,
+    });
+    expect(getSystemLocale()).toBe("en");
+
+    Object.defineProperty(globalThis, "navigator", {
+      value: { language: "zh-CN" },
+      configurable: true,
+    });
+    expect(getSystemLocale()).toBe("en");
+
+    Object.defineProperty(globalThis, "navigator", {
+      value: { language: "ja" },
+      configurable: true,
+    });
+    expect(getSystemLocale()).toBe("en");
+
+    // Restore
+    Object.defineProperty(globalThis, "navigator", {
+      value: originalNavigator,
+      configurable: true,
+    });
+  });
+
+  it("detects system language correctly for all supported locales", () => {
+    const testCases: [string, Locale][] = [
+      ["ru", "ru"],
+      ["ru-RU", "ru"],
+      ["en", "en"],
+      ["en-US", "en"],
+      ["en-GB", "en"],
+      ["de", "de"],
+      ["de-DE", "de"],
+      ["es", "es"],
+      ["es-ES", "es"],
+      ["uk", "uk"],
+      ["uk-UA", "uk"],
+    ];
+
+    for (const [lang, expected] of testCases) {
+      Object.defineProperty(globalThis, "navigator", {
+        value: { language: lang },
+        configurable: true,
+      });
+      expect(getSystemLocale()).toBe(expected);
+    }
+  });
+
+  it("resolveInitialLocale uses stored locale if valid, else falls back", () => {
+    expect(resolveInitialLocale("de")).toBe("de");
+    expect(resolveInitialLocale("es")).toBe("es");
+    expect(resolveInitialLocale("uk")).toBe("uk");
+    expect(resolveInitialLocale("ru")).toBe("ru");
+    expect(resolveInitialLocale("en")).toBe("en");
+
+    // Invalid stored locale falls back to system locale (or 'en')
+    Object.defineProperty(globalThis, "navigator", {
+      value: { language: "es-ES" },
+      configurable: true,
+    });
+    expect(resolveInitialLocale("invalid")).toBe("es");
+    expect(resolveInitialLocale(null)).toBe("es");
+  });
+});

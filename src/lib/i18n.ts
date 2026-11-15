@@ -1,0 +1,985 @@
+import { createContext, createElement, useContext, useState, type ReactNode } from "react";
+
+// ---------------------------------------------------------------------------
+// Locale types & metadata
+// ---------------------------------------------------------------------------
+
+export type Locale = "ru" | "en" | "de" | "es" | "uk";
+
+export const LOCALES: { code: Locale; label: string; nativeLabel: string }[] = [
+  { code: "ru", label: "Russian", nativeLabel: "Русский" },
+  { code: "en", label: "English", nativeLabel: "English" },
+  { code: "de", label: "German", nativeLabel: "Deutsch" },
+  { code: "es", label: "Spanish", nativeLabel: "Español" },
+  { code: "uk", label: "Ukrainian", nativeLabel: "Українська" },
+];
+
+// ---------------------------------------------------------------------------
+// Translations
+// ---------------------------------------------------------------------------
+
+type GreetingFn = (name: string) => string;
+
+export interface Translation {
+  landing: {
+    navFeatures: string;
+    navHow: string;
+    dashboard: string;
+    signIn: string;
+    badge: string;
+    heroTitle1: string;
+    heroTitle2: string;
+    heroSubtitle: string;
+    createFree: string;
+    howItWorks: string;
+    featuresTitle: string;
+    stepsTitle: string;
+    ctaTitle: string;
+    ctaSubtitle: string;
+    start: string;
+  };
+  auth: {
+    pageTitle: string;
+    signIn: string;
+    signUp: string;
+    namePlaceholder: string;
+    passwordPlaceholder: string;
+    wait: string;
+    signInBtn: string;
+    signUpBtn: string;
+    welcomeBack: string;
+    accountCreated: string;
+    noAccount: string;
+    hasAccount: string;
+  };
+  dashboard: {
+    pageTitle: string;
+    greeting: GreetingFn;
+    subtitle: string;
+    settingsLink: string;
+    signOut: string;
+    totalBots: string;
+    botNamePlaceholder: string;
+    createBot: string;
+    loading: string;
+    noBots: string;
+    draft: string;
+    editor: string;
+    delete: string;
+    botCreated: string;
+    botDeleted: string;
+  };
+  account: {
+    pageTitle: string;
+    backToBots: string;
+    signOut: string;
+    accountSettings: string;
+    displayName: string;
+    nameUsedIn: string;
+    namePlaceholder: string;
+    saving: string;
+    saveName: string;
+    passwordSection: string;
+    newPasswordHint: string;
+    newPasswordPlaceholder: string;
+    updatePassword: string;
+    nameSaved: string;
+    passwordUpdated: string;
+    language: string;
+    languageHint: string;
+    saveLanguage: string;
+    languageSaved: string;
+  };
+  editor: {
+    backToBots: string;
+    draft: string;
+    downloading: string;
+    downloadCode: string;
+    codeStyle: string;
+    singleFile: string;
+    multiFile: string;
+    saving: string;
+    save: string;
+    saved: string;
+    blocksSidebar: string;
+    dragHint: string;
+    preview: string;
+    initializationLabel: string;
+    initSubtitle: string;
+    dragInitHint: string;
+    dragCmdHint: string;
+    dragBlocksHint: string;
+    noCommands: string;
+    botLabel: string;
+    addFirstCommand: string;
+    block: string;
+    messageQuickAdd: string;
+    flowErrors: {
+      commandNeedsName: string;
+      duplicateNames: string;
+    };
+    dropErrors: {
+      blockGoesIntoCommand: string;
+      dragBlockIntoCommand: string;
+      initBlockCannotBeInCommand: string;
+    };
+    initMeta: {
+      admin: string;
+      commands_menu: string;
+      db_init: string;
+    };
+    blockMeta: {
+      admin_if: string;
+      set_role: string;
+      message: string;
+      buttons: string;
+      embed: string;
+      reply_keyboard: string;
+      remove_keyboard: string;
+      poll: string;
+      quiz: string;
+      reaction: string;
+      pin_message: string;
+      delete_message: string;
+      ask: string;
+      set_variable: string;
+      http_request: string;
+      db_insert: string;
+      db_get: string;
+      db_update: string;
+      db_delete: string;
+      goto: string;
+      delay: string;
+    };
+    blockGroups: {
+      message: string;
+      keyboard: string;
+      db: string;
+      more: string;
+    };
+    triggers: {
+      command: string;
+      message: string;
+    };
+  };
+}
+
+const translations: Record<Locale, Translation> = {
+  // ---------------------------------------------------------------------------
+  // ru
+  // ---------------------------------------------------------------------------
+  ru: {
+    landing: {
+      navFeatures: "Возможности",
+      navHow: "Как работает",
+      dashboard: "Личный кабинет",
+      signIn: "Войти",
+      badge: "Telegram · Discord · Без кода",
+      heroTitle1: "Боты для Telegram",
+      heroTitle2: "и Discord",
+      heroSubtitle:
+        "Собирайте ботов для сообществ, поддержки и продаж в одном визуальном редакторе.",
+      createFree: "Создать бота бесплатно",
+      howItWorks: "Как это работает",
+      featuresTitle: "Всё для создания бота",
+      stepsTitle: "Три шага до готового бота",
+      ctaTitle: "Соберите первого бота сегодня",
+      ctaSubtitle: "Регистрация бесплатная.",
+      start: "Начать",
+    },
+    auth: {
+      pageTitle: "Вход и регистрация — BotForge",
+      signIn: "Вход в аккаунт",
+      signUp: "Создать аккаунт",
+      namePlaceholder: "Имя",
+      passwordPlaceholder: "Пароль",
+      wait: "Подождите…",
+      signInBtn: "Войти",
+      signUpBtn: "Зарегистрироваться",
+      welcomeBack: "С возвращением!",
+      accountCreated: "Аккаунт создан — добро пожаловать!",
+      noAccount: "Нет аккаунта?",
+      hasAccount: "Уже есть аккаунт?",
+    },
+    dashboard: {
+      pageTitle: "Мои боты — BotForge",
+      greeting: (name) => `Привет, ${name}!`,
+      subtitle: "Здесь ваши боты для Telegram и Discord.",
+      settingsLink: "Настройки",
+      signOut: "Выйти",
+      totalBots: "Всего ботов",
+      botNamePlaceholder: "Название бота",
+      createBot: "Создать бота",
+      loading: "Загрузка…",
+      noBots: "Пока нет ботов. Создайте первого выше.",
+      draft: "черновик",
+      editor: "Редактор",
+      delete: "Удалить",
+      botCreated: "Бот создан",
+      botDeleted: "Бот удалён",
+    },
+    account: {
+      pageTitle: "Настройки аккаунта — BotForge",
+      backToBots: "← Боты",
+      signOut: "Выйти",
+      accountSettings: "Настройки аккаунта",
+      displayName: "Имя",
+      nameUsedIn: "Используется в приветствии и подписи аккаунта.",
+      namePlaceholder: "Как вас зовут",
+      saving: "Сохраняю…",
+      saveName: "Сохранить имя",
+      passwordSection: "Пароль",
+      newPasswordHint: "Новый пароль от 6 символов.",
+      newPasswordPlaceholder: "Новый пароль",
+      updatePassword: "Обновить пароль",
+      nameSaved: "Имя сохранено",
+      passwordUpdated: "Пароль обновлён",
+      language: "Язык",
+      languageHint: "Язык интерфейса приложения.",
+      saveLanguage: "Сохранить язык",
+      languageSaved: "Язык сохранён",
+    },
+    editor: {
+      backToBots: "← Боты",
+      draft: "черновик",
+      downloading: "Готовлю…",
+      downloadCode: "Скачать код",
+      codeStyle: "Стиль кода",
+      singleFile: "Один файл (bot.py)",
+      multiFile: "Несколько файлов",
+      saving: "Сохраняю…",
+      save: "Сохранить",
+      saved: "Сохранено",
+      blocksSidebar: "Блоки",
+      dragHint: "Перетащите блок в команду или нажмите на него.",
+      preview: "Предпросмотр",
+      initializationLabel: "Инициализация",
+      initSubtitle: "Общие настройки бота — работают без привязки к команде.",
+      dragInitHint:
+        "Перетащите сюда «Администратора», «Команды в меню» или «Базу данных» из списка слева.",
+      dragCmdHint: "Перетащите сюда «Команду» или «Реакцию на сообщение» из списка слева.",
+      dragBlocksHint: "Перетащите сюда блоки",
+      noCommands: "Нет команд",
+      botLabel: "бот",
+      addFirstCommand: "Сначала добавьте команду",
+      block: "Блок",
+      messageQuickAdd: "Сообщение",
+      flowErrors: {
+        commandNeedsName: "У команды должно быть название, у реакции — текст сообщения",
+        duplicateNames: "Названия команд и тексты реакций повторяются",
+      },
+      dropErrors: {
+        blockGoesIntoCommand: "Этот блок добавляется в команду",
+        dragBlockIntoCommand: "Перетащите блок в команду",
+        initBlockCannotBeInCommand: "Блок инициализации нельзя добавить в команду",
+      },
+      initMeta: {
+        admin: "Администратор",
+        commands_menu: "Команды в меню",
+        db_init: "База данных",
+      },
+      blockMeta: {
+        admin_if: "Если админ",
+        set_role: "Выдать/забрать роль",
+        message: "Сообщение",
+        buttons: "Инлайн-кнопки",
+        embed: "Embed-карточка",
+        reply_keyboard: "Клавиатура (под вводом)",
+        remove_keyboard: "Скрыть клавиатуру",
+        poll: "Опрос",
+        quiz: "Викторина",
+        reaction: "Реакция на сообщение",
+        pin_message: "Закрепить сообщение",
+        delete_message: "Удалить сообщение",
+        ask: "Спросить и сохранить",
+        set_variable: "Переменная",
+        http_request: "HTTP-запрос",
+        db_insert: "Добавить в БД",
+        db_get: "Получить из БД",
+        db_update: "Обновить в БД",
+        db_delete: "Удалить из БД",
+        goto: "Переход к команде",
+        delay: "Пауза",
+      },
+      blockGroups: {
+        message: "Сообщение",
+        keyboard: "Клавиатуры",
+        db: "База данных",
+        more: "Ещё",
+      },
+      triggers: {
+        command: "Команда",
+        message: "Реакция на сообщение",
+      },
+    },
+  },
+
+  // ---------------------------------------------------------------------------
+  // en
+  // ---------------------------------------------------------------------------
+  en: {
+    landing: {
+      navFeatures: "Features",
+      navHow: "How it works",
+      dashboard: "Dashboard",
+      signIn: "Sign in",
+      badge: "Telegram · Discord · No-code",
+      heroTitle1: "Bots for Telegram",
+      heroTitle2: "and Discord",
+      heroSubtitle: "Build bots for communities, support, and sales in a single visual editor.",
+      createFree: "Create bot for free",
+      howItWorks: "How it works",
+      featuresTitle: "Everything for bot creation",
+      stepsTitle: "Three steps to a ready bot",
+      ctaTitle: "Build your first bot today",
+      ctaSubtitle: "Registration is free.",
+      start: "Get started",
+    },
+    auth: {
+      pageTitle: "Sign In & Sign Up — BotForge",
+      signIn: "Sign in to your account",
+      signUp: "Create an account",
+      namePlaceholder: "Name",
+      passwordPlaceholder: "Password",
+      wait: "Please wait…",
+      signInBtn: "Sign in",
+      signUpBtn: "Create account",
+      welcomeBack: "Welcome back!",
+      accountCreated: "Account created — welcome!",
+      noAccount: "No account?",
+      hasAccount: "Already have an account?",
+    },
+    dashboard: {
+      pageTitle: "My Bots — BotForge",
+      greeting: (name) => `Hello, ${name}!`,
+      subtitle: "Here are your Telegram and Discord bots.",
+      settingsLink: "Settings",
+      signOut: "Sign out",
+      totalBots: "Total bots",
+      botNamePlaceholder: "Bot name",
+      createBot: "Create bot",
+      loading: "Loading…",
+      noBots: "No bots yet. Create your first one above.",
+      draft: "draft",
+      editor: "Editor",
+      delete: "Delete",
+      botCreated: "Bot created",
+      botDeleted: "Bot deleted",
+    },
+    account: {
+      pageTitle: "Account Settings — BotForge",
+      backToBots: "← Bots",
+      signOut: "Sign out",
+      accountSettings: "Account settings",
+      displayName: "Name",
+      nameUsedIn: "Used in the greeting and account signature.",
+      namePlaceholder: "What's your name",
+      saving: "Saving…",
+      saveName: "Save name",
+      passwordSection: "Password",
+      newPasswordHint: "New password, at least 6 characters.",
+      newPasswordPlaceholder: "New password",
+      updatePassword: "Update password",
+      nameSaved: "Name saved",
+      passwordUpdated: "Password updated",
+      language: "Language",
+      languageHint: "Application interface language.",
+      saveLanguage: "Save language",
+      languageSaved: "Language saved",
+    },
+    editor: {
+      backToBots: "← Bots",
+      draft: "draft",
+      downloading: "Preparing…",
+      downloadCode: "Download code",
+      codeStyle: "Code style",
+      singleFile: "Single file (bot.py)",
+      multiFile: "Multiple files",
+      saving: "Saving…",
+      save: "Save",
+      saved: "Saved",
+      blocksSidebar: "Blocks",
+      dragHint: "Drag a block into a command or click it.",
+      preview: "Preview",
+      initializationLabel: "Initialization",
+      initSubtitle: "General bot settings — work without being tied to a command.",
+      dragInitHint: "Drag «Admin», «Menu commands» or «Database» here from the left list.",
+      dragCmdHint: "Drag «Command» or «Message reaction» here from the left list.",
+      dragBlocksHint: "Drag blocks here",
+      noCommands: "No commands",
+      botLabel: "bot",
+      addFirstCommand: "Add a command first",
+      block: "Block",
+      messageQuickAdd: "Message",
+      flowErrors: {
+        commandNeedsName: "A command must have a name, a reaction must have a message text",
+        duplicateNames: "Command names and reaction texts are duplicated",
+      },
+      dropErrors: {
+        blockGoesIntoCommand: "This block is added to a command",
+        dragBlockIntoCommand: "Drag block into a command",
+        initBlockCannotBeInCommand: "An init block cannot be added to a command",
+      },
+      initMeta: {
+        admin: "Admin",
+        commands_menu: "Menu commands",
+        db_init: "Database",
+      },
+      blockMeta: {
+        admin_if: "If admin",
+        set_role: "Grant/revoke role",
+        message: "Message",
+        buttons: "Inline buttons",
+        embed: "Embed card",
+        reply_keyboard: "Keyboard (below input)",
+        remove_keyboard: "Hide keyboard",
+        poll: "Poll",
+        quiz: "Quiz",
+        reaction: "Message reaction",
+        pin_message: "Pin message",
+        delete_message: "Delete message",
+        ask: "Ask and save",
+        set_variable: "Variable",
+        http_request: "HTTP request",
+        db_insert: "Insert into DB",
+        db_get: "Get from DB",
+        db_update: "Update in DB",
+        db_delete: "Delete from DB",
+        goto: "Go to command",
+        delay: "Delay",
+      },
+      blockGroups: {
+        message: "Message",
+        keyboard: "Keyboards",
+        db: "Database",
+        more: "More",
+      },
+      triggers: {
+        command: "Command",
+        message: "Message reaction",
+      },
+    },
+  },
+
+  // ---------------------------------------------------------------------------
+  // de
+  // ---------------------------------------------------------------------------
+  de: {
+    landing: {
+      navFeatures: "Funktionen",
+      navHow: "Wie es funktioniert",
+      dashboard: "Dashboard",
+      signIn: "Anmelden",
+      badge: "Telegram · Discord · Ohne Code",
+      heroTitle1: "Bots für Telegram",
+      heroTitle2: "und Discord",
+      heroSubtitle:
+        "Erstellen Sie Bots für Communities, Support und Vertrieb in einem visuellen Editor.",
+      createFree: "Bot kostenlos erstellen",
+      howItWorks: "Wie es funktioniert",
+      featuresTitle: "Alles für die Bot-Erstellung",
+      stepsTitle: "Drei Schritte zum fertigen Bot",
+      ctaTitle: "Erstellen Sie Ihren ersten Bot heute",
+      ctaSubtitle: "Kostenlose Registrierung.",
+      start: "Loslegen",
+    },
+    auth: {
+      pageTitle: "Anmelden & Registrieren — BotForge",
+      signIn: "In Konto anmelden",
+      signUp: "Konto erstellen",
+      namePlaceholder: "Name",
+      passwordPlaceholder: "Passwort",
+      wait: "Bitte warten…",
+      signInBtn: "Anmelden",
+      signUpBtn: "Registrieren",
+      welcomeBack: "Willkommen zurück!",
+      accountCreated: "Konto erstellt — willkommen!",
+      noAccount: "Kein Konto?",
+      hasAccount: "Bereits ein Konto?",
+    },
+    dashboard: {
+      pageTitle: "Meine Bots — BotForge",
+      greeting: (name) => `Hallo, ${name}!`,
+      subtitle: "Hier sind Ihre Telegram- und Discord-Bots.",
+      settingsLink: "Einstellungen",
+      signOut: "Abmelden",
+      totalBots: "Bots gesamt",
+      botNamePlaceholder: "Bot-Name",
+      createBot: "Bot erstellen",
+      loading: "Wird geladen…",
+      noBots: "Noch keine Bots. Erstellen Sie oben den ersten.",
+      draft: "Entwurf",
+      editor: "Editor",
+      delete: "Löschen",
+      botCreated: "Bot erstellt",
+      botDeleted: "Bot gelöscht",
+    },
+    account: {
+      pageTitle: "Kontoeinstellungen — BotForge",
+      backToBots: "← Bots",
+      signOut: "Abmelden",
+      accountSettings: "Kontoeinstellungen",
+      displayName: "Name",
+      nameUsedIn: "Wird in der Begrüßung und Kontobezeichnung verwendet.",
+      namePlaceholder: "Wie heißen Sie",
+      saving: "Speichere…",
+      saveName: "Name speichern",
+      passwordSection: "Passwort",
+      newPasswordHint: "Neues Passwort, mindestens 6 Zeichen.",
+      newPasswordPlaceholder: "Neues Passwort",
+      updatePassword: "Passwort aktualisieren",
+      nameSaved: "Name gespeichert",
+      passwordUpdated: "Passwort aktualisiert",
+      language: "Sprache",
+      languageHint: "Sprache der Anwendungsoberfläche.",
+      saveLanguage: "Sprache speichern",
+      languageSaved: "Sprache gespeichert",
+    },
+    editor: {
+      backToBots: "← Bots",
+      draft: "Entwurf",
+      downloading: "Wird vorbereitet…",
+      downloadCode: "Code herunterladen",
+      codeStyle: "Code-Stil",
+      singleFile: "Einzelne Datei (bot.py)",
+      multiFile: "Mehrere Dateien",
+      saving: "Speichere…",
+      save: "Speichern",
+      saved: "Gespeichert",
+      blocksSidebar: "Blöcke",
+      dragHint: "Ziehen Sie einen Block in einen Befehl oder klicken Sie darauf.",
+      preview: "Vorschau",
+      initializationLabel: "Initialisierung",
+      initSubtitle: "Allgemeine Bot-Einstellungen — funktionieren ohne Befehlsbindung.",
+      dragInitHint:
+        "Ziehen Sie «Admin», «Menübefehle» oder «Datenbank» hierher aus der linken Liste.",
+      dragCmdHint: "Ziehen Sie «Befehl» oder «Nachrichtenreaktion» hierher aus der linken Liste.",
+      dragBlocksHint: "Blöcke hier hineinziehen",
+      noCommands: "Keine Befehle",
+      botLabel: "Bot",
+      addFirstCommand: "Zuerst einen Befehl hinzufügen",
+      block: "Block",
+      messageQuickAdd: "Nachricht",
+      flowErrors: {
+        commandNeedsName:
+          "Ein Befehl muss einen Namen haben, eine Reaktion muss einen Nachrichtentext haben",
+        duplicateNames: "Befehlsnamen und Reaktionstexte sind doppelt vorhanden",
+      },
+      dropErrors: {
+        blockGoesIntoCommand: "Dieser Block wird einem Befehl hinzugefügt",
+        dragBlockIntoCommand: "Block in einen Befehl ziehen",
+        initBlockCannotBeInCommand: "Ein Init-Block kann nicht einem Befehl hinzugefügt werden",
+      },
+      initMeta: {
+        admin: "Administrator",
+        commands_menu: "Menübefehle",
+        db_init: "Datenbank",
+      },
+      blockMeta: {
+        admin_if: "Wenn Admin",
+        set_role: "Rolle vergeben/entziehen",
+        message: "Nachricht",
+        buttons: "Inline-Schaltflächen",
+        embed: "Embed-Karte",
+        reply_keyboard: "Tastatur (unter Eingabe)",
+        remove_keyboard: "Tastatur ausblenden",
+        poll: "Umfrage",
+        quiz: "Quiz",
+        reaction: "Nachrichtenreaktion",
+        pin_message: "Nachricht anheften",
+        delete_message: "Nachricht löschen",
+        ask: "Fragen und speichern",
+        set_variable: "Variable",
+        http_request: "HTTP-Anfrage",
+        db_insert: "In DB einfügen",
+        db_get: "Aus DB abrufen",
+        db_update: "In DB aktualisieren",
+        db_delete: "Aus DB löschen",
+        goto: "Zu Befehl springen",
+        delay: "Verzögerung",
+      },
+      blockGroups: {
+        message: "Nachricht",
+        keyboard: "Tastaturen",
+        db: "Datenbank",
+        more: "Mehr",
+      },
+      triggers: {
+        command: "Befehl",
+        message: "Nachrichtenreaktion",
+      },
+    },
+  },
+
+  // ---------------------------------------------------------------------------
+  // es
+  // ---------------------------------------------------------------------------
+  es: {
+    landing: {
+      navFeatures: "Características",
+      navHow: "Cómo funciona",
+      dashboard: "Panel",
+      signIn: "Iniciar sesión",
+      badge: "Telegram · Discord · Sin código",
+      heroTitle1: "Bots para Telegram",
+      heroTitle2: "y Discord",
+      heroSubtitle: "Crea bots para comunidades, soporte y ventas en un único editor visual.",
+      createFree: "Crear bot gratis",
+      howItWorks: "Cómo funciona",
+      featuresTitle: "Todo para crear tu bot",
+      stepsTitle: "Tres pasos para tu bot",
+      ctaTitle: "Crea tu primer bot hoy",
+      ctaSubtitle: "El registro es gratuito.",
+      start: "Comenzar",
+    },
+    auth: {
+      pageTitle: "Iniciar sesión y registrarse — BotForge",
+      signIn: "Iniciar sesión en la cuenta",
+      signUp: "Crear una cuenta",
+      namePlaceholder: "Nombre",
+      passwordPlaceholder: "Contraseña",
+      wait: "Por favor espere…",
+      signInBtn: "Iniciar sesión",
+      signUpBtn: "Registrarse",
+      welcomeBack: "¡Bienvenido de nuevo!",
+      accountCreated: "Cuenta creada — ¡bienvenido!",
+      noAccount: "¿No tienes cuenta?",
+      hasAccount: "¿Ya tienes una cuenta?",
+    },
+    dashboard: {
+      pageTitle: "Mis bots — BotForge",
+      greeting: (name) => `¡Hola, ${name}!`,
+      subtitle: "Aquí están tus bots de Telegram y Discord.",
+      settingsLink: "Configuración",
+      signOut: "Cerrar sesión",
+      totalBots: "Total de bots",
+      botNamePlaceholder: "Nombre del bot",
+      createBot: "Crear bot",
+      loading: "Cargando…",
+      noBots: "Aún no hay bots. Crea el primero arriba.",
+      draft: "borrador",
+      editor: "Editor",
+      delete: "Eliminar",
+      botCreated: "Bot creado",
+      botDeleted: "Bot eliminado",
+    },
+    account: {
+      pageTitle: "Configuración de cuenta — BotForge",
+      backToBots: "← Bots",
+      signOut: "Cerrar sesión",
+      accountSettings: "Configuración de cuenta",
+      displayName: "Nombre",
+      nameUsedIn: "Se usa en el saludo y la firma de la cuenta.",
+      namePlaceholder: "¿Cómo te llamas?",
+      saving: "Guardando…",
+      saveName: "Guardar nombre",
+      passwordSection: "Contraseña",
+      newPasswordHint: "Nueva contraseña, mínimo 6 caracteres.",
+      newPasswordPlaceholder: "Nueva contraseña",
+      updatePassword: "Actualizar contraseña",
+      nameSaved: "Nombre guardado",
+      passwordUpdated: "Contraseña actualizada",
+      language: "Idioma",
+      languageHint: "Idioma de la interfaz de la aplicación.",
+      saveLanguage: "Guardar idioma",
+      languageSaved: "Idioma guardado",
+    },
+    editor: {
+      backToBots: "← Bots",
+      draft: "borrador",
+      downloading: "Preparando…",
+      downloadCode: "Descargar código",
+      codeStyle: "Estilo de código",
+      singleFile: "Archivo único (bot.py)",
+      multiFile: "Varios archivos",
+      saving: "Guardando…",
+      save: "Guardar",
+      saved: "Guardado",
+      blocksSidebar: "Bloques",
+      dragHint: "Arrastra un bloque a un comando o haz clic en él.",
+      preview: "Vista previa",
+      initializationLabel: "Inicialización",
+      initSubtitle: "Configuración general del bot — funciona sin estar vinculado a un comando.",
+      dragInitHint:
+        "Arrastra «Admin», «Comandos de menú» o «Base de datos» aquí desde la lista izquierda.",
+      dragCmdHint: "Arrastra «Comando» o «Reacción a mensaje» aquí desde la lista izquierda.",
+      dragBlocksHint: "Arrastra bloques aquí",
+      noCommands: "Sin comandos",
+      botLabel: "bot",
+      addFirstCommand: "Primero añade un comando",
+      block: "Bloque",
+      messageQuickAdd: "Mensaje",
+      flowErrors: {
+        commandNeedsName:
+          "Un comando debe tener un nombre, una reacción debe tener un texto de mensaje",
+        duplicateNames: "Los nombres de los comandos y los textos de reacción están duplicados",
+      },
+      dropErrors: {
+        blockGoesIntoCommand: "Este bloque se añade a un comando",
+        dragBlockIntoCommand: "Arrastra el bloque a un comando",
+        initBlockCannotBeInCommand: "Un bloque de inicio no puede añadirse a un comando",
+      },
+      initMeta: {
+        admin: "Administrador",
+        commands_menu: "Comandos de menú",
+        db_init: "Base de datos",
+      },
+      blockMeta: {
+        admin_if: "Si es admin",
+        set_role: "Otorgar/revocar rol",
+        message: "Mensaje",
+        buttons: "Botones inline",
+        embed: "Tarjeta embed",
+        reply_keyboard: "Teclado (bajo entrada)",
+        remove_keyboard: "Ocultar teclado",
+        poll: "Encuesta",
+        quiz: "Cuestionario",
+        reaction: "Reacción a mensaje",
+        pin_message: "Fijar mensaje",
+        delete_message: "Eliminar mensaje",
+        ask: "Preguntar y guardar",
+        set_variable: "Variable",
+        http_request: "Solicitud HTTP",
+        db_insert: "Insertar en BD",
+        db_get: "Obtener de BD",
+        db_update: "Actualizar en BD",
+        db_delete: "Eliminar de BD",
+        goto: "Ir al comando",
+        delay: "Retraso",
+      },
+      blockGroups: {
+        message: "Mensaje",
+        keyboard: "Teclados",
+        db: "Base de datos",
+        more: "Más",
+      },
+      triggers: {
+        command: "Comando",
+        message: "Reacción a mensaje",
+      },
+    },
+  },
+
+  // ---------------------------------------------------------------------------
+  // uk
+  // ---------------------------------------------------------------------------
+  uk: {
+    landing: {
+      navFeatures: "Можливості",
+      navHow: "Як працює",
+      dashboard: "Особистий кабінет",
+      signIn: "Увійти",
+      badge: "Telegram · Discord · Без коду",
+      heroTitle1: "Боти для Telegram",
+      heroTitle2: "та Discord",
+      heroSubtitle:
+        "Створюйте ботів для спільнот, підтримки та продажу в одному візуальному редакторі.",
+      createFree: "Створити бота безкоштовно",
+      howItWorks: "Як це працює",
+      featuresTitle: "Все для створення бота",
+      stepsTitle: "Три кроки до готового бота",
+      ctaTitle: "Створіть першого бота сьогодні",
+      ctaSubtitle: "Реєстрація безкоштовна.",
+      start: "Почати",
+    },
+    auth: {
+      pageTitle: "Вхід і реєстрація — BotForge",
+      signIn: "Вхід до акаунту",
+      signUp: "Створити акаунт",
+      namePlaceholder: "Ім'я",
+      passwordPlaceholder: "Пароль",
+      wait: "Зачекайте…",
+      signInBtn: "Увійти",
+      signUpBtn: "Зареєструватися",
+      welcomeBack: "З поверненням!",
+      accountCreated: "Акаунт створено — ласкаво просимо!",
+      noAccount: "Немає акаунту?",
+      hasAccount: "Вже є акаунт?",
+    },
+    dashboard: {
+      pageTitle: "Мої боти — BotForge",
+      greeting: (name) => `Привіт, ${name}!`,
+      subtitle: "Тут ваші боти для Telegram та Discord.",
+      settingsLink: "Налаштування",
+      signOut: "Вийти",
+      totalBots: "Всього ботів",
+      botNamePlaceholder: "Назва бота",
+      createBot: "Створити бота",
+      loading: "Завантаження…",
+      noBots: "Поки немає ботів. Створіть першого вище.",
+      draft: "чернетка",
+      editor: "Редактор",
+      delete: "Видалити",
+      botCreated: "Бот створений",
+      botDeleted: "Бот видалений",
+    },
+    account: {
+      pageTitle: "Налаштування акаунту — BotForge",
+      backToBots: "← Боти",
+      signOut: "Вийти",
+      accountSettings: "Налаштування акаунту",
+      displayName: "Ім'я",
+      nameUsedIn: "Використовується у привітанні та підписі акаунту.",
+      namePlaceholder: "Як вас звати",
+      saving: "Зберігаю…",
+      saveName: "Зберегти ім'я",
+      passwordSection: "Пароль",
+      newPasswordHint: "Новий пароль від 6 символів.",
+      newPasswordPlaceholder: "Новий пароль",
+      updatePassword: "Оновити пароль",
+      nameSaved: "Ім'я збережено",
+      passwordUpdated: "Пароль оновлено",
+      language: "Мова",
+      languageHint: "Мова інтерфейсу застосунку.",
+      saveLanguage: "Зберегти мову",
+      languageSaved: "Мову збережено",
+    },
+    editor: {
+      backToBots: "← Боти",
+      draft: "чернетка",
+      downloading: "Готую…",
+      downloadCode: "Завантажити код",
+      codeStyle: "Стиль коду",
+      singleFile: "Один файл (bot.py)",
+      multiFile: "Кілька файлів",
+      saving: "Зберігаю…",
+      save: "Зберегти",
+      saved: "Збережено",
+      blocksSidebar: "Блоки",
+      dragHint: "Перетягніть блок у команду або натисніть на нього.",
+      preview: "Попередній перегляд",
+      initializationLabel: "Ініціалізація",
+      initSubtitle: "Загальні налаштування бота — працюють без прив'язки до команди.",
+      dragInitHint:
+        "Перетягніть сюди «Адміністратора», «Команди в меню» або «Базу даних» зі списку ліворуч.",
+      dragCmdHint: "Перетягніть сюди «Команду» або «Реакцію на повідомлення» зі списку ліворуч.",
+      dragBlocksHint: "Перетягніть сюди блоки",
+      noCommands: "Немає команд",
+      botLabel: "бот",
+      addFirstCommand: "Спочатку додайте команду",
+      block: "Блок",
+      messageQuickAdd: "Повідомлення",
+      flowErrors: {
+        commandNeedsName: "Команда повинна мати назву, реакція — текст повідомлення",
+        duplicateNames: "Назви команд та тексти реакцій повторюються",
+      },
+      dropErrors: {
+        blockGoesIntoCommand: "Цей блок додається до команди",
+        dragBlockIntoCommand: "Перетягніть блок до команди",
+        initBlockCannotBeInCommand: "Блок ініціалізації не можна додати до команди",
+      },
+      initMeta: {
+        admin: "Адміністратор",
+        commands_menu: "Команди в меню",
+        db_init: "База даних",
+      },
+      blockMeta: {
+        admin_if: "Якщо адмін",
+        set_role: "Видати/забрати роль",
+        message: "Повідомлення",
+        buttons: "Інлайн-кнопки",
+        embed: "Embed-картка",
+        reply_keyboard: "Клавіатура (під вводом)",
+        remove_keyboard: "Сховати клавіатуру",
+        poll: "Опитування",
+        quiz: "Вікторина",
+        reaction: "Реакція на повідомлення",
+        pin_message: "Закріпити повідомлення",
+        delete_message: "Видалити повідомлення",
+        ask: "Запитати і зберегти",
+        set_variable: "Змінна",
+        http_request: "HTTP-запит",
+        db_insert: "Додати до БД",
+        db_get: "Отримати з БД",
+        db_update: "Оновити в БД",
+        db_delete: "Видалити з БД",
+        goto: "Перейти до команди",
+        delay: "Пауза",
+      },
+      blockGroups: {
+        message: "Повідомлення",
+        keyboard: "Клавіатури",
+        db: "База даних",
+        more: "Ще",
+      },
+      triggers: {
+        command: "Команда",
+        message: "Реакція на повідомлення",
+      },
+    },
+  },
+};
+
+// ---------------------------------------------------------------------------
+// Context
+// ---------------------------------------------------------------------------
+
+interface LocaleContextValue {
+  locale: Locale;
+  setLocale: (locale: Locale) => void;
+  t: Translation;
+}
+
+export const LocaleContext = createContext<LocaleContextValue | null>(null);
+
+interface LocaleProviderProps {
+  initialLocale?: Locale;
+  children: ReactNode;
+}
+
+export function LocaleProvider({ initialLocale, children }: LocaleProviderProps) {
+  const [locale, setLocaleState] = useState<Locale>(() => {
+    if (initialLocale && SUPPORTED.has(initialLocale)) return initialLocale;
+    if (typeof localStorage !== "undefined") {
+      const stored = localStorage.getItem("locale");
+      if (stored && SUPPORTED.has(stored)) return stored as Locale;
+    }
+    return getSystemLocale();
+  });
+
+  function setLocale(next: Locale) {
+    setLocaleState(next);
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem("locale", next);
+    }
+    if (typeof document !== "undefined") {
+      document.documentElement.lang = next;
+    }
+  }
+
+  const value: LocaleContextValue = {
+    locale,
+    setLocale,
+    t: translations[locale] ?? translations.en,
+  };
+
+  return createElement(LocaleContext.Provider, { value }, children);
+}
+
+// ---------------------------------------------------------------------------
+// Hook
+// ---------------------------------------------------------------------------
+
+export function useTranslation() {
+  const ctx = useContext(LocaleContext);
+  if (!ctx) throw new Error("useTranslation must be used within a LocaleProvider");
+  return ctx;
+}
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+const SUPPORTED = new Set<string>(LOCALES.map((l) => l.code));
+
+export function getSystemLocale(): Locale {
+  if (typeof navigator === "undefined") return "en";
+  const lang = navigator.language ?? "";
+  const code = lang.split("-")[0]?.toLowerCase() ?? "";
+  return SUPPORTED.has(code) ? (code as Locale) : "en";
+}
+
+export function resolveInitialLocale(storedLocale: string | null): Locale {
+  if (storedLocale && SUPPORTED.has(storedLocale)) return storedLocale as Locale;
+  return getSystemLocale();
+}
