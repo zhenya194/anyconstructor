@@ -68,6 +68,13 @@ export interface Translation {
     delete: string;
     botCreated: string;
     botDeleted: string;
+    searchPlaceholder: string;
+    filterAll: string;
+    filterTelegram: string;
+    filterDiscord: string;
+    noResults: string;
+    clearFilters: string;
+    showingBots: (count: number, total: number) => string;
   };
   account: {
     pageTitle: string;
@@ -217,6 +224,13 @@ const translations: Record<Locale, Translation> = {
       delete: "Удалить",
       botCreated: "Бот создан",
       botDeleted: "Бот удалён",
+      searchPlaceholder: "Поиск по названию…",
+      filterAll: "Все",
+      filterTelegram: "Telegram",
+      filterDiscord: "Discord",
+      noResults: "Боты не найдены. Попробуйте изменить параметры поиска.",
+      clearFilters: "Сбросить фильтры",
+      showingBots: (count, total) => `Показано ${count} из ${total} ботов`,
     },
     account: {
       pageTitle: "Настройки аккаунта — BotForge",
@@ -365,6 +379,13 @@ const translations: Record<Locale, Translation> = {
       delete: "Delete",
       botCreated: "Bot created",
       botDeleted: "Bot deleted",
+      searchPlaceholder: "Search by name…",
+      filterAll: "All",
+      filterTelegram: "Telegram",
+      filterDiscord: "Discord",
+      noResults: "No bots found. Try changing your search filters.",
+      clearFilters: "Reset filters",
+      showingBots: (count, total) => `Showing ${count} of ${total} bots`,
     },
     account: {
       pageTitle: "Account Settings — BotForge",
@@ -513,6 +534,13 @@ const translations: Record<Locale, Translation> = {
       delete: "Löschen",
       botCreated: "Bot erstellt",
       botDeleted: "Bot gelöscht",
+      searchPlaceholder: "Nach Name suchen…",
+      filterAll: "Alle",
+      filterTelegram: "Telegram",
+      filterDiscord: "Discord",
+      noResults: "Keine Bots gefunden. Versuchen Sie, die Filter anzupassen.",
+      clearFilters: "Filter zurücksetzen",
+      showingBots: (count, total) => `${count} von ${total} Bots angezeigt`,
     },
     account: {
       pageTitle: "Kontoeinstellungen — BotForge",
@@ -662,6 +690,13 @@ const translations: Record<Locale, Translation> = {
       delete: "Eliminar",
       botCreated: "Bot creado",
       botDeleted: "Bot eliminado",
+      searchPlaceholder: "Buscar por nombre…",
+      filterAll: "Todos",
+      filterTelegram: "Telegram",
+      filterDiscord: "Discord",
+      noResults: "No se encontraron bots. Prueba a cambiar los filtros.",
+      clearFilters: "Restablecer filtros",
+      showingBots: (count, total) => `Mostrando ${count} de ${total} bots`,
     },
     account: {
       pageTitle: "Configuración de cuenta — BotForge",
@@ -812,6 +847,13 @@ const translations: Record<Locale, Translation> = {
       delete: "Видалити",
       botCreated: "Бот створений",
       botDeleted: "Бот видалений",
+      searchPlaceholder: "Пошук за назвою…",
+      filterAll: "Всі",
+      filterTelegram: "Telegram",
+      filterDiscord: "Discord",
+      noResults: "Ботів не знайдено. Спробуйте змінити фільтри пошуку.",
+      clearFilters: "Скинути фільтри",
+      showingBots: (count, total) => `Показано ${count} з ${total} ботів`,
     },
     account: {
       pageTitle: "Налаштування акаунту — BotForge",
