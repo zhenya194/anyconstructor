@@ -1,19 +1,15 @@
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { signOut, updateDisplayName, updatePassword } from "@/lib/auth";
+import { signOut, updateDisplayName, updateLocale, updatePassword } from "@/lib/auth";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { useTranslation, LOCALES, type Locale } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/account")({
   head: () => ({
     meta: [
-      { title: "Настройки аккаунта — BotForge" },
-      { name: "description", content: "Имя, пароль и другие настройки аккаунта BotForge." },
-      { property: "og:title", content: "Настройки аккаунта — BotForge" },
-      {
-        property: "og:description",
-        content: "Управление аккаунтом в конструкторе ботов BotForge.",
-      },
+      { title: "BotForge" },
+      { property: "og:title", content: "BotForge" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -25,10 +21,18 @@ function AccountPage() {
   const { user } = Route.useRouteContext();
   const navigate = useNavigate();
   const router = useRouter();
+  const { t, locale, setLocale } = useTranslation();
+
   const [name, setName] = useState(user.display_name ?? "");
   const [password, setPassword] = useState("");
+  const [selectedLocale, setSelectedLocale] = useState<Locale>(locale);
   const [savingName, setSavingName] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
+  const [savingLocale, setSavingLocale] = useState(false);
+
+  useEffect(() => {
+    setSelectedLocale(locale);
+  }, [locale]);
 
   async function submitName(e: FormEvent) {
     e.preventDefault();
@@ -36,7 +40,7 @@ function AccountPage() {
     try {
       await updateDisplayName({ data: { name } });
       await router.invalidate();
-      toast.success("Имя сохранено");
+      toast.success(t.account.nameSaved);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
     } finally {
@@ -50,11 +54,26 @@ function AccountPage() {
     try {
       await updatePassword({ data: { password } });
       setPassword("");
-      toast.success("Пароль обновлён");
+      toast.success(t.account.passwordUpdated);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
     } finally {
       setSavingPassword(false);
+    }
+  }
+
+  async function submitLocale(e: FormEvent) {
+    e.preventDefault();
+    setSavingLocale(true);
+    try {
+      await updateLocale({ data: { locale: selectedLocale } });
+      setLocale(selectedLocale);
+      await router.invalidate();
+      toast.success(t.account.languageSaved);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSavingLocale(false);
     }
   }
 
@@ -73,7 +92,7 @@ function AccountPage() {
       <header className="border-b">
         <div className="mx-auto flex max-w-3xl items-center justify-between px-6 py-4">
           <Link to="/dashboard" className="text-sm text-muted-foreground hover:text-foreground">
-            ← Боты
+            {t.account.backToBots}
           </Link>
           <div className="flex items-center gap-4">
             <ThemeToggle />
@@ -81,47 +100,64 @@ function AccountPage() {
               onClick={signOutUser}
               className="rounded-full bg-secondary px-4 py-2 text-sm font-semibold hover:bg-muted"
             >
-              Выйти
+              {t.account.signOut}
             </button>
           </div>
         </div>
       </header>
 
       <main className="mx-auto max-w-3xl px-6 py-10">
-        <h1 className="text-3xl font-bold">Настройки аккаунта</h1>
+        <h1 className="text-3xl font-bold">{t.account.accountSettings}</h1>
         <p className="mt-2 text-muted-foreground">{user.email}</p>
 
-        <form onSubmit={submitName} className="mt-8 space-y-3 rounded-2xl border bg-card p-6">
-          <h2 className="font-semibold">Имя</h2>
-          <p className="text-sm text-muted-foreground">
-            Используется в приветствии и подписи аккаунта.
-          </p>
+        <form onSubmit={submitLocale} className="mt-8 space-y-3 rounded-2xl border bg-card p-6">
+          <h2 className="font-semibold">{t.account.language}</h2>
+          <p className="text-sm text-muted-foreground">{t.account.languageHint}</p>
+          <select
+            value={selectedLocale}
+            onChange={(e) => setSelectedLocale(e.target.value as Locale)}
+            className={field}
+          >
+            {LOCALES.map((l) => (
+              <option key={l.code} value={l.code}>
+                {l.nativeLabel} ({l.label})
+              </option>
+            ))}
+          </select>
+          <button disabled={savingLocale} className={button}>
+            {savingLocale ? t.account.saving : t.account.saveLanguage}
+          </button>
+        </form>
+
+        <form onSubmit={submitName} className="mt-6 space-y-3 rounded-2xl border bg-card p-6">
+          <h2 className="font-semibold">{t.account.displayName}</h2>
+          <p className="text-sm text-muted-foreground">{t.account.nameUsedIn}</p>
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Как вас зовут"
+            placeholder={t.account.namePlaceholder}
             maxLength={64}
             className={field}
           />
           <button disabled={savingName} className={button}>
-            {savingName ? "Сохраняю…" : "Сохранить имя"}
+            {savingName ? t.account.saving : t.account.saveName}
           </button>
         </form>
 
         <form onSubmit={submitPassword} className="mt-6 space-y-3 rounded-2xl border bg-card p-6">
-          <h2 className="font-semibold">Пароль</h2>
-          <p className="text-sm text-muted-foreground">Новый пароль от 6 символов.</p>
+          <h2 className="font-semibold">{t.account.passwordSection}</h2>
+          <p className="text-sm text-muted-foreground">{t.account.newPasswordHint}</p>
           <input
             type="password"
             required
             minLength={6}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="Новый пароль"
+            placeholder={t.account.newPasswordPlaceholder}
             className={field}
           />
           <button disabled={savingPassword} className={button}>
-            {savingPassword ? "Сохраняю…" : "Обновить пароль"}
+            {savingPassword ? t.account.saving : t.account.updatePassword}
           </button>
         </form>
       </main>
