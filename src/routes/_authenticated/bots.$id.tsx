@@ -51,6 +51,7 @@ import {
 import { downloadBotCode, getBot, saveBotFlow, type CodeStyle } from "@/lib/bots";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { MailButton } from "@/components/MailButton";
+import { CollaboratorsButton } from "@/components/CollaboratorsButton";
 import { useTranslation, type Translation } from "@/lib/i18n";
 import {
   DropdownMenu,
@@ -2173,6 +2174,7 @@ function Editor() {
             </div>
           </div>
           <div className="flex items-center gap-3">
+            <CollaboratorsButton botId={id} role={bot.data.role ?? "owner"} />
             <MailButton />
             <ThemeToggle />
             <DropdownMenu>

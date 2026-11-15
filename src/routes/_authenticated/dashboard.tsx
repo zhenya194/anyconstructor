@@ -357,6 +357,11 @@ function Dashboard() {
                     >
                       {b.platform === "discord" ? "Discord" : "Telegram"}
                     </span>
+                    {b.role === "editor" && (
+                      <span className="inline-flex items-center rounded-md bg-violet-500/10 px-1.5 py-0.5 text-xs font-medium text-violet-600 dark:text-violet-400">
+                        {t.collab.sharedBadge}
+                      </span>
+                    )}
                     <span className="text-xs text-muted-foreground">· {t.dashboard.draft}</span>
                   </div>
                 </div>
@@ -369,12 +374,14 @@ function Dashboard() {
                 >
                   {t.dashboard.editor}
                 </Link>
-                <button
-                  onClick={() => remove.mutate(b.id)}
-                  className="rounded-full px-3 py-1.5 text-sm text-destructive hover:bg-secondary"
-                >
-                  {t.dashboard.delete}
-                </button>
+                {b.role !== "editor" && (
+                  <button
+                    onClick={() => remove.mutate(b.id)}
+                    className="rounded-full px-3 py-1.5 text-sm text-destructive hover:bg-secondary"
+                  >
+                    {t.dashboard.delete}
+                  </button>
+                )}
               </div>
             </div>
           ))}
