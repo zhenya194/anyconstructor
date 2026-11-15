@@ -1,9 +1,10 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useState, useMemo, type FormEvent } from "react";
+import { Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { signOut } from "@/lib/auth";
-import { createBot, deleteBot, listBots } from "@/lib/bots";
+import { createBot, deleteBot, listBots, filterBots, type BotPlatformFilter } from "@/lib/bots";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useTranslation } from "@/lib/i18n";
 
@@ -26,6 +27,8 @@ function Dashboard() {
   const { t } = useTranslation();
   const [name, setName] = useState("");
   const [platform, setPlatform] = useState<"telegram" | "discord">("telegram");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [platformFilter, setPlatformFilter] = useState<BotPlatformFilter>("all");
 
   const bots = useQuery({
     queryKey: ["bots"],
@@ -66,9 +69,19 @@ function Dashboard() {
     if (name.trim()) create.mutate();
   }
 
-  const list = bots.data ?? [];
+  const list = useMemo(() => bots.data ?? [], [bots.data]);
   const tg = list.filter((b) => b.platform === "telegram").length;
+  const dc = list.length - tg;
   const displayName = user.display_name || user.email;
+
+  const filteredList = useMemo(() => {
+    return filterBots(list, {
+      search: searchQuery,
+      platform: platformFilter,
+    });
+  }, [list, searchQuery, platformFilter]);
+
+  const isFiltered = searchQuery.trim() !== "" || platformFilter !== "all";
 
   return (
     <div className="min-h-screen">
@@ -102,15 +115,28 @@ function Dashboard() {
 
         <div className="mt-8 grid gap-4 sm:grid-cols-3">
           {[
-            [t.dashboard.totalBots, list.length],
-            ["Telegram", tg],
-            ["Discord", list.length - tg],
-          ].map(([l, v]) => (
-            <div key={l as string} className="rounded-2xl border bg-card p-6">
-              <p className="text-sm text-muted-foreground">{l}</p>
-              <p className="mt-2 font-display text-4xl font-bold">{v}</p>
-            </div>
-          ))}
+            { id: "all", label: t.dashboard.totalBots, count: list.length },
+            { id: "telegram", label: "Telegram", count: tg },
+            { id: "discord", label: "Discord", count: dc },
+          ].map((item) => {
+            const isSelected = platformFilter === item.id;
+            return (
+              <button
+                type="button"
+                key={item.id}
+                onClick={() => setPlatformFilter(item.id as BotPlatformFilter)}
+                className={`rounded-2xl border bg-card p-6 text-left transition-all hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                  isSelected ? "border-primary ring-2 ring-primary/20 shadow-xs" : ""
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <p className="text-sm text-muted-foreground">{item.label}</p>
+                  {isSelected && <span className="h-2 w-2 rounded-full bg-primary" />}
+                </div>
+                <p className="mt-2 font-display text-4xl font-bold">{item.count}</p>
+              </button>
+            );
+          })}
         </div>
 
         <form
@@ -144,6 +170,84 @@ function Dashboard() {
           </button>
         </form>
 
+        {list.length > 0 && (
+          <div className="mt-8 space-y-3">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={t.dashboard.searchPlaceholder}
+                  className="w-full rounded-xl border bg-background py-2.5 pl-10 pr-9 text-sm outline-none transition-colors focus:border-primary"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery("")}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    title={t.dashboard.clearFilters}
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+
+              <div className="flex shrink-0 rounded-xl border bg-card p-1">
+                {(
+                  [
+                    { id: "all", label: t.dashboard.filterAll, count: list.length },
+                    { id: "telegram", label: t.dashboard.filterTelegram, count: tg },
+                    { id: "discord", label: t.dashboard.filterDiscord, count: dc },
+                  ] as const
+                ).map((f) => {
+                  const active = platformFilter === f.id;
+                  return (
+                    <button
+                      type="button"
+                      key={f.id}
+                      onClick={() => setPlatformFilter(f.id)}
+                      className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors ${
+                        active
+                          ? "bg-primary text-primary-foreground shadow-xs"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      <span>{f.label}</span>
+                      <span
+                        className={`rounded-full px-1.5 py-0.5 text-xs ${
+                          active
+                            ? "bg-primary-foreground/20 text-primary-foreground"
+                            : "bg-muted text-muted-foreground"
+                        }`}
+                      >
+                        {f.count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {isFiltered && (
+              <div className="flex items-center justify-between px-1 text-xs text-muted-foreground">
+                <span>{t.dashboard.showingBots(filteredList.length, list.length)}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setPlatformFilter("all");
+                  }}
+                  className="font-medium text-primary hover:underline"
+                >
+                  {t.dashboard.clearFilters}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
         <div className="mt-6 space-y-3">
           {bots.isLoading && <p className="text-muted-foreground">{t.dashboard.loading}</p>}
           {!bots.isLoading && list.length === 0 && (
@@ -151,7 +255,23 @@ function Dashboard() {
               {t.dashboard.noBots}
             </div>
           )}
-          {list.map((b) => (
+          {!bots.isLoading && list.length > 0 && filteredList.length === 0 && (
+            <div className="rounded-2xl border border-dashed p-10 text-center">
+              <Search className="mx-auto mb-3 h-8 w-8 text-muted-foreground/60" />
+              <p className="text-muted-foreground">{t.dashboard.noResults}</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery("");
+                  setPlatformFilter("all");
+                }}
+                className="mt-4 rounded-xl bg-secondary px-4 py-2 text-sm font-semibold hover:bg-muted"
+              >
+                {t.dashboard.clearFilters}
+              </button>
+            </div>
+          )}
+          {filteredList.map((b) => (
             <div
               key={b.id}
               className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-card p-5"
@@ -168,9 +288,18 @@ function Dashboard() {
                   >
                     {b.name}
                   </Link>
-                  <p className="text-sm text-muted-foreground">
-                    {b.platform === "discord" ? "Discord" : "Telegram"} · {t.dashboard.draft}
-                  </p>
+                  <div className="mt-0.5 flex items-center gap-2">
+                    <span
+                      className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-xs font-medium ${
+                        b.platform === "discord"
+                          ? "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400"
+                          : "bg-sky-500/10 text-sky-600 dark:text-sky-400"
+                      }`}
+                    >
+                      {b.platform === "discord" ? "Discord" : "Telegram"}
+                    </span>
+                    <span className="text-xs text-muted-foreground">· {t.dashboard.draft}</span>
+                  </div>
                 </div>
               </div>
               <div className="flex items-center gap-3">

@@ -16,6 +16,28 @@ export type Bot = {
   created_at: string;
 };
 
+export type BotPlatformFilter = "all" | "telegram" | "discord";
+
+export interface BotFilterOptions {
+  search?: string;
+  platform?: BotPlatformFilter;
+}
+
+export function filterBots<T extends { name: string; platform: string }>(
+  bots: T[],
+  options: BotFilterOptions = {},
+): T[] {
+  const query = options.search?.trim().toLowerCase() ?? "";
+  const platform = options.platform ?? "all";
+
+  return bots.filter((bot) => {
+    const matchesName = query === "" || bot.name.toLowerCase().includes(query);
+    const matchesPlatform =
+      platform === "all" || bot.platform.toLowerCase() === platform.toLowerCase();
+    return matchesName && matchesPlatform;
+  });
+}
+
 function parseId(input: unknown): { id: string } {
   const id = (input as { id?: unknown } | null)?.id;
   if (typeof id !== "string" || !id) throw new Error("Некорректный id бота");
