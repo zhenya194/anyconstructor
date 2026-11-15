@@ -1,0 +1,244 @@
+import type { Block, CommandBlock, Flow } from "../flow";
+
+/** Code layout style: one bot.py, or a small package of modules. */
+export type CodeStyle = "single" | "multi";
+
+/** Generated project files: relative path → file content. */
+export type GeneratedFiles = Record<string, string>;
+
+export const INDENT = "    ";
+export const utf8 = new TextEncoder();
+
+/** Python string literal for arbitrary text (JSON escaping is valid Python). */
+export function pyStr(s: string): string {
+  return JSON.stringify(s);
+}
+
+/** Non-empty text for Telegram calls: the API rejects empty message text. */
+export function pyText(s: string): string {
+  return s.length > 0 ? pyStr(s) : '"\\u200b"';
+}
+
+/** True when the text references a stored variable as {name}. */
+export function hasVarRef(s: string): boolean {
+  return /\{[a-zA-Z_][a-zA-Z0-9_]*\}/.test(s);
+}
+
+/** Python expression for user-facing text: a plain literal, or fmt() when it references variables. */
+export function emitText(s: string): string {
+  return hasVarRef(s) ? `fmt(${pyText(s)}, uvars)` : pyText(s);
+}
+
+/** Python identifier from arbitrary trigger text, with a fallback. */
+export function pyIdent(name: string, fallback: string): string {
+  const cleaned = name.replace(/[^a-zA-Z0-9_]/g, "_").replace(/^(\d)/, "_$1");
+  return /[a-zA-Z]/.test(cleaned) ? cleaned : fallback;
+}
+
+/** Python tuple literal for SQL parameters (a one-element tuple needs a trailing comma). */
+export function pyTuple(items: string[]): string {
+  if (items.length === 0) return "()";
+  if (items.length === 1) return `(${items[0]},)`;
+  return `(${items.join(", ")})`;
+}
+
+/** ` WHERE a = ? AND b = ?` for the given conditions (empty when there are none). */
+export function whereSql(conds: { column: string }[]): string {
+  if (conds.length === 0) return "";
+  return ` WHERE ${conds.map((c) => `"${c.column}" = ?`).join(" AND ")}`;
+}
+
+export function suite(lines: string[], level: number): string[] {
+  const hasStmt = lines.some((l) => {
+    const t = l.trim();
+    return t.length > 0 && !t.startsWith("#");
+  });
+  return hasStmt ? lines : [...lines, `${INDENT.repeat(level)}pass`];
+}
+
+/** Unique python-safe identifier per command, in flow order. */
+export function commandIdents(flow: Flow): string[] {
+  const used = new Set<string>();
+  const counters: { command: number; message: number } = { command: 0, message: 0 };
+  return flow.commands.map((c, i) => {
+    const n = counters[c.trigger]++;
+    const fallback = `${c.trigger === "command" ? "cmd" : "msg"}${n}`;
+    let ident = pyIdent(c.name, fallback);
+    if (used.has(ident)) ident = `${ident}_${i}`;
+    used.add(ident);
+    return ident;
+  });
+}
+
+export function adminDict(flow: Flow): string {
+  const admins = new Map<string, Set<string>>();
+  for (const b of flow.init) {
+    if (b.type !== "admin") continue;
+    for (const a of b.admins) {
+      const id = a.userId.trim();
+      if (!id) continue;
+      const set = admins.get(id) ?? new Set<string>();
+      for (const p of a.permissions) set.add(p);
+      admins.set(id, set);
+    }
+  }
+  if (admins.size === 0) return "ADMIN_PERMISSIONS: dict[int, set[str]] = {}";
+  const lines = ["ADMIN_PERMISSIONS: dict[int, set[str]] = {"];
+  for (const [id, perms] of admins) {
+    const key = /^\d+$/.test(id) ? String(BigInt(id)) : "0";
+    const vals = [...perms]
+      .sort()
+      .map((p) => pyStr(p))
+      .join(", ");
+    lines.push(`${INDENT}${key}: {${vals}},`);
+  }
+  lines.push("}");
+  return lines.join("\n");
+}
+
+export function blockTexts(b: Block): string[] {
+  switch (b.type) {
+    case "message":
+      return [b.text];
+    case "buttons":
+      return [b.text, ...b.buttons.map((x) => x.label)];
+    case "reply_keyboard":
+      return [b.text, b.placeholder, ...b.rows.flat()];
+    case "remove_keyboard":
+      return [b.text];
+    case "poll":
+      return [b.question, ...b.options];
+    case "quiz":
+      return [b.question, ...b.options, b.explanation];
+    case "ask":
+      return [b.text];
+    case "set_variable":
+      return [b.value];
+    case "http_request":
+      return [b.url, b.body];
+    case "db_insert":
+      return b.values.map((v) => v.value);
+    case "db_get":
+      return b.conditions.map((c) => c.value);
+    case "db_update":
+      return [...b.values.map((v) => v.value), ...b.conditions.map((c) => c.value)];
+    case "db_delete":
+      return b.conditions.map((c) => c.value);
+    case "embed":
+      return [b.title, b.description];
+    default:
+      return [];
+  }
+}
+
+export type Ctx = {
+  idents: string[];
+  modules: string[];
+  names: string[];
+};
+
+export function gotoLines(target: string, level: number, ctx: Ctx): string[] {
+  const i = INDENT.repeat(level);
+  const idx = ctx.names.indexOf(target);
+  if (idx < 0) return [`${i}pass  # переход к «${target}»: команда не найдена`];
+  if (ctx.modules.length > 0) {
+    return [`${i}from .${ctx.modules[idx]} import run as _goto`, `${i}await _goto(message)`];
+  }
+  return [`${i}await run_${ctx.idents[idx]}(message)`];
+}
+
+/** One hoisted «message on step» handler: its step, the optional variable and the inner blocks. */
+
+export function docText(s: string): string {
+  return s.replace(/"/g, "'").replace(/\s+/g, " ").trim().slice(0, 60);
+}
+
+export function pythonFile(doc: string, body: string): string {
+  return `"""${doc}"""\n\n${body.trimEnd()}\n`;
+}
+
+export const STORAGE_BODY = `import asyncio
+import re
+
+from aiogram.types import Message
+
+USER_VARS: dict[int, dict[str, str]] = {}
+PENDING_REPLIES: dict[int, asyncio.Future[str]] = {}
+_VAR_RE = re.compile(r"\\{([a-zA-Z_][a-zA-Z0-9_]*)\\}")
+
+
+def user_vars_of(user_id: int) -> dict[str, str]:
+    return USER_VARS.setdefault(user_id, {})
+
+
+def fmt(text: str, uvars: dict[str, str]) -> str:
+    return _VAR_RE.sub(lambda m: uvars.get(m.group(1), m.group(0)), text)
+
+
+async def wait_for_reply(message: Message) -> str:
+    uid = message.from_user.id if message.from_user else 0
+    fut: asyncio.Future[str] = asyncio.get_running_loop().create_future()
+    old = PENDING_REPLIES.pop(uid, None)
+    if old is not None and not old.done():
+        old.set_result("")
+    PENDING_REPLIES[uid] = fut
+    return await fut`;
+
+export const API_BODY = `import aiohttp
+
+
+async def http_request(method: str, url: str, body: str = "") -> str:
+    timeout = aiohttp.ClientTimeout(total=30)
+    async with aiohttp.ClientSession(timeout=timeout) as session:
+        if method.upper() == "POST":
+            async with session.post(
+                url,
+                data=body.encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+            ) as resp:
+                return await resp.text()
+        async with session.get(url) as resp:
+            return await resp.text()`;
+
+/** SQLite helpers shared by the multi-style db.py and the single-file bot.py. */
+export const DB_HELPERS_BODY = `DB_PATH = Path(__file__).with_name("bot.db")
+
+
+def db_exec(sql: str, params: tuple = ()) -> None:
+    conn = sqlite3.connect(DB_PATH)
+    try:
+        conn.execute(sql, params)
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def db_fetch_one(sql: str, params: tuple = ()) -> sqlite3.Row | None:
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    try:
+        return conn.execute(sql, params).fetchone()
+    finally:
+        conn.close()`;
+
+/** `def init_db()` with a CREATE TABLE per table of the flow's DB init blocks. */
+export function initDbDef(flow: Flow): string[] {
+  const lines: string[] = ["def init_db() -> None:"];
+  const body: string[] = [];
+  for (const b of flow.init) {
+    if (b.type !== "db_init") continue;
+    for (const t of b.tables) {
+      if (t.name.length === 0) continue;
+      const cols = t.columns.filter((c) => c.name.length > 0);
+      if (cols.length === 0) continue;
+      // Every table gets an auto id unless the user declared their own `id` column.
+      const decls = [
+        ...(cols.some((c) => c.name === "id") ? [] : ['"id" INTEGER PRIMARY KEY AUTOINCREMENT']),
+        ...cols.map((c) => `"${c.name}" ${c.type.toUpperCase()}`),
+      ];
+      const sql = `CREATE TABLE IF NOT EXISTS "${t.name}" (${decls.join(", ")})`;
+      body.push(`${INDENT}db_exec(${pyStr(sql)})`);
+    }
+  }
+  return [...lines, ...suite(body, 1)];
+}

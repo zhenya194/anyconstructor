@@ -1,0 +1,58 @@
+import type { DragEvent, ReactNode } from "react";
+import {
+  CELL_H,
+  CELL_W,
+  blockFootprint,
+  blockPixelSize,
+  gridExtent,
+  gridPixelSize,
+  placedItems,
+  type Block,
+  type InitBlock,
+  type Layout,
+} from "@/lib/flow";
+
+export function TileGrid({
+  items,
+  layout,
+  onDropCell,
+  renderTile,
+  empty,
+}: {
+  items: (Block | InitBlock)[];
+  layout: Layout;
+  onDropCell: (e: DragEvent, gridEl: HTMLElement) => void;
+  renderTile: (item: Block | InitBlock, index: number) => ReactNode;
+  empty?: ReactNode;
+}) {
+  const placed = placedItems(items, layout, (x) => blockFootprint(x, layout));
+  const size = gridPixelSize(gridExtent(placed));
+  return (
+    <div
+      data-grid
+      className="relative"
+      style={{ width: size.w, height: size.h }}
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        onDropCell(e, e.currentTarget as HTMLElement);
+      }}
+    >
+      {items.map((it, i) => {
+        const pos = layout[it.id] ?? { c: 0, r: 0 };
+        const box = blockPixelSize(it, layout);
+        return (
+          <div
+            key={it.id}
+            className="absolute"
+            style={{ left: pos.c * CELL_W, top: pos.r * CELL_H, width: box.w, height: box.h }}
+          >
+            {renderTile(it, i)}
+          </div>
+        );
+      })}
+      {items.length === 0 && empty}
+    </div>
+  );
+}

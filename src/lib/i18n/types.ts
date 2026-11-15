@@ -1,0 +1,194 @@
+export type Locale = "ru" | "en" | "de" | "es" | "uk";
+
+type GreetingFn = (name: string) => string;
+
+export interface Translation {
+  landing: {
+    navFeatures: string;
+    navHow: string;
+    dashboard: string;
+    signIn: string;
+    badge: string;
+    heroTitle1: string;
+    heroTitle2: string;
+    heroSubtitle: string;
+    createFree: string;
+    howItWorks: string;
+    featuresTitle: string;
+    stepsTitle: string;
+    ctaTitle: string;
+    ctaSubtitle: string;
+    start: string;
+  };
+  auth: {
+    pageTitle: string;
+    signIn: string;
+    signUp: string;
+    namePlaceholder: string;
+    passwordPlaceholder: string;
+    wait: string;
+    signInBtn: string;
+    signUpBtn: string;
+    welcomeBack: string;
+    accountCreated: string;
+    noAccount: string;
+    hasAccount: string;
+  };
+  dashboard: {
+    pageTitle: string;
+    greeting: GreetingFn;
+    subtitle: string;
+    settingsLink: string;
+    signOut: string;
+    totalBots: string;
+    botNamePlaceholder: string;
+    createBot: string;
+    templateLabel: string;
+    templates: {
+      quiz: { name: string; desc: string };
+      support: { name: string; desc: string };
+      base: { name: string; desc: string };
+    };
+    loading: string;
+    noBots: string;
+    draft: string;
+    editor: string;
+    delete: string;
+    botCreated: string;
+    botDeleted: string;
+    searchPlaceholder: string;
+    filterAll: string;
+    filterTelegram: string;
+    filterDiscord: string;
+    noResults: string;
+    clearFilters: string;
+    showingBots: (count: number, total: number) => string;
+  };
+  account: {
+    pageTitle: string;
+    backToBots: string;
+    signOut: string;
+    accountSettings: string;
+    displayName: string;
+    nameUsedIn: string;
+    namePlaceholder: string;
+    saving: string;
+    saveName: string;
+    passwordSection: string;
+    newPasswordHint: string;
+    newPasswordPlaceholder: string;
+    updatePassword: string;
+    nameSaved: string;
+    passwordUpdated: string;
+    language: string;
+    languageHint: string;
+    saveLanguage: string;
+    languageSaved: string;
+  };
+  mail: {
+    title: string;
+    empty: string;
+    clearAll: string;
+    markAllRead: string;
+    markRead: string;
+    markUnread: string;
+    delete: string;
+    confirmClear: string;
+    join: string;
+  };
+  collab: {
+    title: string;
+    invitePlaceholder: string;
+    invite: string;
+    inviteSent: string;
+    remove: string;
+    removeConfirm: string;
+    youAreEditor: string;
+    youAreOwner: string;
+    sharedBadge: string;
+    invitePageTitle: string;
+    invitePageText: string;
+    inviteJoin: string;
+    inviteAccepted: string;
+    inviteNotFound: string;
+    inviteWrongAccount: string;
+  };
+  editor: {
+    backToBots: string;
+    draft: string;
+    downloading: string;
+    downloadCode: string;
+    codeStyle: string;
+    singleFile: string;
+    multiFile: string;
+    saving: string;
+    save: string;
+    saved: string;
+    blocksSidebar: string;
+    dragHint: string;
+    fsmCategory: string;
+    preview: string;
+    initializationLabel: string;
+    initSubtitle: string;
+    dragInitHint: string;
+    dragCmdHint: string;
+    dragBlocksHint: string;
+    noCommands: string;
+    botLabel: string;
+    addFirstCommand: string;
+    block: string;
+    messageQuickAdd: string;
+    flowErrors: {
+      commandNeedsName: string;
+      duplicateNames: string;
+    };
+    dropErrors: {
+      blockGoesIntoCommand: string;
+      dragBlockIntoCommand: string;
+      initBlockCannotBeInCommand: string;
+    };
+    initMeta: {
+      admin: string;
+      commands_menu: string;
+      db_init: string;
+    };
+    blockMeta: {
+      admin_if: string;
+      set_role: string;
+      message: string;
+      buttons: string;
+      embed: string;
+      reply_keyboard: string;
+      remove_keyboard: string;
+      poll: string;
+      quiz: string;
+      reaction: string;
+      pin_message: string;
+      delete_message: string;
+      ask: string;
+      set_variable: string;
+      http_request: string;
+      db_insert: string;
+      db_get: string;
+      db_update: string;
+      db_delete: string;
+      goto: string;
+      delay: string;
+      fsm_set: string;
+      fsm_listen: string;
+      fsm_if: string;
+      fsm_reset: string;
+    };
+    blockGroups: {
+      message: string;
+      keyboard: string;
+      db: string;
+      dialog: string;
+      more: string;
+    };
+    triggers: {
+      command: string;
+      message: string;
+    };
+  };
+}
