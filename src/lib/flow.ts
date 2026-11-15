@@ -89,6 +89,30 @@ export type GotoBlock = { id: string; type: "goto"; command: string };
 
 export type DelayBlock = { id: string; type: "delay"; seconds: number };
 
+/**
+ * FSM-style dialog blocks (Telegram only): the bot remembers which step of a
+ * multi-step dialogue each user is currently at. Names in the UI avoid FSM jargon.
+ */
+
+/** Remembers that the user has moved to the given dialog step. */
+export type FsmSetBlock = { id: string; type: "fsm_set"; step: string };
+
+/** Forgets the user's current dialog step (back to the initial state). */
+export type FsmResetBlock = { id: string; type: "fsm_reset" };
+
+/** Runs the inner blocks only when the user is on the given dialog step. */
+export type FsmIfBlock = { id: string; type: "fsm_if"; step: string; blocks: Block[] };
+
+/** Handles any incoming message while the user is on the given step; optionally saves it. */
+export type FsmListenBlock = {
+  id: string;
+  type: "fsm_listen";
+  step: string;
+  /** Optional variable that receives the incoming message text. */
+  variable: string;
+  blocks: Block[];
+};
+
 /** What a bot administrator is allowed to do. */
 export type AdminPermission =
   "broadcast" | "manage_users" | "moderation" | "stats" | "settings" | "content";
@@ -184,6 +208,10 @@ export type Block =
   | HttpRequestBlock
   | GotoBlock
   | AdminIfBlock
+  | FsmSetBlock
+  | FsmResetBlock
+  | FsmIfBlock
+  | FsmListenBlock
   | DbInsertBlock
   | DbGetBlock
   | DbUpdateBlock
@@ -347,11 +375,25 @@ function toFootprint(w: number, h: number): Footprint {
   return { cw: Math.max(1, Math.ceil(w / CELL_W)), ch: Math.max(1, Math.ceil(h / CELL_H)) };
 }
 
-/** Rendered size of a block tile: a leaf is one cell, «Если админ» wraps its inner grid. */
+/** Blocks that wrap a nested block grid: «Если админ» and the dialog-step blocks. */
+export type ContainerBlock = AdminIfBlock | FsmIfBlock | FsmListenBlock;
+
+/** True when a block holds a nested block list of its own. */
+export function isContainerBlock(b: Block | InitBlock): b is ContainerBlock {
+  return b.type === "admin_if" || b.type === "fsm_if" || b.type === "fsm_listen";
+}
+
+/** The nested block list of a container block; null for leaf blocks. */
+export function nestedBlocks(b: Block | InitBlock): Block[] | null {
+  return isContainerBlock(b) ? b.blocks : null;
+}
+
+/** Rendered size of a block tile: a leaf is one cell, containers wrap their inner grid. */
 export function blockPixelSize(b: Block | InitBlock, layout: Layout): { w: number; h: number } {
-  if (b.type !== "admin_if") return { w: TILE_W, h: TILE_H };
+  const nested = nestedBlocks(b);
+  if (!nested) return { w: TILE_W, h: TILE_H };
   const inner = gridPixelSize(
-    gridExtent(placedItems(b.blocks, layout, (x) => blockFootprint(x, layout))),
+    gridExtent(placedItems(nested, layout, (x) => blockFootprint(x, layout))),
   );
   return {
     w: CARD_PAD * 2 + inner.w,
@@ -403,7 +445,10 @@ export function syncFlowOrder(f: Flow): void {
   };
   const sortBlocks = (blocks: Block[]) => {
     blocks.sort(cmp);
-    for (const b of blocks) if (b.type === "admin_if") sortBlocks(b.blocks);
+    for (const b of blocks) {
+      const nested = nestedBlocks(b);
+      if (nested) sortBlocks(nested);
+    }
   };
   f.commands.sort(cmp);
   f.init.sort(cmp);
@@ -426,6 +471,9 @@ export const REACTION_EMOJIS = ["👍", "❤", "🔥", "👏", "😁", "🎉", "
 
 /** Identifiers for stored variables: latin letters, digits, underscore, max 32 chars. */
 export const MAX_VARIABLE_NAME = 32;
+
+/** Max length of a dialog step name (the FSM blocks). */
+export const MAX_STEP_NAME = 64;
 
 /** Telegram/Discord user ids are numeric (Discord snowflakes reach 20 digits). */
 export const MAX_USER_ID = 20;
@@ -458,12 +506,13 @@ export function isInitBlockType(t: string): t is InitBlockType {
   return INIT_BLOCK_TYPES.has(t);
 }
 
-/** Finds a block by id, descending into nested «Если админ» lists. */
+/** Finds a block by id, descending into nested container lists. */
 export function findBlockDeep(blocks: Block[], id: string): Block | undefined {
   for (const b of blocks) {
     if (b.id === id) return b;
-    if (b.type === "admin_if") {
-      const found = findBlockDeep(b.blocks, id);
+    const nested = nestedBlocks(b);
+    if (nested) {
+      const found = findBlockDeep(nested, id);
       if (found) return found;
     }
   }
@@ -481,8 +530,9 @@ export function extractBlockDeep(
       blocks.splice(i, 1);
       return { block: b, index: i, list: blocks };
     }
-    if (b.type === "admin_if") {
-      const found = extractBlockDeep(b.blocks, id);
+    const nested = nestedBlocks(b);
+    if (nested) {
+      const found = extractBlockDeep(nested, id);
       if (found) return found;
     }
   }
@@ -492,7 +542,7 @@ export function extractBlockDeep(
 /** True when `id` is `b` itself or sits inside its nested blocks (guards against move cycles). */
 export function blockContainsId(b: Block, id: string): boolean {
   if (b.id === id) return true;
-  return b.type === "admin_if" && b.blocks.some((x) => blockContainsId(x, id));
+  return nestedBlocks(b)?.some((x) => blockContainsId(x, id)) ?? false;
 }
 
 /** Normalizes a user id: digits only, max 20. */
@@ -511,6 +561,11 @@ export function normalizeVariableName(name: string): string {
   return name.replace(/[^a-zA-Z0-9_]/g, "").slice(0, MAX_VARIABLE_NAME);
 }
 
+/** Normalizes a dialog step name: collapsed whitespace, trimmed, max 64 chars. */
+export function normalizeStepName(name: string): string {
+  return name.replace(/\s+/g, " ").trim().slice(0, MAX_STEP_NAME);
+}
+
 /** Normalizes an embed accent color to "#rrggbb" (empty when it isn't one). */
 export function normalizeHexColor(color: string): string {
   const s = color.trim();
@@ -518,13 +573,26 @@ export function normalizeHexColor(color: string): string {
   return m ? `#${m[1]!.toLowerCase()}` : "";
 }
 
+/** Dialog-step (FSM) block kinds: offered on Telegram only. */
+const FSM_BLOCK_TYPES: ReadonlySet<string> = new Set([
+  "fsm_set",
+  "fsm_reset",
+  "fsm_if",
+  "fsm_listen",
+]);
+
 /** Blocks the palette offers on the given platform (codegen skips the rest). */
 export function blockSupportedOn(type: BlockType, platform: Platform): boolean {
   if (platform === "telegram") {
     return type !== "embed" && type !== "set_role";
   }
-  // Discord has no reply keyboard, quiz polls or a Telegram-style command menu.
-  return type !== "reply_keyboard" && type !== "remove_keyboard" && type !== "quiz";
+  // Discord has no reply keyboard, quiz polls, a Telegram-style command menu or dialog steps.
+  return (
+    type !== "reply_keyboard" &&
+    type !== "remove_keyboard" &&
+    type !== "quiz" &&
+    !FSM_BLOCK_TYPES.has(type)
+  );
 }
 
 /** Init blocks the palette offers on the given platform. */
@@ -736,6 +804,29 @@ function normalizeBlock(raw: Record<string, unknown>): Block | InitBlock | null 
       };
     case "delay":
       return { id, type: "delay", seconds: clampDelay(Number(raw["seconds"])) };
+    case "fsm_set":
+      return {
+        id,
+        type: "fsm_set",
+        step: normalizeStepName(typeof raw["step"] === "string" ? raw["step"] : ""),
+      };
+    case "fsm_reset":
+      return { id, type: "fsm_reset" };
+    case "fsm_if":
+      return {
+        id,
+        type: "fsm_if",
+        step: normalizeStepName(typeof raw["step"] === "string" ? raw["step"] : ""),
+        blocks: normalizeBlockList(raw["blocks"]),
+      };
+    case "fsm_listen":
+      return {
+        id,
+        type: "fsm_listen",
+        step: normalizeStepName(typeof raw["step"] === "string" ? raw["step"] : ""),
+        variable: normalizeVariableName(typeof raw["variable"] === "string" ? raw["variable"] : ""),
+        blocks: normalizeBlockList(raw["blocks"]),
+      };
     case "admin":
       return {
         id,
@@ -847,7 +938,10 @@ function placeList<T extends { id: string }>(
 }
 
 function placeBlocks(blocks: Block[], layout: Layout): void {
-  for (const b of blocks) if (b.type === "admin_if") placeBlocks(b.blocks, layout);
+  for (const b of blocks) {
+    const nested = nestedBlocks(b);
+    if (nested) placeBlocks(nested, layout);
+  }
   placeList(blocks, layout, (x) => blockFootprint(x, layout), []);
 }
 
@@ -856,7 +950,8 @@ function normalizeLayout(f: Flow): void {
   const known = new Set<string>([INIT_SECTION_ID]);
   const remember = (b: Block | InitBlock) => {
     known.add(b.id);
-    if (b.type === "admin_if") for (const x of b.blocks) remember(x);
+    const nested = nestedBlocks(b);
+    if (nested) for (const x of nested) remember(x);
   };
   for (const b of f.init) remember(b);
   for (const c of f.commands) {
@@ -962,6 +1057,14 @@ export function newBlock(type: BlockType): Block {
       return { id, type, command: "" };
     case "delay":
       return { id, type, seconds: 1 };
+    case "fsm_set":
+      return { id, type, step: "" };
+    case "fsm_reset":
+      return { id, type };
+    case "fsm_if":
+      return { id, type, step: "", blocks: [] };
+    case "fsm_listen":
+      return { id, type, step: "", variable: "", blocks: [] };
     case "reply_keyboard":
       return {
         id,
