@@ -35,6 +35,7 @@ import {
   extractBlockDeep,
   findBlockDeep,
   findFreeCell,
+  isContainerBlock,
   gridExtent,
   gridPixelSize,
   INIT_HEADER_H,
@@ -195,22 +196,24 @@ function Editor() {
   const UNDO_COALESCE_MS = 800;
   const UNDO_LIMIT = 100;
 
-  function update(fn: (f: Flow) => Flow | void, opts?: { coalesce?: string }) {
+  function update(fn: (f: Flow) => Flow | void, opts?: { coalesce?: string; skipUndo?: boolean }) {
     const prev = flowRef.current;
     const c = structuredClone(prev);
     const out = fn(c) ?? c;
     syncFlowOrder(out);
     const undo = undoRef.current;
-    const now = Date.now();
-    const key = opts?.coalesce ?? null;
-    const canCoalesce =
-      key !== null && key === undo.lastKey && now - undo.lastTime < UNDO_COALESCE_MS;
-    if (!canCoalesce) {
-      undo.past.push(prev);
-      if (undo.past.length > UNDO_LIMIT) undo.past.shift();
+    if (!opts?.skipUndo) {
+      const now = Date.now();
+      const key = opts?.coalesce ?? null;
+      const canCoalesce =
+        key !== null && key === undo.lastKey && now - undo.lastTime < UNDO_COALESCE_MS;
+      if (!canCoalesce) {
+        undo.past.push(prev);
+        if (undo.past.length > UNDO_LIMIT) undo.past.shift();
+      }
+      undo.lastKey = key;
+      undo.lastTime = now;
     }
-    undo.lastKey = key;
-    undo.lastTime = now;
     flowRef.current = out;
     setFlow(out);
     setDirty(true);
@@ -328,20 +331,83 @@ function Editor() {
     return null;
   }
 
+  /**
+   * Live-drag detection: payloads that name a container block ("move:<cmdId>:<bid>" deep-found in
+   * any command) move the block itself in real time instead of the usual drop-on-release ghost.
+   */
+  function liveContainerDrag(payload: string): { bid: string } | null {
+    const parts = payload.split(":");
+    if (parts[0] !== "move") return null;
+    const bid = parts[2];
+    if (!bid) return null;
+    const b = findBlockAcross(flowRef.current, bid);
+    return b && isContainerBlock(b) ? { bid } : null;
+  }
+
   function startBlockDrag(e: ReactPointerEvent | PointerEvent, payload: string, label: string) {
     if (e.button !== 0) return;
+    // Live drags push one undo snapshot up front; every move inside the gesture skips undo,
+    // so Ctrl+Z reverts the whole drag at once. If the drop is not valid the snapshot is popped
+    // and the pre-drag flow is restored.
+    const live = liveContainerDrag(payload);
+    const startFlow = flowRef.current;
+    if (live) {
+      undoRef.current.past.push(startFlow);
+      if (undoRef.current.past.length > UNDO_LIMIT) undoRef.current.past.shift();
+      undoRef.current.lastKey = null;
+      undoRef.current.lastTime = 0;
+    }
+    let lastCellKey: string | null = null;
     const move = (ev: PointerEvent) => {
-      setDragGhost({ x: ev.clientX, y: ev.clientY, label });
-      setDropTarget(targetAt(ev.clientX, ev.clientY)?.target ?? null);
+      const hit = targetAt(ev.clientX, ev.clientY);
+      if (!live) {
+        setDropTarget(hit?.target ?? null);
+        setDragGhost({ x: ev.clientX, y: ev.clientY, label });
+        return;
+      }
+      if (!hit || hit.target.kind !== "cmd") {
+        setDropTarget(null);
+        return;
+      }
+      const target = hit.target;
+      // A container cannot be dropped into its own nested grid: no highlight there either.
+      const moving = findBlockAcross(flowRef.current, live.bid);
+      if (target.parentId && moving && blockContainsId(moving, target.parentId)) {
+        setDropTarget(null);
+        return;
+      }
+      setDropTarget(target);
+      const cell = cellAt(hit.gridEl, ev.clientX, ev.clientY);
+      const key = `${target.cid}:${target.parentId ?? ""}:${cell.c}:${cell.r}`;
+      if (key === lastCellKey) return;
+      moveBlock(live.bid, target, cell, { skipUndo: true });
+      lastCellKey = key;
     };
     const up = (ev: PointerEvent) => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
-      window.removeEventListener("pointercancel", up);
+      window.removeEventListener("pointercancel", cancel);
       document.body.classList.remove("select-none");
       setDragGhost(null);
       setDropTarget(null);
       const hit = targetAt(ev.clientX, ev.clientY);
+      if (live) {
+        // The block already sits at the last valid cell; only a valid final target keeps it.
+        const moving = hit ? findBlockAcross(flowRef.current, live.bid) : null;
+        const ok =
+          !!hit &&
+          hit.target.kind === "cmd" &&
+          !(hit.target.parentId && moving && blockContainsId(moving, hit.target.parentId));
+        if (!ok) {
+          flowRef.current = startFlow;
+          setFlow(startFlow);
+          undoRef.current.past.pop();
+          if (hit && hit.target.kind !== "cmd") {
+            toast.error(t.editor.dropErrors.dragBlockIntoCommand);
+          }
+        }
+        return;
+      }
       if (!hit) return;
       // Card payloads always travel on the plane; only grid payloads land in a grid.
       const isCard = payload === "moveinitcard" || payload.startsWith("movecard:");
@@ -353,11 +419,24 @@ function Editor() {
         cellAt(planeRef.current, ev.clientX, ev.clientY),
       );
     };
+    const cancel = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
+      document.body.classList.remove("select-none");
+      setDragGhost(null);
+      setDropTarget(null);
+      if (live) {
+        flowRef.current = startFlow;
+        setFlow(startFlow);
+        undoRef.current.past.pop();
+      }
+    };
     document.body.classList.add("select-none");
-    setDragGhost({ x: e.clientX, y: e.clientY, label });
+    if (!live) setDragGhost({ x: e.clientX, y: e.clientY, label });
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
-    window.addEventListener("pointercancel", up);
+    window.addEventListener("pointercancel", cancel);
   }
 
   /** The plane's placed items: the init section plus every command card. */
@@ -449,6 +528,42 @@ function Editor() {
     });
   }
 
+  /** Deep search for a block across every command's block tree; null when it is gone. */
+  function findBlockAcross(f: Flow, bid: string): Block | undefined {
+    for (const c of f.commands) {
+      const b = findBlockDeep(c.blocks, bid);
+      if (b) return b;
+    }
+    return undefined;
+  }
+
+  /**
+   * Moves a block (searched across all commands) into the target grid at `cell`.
+   * `opts.skipUndo` skips the undo snapshot so live drags can call this on every cell change.
+   */
+  function moveBlock(
+    bid: string,
+    target: { cid: string; parentId: string | null },
+    cell: Cell,
+    opts?: { skipUndo?: boolean },
+  ) {
+    update((f) => {
+      const from = f.commands.find((x) => findBlockDeep(x.blocks, bid));
+      const to = f.commands.find((x) => x.id === target.cid);
+      if (!from || !to) return;
+      const moving = findBlockDeep(from.blocks, bid);
+      if (!moving) return;
+      // A block cannot be dropped into its own nested list.
+      if (target.parentId && blockContainsId(moving, target.parentId)) return;
+      const { list, taken } = blockItems(f, target.cid, target.parentId);
+      if (!list) return;
+      const res = extractBlockDeep(from.blocks, bid);
+      if (!res) return;
+      f.layout[bid] = findFreeCell(taken, cell, blockFootprint(moving, f.layout), bid);
+      list.push(moving);
+    }, opts);
+  }
+
   // Drag payloads: "new:<type>" from the palette, "move:<cmdId>:<blockId>" and "moveinit:<blockId>"
   // for blocks inside grids, "movecard:<cmdId>" / "moveinitcard" for the cards on the plane.
   function applyDrop(data: string, target: DropTarget, cell: Cell, planeCell: Cell) {
@@ -471,27 +586,12 @@ function Editor() {
       return;
     }
     if (parts[0] === "move") {
-      const fromCid = parts[1]!;
       const bid = parts[2]!;
       if (target.kind !== "cmd") {
         toast.error(t.editor.dropErrors.dragBlockIntoCommand);
         return;
       }
-      update((f) => {
-        const from = f.commands.find((x) => x.id === fromCid);
-        const to = f.commands.find((x) => x.id === target.cid);
-        if (!from || !to) return;
-        const moving = findBlockDeep(from.blocks, bid);
-        if (!moving) return;
-        // A block cannot be dropped into its own nested list.
-        if (target.parentId && blockContainsId(moving, target.parentId)) return;
-        const { list, taken } = blockItems(f, target.cid, target.parentId);
-        if (!list) return;
-        const res = extractBlockDeep(from.blocks, bid);
-        if (!res) return;
-        f.layout[bid] = findFreeCell(taken, cell, blockFootprint(moving, f.layout), bid);
-        list.push(moving);
-      });
+      moveBlock(bid, target, cell);
       return;
     }
     if (parts[0] === "moveinit") {
