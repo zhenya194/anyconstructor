@@ -1,9 +1,10 @@
-import type { ReactNode } from "react";
-import { Trash2 } from "lucide-react";
+import type { ReactNode, MouseEvent as ReactMouseEvent } from "react";
+import { Copy, Trash2 } from "lucide-react";
 import type { Block, InitBlock } from "@/lib/flow";
 import { blockTone } from "./meta";
 import { IconBtn } from "./IconBtn";
 import { DragGrip } from "./DragGrip";
+import { useEditor } from "./EditorContext";
 
 /** Shared tile chrome for blocks on a grid (command blocks, nested «Если админ» blocks, init blocks). */
 export function BlockCard({
@@ -28,9 +29,26 @@ export function BlockCard({
   label: string;
   icon: ReactNode;
 }) {
+  const { selectedIds, toggleSelect, duplicateBlocks } = useEditor();
+  const selected = selectedIds.has(b.id);
+  const onSelect = (e: ReactMouseEvent<HTMLDivElement>) => {
+    // Never steal clicks from form controls or buttons inside the tile body.
+    if (
+      (e.target as HTMLElement).closest(
+        'input, textarea, select, button, a, [contenteditable="true"]',
+      )
+    )
+      return;
+    e.stopPropagation();
+    toggleSelect(b.id, e.ctrlKey || e.metaKey);
+  };
   return (
     <div
-      className="relative flex flex-col rounded-xl border bg-background"
+      data-block-id={b.id}
+      onClick={onSelect}
+      className={`relative flex flex-col rounded-xl border bg-background ${
+        selected ? "ring-2 ring-primary border-primary" : ""
+      }`}
       style={{ width, height }}
     >
       {dragPayload ? <DragGrip payload={dragPayload} label={label} /> : null}
@@ -54,6 +72,15 @@ export function BlockCard({
         <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full border px-1 text-[10px] text-muted-foreground">
           {order}
         </span>
+        <IconBtn
+          label="Дублировать"
+          onClick={() => {
+            // When this tile is part of a multi-selection, duplicate the whole selection.
+            duplicateBlocks(selected && selectedIds.size > 1 ? undefined : [b.id]);
+          }}
+        >
+          <Copy className="h-3.5 w-3.5" />
+        </IconBtn>
         <IconBtn label="Удалить блок" onClick={onDelete}>
           <Trash2 className="h-3.5 w-3.5" />
         </IconBtn>
