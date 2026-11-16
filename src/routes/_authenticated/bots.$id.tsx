@@ -118,6 +118,13 @@ function Editor() {
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  // Undo history: snapshots of the flow taken before each change. Rapid edits of the
+  // same block (typing) share one snapshot via a coalesce key + time window.
+  const undoRef = useRef<{ past: Flow[]; lastKey: string | null; lastTime: number }>({
+    past: [],
+    lastKey: null,
+    lastTime: 0,
+  });
   // Refs for the autosave interval: it needs the latest flow/dirty without re-subscribing.
   const flowRef = useRef(flow);
   flowRef.current = flow;
@@ -180,34 +187,88 @@ function Editor() {
   }
 
   useEffect(() => {
-    if (bot.data) setFlow(parseFlow(bot.data.flow));
+    if (bot.data) {
+      setFlow(parseFlow(bot.data.flow));
+      undoRef.current = { past: [], lastKey: null, lastTime: 0 };
+    }
   }, [bot.data]);
 
-  function update(fn: (f: Flow) => Flow | void) {
-    setFlow((f) => {
-      const c = structuredClone(f);
-      const out = fn(c) ?? c;
-      syncFlowOrder(out);
-      return out;
-    });
+  const UNDO_COALESCE_MS = 800;
+  const UNDO_LIMIT = 100;
+
+  function update(fn: (f: Flow) => Flow | void, opts?: { coalesce?: string }) {
+    const prev = flowRef.current;
+    const c = structuredClone(prev);
+    const out = fn(c) ?? c;
+    syncFlowOrder(out);
+    const undo = undoRef.current;
+    const now = Date.now();
+    const key = opts?.coalesce ?? null;
+    const canCoalesce =
+      key !== null && key === undo.lastKey && now - undo.lastTime < UNDO_COALESCE_MS;
+    if (!canCoalesce) {
+      undo.past.push(prev);
+      if (undo.past.length > UNDO_LIMIT) undo.past.shift();
+    }
+    undo.lastKey = key;
+    undo.lastTime = now;
+    flowRef.current = out;
+    setFlow(out);
     setDirty(true);
   }
-  const updateCmd = (cid: string, fn: (c: CommandBlock) => void) =>
+
+  function undo() {
+    const undoState = undoRef.current;
+    const prev = undoState.past.pop();
+    if (!prev) return;
+    undoState.lastKey = null;
+    undoState.lastTime = 0;
+    flowRef.current = prev;
+    setFlow(prev);
+    setDirty(true);
+    // Drop the selection if it pointed at something the undo removed.
+    setSelId((s) => (s && prev.commands.some((c) => c.id === s) ? s : null));
+  }
+
+  // Ctrl/Cmd+Z undoes the last change. Inside text fields the native undo wins.
+  // Keep a stable ref to the latest `undo` for the keydown listener.
+  const undoFnRef = useRef(undo);
+  undoFnRef.current = undo;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      if (e.key.toLowerCase() !== "z" || e.shiftKey) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+      e.preventDefault();
+      undoFnRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  const updateCmd = (cid: string, fn: (c: CommandBlock) => void, opts?: { coalesce?: string }) =>
     update((f) => {
       const c = f.commands.find((x) => x.id === cid);
       if (c) fn(c);
-    });
+    }, opts);
   // Deep find so blocks nested inside «Если админ» update the same way as top-level ones.
   const updateBlock = (cid: string, bid: string, fn: (b: Block) => void) =>
-    updateCmd(cid, (c) => {
-      const b = findBlockDeep(c.blocks, bid);
-      if (b) fn(b);
-    });
+    updateCmd(
+      cid,
+      (c) => {
+        const b = findBlockDeep(c.blocks, bid);
+        if (b) fn(b);
+      },
+      { coalesce: `block:${bid}` },
+    );
   const updateInit = (bid: string, fn: (b: InitBlock) => void) =>
-    update((f) => {
-      const b = f.init.find((x) => x.id === bid);
-      if (b) fn(b);
-    });
+    update(
+      (f) => {
+        const b = f.init.find((x) => x.id === bid);
+        if (b) fn(b);
+      },
+      { coalesce: `init:${bid}` },
+    );
 
   // --- Grid placement helpers (cells are computed on the flow copy inside `update`) ---
 
