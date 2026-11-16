@@ -305,12 +305,16 @@ export function EditorCanvas({
                         maxLength={c.trigger === "command" ? 32 : MAX_TRIGGER_TEXT}
                         className="w-full bg-transparent px-1 py-2 text-sm outline-none"
                         onChange={(e) =>
-                          updateCmd(c.id, (x) => {
-                            x.name =
-                              x.trigger === "command"
-                                ? normalizeCommand(e.target.value)
-                                : e.target.value;
-                          })
+                          updateCmd(
+                            c.id,
+                            (x) => {
+                              x.name =
+                                x.trigger === "command"
+                                  ? normalizeCommand(e.target.value)
+                                  : e.target.value;
+                            },
+                            { coalesce: `cmd:${c.id}` },
+                          )
                         }
                       />
                     </div>
@@ -319,9 +323,13 @@ export function EditorCanvas({
                       placeholder="Описание (необязательно)"
                       className="w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
                       onChange={(e) =>
-                        updateCmd(c.id, (x) => {
-                          x.description = e.target.value;
-                        })
+                        updateCmd(
+                          c.id,
+                          (x) => {
+                            x.description = e.target.value;
+                          },
+                          { coalesce: `cmd:${c.id}` },
+                        )
                       }
                     />
                   </div>
