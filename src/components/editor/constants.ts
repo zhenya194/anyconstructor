@@ -15,3 +15,30 @@ export const dbPairField =
 /** Where a dropped payload lands: the plane, a command's block grid, or the init grid. */
 export type DropTarget =
   { kind: "plane" } | { kind: "cmd"; cid: string; parentId: string | null } | { kind: "init" };
+
+/** Equality for drop targets (hit testing + highlight). */
+export function sameDropTarget(
+  a: DropTarget | null | undefined,
+  b: DropTarget | null | undefined,
+): boolean {
+  if (!a || !b) return false;
+  if (a.kind !== b.kind) return false;
+  if (a.kind === "cmd" && b.kind === "cmd") return a.cid === b.cid && a.parentId === b.parentId;
+  return true;
+}
+
+/** data-* attributes that let the hit test find a grid under the pointer (closest match wins). */
+export function dropTargetDataset(target: DropTarget): Record<string, string> {
+  switch (target.kind) {
+    case "plane":
+      return { "data-drop-kind": "plane" };
+    case "init":
+      return { "data-drop-kind": "init" };
+    case "cmd":
+      return {
+        "data-drop-kind": "cmd",
+        "data-cid": target.cid,
+        "data-parent": target.parentId ?? "",
+      };
+  }
+}

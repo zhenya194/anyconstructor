@@ -1,4 +1,9 @@
-import { createContext, useContext, type DragEvent } from "react";
+import {
+  createContext,
+  useContext,
+  type DragEvent,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import type { Block, BlockType, Cell, Flow, InitBlock, Platform } from "@/lib/flow";
 import type { DropTarget } from "./constants";
 
@@ -19,6 +24,10 @@ export interface EditorContextValue {
     opts?: { cid?: string | null; parentId?: string | null; cell?: Cell },
   ) => void;
   onDropToGrid: (e: DragEvent, gridEl: HTMLElement | null, target: DropTarget) => void;
+  /** Starts a pointer-based drag of a block/card (from the 6-dot grip). */
+  startBlockDrag: (e: ReactPointerEvent | PointerEvent, payload: string, label: string) => void;
+  /** The grid a pointer-drag is hovering, or null. Drives the highlight rings. */
+  dropTarget: DropTarget | null;
 }
 
 export const EditorContext = createContext<EditorContextValue | null>(null);

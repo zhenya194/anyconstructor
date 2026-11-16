@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
-import { GripVertical, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import type { Block, InitBlock } from "@/lib/flow";
-import { DND } from "./constants";
 import { blockTone } from "./meta";
 import { IconBtn } from "./IconBtn";
+import { DragGrip } from "./DragGrip";
 
 /** Shared tile chrome for blocks on a grid (command blocks, nested «Если админ» blocks, init blocks). */
 export function BlockCard({
@@ -29,16 +29,11 @@ export function BlockCard({
 }) {
   return (
     <div
-      draggable
-      onDragStart={(e) => {
-        e.stopPropagation();
-        e.dataTransfer.setData(DND, dragPayload);
-      }}
-      className="flex flex-col rounded-xl border bg-background"
+      className="relative flex flex-col rounded-xl border bg-background"
       style={{ width, height }}
     >
+      <DragGrip payload={dragPayload} label={label} />
       <div className="flex items-center gap-2 border-b px-3 py-2">
-        <GripVertical className="h-4 w-4 shrink-0 cursor-grab text-muted-foreground" />
         <span
           className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${
             blockTone(b) === "orange"
