@@ -1,0 +1,718 @@
+/**
+ * Client-side simulator of the visual flow. It reimplements the semantics of the
+ * generated Python bots (see lib/codegen/*) in TypeScript so the editor sandbox
+ * can actually *run* a flow instead of drawing it.
+ *
+ * Hard guarantees:
+ * - The real bot is never started: no server functions, no token, no polling.
+ * - Telegram/Discord API is never called (except `http_request` blocks, which
+ *   perform a plain browser `fetch` because the generated bot does a real HTTP call).
+ * - The app's own database is never touched: `db_*` blocks operate on a throwaway
+ *   in-memory SQLite-like store seeded from the flow's `db_init` block.
+ */
+import type { Block, Flow, Platform } from "../flow";
+
+export type SimButton = { label: string; kind: "callback" | "url"; value: string };
+export type SimPoll = {
+  question: string;
+  options: string[];
+  isQuiz: boolean;
+  correct: number;
+  explanation: string;
+  voted: number | null;
+};
+export type SimEmbed = { title: string; description: string; color: string };
+
+export type FeedItem =
+  | {
+      id: string;
+      kind: "bot";
+      text: string;
+      buttons?: SimButton[];
+      poll?: SimPoll;
+      embed?: SimEmbed;
+      pinned: boolean;
+      ts: number;
+    }
+  | { id: string; kind: "user"; text: string; ts: number }
+  | {
+      id: string;
+      kind: "note";
+      tone: "info" | "warn" | "ok" | "error";
+      text: string;
+      ts: number;
+    };
+
+export type ReplyKeyboardState = {
+  rows: string[][];
+  placeholder: string;
+  oneTime: boolean;
+} | null;
+
+export type SimSnapshot = {
+  feed: FeedItem[];
+  replyKeyboard: ReplyKeyboardState;
+  /** {variable} store, like USER_VARS in the generated bot (per simulated user). */
+  vars: Record<string, string>;
+  /** FSM dialog step, like USER_STEPS in the generated bot. */
+  step: string;
+  /** "typing…" indicator while a handler runs or a delay is in progress. */
+  typing: boolean;
+  /** True while a handler is executing (input is still accepted, runs queue up). */
+  running: boolean;
+};
+
+const initialSnapshot = (): SimSnapshot => ({
+  feed: [],
+  replyKeyboard: null,
+  vars: {},
+  step: "",
+  typing: false,
+  running: false,
+});
+
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/** {name} substitution, mirroring `fmt()` from lib/codegen/shared.ts. */
+export function fmtVars(text: string, uvars: Record<string, string>): string {
+  return text.replace(/\{([a-zA-Z_][a-zA-Z0-9_]*)\}/g, (m, name: string) => uvars[name] ?? m);
+}
+
+type FeedInput =
+  | Omit<Extract<FeedItem, { kind: "bot" }>, "id" | "ts">
+  | Omit<Extract<FeedItem, { kind: "user" }>, "id" | "ts">
+  | Omit<Extract<FeedItem, { kind: "note" }>, "id" | "ts">;
+
+function uid(): string {
+  return Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+}
+
+type SimTable = {
+  columns: { name: string; type: "text" | "integer" | "real" }[];
+  autoId: boolean;
+  rows: Record<string, string | number>[];
+};
+
+type Guard = { kind: "admin" } | { kind: "step"; step: string };
+type StepListener = { step: string; variable: string; blocks: Block[]; guards: Guard[] };
+
+const cloneRows = (rows: string[][]) => rows.map((r) => r.map((c) => c));
+
+export class FlowSimulator {
+  readonly platform: Platform;
+  /** Tester identity: null = ordinary (non-admin) user, otherwise an admin's user id. */
+  testerId: string | null = null;
+  /** Scales `delay` blocks (tests and impatient users). 1 = real seconds. */
+  delayScale: number;
+
+  private snap: SimSnapshot = initialSnapshot();
+  private listeners = new Set<() => void>();
+  private tables = new Map<string, SimTable>();
+  /** Bump per reset/restart; async continuations from an old run check this. */
+  private generation = 0;
+
+  constructor(platform: Platform, opts: { delayScale?: number } = {}) {
+    this.platform = platform;
+    this.delayScale = opts.delayScale ?? 1;
+  }
+
+  subscribe = (listener: () => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  getSnapshot = (): SimSnapshot => this.snap;
+
+  private emit(patch: Partial<SimSnapshot>) {
+    this.snap = { ...this.snap, ...patch };
+    for (const l of this.listeners) l();
+  }
+
+  private pushItem(item: FeedInput): FeedItem {
+    const full = { ...item, id: uid(), ts: Date.now() } as FeedItem;
+    this.emit({ feed: [...this.snap.feed, full] });
+    return full;
+  }
+
+  private note(text: string, tone: "info" | "warn" | "ok" | "error" = "info") {
+    this.pushItem({ kind: "note", tone, text });
+  }
+
+  private patchItem(id: string, fn: (item: FeedItem) => FeedItem) {
+    this.emit({ feed: this.snap.feed.map((x) => (x.id === id ? fn(x) : x)) });
+  }
+
+  private lastBotItem(): Extract<FeedItem, { kind: "bot" }> | undefined {
+    for (let i = this.snap.feed.length - 1; i >= 0; i--) {
+      const it = this.snap.feed[i]!;
+      if (it.kind === "bot") return it;
+    }
+    return undefined;
+  }
+
+  private lastUserItem(): Extract<FeedItem, { kind: "user" }> | undefined {
+    for (let i = this.snap.feed.length - 1; i >= 0; i--) {
+      const it = this.snap.feed[i]!;
+      if (it.kind === "user") return it;
+    }
+    return undefined;
+  }
+
+  private removeItem(id: string) {
+    this.emit({ feed: this.snap.feed.filter((x) => x.id !== id) });
+  }
+
+  // --- Init / lifecycle -------------------------------------------------
+
+  /** Clears everything and re-runs the flow's init blocks, like a bot (re)start. */
+  restart(flow: Flow) {
+    this.generation += 1;
+    this.tables = new Map();
+    this.pendingAsk = null;
+    this.snap = initialSnapshot();
+    this.runInit(flow, this.generation);
+  }
+
+  private runInit(flow: Flow, g: number) {
+    if (flow.init.length === 0) return;
+    this.note("Инициализация бота…", "info");
+    for (const b of flow.init) {
+      if (this.generation !== g) return;
+      switch (b.type) {
+        case "admin": {
+          const n = b.admins.filter((a) => a.userId.trim().length > 0).length;
+          this.note(`Администраторы зарегистрированы: ${n}`, "ok");
+          break;
+        }
+        case "commands_menu": {
+          if (this.platform === "discord") {
+            this.note("«Команды в меню» пропущен: блок доступен только в Telegram", "warn");
+            break;
+          }
+          const names = flow.commands
+            .filter((c) => c.trigger === "command" && c.name.trim().length > 0)
+            .map((c) => c.name.trim());
+          const picked = b.all ? names : names.filter((n) => b.commands.includes(n));
+          this.note(
+            picked.length > 0
+              ? `Меню команд установлено: ${picked.map((n) => `/${n}`).join(" ")}`
+              : "Меню команд: команды не выбраны",
+            "ok",
+          );
+          break;
+        }
+        case "db_init": {
+          const created: string[] = [];
+          for (const t of b.tables) {
+            const name = t.name.trim();
+            const cols = t.columns.filter((c) => c.name.trim().length > 0);
+            if (!name || cols.length === 0) continue;
+            this.tables.set(name, {
+              columns: cols.map((c) => ({ name: c.name.trim(), type: c.type })),
+              autoId: !cols.some((c) => c.name.trim() === "id"),
+              rows: [],
+            });
+            created.push(name);
+          }
+          this.note(
+            created.length > 0
+              ? `Таблицы БД созданы: ${created.join(", ")}`
+              : "БД: таблицы не заданы",
+            created.length > 0 ? "ok" : "warn",
+          );
+          break;
+        }
+      }
+    }
+  }
+
+  // --- Public interactions ------------------------------------------------
+
+  /** A user sends a plain text message. Mirrors aiogram dispatch precedence. */
+  async sendText(flow: Flow, raw: string) {
+    const text = raw.trim();
+    if (!text) return;
+    const g = this.generation;
+    this.pushItem({ kind: "user", text });
+    if (this.snap.replyKeyboard?.oneTime) {
+      // Telegram hides a one-time keyboard after the user presses a button.
+      this.emit({ replyKeyboard: null });
+    }
+    // A handler that awaits "ask" suspends forever; don't let that hang the caller.
+    // The race returns as soon as control reaches the wait, and the chain keeps
+    // running in the background (aiogram dispatches updates concurrently too).
+    const suspend = new Promise<void>((resolve) => {
+      this.suspendResolver = resolve;
+    });
+    const dispatchPromise = this.dispatch(flow, text, g);
+    const handled = await Promise.race([dispatchPromise, suspend.then(() => true)]);
+    this.suspendResolver = null;
+    if (!handled && this.generation === g) {
+      this.note("Бот молчит: нет обработчика для этого сообщения", "warn");
+    }
+  }
+
+  /** A user presses an inline (callback/url) button on a bot message. */
+  pressInline(messageId: string, index: number) {
+    const item = this.snap.feed.find((x) => x.id === messageId);
+    if (!item || item.kind !== "bot" || !item.buttons) return;
+    const btn = item.buttons[index];
+    if (!btn) return;
+    if (btn.kind === "url") return; // rendered as an <a href> in the UI
+    const data = btn.value || btn.label;
+    this.note(
+      `Нажата inline-кнопка «${btn.label}» (callback: ${data}). В сгенерированном боте обработчик не задан — нажатие ни к чему не привязано.`,
+      "warn",
+    );
+  }
+
+  /** A user votes in a poll / answers a quiz. */
+  votePoll(messageId: string, optionIndex: number) {
+    this.patchItem(messageId, (item) => {
+      if (item.kind !== "bot" || !item.poll) return item;
+      const poll = item.poll;
+      if (poll.voted !== null) return item;
+      return { ...item, poll: { ...poll, voted: optionIndex } };
+    });
+    const item = this.snap.feed.find((x) => x.id === messageId);
+    if (item && item.kind === "bot" && item.poll && item.poll.isQuiz) {
+      const { correct, explanation } = item.poll;
+      if (optionIndex === correct) this.note("Верно!", "ok");
+      else this.note(explanation ? `Неверно. ${explanation}` : "Неверно", "warn");
+    }
+  }
+
+  // --- Dispatch ------------------------------------------------------------
+
+  private collectListeners(blocks: Block[], guards: Guard[], out: StepListener[]) {
+    for (const b of blocks) {
+      switch (b.type) {
+        case "fsm_listen": {
+          const step = b.step.trim();
+          if (step.length > 0) {
+            out.push({ step, variable: b.variable.trim(), blocks: b.blocks, guards });
+            this.collectListeners(b.blocks, guards, out);
+          }
+          break;
+        }
+        case "admin_if":
+          this.collectListeners(b.blocks, [...guards, { kind: "admin" }], out);
+          break;
+        case "fsm_if": {
+          const step = b.step.trim();
+          if (step.length > 0) {
+            this.collectListeners(b.blocks, [...guards, { kind: "step", step }], out);
+          }
+          break;
+        }
+      }
+    }
+  }
+
+  private isAdmin(): boolean {
+    return this.testerId !== null;
+  }
+
+  private guardsPass(guards: Guard[]): boolean {
+    return guards.every((g) => (g.kind === "admin" ? this.isAdmin() : this.snap.step === g.step));
+  }
+
+  private async dispatch(flow: Flow, text: string, g: number): Promise<boolean> {
+    // 1) Pending "ask" captures the message (PENDING_REPLIES in the generated bot).
+    if (this.pendingAsk) {
+      const { variable, resolve } = this.pendingAsk;
+      this.pendingAsk = null;
+      if (variable) this.setVar(variable, text);
+      resolve();
+      return true;
+    }
+    // 2) FSM step listeners (handlers/steps.py in the generated bot), in flow order.
+    const listeners: StepListener[] = [];
+    for (const c of flow.commands) this.collectListeners(c.blocks, [], listeners);
+    for (const l of listeners) {
+      if (l.step === this.snap.step && this.guardsPass(l.guards)) {
+        if (l.variable) this.setVar(l.variable, text);
+        await this.runBlocks(flow, l.blocks, 0, g);
+        return true;
+      }
+    }
+    // 3) Slash commands (aiogram Command filter). "/cmd", "/cmd@BotName", case-insensitive.
+    if (text.startsWith("/")) {
+      const name = text.slice(1).split(/[\s@]/, 1)[0]?.toLowerCase() ?? "";
+      const cmd = flow.commands.find(
+        (c) => c.trigger === "command" && c.name.trim().toLowerCase() === name,
+      );
+      if (cmd) {
+        await this.runBlocks(flow, cmd.blocks, 0, g);
+        return true;
+      }
+      return false;
+    }
+    // 4) Exact-text message triggers (aiogram F.text == name).
+    const cmd = flow.commands.find((c) => c.trigger === "message" && c.name === text);
+    if (cmd) {
+      await this.runBlocks(flow, cmd.blocks, 0, g);
+      return true;
+    }
+    return false;
+  }
+
+  // --- Handler execution -----------------------------------------------------
+
+  private pendingAsk: { variable: string; resolve: () => void } | null = null;
+  /** Set while a dispatch is in flight; resolved when a handler hits an `ask` wait. */
+  private suspendResolver: (() => void) | null = null;
+
+  private waitForAnswer(variable: string): Promise<void> {
+    return new Promise<void>((resolve) => {
+      this.pendingAsk = { variable, resolve };
+      this.suspendResolver?.();
+    });
+  }
+
+  private setVar(name: string, value: string) {
+    this.emit({ vars: { ...this.snap.vars, [name]: value } });
+  }
+
+  private setStep(step: string) {
+    this.emit({ step });
+  }
+
+  /** Re-entrancy counter: nested `goto` runs must not clear the flag at their end. */
+  private runningDepth = 0;
+
+  /** Executes blocks (depth-capped). `g` — generation for stale-run checks. */
+  private async runBlocks(flow: Flow, blocks: Block[], depth: number, g: number) {
+    if (depth > 25) {
+      this.note("Слишком глубокий goto — остановлено (возможен цикл)", "error");
+      return;
+    }
+    this.runningDepth += 1;
+    this.emit({ running: true });
+    try {
+      for (const b of blocks) {
+        if (this.isStale(g)) return;
+        await this.runBlock(flow, b, depth, g);
+      }
+    } finally {
+      this.runningDepth = Math.max(0, this.runningDepth - 1);
+      if (this.runningDepth === 0) this.emit({ running: false, typing: false });
+    }
+  }
+
+  private isStale(g: number): boolean {
+    return g !== this.generation;
+  }
+
+  private fmt(text: string): string {
+    return fmtVars(text, this.snap.vars);
+  }
+
+  private async runBlock(flow: Flow, b: Block, depth: number, g: number) {
+    const sendText = (
+      text: string,
+      extra: Partial<Omit<Extract<FeedItem, { kind: "bot" }>, "id" | "ts" | "kind">> = {},
+    ) => {
+      return this.pushItem({
+        kind: "bot",
+        text: this.fmt(text),
+        pinned: false,
+        ...extra,
+      });
+    };
+
+    switch (b.type) {
+      case "message":
+        sendText(b.text);
+        return;
+
+      case "buttons": {
+        const buttons = b.buttons.map((x) => ({
+          label: this.fmt(x.label),
+          kind: x.kind,
+          value: this.fmt(x.value),
+        }));
+        sendText(b.text, buttons.length > 0 ? { buttons } : {});
+        return;
+      }
+
+      case "reply_keyboard": {
+        if (b.text.trim().length > 0) sendText(b.text);
+        this.emit({
+          replyKeyboard: {
+            rows: cloneRows(b.rows),
+            placeholder: this.fmt(b.placeholder),
+            oneTime: b.oneTime,
+          },
+        });
+        return;
+      }
+
+      case "remove_keyboard":
+        if (b.text.trim().length > 0) sendText(b.text);
+        this.emit({ replyKeyboard: null });
+        return;
+
+      case "poll":
+        sendText("", {
+          poll: {
+            question: this.fmt(b.question) || "Опрос",
+            options: b.options.map((o) => this.fmt(o)),
+            isQuiz: false,
+            correct: -1,
+            explanation: "",
+            voted: null,
+          },
+        });
+        return;
+
+      case "quiz":
+        if (this.platform === "discord") {
+          this.note("«Викторина» не поддерживается на Discord — блок пропущен", "warn");
+          return;
+        }
+        sendText("", {
+          poll: {
+            question: this.fmt(b.question) || "Викторина",
+            options: b.options.map((o) => this.fmt(o)),
+            isQuiz: true,
+            correct: b.correct,
+            explanation: this.fmt(b.explanation),
+            voted: null,
+          },
+        });
+        return;
+
+      case "reaction":
+        this.note(`Реакция на ваше сообщение: ${b.emoji}${b.big ? " (большая)" : ""}`);
+        return;
+
+      case "ask": {
+        sendText(b.text);
+        await this.waitForAnswer(b.variable.trim());
+        return;
+      }
+
+      case "set_variable":
+        if (b.variable.trim()) this.setVar(b.variable.trim(), this.fmt(b.value));
+        return;
+
+      case "pin_message": {
+        const last = this.lastBotItem();
+        if (last) {
+          this.patchItem(last.id, (it) => (it.kind === "bot" ? { ...it, pinned: true } : it));
+        } else {
+          this.note("Закреплять нечего: бот ещё ничего не отправлял", "warn");
+        }
+        return;
+      }
+
+      case "delete_message": {
+        const target = b.target === "user" ? this.lastUserItem() : this.lastBotItem();
+        if (target) this.removeItem(target.id);
+        else this.note("Удалять нечего", "warn");
+        return;
+      }
+
+      case "http_request": {
+        const url = this.fmt(b.url);
+        if (!url.trim()) {
+          this.note("HTTP: не указан URL — блок пропущен", "warn");
+          return;
+        }
+        this.emit({ typing: true });
+        try {
+          const init: RequestInit = {
+            method: b.method,
+            signal: AbortSignal.timeout(30_000),
+          };
+          if (b.method === "POST") {
+            init.body = this.fmt(b.body);
+            init.headers = { "Content-Type": "application/json" };
+          }
+          const resp = await fetch(url, init);
+          const body = await resp.text();
+          const preview = body.length > 120 ? `${body.slice(0, 120)}…` : body;
+          this.note(
+            `HTTP ${b.method} ${url} → ${resp.status}${preview ? ` · ${preview}` : ""}`,
+            resp.ok ? "info" : "warn",
+          );
+          if (b.variable.trim()) this.setVar(b.variable.trim(), body);
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          this.note(`HTTP ${b.method} ${url} — ошибка: ${msg}`, "error");
+          if (b.variable.trim()) this.setVar(b.variable.trim(), "");
+        } finally {
+          this.emit({ typing: false });
+        }
+        return;
+      }
+
+      case "goto": {
+        const target = flow.commands.find((c) => c.name === b.command.trim());
+        if (!target) {
+          this.note(`Переход к «${b.command || "…"}»: команда не найдена — пропущен`, "warn");
+          return;
+        }
+        await this.runBlocks(flow, target.blocks, depth + 1, g);
+        return;
+      }
+
+      case "delay": {
+        this.emit({ typing: true });
+        const ms = Math.max(0, b.seconds) * 1000 * this.delayScale;
+        this.note(`⏱ Пауза ${b.seconds} сек.`);
+        await sleep(ms);
+        this.emit({ typing: false });
+        return;
+      }
+
+      case "fsm_set": {
+        if (this.platform === "discord") {
+          this.note("«Шаг диалога» не поддерживается на Discord — блок пропущен", "warn");
+          return;
+        }
+        if (b.step.trim()) this.setStep(b.step.trim());
+        else this.note("Шаг диалога не указан", "warn");
+        return;
+      }
+
+      case "fsm_reset":
+        if (this.platform === "discord") {
+          this.note("«Сброс шага» не поддерживается на Discord — блок пропущен", "warn");
+          return;
+        }
+        this.setStep("");
+        return;
+
+      case "fsm_if": {
+        if (this.platform === "discord") {
+          this.note("«Если шаг» не поддерживается на Discord — блок пропущен", "warn");
+          return;
+        }
+        const step = b.step.trim();
+        if (!step) {
+          this.note("«Если шаг»: шаг не указан — блок пропущен", "warn");
+          return;
+        }
+        if (this.snap.step === step) await this.runBlocks(flow, b.blocks, depth + 1, g);
+        return;
+      }
+
+      case "fsm_listen":
+        // Hoisted into a step handler by design (see collectListeners); nothing to run inline.
+        return;
+
+      case "admin_if":
+        if (this.isAdmin()) await this.runBlocks(flow, b.blocks, depth + 1, g);
+        return;
+
+      case "db_insert": {
+        const table = this.tables.get(b.table.trim());
+        const vals = b.values.filter((v) => v.column.trim().length > 0);
+        if (!table) {
+          this.note(
+            `БД: таблица «${b.table || "…"}» не найдена — сначала нужен «Инициализация: БД»`,
+            "error",
+          );
+          return;
+        }
+        if (vals.length === 0) {
+          this.note("БД: INSERT без столбцов — блок пропущен", "warn");
+          return;
+        }
+        const row: Record<string, string | number> = {};
+        if (table.autoId) row["id"] = table.rows.length + 1;
+        for (const v of vals) row[v.column.trim()] = this.coerce(this.fmt(v.value));
+        table.rows.push(row);
+        return;
+      }
+
+      case "db_get": {
+        const table = this.tables.get(b.table.trim());
+        if (!table) {
+          this.note(`БД: таблица «${b.table || "…"}» не найдена`, "error");
+          if (b.variable.trim()) this.setVar(b.variable.trim(), "");
+          return;
+        }
+        const row = table.rows.find((r) => this.matchRow(r, b.conditions));
+        const col = b.column.trim() || table.columns[0]?.name || "id";
+        const value = row ? String(row[col] ?? "") : "";
+        if (b.variable.trim()) this.setVar(b.variable.trim(), value);
+        return;
+      }
+
+      case "db_update": {
+        const table = this.tables.get(b.table.trim());
+        const sets = b.values.filter((v) => v.column.trim().length > 0);
+        if (!table) {
+          this.note(`БД: таблица «${b.table || "…"}» не найдена`, "error");
+          return;
+        }
+        if (sets.length === 0) {
+          this.note("БД: UPDATE без столбцов — блок пропущен", "warn");
+          return;
+        }
+        for (const row of table.rows) {
+          if (!this.matchRow(row, b.conditions)) continue;
+          for (const v of sets) row[v.column.trim()] = this.coerce(this.fmt(v.value));
+        }
+        return;
+      }
+
+      case "db_delete": {
+        const table = this.tables.get(b.table.trim());
+        if (!table) {
+          this.note(`БД: таблица «${b.table || "…"}» не найдена`, "error");
+          return;
+        }
+        table.rows = table.rows.filter((r) => !this.matchRow(r, b.conditions));
+        return;
+      }
+
+      case "embed": {
+        if (this.platform === "telegram") {
+          this.note("«Embed» доступен только в Discord — блок пропущен", "warn");
+          return;
+        }
+        sendText("", {
+          embed: {
+            title: this.fmt(b.title),
+            description: this.fmt(b.description),
+            color: b.color || "#5865f2",
+          },
+        });
+        return;
+      }
+
+      case "set_role": {
+        if (this.platform === "telegram") {
+          this.note("«Роль» доступна только в Discord — блок пропущен", "warn");
+          return;
+        }
+        const role = b.roleId.trim();
+        this.note(
+          role
+            ? `${b.action === "give" ? "Выдать" : "Забрать"} роль ${role} (в симуляции роли не меняются)`
+            : "ID роли не указан",
+          role ? "info" : "warn",
+        );
+        return;
+      }
+    }
+  }
+
+  private coerce(value: string): string | number {
+    const n = Number(value);
+    return value.trim() !== "" && !Number.isNaN(n) ? n : value;
+  }
+
+  private matchRow(
+    row: Record<string, string | number>,
+    conditions: { column: string; value: string }[],
+  ): boolean {
+    return conditions
+      .filter((c) => c.column.trim().length > 0)
+      .every((c) => String(row[c.column.trim()] ?? "") === this.fmt(c.value));
+  }
+}

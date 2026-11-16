@@ -1,0 +1,373 @@
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type FormEvent,
+} from "react";
+import {
+  Check,
+  ChevronDown,
+  CornerDownRight,
+  Link2,
+  Pin,
+  RotateCcw,
+  SendHorizontal,
+  ShieldCheck,
+  Variable,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import { useTranslation } from "@/lib/i18n";
+import type { Flow, Platform } from "@/lib/flow";
+import { FlowSimulator, type FeedItem, type SimButton } from "@/lib/simulator/engine";
+
+/**
+ * «Песочница»: actually runs the flow in the browser — commands, variables, FSM steps,
+ * in-memory DB, real HTTP requests — while never starting the real bot.
+ */
+export function EditorSandbox({ flow, platform }: { flow: Flow; platform: Platform }) {
+  const { t } = useTranslation();
+  const engineRef = useRef<FlowSimulator | null>(null);
+  if (!engineRef.current || engineRef.current.platform !== platform) {
+    engineRef.current = new FlowSimulator(platform);
+  }
+  const engine = engineRef.current;
+  // Latest flow for actions; the sandbox never mutates it.
+  const flowRef = useRef(flow);
+  flowRef.current = flow;
+
+  const snap = useSyncExternalStore(engine.subscribe, engine.getSnapshot);
+  const [input, setInput] = useState("");
+  const [tester, setTester] = useState<string>("");
+  const [inspectorOpen, setInspectorOpen] = useState(false);
+  const feedRef = useRef<HTMLDivElement>(null);
+
+  // (Re)start the simulated bot whenever the platform changes or on mount.
+  useEffect(() => {
+    engine.restart(flowRef.current);
+  }, [engine]);
+
+  useEffect(() => {
+    engine.testerId = tester === "" ? null : tester;
+  }, [engine, tester]);
+
+  // Keep the newest message in view.
+  useEffect(() => {
+    const el = feedRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [snap.feed.length, snap.typing]);
+
+  const send = useCallback(
+    (text: string) => {
+      void engine.sendText(flowRef.current, text);
+    },
+    [engine],
+  );
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    const text = input.trim();
+    if (!text) return;
+    setInput("");
+    send(text);
+  };
+
+  const admins = flow.init
+    .flatMap((b) => (b.type === "admin" ? b.admins : []))
+    .filter((a) => a.userId.trim().length > 0);
+
+  const triggers = flow.commands
+    .filter((c) => c.name.trim().length > 0)
+    .map((c) => ({
+      id: c.id,
+      label: c.trigger === "command" ? `/${c.name.trim()}` : c.name.trim(),
+      send: c.trigger === "command" ? `/${c.name.trim()}` : c.name.trim(),
+    }));
+
+  const vars = Object.entries(snap.vars);
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      {/* Tester identity + restart */}
+      <div className="flex items-center gap-2 border-b px-4 py-2">
+        <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+        <select
+          value={tester}
+          onChange={(e) => setTester(e.target.value)}
+          className="min-w-0 flex-1 rounded-lg border bg-background px-2 py-1.5 text-xs outline-none focus:border-primary"
+          aria-label={t.editor.sandbox.tester}
+        >
+          <option value="">{t.editor.sandbox.testerUser}</option>
+          {admins.map((a) => (
+            <option key={a.userId} value={a.userId}>
+              ID {a.userId}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          onClick={() => engine.restart(flowRef.current)}
+          title={t.editor.sandbox.restart}
+          aria-label={t.editor.sandbox.restart}
+          className="rounded-lg border p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground"
+        >
+          <RotateCcw className="h-4 w-4" />
+        </button>
+      </div>
+
+      {/* Chat feed */}
+      <div ref={feedRef} className="min-h-40 flex-1 space-y-2 overflow-y-auto px-4 py-3 text-sm">
+        {snap.feed.map((item) => (
+          <FeedRow
+            key={item.id}
+            item={item}
+            onPressButton={(i) => engine.pressInline(item.id, i)}
+            onVote={(i) => engine.votePoll(item.id, i)}
+          />
+        ))}
+        {snap.typing && <TypingDots />}
+      </div>
+
+      {/* Reply keyboard */}
+      {snap.replyKeyboard && (
+        <div className="space-y-1 border-t bg-secondary/40 p-2">
+          {snap.replyKeyboard.rows.map((row, ri) => (
+            <div key={ri} className="flex gap-1">
+              {row.map((label, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => send(label)}
+                  className="flex-1 truncate rounded-lg bg-background px-2 py-1.5 text-xs shadow-sm hover:bg-accent"
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          ))}
+          {snap.replyKeyboard.placeholder && (
+            <p className="px-1 text-[10px] text-muted-foreground">
+              {snap.replyKeyboard.placeholder}
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* State inspector: vars + FSM step, like USER_VARS / USER_STEPS in the generated bot */}
+      <div className="border-t">
+        <button
+          type="button"
+          onClick={() => setInspectorOpen((v) => !v)}
+          className="flex w-full items-center justify-between px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground"
+        >
+          <span className="flex items-center gap-1.5">
+            <Variable className="h-3.5 w-3.5" />
+            {t.editor.sandbox.stateTitle}
+            {vars.length > 0 && (
+              <span className="rounded-full bg-secondary px-1.5 text-[10px]">{vars.length}</span>
+            )}
+          </span>
+          <ChevronDown
+            className={cn("h-3.5 w-3.5 transition-transform", inspectorOpen && "rotate-180")}
+          />
+        </button>
+        {inspectorOpen && (
+          <div className="max-h-32 overflow-y-auto px-4 pb-2 font-mono text-[11px]">
+            {snap.step && (
+              <p className="text-muted-foreground">
+                <span className="text-foreground">{t.editor.sandbox.stepLabel}:</span> {snap.step}
+              </p>
+            )}
+            {vars.length === 0 && !snap.step ? (
+              <p className="text-muted-foreground">{t.editor.sandbox.varsEmpty}</p>
+            ) : (
+              vars.map(([k, v]) => (
+                <p key={k} className="truncate">
+                  <span className="text-primary">{k}</span> = {v}
+                </p>
+              ))
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Command chips */}
+      {triggers.length > 0 && (
+        <div className="flex gap-1.5 overflow-x-auto border-t px-3 py-2">
+          {triggers.map((tr) => (
+            <button
+              key={tr.id}
+              type="button"
+              onClick={() => send(tr.send)}
+              className="shrink-0 rounded-full border px-2.5 py-1 text-[11px] text-muted-foreground hover:border-primary hover:text-primary"
+            >
+              {tr.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Input */}
+      <form onSubmit={submit} className="flex items-center gap-2 border-t p-2">
+        <input
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          placeholder={t.editor.sandbox.placeholder}
+          className="min-w-0 flex-1 rounded-full border bg-background px-4 py-2 text-sm outline-none focus:border-primary"
+          aria-label={t.editor.sandbox.placeholder}
+        />
+        <button
+          type="submit"
+          disabled={!input.trim()}
+          className="rounded-full bg-primary p-2 text-primary-foreground disabled:opacity-40"
+          aria-label={t.editor.sandbox.send}
+        >
+          <SendHorizontal className="h-4 w-4" />
+        </button>
+      </form>
+    </div>
+  );
+}
+
+function FeedRow({
+  item,
+  onPressButton,
+  onVote,
+}: {
+  item: FeedItem;
+  onPressButton: (index: number) => void;
+  onVote: (index: number) => void;
+}) {
+  if (item.kind === "user") {
+    return (
+      <p className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-tr-sm bg-primary px-3 py-2 text-primary-foreground">
+        {item.text}
+      </p>
+    );
+  }
+  if (item.kind === "note") {
+    return (
+      <p
+        className={cn(
+          "mx-auto w-fit max-w-[95%] whitespace-pre-wrap text-center text-[11px] leading-snug",
+          item.tone === "ok" && "text-green-600 dark:text-green-500",
+          item.tone === "warn" && "text-amber-600 dark:text-amber-500",
+          item.tone === "error" && "text-red-600 dark:text-red-500",
+          item.tone === "info" && "text-muted-foreground",
+        )}
+      >
+        <CornerDownRight className="mr-1 inline h-3 w-3 align-[-1px]" />
+        {item.text}
+      </p>
+    );
+  }
+  // Bot message.
+  const bubble =
+    "relative w-fit max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-tl-sm bg-bubble px-3 py-2";
+  return (
+    <div className="max-w-[85%] space-y-1">
+      {item.text && (
+        <p className={bubble}>
+          {item.pinned && (
+            <Pin className="absolute -right-2 -top-2 h-4 w-4 rounded-full bg-secondary p-0.5 text-foreground" />
+          )}
+          {item.text}
+        </p>
+      )}
+      {item.embed && (
+        <div
+          className="rounded-r-lg border-l-4 bg-muted/50 p-2 text-xs shadow-xs"
+          style={{ borderLeftColor: item.embed.color || "var(--color-primary)" }}
+        >
+          {item.embed.title && <p className="truncate font-semibold">{item.embed.title}</p>}
+          {item.embed.description && (
+            <p className="whitespace-pre-wrap text-muted-foreground">{item.embed.description}</p>
+          )}
+        </div>
+      )}
+      {item.poll && <PollCard poll={item.poll} onVote={onVote} />}
+      {item.buttons && item.buttons.length > 0 && (
+        <div className="grid grid-cols-2 gap-1">
+          {item.buttons.map((btn, i) => (
+            <InlineButton key={i} btn={btn} onPress={() => onPressButton(i)} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function InlineButton({ btn, onPress }: { btn: SimButton; onPress: () => void }) {
+  const cls =
+    "flex items-center justify-center gap-1 truncate rounded-lg bg-secondary px-2 py-1.5 text-center text-xs text-primary hover:bg-secondary/70";
+  if (btn.kind === "url") {
+    return (
+      <a href={btn.value} target="_blank" rel="noreferrer" className={cls}>
+        <Link2 className="h-3 w-3 shrink-0" />
+        {btn.label}
+      </a>
+    );
+  }
+  return (
+    <button type="button" onClick={onPress} className={cls}>
+      {btn.label}
+    </button>
+  );
+}
+
+function PollCard({
+  poll,
+  onVote,
+}: {
+  poll: NonNullable<Extract<FeedItem, { kind: "bot" }>["poll"]>;
+  onVote: (index: number) => void;
+}) {
+  return (
+    <div className="w-fit min-w-48 max-w-full space-y-1 rounded-2xl rounded-tl-sm bg-bubble p-3">
+      <p className="text-xs font-semibold">
+        {poll.isQuiz ? "🎯 " : "📊 "}
+        {poll.question}
+      </p>
+      {poll.options.map((opt, i) => {
+        const voted = poll.voted === i;
+        const reveal = poll.isQuiz && poll.voted !== null;
+        const isCorrect = reveal && i === poll.correct;
+        return (
+          <button
+            key={i}
+            type="button"
+            disabled={poll.voted !== null}
+            onClick={() => onVote(i)}
+            className={cn(
+              "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs",
+              voted
+                ? "bg-primary/15 text-foreground"
+                : isCorrect
+                  ? "bg-green-500/10 text-green-700 dark:text-green-400"
+                  : "bg-secondary text-primary",
+            )}
+          >
+            <span className="h-2.5 w-2.5 shrink-0 rounded-full border border-primary" />
+            <span className="truncate">{opt}</span>
+            {voted && <Check className="ml-auto h-3 w-3 shrink-0" />}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function TypingDots() {
+  return (
+    <p className="flex w-fit items-center gap-1 rounded-2xl rounded-tl-sm bg-bubble px-3 py-2">
+      {[0, 1, 2].map((i) => (
+        <span
+          key={i}
+          className="h-1.5 w-1.5 animate-bounce rounded-full bg-muted-foreground"
+          style={{ animationDelay: `${i * 150}ms` }}
+        />
+      ))}
+    </p>
+  );
+}

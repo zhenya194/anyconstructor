@@ -1,0 +1,236 @@
+import { describe, expect, it } from "vitest";
+
+import type { Block, CommandBlock, Flow, TriggerKind } from "@/lib/flow";
+import { FlowSimulator, fmtVars } from "@/lib/simulator/engine";
+
+let seq = 0;
+const bid = () => `b${++seq}`;
+
+function cmd(name: string, trigger: TriggerKind, blocks: Block[]): CommandBlock {
+  return { id: `c_${name}`, trigger, name, description: "", blocks };
+}
+
+function makeFlow(commands: CommandBlock[], init: Flow["init"] = []): Flow {
+  return { commands, init, layout: {}, initPos: { c: 0, r: 0 } };
+}
+
+const botTexts = (s: ReturnType<FlowSimulator["getSnapshot"]>) =>
+  s.feed.filter((f) => f.kind === "bot").map((f) => (f.kind === "bot" ? f.text : ""));
+
+function freshEngine(flow: Flow, platform: "telegram" | "discord" = "telegram") {
+  const engine = new FlowSimulator(platform, { delayScale: 0 });
+  engine.restart(flow);
+  return engine;
+}
+
+describe("fmtVars", () => {
+  it("substitutes known variables and leaves unknown ones as-is", () => {
+    expect(fmtVars("Привет {who}, {unknown}!", { who: "Женя" })).toBe("Привет Женя, {unknown}!");
+  });
+
+  it("ignores malformed placeholders", () => {
+    expect(fmtVars("{} {1x} {ok_2}", { ok_2: "да" })).toBe("{} {1x} да");
+  });
+});
+
+describe("FlowSimulator", () => {
+  it("runs a command and substitutes variables", async () => {
+    const flow = makeFlow([
+      cmd("start", "command", [
+        { id: bid(), type: "set_variable", variable: "who", value: "Мир" },
+        { id: bid(), type: "message", text: "Привет, {who}!" },
+      ]),
+    ]);
+    const engine = freshEngine(flow);
+    await engine.sendText(flow, "/start");
+    expect(botTexts(engine.getSnapshot())).toContain("Привет, Мир!");
+    expect(engine.getSnapshot().vars).toEqual({ who: "Мир" });
+  });
+
+  it("the ask block captures the next message into the variable", async () => {
+    const flow = makeFlow([
+      cmd("ask", "command", [
+        { id: bid(), type: "ask", text: "Как тебя зовут?", variable: "name" },
+        { id: bid(), type: "message", text: "Рад познакомиться, {name}!" },
+      ]),
+    ]);
+    const engine = freshEngine(flow);
+    await engine.sendText(flow, "/ask");
+    expect(botTexts(engine.getSnapshot())).toEqual(["Как тебя зовут?"]);
+    await engine.sendText(flow, "Женя");
+    expect(engine.getSnapshot().vars["name"]).toBe("Женя");
+    expect(botTexts(engine.getSnapshot())).toEqual(["Как тебя зовут?", "Рад познакомиться, Женя!"]);
+  });
+
+  it("a message sent while waiting for an answer is not routed elsewhere", async () => {
+    const flow = makeFlow([
+      cmd("start", "command", [{ id: bid(), type: "message", text: "Команда start" }]),
+      cmd("ask", "command", [{ id: bid(), type: "ask", text: "Ответ?", variable: "a" }]),
+    ]);
+    const engine = freshEngine(flow);
+    await engine.sendText(flow, "/ask");
+    await engine.sendText(flow, "/start"); // looks like a command, but is the pending answer
+    expect(engine.getSnapshot().vars["a"]).toBe("/start");
+    expect(botTexts(engine.getSnapshot())).not.toContain("Команда start");
+  });
+
+  it("fsm_listen catches any message while the user is on the step", async () => {
+    const flow = makeFlow([
+      cmd("dialog", "command", [
+        { id: bid(), type: "fsm_set", step: "name" },
+        {
+          id: bid(),
+          type: "fsm_listen",
+          step: "name",
+          variable: "name",
+          blocks: [
+            { id: bid(), type: "fsm_reset" },
+            { id: bid(), type: "message", text: "Имя записано: {name}" },
+          ],
+        },
+      ]),
+    ]);
+    const engine = freshEngine(flow);
+    await engine.sendText(flow, "/dialog");
+    expect(engine.getSnapshot().step).toBe("name");
+    await engine.sendText(flow, "Кот");
+    expect(engine.getSnapshot().step).toBe("");
+    expect(botTexts(engine.getSnapshot())).toContain("Имя записано: Кот");
+  });
+
+  it("goto jumps to another command and back stops at depth cap", async () => {
+    const flow = makeFlow([
+      cmd("start", "command", [{ id: bid(), type: "goto", command: "after" }]),
+      cmd("after", "command", [{ id: bid(), type: "message", text: "после прыжка" }]),
+    ]);
+    const engine = freshEngine(flow);
+    await engine.sendText(flow, "/start");
+    expect(botTexts(engine.getSnapshot())).toContain("после прыжка");
+  });
+
+  it("db blocks round-trip through the in-memory store", async () => {
+    const flow = makeFlow(
+      [
+        cmd("ins", "command", [
+          {
+            id: bid(),
+            type: "db_insert",
+            table: "users",
+            values: [{ column: "name", value: "Женя" }],
+          },
+        ]),
+        cmd("get", "command", [
+          {
+            id: bid(),
+            type: "db_get",
+            table: "users",
+            column: "name",
+            conditions: [],
+            variable: "found",
+          },
+        ]),
+      ],
+      [
+        {
+          id: bid(),
+          type: "db_init",
+          tables: [{ name: "users", columns: [{ name: "name", type: "text" as const }] }],
+        },
+      ],
+    );
+    const engine = freshEngine(flow);
+    await engine.sendText(flow, "/ins");
+    await engine.sendText(flow, "/get");
+    expect(engine.getSnapshot().vars["found"]).toBe("Женя");
+  });
+
+  it("inline callback buttons produce an explanatory note, url buttons do not press", async () => {
+    const flow = makeFlow([
+      cmd("kb", "command", [
+        {
+          id: bid(),
+          type: "buttons",
+          text: "Выбери",
+          buttons: [
+            { label: "Жми", kind: "callback", value: "pay" },
+            { label: "Сайт", kind: "url", value: "https://example.com" },
+          ],
+        },
+      ]),
+    ]);
+    const engine = freshEngine(flow);
+    await engine.sendText(flow, "/kb");
+    const msg = engine.getSnapshot().feed.find((f) => f.kind === "bot" && f.buttons);
+    expect(msg).toBeDefined();
+    const id = msg!.id;
+    engine.pressInline(id, 1); // url — no-op
+    engine.pressInline(id, 0); // callback — note explains nothing is wired
+    const notes = engine.getSnapshot().feed.filter((f) => f.kind === "note");
+    expect(notes.length).toBe(1);
+    expect(notes[0]!.kind === "note" && notes[0]!.text).toContain("Жми");
+  });
+
+  it("voting in a quiz records the vote and reports correctness", async () => {
+    const flow = makeFlow([
+      cmd("quiz", "command", [
+        {
+          id: bid(),
+          type: "quiz",
+          question: "2+2?",
+          options: ["3", "4"],
+          correct: 1,
+          explanation: "Базовая арифметика",
+        },
+      ]),
+    ]);
+    const engine = freshEngine(flow);
+    await engine.sendText(flow, "/quiz");
+    const quiz = engine.getSnapshot().feed.find((f) => f.kind === "bot" && f.poll);
+    expect(quiz).toBeDefined();
+    engine.votePoll(quiz!.id, 1);
+    const after = engine.getSnapshot().feed.find((f) => f.id === quiz!.id);
+    expect(after?.kind === "bot" && after.poll?.voted).toBe(1);
+    const ok = engine.getSnapshot().feed.some((f) => f.kind === "note" && f.text === "Верно!");
+    expect(ok).toBe(true);
+  });
+
+  it("a discord sandbox skips telegram-only blocks instead of running them", async () => {
+    const flow = makeFlow([
+      cmd("skip", "command", [
+        { id: bid(), type: "fsm_set", step: "x" },
+        { id: bid(), type: "message", text: "ok" },
+      ]),
+    ]);
+    const engine = freshEngine(flow, "discord");
+    await engine.sendText(flow, "/skip");
+    expect(engine.getSnapshot().step).toBe(""); // not applied
+    expect(botTexts(engine.getSnapshot())).toContain("ok");
+  });
+
+  it("admin_if runs its blocks only for registered administrators", async () => {
+    const flow = makeFlow(
+      [
+        cmd("secret", "command", [
+          {
+            id: bid(),
+            type: "admin_if",
+            blocks: [{ id: bid(), type: "message", text: "секрет" }],
+          },
+        ]),
+      ],
+      [
+        {
+          id: bid(),
+          type: "admin",
+          admins: [{ userId: "777", permissions: ["broadcast"] }],
+        },
+      ],
+    );
+    const engine = freshEngine(flow);
+    await engine.sendText(flow, "/secret");
+    expect(botTexts(engine.getSnapshot())).not.toContain("секрет");
+    engine.testerId = "777";
+    await engine.sendText(flow, "/secret");
+    expect(botTexts(engine.getSnapshot())).toContain("секрет");
+  });
+});
