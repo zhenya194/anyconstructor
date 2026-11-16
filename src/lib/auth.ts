@@ -7,6 +7,17 @@ export type SessionUser = {
   locale: string | null;
 };
 
+/** One active login shown on the sessions page. */
+export type SessionInfo = {
+  id: string;
+  created_at: string;
+  expires_at: string;
+  ip: string | null;
+  user_agent: string | null;
+  last_seen: string | null;
+  current: boolean;
+};
+
 type SignUpInput = { email: string; password: string; name: string };
 type SignInInput = { email: string; password: string };
 
@@ -107,6 +118,42 @@ export const getSessionUser = createServerFn({ method: "POST" }).handler(
   async (): Promise<SessionUser | null> => {
     const db = await import("./db.server");
     return db.currentSessionUser();
+  },
+);
+
+/** Active logins of the current user. */
+export const listSessions = createServerFn({ method: "POST" }).handler(
+  async (): Promise<SessionInfo[]> => {
+    const db = await import("./db.server");
+    const user = requireUser(db.currentSessionUser());
+    return db.listUserSessions(user.id);
+  },
+);
+
+/** Ends one of the current user's sessions (a revoked current session logs out this device). */
+export const revokeSession = createServerFn({ method: "POST" })
+  .validator((input: unknown): { id: string } => {
+    const id =
+      typeof (input as { id?: unknown } | null)?.id === "string"
+        ? (input as { id: string }).id.trim()
+        : "";
+    if (!/^[0-9a-f]{64}$/.test(id)) throw new Error("Некорректная сессия");
+    return { id };
+  })
+  .handler(async ({ data }): Promise<{ ok: true }> => {
+    const db = await import("./db.server");
+    const user = requireUser(db.currentSessionUser());
+    const ok = db.revokeSession(user.id, data.id);
+    if (!ok) throw new Error("Сессия уже завершена");
+    return { ok: true };
+  });
+
+/** Ends all sessions of the current user — «выйти везде». */
+export const signOutEverywhere = createServerFn({ method: "POST" }).handler(
+  async (): Promise<{ ok: true; count: number }> => {
+    const db = await import("./db.server");
+    const user = requireUser(db.currentSessionUser());
+    return { ok: true, count: db.destroyAllSessions(user.id) };
   },
 );
 

@@ -5,10 +5,16 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-import { deleteCookie, getCookie, getRequestIP, setCookie } from "@tanstack/react-start/server";
+import {
+  deleteCookie,
+  getCookie,
+  getRequestHeader,
+  getRequestIP,
+  setCookie,
+} from "@tanstack/react-start/server";
 
 import { nextRateDecision, type RateLimitRule, type RateState } from "./auth-rate";
-import type { SessionUser } from "./auth";
+import type { SessionInfo, SessionUser } from "./auth";
 import type { Bot } from "./bots";
 
 const DB_PATH = path.resolve(process.cwd(), "data", "app.db");
@@ -90,6 +96,11 @@ const MIGRATIONS: string[] = [
     created_at TEXT NOT NULL,
     accepted_at TEXT
   );
+  `,
+  `
+  ALTER TABLE sessions ADD COLUMN ip TEXT;
+  ALTER TABLE sessions ADD COLUMN user_agent TEXT;
+  ALTER TABLE sessions ADD COLUMN last_seen TEXT;
   `,
 ];
 
@@ -193,25 +204,59 @@ function hashToken(token: string): string {
 export function createSession(userId: string): string {
   const token = randomBytes(32).toString("hex");
   const now = Date.now();
-  db.prepare("DELETE FROM sessions WHERE expires_at <= ?").run(new Date(now).toISOString());
+  const nowIso = new Date(now).toISOString();
+  db.prepare("DELETE FROM sessions WHERE expires_at <= ?").run(nowIso);
   db.prepare(
-    "INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)",
+    "INSERT INTO sessions (token_hash, user_id, expires_at, created_at, ip, user_agent, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?)",
   ).run(
     hashToken(token),
     userId,
     new Date(now + SESSION_TTL_MS).toISOString(),
-    new Date(now).toISOString(),
+    nowIso,
+    clientIp(),
+    requestUserAgent(),
+    nowIso,
   );
   return token;
 }
 
+/** Browser user-agent of the current request, truncated to keep the DB tidy. */
+function requestUserAgent(): string | null {
+  const ua = getRequestHeader("user-agent");
+  if (!ua) return null;
+  return ua.slice(0, 200);
+}
+
+/** Updates `last_seen` at most once a minute to avoid a write on every request. */
+function touchSession(tokenHash: string, lastSeen: string | null): void {
+  const now = Date.now();
+  const previous = lastSeen ? Date.parse(lastSeen) : Number.NaN;
+  if (Number.isFinite(previous) && now - previous < 60_000) return;
+  db.prepare("UPDATE sessions SET last_seen = ? WHERE token_hash = ?").run(
+    new Date(now).toISOString(),
+    tokenHash,
+  );
+}
+
 function userByToken(token: string): SessionUser | null {
+  const tokenHash = hashToken(token);
   const row = db
     .prepare(
-      "SELECT u.id, u.email, u.display_name, u.locale FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?",
+      `SELECT u.id, u.email, u.display_name, u.locale, s.last_seen
+       FROM sessions s
+       JOIN users u ON u.id = s.user_id
+       WHERE s.token_hash = ? AND s.expires_at > ?`,
     )
-    .get(hashToken(token), new Date().toISOString()) as SessionUser | undefined;
-  return row ?? null;
+    .get(tokenHash, new Date().toISOString()) as
+    (SessionUser & { last_seen: string | null }) | undefined;
+  if (!row) return null;
+  touchSession(tokenHash, row.last_seen);
+  return {
+    id: row.id,
+    email: row.email,
+    display_name: row.display_name,
+    locale: row.locale,
+  };
 }
 
 export function currentSessionUser(): SessionUser | null {
@@ -232,6 +277,57 @@ export function destroyCurrentSession(): void {
   const token = getCookie(SESSION_COOKIE);
   if (token) db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(hashToken(token));
   deleteCookie(SESSION_COOKIE, { path: "/" });
+}
+
+type SessionRow = {
+  token_hash: string;
+  created_at: string;
+  expires_at: string;
+  ip: string | null;
+  user_agent: string | null;
+  last_seen: string | null;
+};
+
+/** Active logins of a user, newest first; marks the session of the current request. */
+export function listUserSessions(userId: string): SessionInfo[] {
+  const token = getCookie(SESSION_COOKIE);
+  const currentHash = token ? hashToken(token) : null;
+  const rows = db
+    .prepare(
+      `SELECT token_hash, created_at, expires_at, ip, user_agent, last_seen
+       FROM sessions
+       WHERE user_id = ? AND expires_at > ?
+       ORDER BY created_at DESC`,
+    )
+    .all(userId, new Date().toISOString()) as SessionRow[];
+  return rows.map((row) => ({
+    id: row.token_hash,
+    created_at: row.created_at,
+    expires_at: row.expires_at,
+    ip: row.ip,
+    user_agent: row.user_agent,
+    last_seen: row.last_seen,
+    current: row.token_hash === currentHash,
+  }));
+}
+
+/** Ends one session of this user; returns false when it no longer exists. */
+export function revokeSession(userId: string, id: string): boolean {
+  const result = db
+    .prepare("DELETE FROM sessions WHERE token_hash = ? AND user_id = ?")
+    .run(id, userId);
+  if (Number(result.changes) === 0) return false;
+  // Revoking the current device must also drop its cookie.
+  const token = getCookie(SESSION_COOKIE);
+  if (token && hashToken(token) === id) deleteCookie(SESSION_COOKIE, { path: "/" });
+  return true;
+}
+
+/** Ends every session of this user (including the current one) and clears the cookie. */
+export function destroyAllSessions(userId: string): number {
+  const result = db.prepare("DELETE FROM sessions WHERE user_id = ?").run(userId);
+  deleteCookie(SESSION_COOKIE, { path: "/" });
+  return Number(result.changes);
 }
 
 type MailRow = {
