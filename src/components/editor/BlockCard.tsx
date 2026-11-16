@@ -19,7 +19,8 @@ export function BlockCard({
 }: {
   b: Block | InitBlock;
   order: number;
-  dragPayload: string;
+  /** Omit to hide the drag grip (non-draggable block). */
+  dragPayload?: string;
   onDelete: () => void;
   width: number;
   height: number;
@@ -32,7 +33,7 @@ export function BlockCard({
       className="relative flex flex-col rounded-xl border bg-background"
       style={{ width, height }}
     >
-      <DragGrip payload={dragPayload} label={label} />
+      {dragPayload ? <DragGrip payload={dragPayload} label={label} /> : null}
       <div className="flex items-center gap-2 border-b px-3 py-2">
         <span
           className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${

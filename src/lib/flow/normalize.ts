@@ -493,26 +493,18 @@ function placeList<T extends { id: string }>(
 }
 
 function placeBlocks(blocks: Block[], layout: Layout): void {
-  for (const b of blocks) {
-    const nested = nestedBlocks(b);
-    if (nested) placeBlocks(nested, layout);
-  }
+  // Container-block children are not placed on the cell lattice — they are
+  // auto-stacked vertically, so only top-level blocks get cells.
   placeList(blocks, layout, (x) => blockFootprint(x, layout), []);
 }
 
 /** Assigns cells to unplaced items, resolves collisions, drops stale ids and sorts by cell. */
 function normalizeLayout(f: Flow): void {
   const known = new Set<string>([INIT_SECTION_ID]);
-  const remember = (b: Block | InitBlock) => {
-    known.add(b.id);
-    const nested = nestedBlocks(b);
-    if (nested) for (const x of nested) remember(x);
-  };
-  for (const b of f.init) remember(b);
-  for (const c of f.commands) {
-    known.add(c.id);
-    for (const b of c.blocks) remember(b);
-  }
+  // Nested children are excluded on purpose: their layout entries are stale and get dropped.
+  for (const c of f.commands) known.add(c.id);
+  for (const b of f.init) known.add(b.id);
+  for (const c of f.commands) for (const b of c.blocks) known.add(b.id);
   for (const id of Object.keys(f.layout)) if (!known.has(id)) delete f.layout[id];
 
   for (const c of f.commands) placeBlocks(c.blocks, f.layout);

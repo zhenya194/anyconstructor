@@ -123,6 +123,37 @@ export function gridExtent(items: Iterable<{ pos: Cell; size: Footprint }>): {
   return { cols, rows };
 }
 
+/**
+ * Pixel layout of an auto-stacked column of child blocks (container blocks'
+ * children are not draggable and are laid out top to bottom in array order).
+ */
+export function stackedBlocks(
+  items: (Block | InitBlock)[],
+  layout: Layout,
+): { id: string; top: number; w: number; h: number }[] {
+  const placed: { id: string; top: number; w: number; h: number }[] = [];
+  let top = 0;
+  for (const x of items) {
+    const s = blockPixelSize(x, layout);
+    placed.push({ id: x.id, top, w: s.w, h: s.h });
+    top += s.h + TILE_GAP;
+  }
+  return placed;
+}
+
+/** Bounding size of an auto-stacked column of child blocks (at least one tile). */
+export function stackedPixelSize(
+  items: (Block | InitBlock)[],
+  layout: Layout,
+): { w: number; h: number } {
+  const placed = stackedBlocks(items, layout);
+  let w = TILE_W;
+  for (const p of placed) w = Math.max(w, p.w);
+  const last = placed[placed.length - 1];
+  const h = last ? last.top + last.h : TILE_H;
+  return { w, h };
+}
+
 /** Pixel size of a grid's content area (tiles plus the gaps between them). */
 export function gridPixelSize(extent: { cols: number; rows: number }): { w: number; h: number } {
   return { w: extent.cols * CELL_W - TILE_GAP, h: extent.rows * CELL_H - TILE_GAP };
@@ -142,13 +173,11 @@ export function nestedBlocks(b: Block | InitBlock): Block[] | null {
   return isContainerBlock(b) ? b.blocks : null;
 }
 
-/** Rendered size of a block tile: a leaf is one cell, containers wrap their inner grid. */
+/** Rendered size of a block tile: a leaf is one cell, containers wrap their inner stack. */
 export function blockPixelSize(b: Block | InitBlock, layout: Layout): { w: number; h: number } {
   const nested = nestedBlocks(b);
   if (!nested) return { w: TILE_W, h: TILE_H };
-  const inner = gridPixelSize(
-    gridExtent(placedItems(nested, layout, (x) => blockFootprint(x, layout))),
-  );
+  const inner = stackedPixelSize(nested, layout);
   return {
     w: CARD_PAD * 2 + inner.w,
     h: ADMIN_IF_HEADER_H + inner.h + ADMIN_IF_FOOTER_H + CARD_PAD,
