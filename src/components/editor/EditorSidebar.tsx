@@ -1,16 +1,18 @@
 import { useState } from "react";
-import { Eye, FlaskConical } from "lucide-react";
+import { Eye, FlaskConical, Users } from "lucide-react";
 import { useTranslation } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { Flow, Platform } from "@/lib/flow";
 import { EditorPreview } from "./EditorPreview";
 import { EditorSandbox } from "./EditorSandbox";
+import { CollaboratorsPanel } from "./CollaboratorsPanel";
 
 /**
  * Right sidebar with two tabs:
  * - «Предпросмотр» — static per-block rendering of the selected command;
- * - «Песочница» — a real in-browser run of the flow (the bot itself never starts).
- * Both stay mounted so the sandbox feed survives tab switches.
+ * - «Песочница» — a real in-browser run of the flow (the bot itself never starts);
+ * - «Соавторы» — the bot's co-authors: list, pending invites, invite form.
+ * All stay mounted so sandbox and tab state survive tab switches.
  */
 export function EditorSidebar({
   flow,
@@ -18,15 +20,19 @@ export function EditorSidebar({
   onSelect,
   botName,
   platform,
+  botId,
+  role,
 }: {
   flow: Flow;
   previewId: string | undefined;
   onSelect: (id: string) => void;
   botName: string;
   platform: Platform;
+  botId: string;
+  role: "owner" | "editor";
 }) {
   const { t } = useTranslation();
-  const [tab, setTab] = useState<"preview" | "sandbox">("preview");
+  const [tab, setTab] = useState<"preview" | "sandbox" | "collab">("preview");
 
   return (
     <aside className="flex min-h-0 flex-col border-t lg:border-t-0 lg:border-l">
@@ -40,6 +46,7 @@ export function EditorSidebar({
             [
               { id: "preview", label: t.editor.preview, icon: Eye },
               { id: "sandbox", label: t.editor.sandbox.title, icon: FlaskConical },
+              { id: "collab", label: t.collab.title, icon: Users },
             ] as const
           ).map(({ id, label, icon: Icon }) => (
             <button
@@ -67,6 +74,9 @@ export function EditorSidebar({
       </div>
       <div className={cn("flex min-h-0 flex-1 flex-col", tab !== "sandbox" && "hidden")}>
         <EditorSandbox flow={flow} platform={platform} />
+      </div>
+      <div className={cn("flex min-h-0 flex-1 flex-col", tab !== "collab" && "hidden")}>
+        <CollaboratorsPanel botId={botId} role={role} />
       </div>
     </aside>
   );
