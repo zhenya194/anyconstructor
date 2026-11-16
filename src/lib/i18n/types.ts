@@ -2,6 +2,8 @@ export type Locale = "ru" | "en" | "de" | "es" | "uk";
 
 type GreetingFn = (name: string) => string;
 
+type LandingCard = { title: string; desc: string };
+
 export interface Translation {
   landing: {
     navFeatures: string;
@@ -16,6 +18,8 @@ export interface Translation {
     howItWorks: string;
     featuresTitle: string;
     stepsTitle: string;
+    features: LandingCard[];
+    steps: LandingCard[];
     ctaTitle: string;
     ctaSubtitle: string;
     start: string;
