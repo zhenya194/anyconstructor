@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
+import { ChevronRight, MonitorSmartphone } from "lucide-react";
 import { signOut, updateDisplayName, updateLocale, updatePassword } from "@/lib/auth";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { MailButton } from "@/components/MailButton";
@@ -145,6 +146,22 @@ function AccountPage() {
             {savingName ? t.account.saving : t.account.saveName}
           </button>
         </form>
+
+        <Link
+          to="/sessions"
+          className="mt-6 flex items-center justify-between gap-4 rounded-2xl border bg-card p-6 transition hover:border-primary"
+        >
+          <span className="flex items-center gap-4">
+            <MonitorSmartphone className="h-6 w-6 shrink-0 text-muted-foreground" />
+            <span>
+              <span className="block font-semibold">{t.sessions.title}</span>
+              <span className="mt-0.5 block text-sm text-muted-foreground">
+                {t.sessions.subtitle}
+              </span>
+            </span>
+          </span>
+          <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
+        </Link>
 
         <form onSubmit={submitPassword} className="mt-6 space-y-3 rounded-2xl border bg-card p-6">
           <h2 className="font-semibold">{t.account.passwordSection}</h2>

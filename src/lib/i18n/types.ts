@@ -100,6 +100,26 @@ export interface Translation {
     confirmClear: string;
     join: string;
   };
+  sessions: {
+    title: string;
+    subtitle: string;
+    current: string;
+    device: string;
+    ip: string;
+    lastSeen: string;
+    signedInAt: string;
+    online: string;
+    offline: string;
+    revoke: string;
+    revoked: string;
+    signOutEverywhere: string;
+    signOutEverywhereConfirm: string;
+    signedOutEverywhere: string;
+    empty: string;
+    loading: string;
+    unknownDevice: string;
+    unknownBrowser: string;
+  };
   collab: {
     title: string;
     invitePlaceholder: string;
@@ -142,6 +162,17 @@ export interface Translation {
     dragBlocksHint: string;
     noCommands: string;
     botLabel: string;
+    sandbox: {
+      title: string;
+      restart: string;
+      tester: string;
+      testerUser: string;
+      stateTitle: string;
+      stepLabel: string;
+      varsEmpty: string;
+      placeholder: string;
+      send: string;
+    };
     addFirstCommand: string;
     block: string;
     messageQuickAdd: string;
