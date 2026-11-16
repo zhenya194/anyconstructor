@@ -18,7 +18,7 @@ export function EditorPreview({
   const preview = flow.commands.find((c) => c.id === previewId) ?? flow.commands[0];
 
   return (
-    <aside className="min-h-0 overflow-y-auto border-t p-5 lg:border-t-0 lg:border-l">
+    <div className="min-h-0 flex-1 overflow-y-auto p-5">
       <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
         {t.editor.preview}
       </p>
@@ -69,6 +69,6 @@ export function EditorPreview({
           ))}
         </div>
       )}
-    </aside>
+    </div>
   );
 }

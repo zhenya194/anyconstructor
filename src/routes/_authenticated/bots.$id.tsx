@@ -8,7 +8,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { toast } from "sonner";
-import { ChevronDown, Download, GripVertical, Plus, Trash2 } from "lucide-react";
+import { Download } from "lucide-react";
 import { downloadBotCode, getBot, saveBotFlow, type CodeStyle } from "@/lib/bots";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { MailButton } from "@/components/MailButton";
@@ -79,13 +79,7 @@ import {
 } from "@/components/editor/EditorContext";
 import { EditorCanvas } from "@/components/editor/EditorCanvas";
 import { EditorPalette } from "@/components/editor/EditorPalette";
-import { EditorPreview } from "@/components/editor/EditorPreview";
-import { BlockBody } from "@/components/editor/BlockBody";
-import { PreviewBlock } from "@/components/editor/PreviewBlock";
-import { TileGrid } from "@/components/editor/TileGrid";
-import { BlockCard } from "@/components/editor/BlockCard";
-import { PaletteItem } from "@/components/editor/PaletteItem";
-import { IconBtn } from "@/components/editor/IconBtn";
+import { EditorSidebar } from "@/components/editor/EditorSidebar";
 
 export const Route = createFileRoute("/_authenticated/bots/$id")({
   head: () => ({
@@ -241,6 +235,69 @@ function Editor() {
       (vp?.left ?? 0) + (vp?.width ?? 0) / 2,
       (vp?.top ?? 0) + (vp?.height ?? 0) / 2,
     );
+  }
+
+  // --- Pointer-based drag (6-dot grip): the item follows the cursor, the grid under it highlights ---
+
+  const [dragGhost, setDragGhost] = useState<{ x: number; y: number; label: string } | null>(null);
+  const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
+
+  /** Innermost drop zone under the pointer; a card resolves to its inner grid for cell math. */
+  function targetAt(
+    clientX: number,
+    clientY: number,
+  ): { target: DropTarget; gridEl: HTMLElement | null } | null {
+    const raw = document
+      .elementFromPoint(clientX, clientY)
+      ?.closest<HTMLElement>("[data-drop-kind]");
+    if (!raw) return null;
+    const gridEl = raw.hasAttribute("data-grid")
+      ? raw
+      : raw.querySelector<HTMLElement>("[data-grid]");
+    const kind = raw.dataset.dropKind;
+    if (kind === "plane") return { target: { kind: "plane" }, gridEl: planeRef.current };
+    if (kind === "init") return { target: { kind: "init" }, gridEl };
+    if (kind === "cmd") {
+      const cid = raw.dataset.cid;
+      if (!cid) return null;
+      return {
+        target: { kind: "cmd", cid, parentId: raw.dataset.parent || null },
+        gridEl,
+      };
+    }
+    return null;
+  }
+
+  function startBlockDrag(e: ReactPointerEvent | PointerEvent, payload: string, label: string) {
+    if (e.button !== 0) return;
+    const move = (ev: PointerEvent) => {
+      setDragGhost({ x: ev.clientX, y: ev.clientY, label });
+      setDropTarget(targetAt(ev.clientX, ev.clientY)?.target ?? null);
+    };
+    const up = (ev: PointerEvent) => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      document.body.classList.remove("select-none");
+      setDragGhost(null);
+      setDropTarget(null);
+      const hit = targetAt(ev.clientX, ev.clientY);
+      if (!hit) return;
+      // Card payloads always travel on the plane; only grid payloads land in a grid.
+      const isCard = payload === "moveinitcard" || payload.startsWith("movecard:");
+      const target: DropTarget = isCard ? { kind: "plane" } : hit.target;
+      applyDrop(
+        payload,
+        target,
+        cellAt(hit.gridEl, ev.clientX, ev.clientY),
+        cellAt(planeRef.current, ev.clientX, ev.clientY),
+      );
+    };
+    document.body.classList.add("select-none");
+    setDragGhost({ x: e.clientX, y: e.clientY, label });
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
   }
 
   /** The plane's placed items: the init section plus every command card. */
@@ -530,6 +587,8 @@ function Editor() {
     updateInit,
     addBlock,
     onDropToGrid,
+    startBlockDrag,
+    dropTarget,
   };
 
   return (
@@ -613,13 +672,23 @@ function Editor() {
             planeSize={planeSize}
           />
 
-          <EditorPreview
+          <EditorSidebar
             flow={flow}
             previewId={preview?.id}
             onSelect={setSelId}
             botName={botView.name}
+            platform={botView.platform}
           />
         </div>
+
+        {dragGhost && (
+          <div
+            className="pointer-events-none fixed z-50 flex -translate-x-1/2 items-center gap-2 rounded-full border bg-background px-3.5 py-1.5 text-xs font-semibold shadow-lg"
+            style={{ left: dragGhost.x, top: dragGhost.y - 32 }}
+          >
+            {dragGhost.label}
+          </div>
+        )}
       </div>
     </EditorContext.Provider>
   );
