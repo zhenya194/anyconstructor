@@ -1,17 +1,19 @@
 import { useState } from "react";
-import { Eye, FlaskConical, Users } from "lucide-react";
+import { Eye, FlaskConical, MessageCircle, Users } from "lucide-react";
 import { useTranslation } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { Flow, Platform } from "@/lib/flow";
 import { EditorPreview } from "./EditorPreview";
 import { EditorSandbox } from "./EditorSandbox";
 import { CollaboratorsPanel } from "./CollaboratorsPanel";
+import { ChatPanel } from "@/components/ChatPanel";
 
 /**
- * Right sidebar with two tabs:
+ * Right sidebar with four tabs:
  * - «Предпросмотр» — static per-block rendering of the selected command;
  * - «Песочница» — a real in-browser run of the flow (the bot itself never starts);
- * - «Соавторы» — the bot's co-authors: list, pending invites, invite form.
+ * - «Соавторы» — the bot's co-authors: list, pending invites, invite form;
+ * - «Чат» — team channel, private notes and direct messages.
  * All stay mounted so sandbox and tab state survive tab switches.
  */
 export function EditorSidebar({
@@ -32,7 +34,7 @@ export function EditorSidebar({
   role: "owner" | "editor";
 }) {
   const { t } = useTranslation();
-  const [tab, setTab] = useState<"preview" | "sandbox" | "collab">("preview");
+  const [tab, setTab] = useState<"preview" | "sandbox" | "collab" | "chat">("preview");
 
   return (
     <aside className="flex min-h-0 flex-col border-t lg:border-t-0 lg:border-l">
@@ -47,6 +49,7 @@ export function EditorSidebar({
               { id: "preview", label: t.editor.preview, icon: Eye },
               { id: "sandbox", label: t.editor.sandbox.title, icon: FlaskConical },
               { id: "collab", label: t.collab.title, icon: Users },
+              { id: "chat", label: t.chat.title, icon: MessageCircle },
             ] as const
           ).map(({ id, label, icon: Icon }) => (
             <button
@@ -78,6 +81,9 @@ export function EditorSidebar({
       </div>
       <div className={cn("flex min-h-0 flex-1 flex-col", tab !== "collab" && "hidden")}>
         <CollaboratorsPanel botId={botId} role={role} />
+      </div>
+      <div className={cn("flex min-h-0 flex-1 flex-col", tab !== "chat" && "hidden")}>
+        <ChatPanel botId={botId} active={tab === "chat"} />
       </div>
     </aside>
   );
