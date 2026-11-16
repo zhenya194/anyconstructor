@@ -341,18 +341,6 @@ export function listBots(userId: string): Bot[] {
   );
 }
 
-export function listSharedBots(userId: string): Bot[] {
-  const rows = db
-    .prepare(
-      `SELECT b.* FROM bots b
-       JOIN bot_collaborators c ON c.bot_id = b.id
-       WHERE c.user_id = ?
-       ORDER BY b.created_at DESC`,
-    )
-    .all(userId) as BotRow[];
-  return rows.map((r) => toBot(r, "editor"));
-}
-
 function fetchBotRow(id: string): BotRow | undefined {
   return db.prepare("SELECT * FROM bots WHERE id = ?").get(id) as BotRow | undefined;
 }
