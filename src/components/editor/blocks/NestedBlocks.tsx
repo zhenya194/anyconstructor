@@ -61,6 +61,7 @@ export function NestedBlocks({
       <TileGrid
         items={b.blocks}
         layout={flow.layout}
+        target={cid ? { kind: "cmd", cid, parentId: b.id } : { kind: "init" }}
         onDropCell={(e, el) => drop(e, el, b.id)}
         renderTile={(inner, bi) => {
           const size = blockPixelSize(inner, flow.layout);

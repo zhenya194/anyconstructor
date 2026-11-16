@@ -11,6 +11,8 @@ import {
   type InitBlock,
   type Layout,
 } from "@/lib/flow";
+import { dropTargetDataset, sameDropTarget, type DropTarget } from "./constants";
+import { useEditor } from "./EditorContext";
 
 export function TileGrid({
   items,
@@ -18,19 +20,25 @@ export function TileGrid({
   onDropCell,
   renderTile,
   empty,
+  target,
 }: {
   items: (Block | InitBlock)[];
   layout: Layout;
   onDropCell: (e: DragEvent, gridEl: HTMLElement) => void;
   renderTile: (item: Block | InitBlock, index: number) => ReactNode;
   empty?: ReactNode;
+  /** Identifies this grid as a pointer-drag target; omit to disable highlighting. */
+  target?: DropTarget;
 }) {
+  const { dropTarget } = useEditor();
+  const active = sameDropTarget(target, dropTarget);
   const placed = placedItems(items, layout, (x) => blockFootprint(x, layout));
   const size = gridPixelSize(gridExtent(placed));
   return (
     <div
       data-grid
-      className="relative"
+      {...(target ? dropTargetDataset(target) : {})}
+      className={`relative rounded-xl transition-shadow ${active ? "ring-2 ring-primary" : ""}`}
       style={{ width: size.w, height: size.h }}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {

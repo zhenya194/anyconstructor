@@ -5,7 +5,7 @@ import type {
   RefObject,
   SetStateAction,
 } from "react";
-import { ChevronDown, GripVertical, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, Plus, Trash2 } from "lucide-react";
 import { useTranslation } from "@/lib/i18n";
 import {
   DropdownMenu,
@@ -38,7 +38,8 @@ import {
   type Platform,
   type TriggerKind,
 } from "@/lib/flow";
-import { DND, type DropTarget } from "./constants";
+import { dropTargetDataset, sameDropTarget, type DropTarget } from "./constants";
+import { useEditor } from "./EditorContext";
 import {
   getBlockGroupLabels,
   getBlockMeta,
@@ -50,6 +51,7 @@ import { BlockBody } from "./BlockBody";
 import { BlockCard } from "./BlockCard";
 import { IconBtn } from "./IconBtn";
 import { TileGrid } from "./TileGrid";
+import { DragGrip } from "./DragGrip";
 
 /** The infinite canvas: the «Инициализация» card plus every command card, with pan/zoom. */
 export function EditorCanvas({
@@ -95,6 +97,7 @@ export function EditorCanvas({
   planeSize: { w: number; h: number };
 }) {
   const { t } = useTranslation();
+  const { dropTarget } = useEditor();
   const INIT_META = getInitMeta(t);
   const BLOCK_META = getBlockMeta(t);
   const BLOCK_GROUP_LABELS = getBlockGroupLabels(t);
@@ -135,29 +138,27 @@ export function EditorCanvas({
         <div
           ref={planeRef}
           data-grid
+          {...dropTargetDataset({ kind: "plane" })}
           className="relative cursor-default"
           style={{ width: planeSize.w, height: planeSize.h }}
         >
           <section
             data-card
-            draggable
-            onDragStart={(e) => {
-              e.stopPropagation();
-              e.dataTransfer.setData(DND, "moveinitcard");
-            }}
+            {...dropTargetDataset({ kind: "init" })}
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) =>
               onDropToGrid(e, (e.currentTarget as HTMLElement).querySelector("[data-grid]"), {
                 kind: "init",
               })
             }
-            className="absolute rounded-2xl border border-orange-500/40 bg-orange-500/[0.04] p-6 shadow-sm"
+            className={`absolute rounded-2xl border border-orange-500/40 bg-orange-500/[0.04] p-6 shadow-sm ${dropTarget?.kind === "init" ? "ring-2 ring-primary" : ""}`}
             style={{
               left: flow.initPos.c * CELL_W,
               top: flow.initPos.r * CELL_H,
               width: initSize.w,
             }}
           >
+            <DragGrip payload="moveinitcard" label={t.editor.initializationLabel} />
             <div className="flex items-start gap-3" style={{ height: INIT_HEADER_H }}>
               <div className="flex-1">
                 <p className="text-xs font-semibold uppercase tracking-wider text-orange-600 dark:text-orange-400">
@@ -165,11 +166,11 @@ export function EditorCanvas({
                 </p>
                 <p className="mt-1 text-xs text-muted-foreground">{t.editor.initSubtitle}</p>
               </div>
-              <GripVertical className="h-4 w-4 shrink-0 cursor-grab text-orange-500/60" />
             </div>
             <TileGrid
               items={flow.init}
               layout={flow.layout}
+              target={{ kind: "init" }}
               onDropCell={(e, el) => onDropToGrid(e, el, { kind: "init" })}
               renderTile={(b, bi) => {
                 const size = blockPixelSize(b, flow.layout);
@@ -241,11 +242,7 @@ export function EditorCanvas({
               <div
                 data-card
                 key={c.id}
-                draggable
-                onDragStart={(e) => {
-                  e.stopPropagation();
-                  e.dataTransfer.setData(DND, `movecard:${c.id}`);
-                }}
+                {...dropTargetDataset({ kind: "cmd", cid: c.id, parentId: null })}
                 onClick={() => setSelId(c.id)}
                 onDragOver={(e) => {
                   e.preventDefault();
@@ -259,16 +256,23 @@ export function EditorCanvas({
                     parentId: null,
                   })
                 }
-                className={`absolute rounded-2xl border bg-card p-6 shadow-sm transition ${previewId === c.id ? "border-primary" : ""} ${overId === c.id ? "ring-2 ring-primary" : ""}`}
+                className={`absolute rounded-2xl border bg-card p-6 shadow-sm transition ${previewId === c.id ? "border-primary" : ""} ${overId === c.id || sameDropTarget(dropTarget, { kind: "cmd", cid: c.id, parentId: null }) ? "ring-2 ring-primary" : ""}`}
                 style={{
                   left: cPos.c * CELL_W,
                   top: cPos.r * CELL_H,
                   width: cSize.w,
                 }}
               >
+                <DragGrip
+                  payload={`movecard:${c.id}`}
+                  label={
+                    c.trigger === "command"
+                      ? `/${c.name || "…"}`
+                      : c.name || triggerMeta("message").label
+                  }
+                />
                 <div className="flex flex-col gap-2" style={{ height: CARD_HEADER_H }}>
                   <div className="flex items-center gap-3">
-                    <GripVertical className="h-4 w-4 shrink-0 cursor-grab text-muted-foreground" />
                     <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                       {triggerMeta(c.trigger).icon}
                     </span>
@@ -326,6 +330,7 @@ export function EditorCanvas({
                 <TileGrid
                   items={c.blocks}
                   layout={flow.layout}
+                  target={{ kind: "cmd", cid: c.id, parentId: null }}
                   onDropCell={(e, el) =>
                     onDropToGrid(e, el, { kind: "cmd", cid: c.id, parentId: null })
                   }
