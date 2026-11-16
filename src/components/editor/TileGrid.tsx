@@ -7,6 +7,8 @@ import {
   gridExtent,
   gridPixelSize,
   placedItems,
+  stackedBlocks,
+  stackedPixelSize,
   type Block,
   type InitBlock,
   type Layout,
@@ -21,6 +23,7 @@ export function TileGrid({
   renderTile,
   empty,
   target,
+  stack,
 }: {
   items: (Block | InitBlock)[];
   layout: Layout;
@@ -29,11 +32,14 @@ export function TileGrid({
   empty?: ReactNode;
   /** Identifies this grid as a pointer-drag target; omit to disable highlighting. */
   target?: DropTarget;
+  /** Lay children out automatically in a single column (top to bottom), ignoring saved cells. */
+  stack?: boolean;
 }) {
   const { dropTarget } = useEditor();
   const active = sameDropTarget(target, dropTarget);
-  const placed = placedItems(items, layout, (x) => blockFootprint(x, layout));
-  const size = gridPixelSize(gridExtent(placed));
+  const placed = stack ? null : placedItems(items, layout, (x) => blockFootprint(x, layout));
+  const stacked = stack ? stackedBlocks(items, layout) : null;
+  const size = stack ? stackedPixelSize(items, layout) : gridPixelSize(gridExtent(placed ?? []));
   return (
     <div
       data-grid
@@ -48,13 +54,18 @@ export function TileGrid({
       }}
     >
       {items.map((it, i) => {
-        const pos = layout[it.id] ?? { c: 0, r: 0 };
         const box = blockPixelSize(it, layout);
+        const pos = stacked
+          ? { left: 0, top: stacked[i]!.top }
+          : {
+              left: (layout[it.id] ?? { c: 0, r: 0 }).c * CELL_W,
+              top: (layout[it.id] ?? { c: 0, r: 0 }).r * CELL_H,
+            };
         return (
           <div
             key={it.id}
             className="absolute"
-            style={{ left: pos.c * CELL_W, top: pos.r * CELL_H, width: box.w, height: box.h }}
+            style={{ left: pos.left, top: pos.top, width: box.w, height: box.h }}
           >
             {renderTile(it, i)}
           </div>

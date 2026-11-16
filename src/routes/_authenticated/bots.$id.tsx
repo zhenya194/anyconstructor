@@ -459,6 +459,8 @@ function Editor() {
     if (parentId) {
       const p = findBlockDeep(cmd.blocks, parentId);
       list = p ? nestedBlocks(p) : null;
+      // Children of container blocks are auto-stacked; they occupy no cells.
+      return { list, taken: [] };
     }
     return {
       list,
@@ -503,6 +505,11 @@ function Editor() {
       const { list, taken } = blockItems(f, target, opts?.parentId ?? null);
       if (!list) return;
       const block = newBlock(type);
+      if (opts?.parentId) {
+        // Child blocks are auto-stacked; they get no cell.
+        list.push(block);
+        return;
+      }
       f.layout[block.id] = findFreeCell(
         taken,
         opts?.cell ?? centerCell(taken),
@@ -559,6 +566,12 @@ function Editor() {
       if (!list) return;
       const res = extractBlockDeep(from.blocks, bid);
       if (!res) return;
+      if (target.parentId) {
+        // Children of container blocks are auto-stacked; drop any saved cell.
+        delete f.layout[bid];
+        list.push(moving);
+        return;
+      }
       f.layout[bid] = findFreeCell(taken, cell, blockFootprint(moving, f.layout), bid);
       list.push(moving);
     }, opts);

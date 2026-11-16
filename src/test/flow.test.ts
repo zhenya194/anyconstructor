@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  ADMIN_IF_FOOTER_H,
+  ADMIN_IF_HEADER_H,
+  blockPixelSize,
   blockSupportedOn,
+  CARD_PAD,
   clampDelay,
   clampPollOptionCount,
   clampQuizCorrect,
@@ -17,6 +21,11 @@ import {
   normalizeStepName,
   normalizeVariableName,
   parseFlow,
+  stackedBlocks,
+  stackedPixelSize,
+  TILE_GAP,
+  TILE_H,
+  TILE_W,
   type PlacedItem,
 } from "@/lib/flow";
 
@@ -766,5 +775,59 @@ describe("FSM/dialog steps in flow", () => {
         blocks: [{ id: "b8", type: "fsm_set", step: "panel" }],
       },
     ]);
+  });
+});
+
+describe("auto-stacked container children", () => {
+  const stackFlow = {
+    commands: [
+      {
+        id: "c1",
+        name: "start",
+        description: "",
+        blocks: [
+          {
+            id: "if1",
+            type: "admin_if",
+            blocks: [
+              { id: "m1", type: "message", text: "a" },
+              { id: "m2", type: "message", text: "b" },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+
+  it("stacks children in a single top-to-bottom column in array order", () => {
+    const flow = parseFlow(stackFlow);
+    const ifBlock = flow.commands[0]!.blocks[0]!;
+    if (ifBlock.type !== "admin_if") throw new Error("expected admin_if");
+    const placed = stackedBlocks(ifBlock.blocks, flow.layout);
+    expect(placed.map((p) => p.id)).toEqual(["m1", "m2"]);
+    expect(placed.every((p) => p.w === TILE_W && p.h === TILE_H)).toBe(true);
+    expect(placed[0]!.top).toBe(0);
+    expect(placed[1]!.top).toBe(TILE_H + TILE_GAP);
+  });
+
+  it("sizes a container from its stacked children", () => {
+    const flow = parseFlow(stackFlow);
+    const ifBlock = flow.commands[0]!.blocks[0]!;
+    const size = blockPixelSize(ifBlock, flow.layout);
+    expect(size.w).toBe(CARD_PAD * 2 + TILE_W);
+    expect(size.h).toBe(
+      ADMIN_IF_HEADER_H + (2 * TILE_H + TILE_GAP) + ADMIN_IF_FOOTER_H + CARD_PAD,
+    );
+    expect(stackedPixelSize([], {})).toEqual({ w: TILE_W, h: TILE_H });
+  });
+
+  it("drops stale layout cells of nested children on parse", () => {
+    const flow = parseFlow({
+      ...stackFlow,
+      layout: { m1: { c: 5, r: 5 }, m2: { c: 9, r: 9 }, if1: { c: 3, r: 2 } },
+    });
+    expect(flow.layout["if1"]).toEqual({ c: 3, r: 2 });
+    expect(flow.layout["m1"]).toBeUndefined();
+    expect(flow.layout["m2"]).toBeUndefined();
   });
 });

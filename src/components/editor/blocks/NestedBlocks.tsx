@@ -61,6 +61,7 @@ export function NestedBlocks({
       <TileGrid
         items={b.blocks}
         layout={flow.layout}
+        stack
         target={cid ? { kind: "cmd", cid, parentId: b.id } : { kind: "init" }}
         onDropCell={(e, el) => drop(e, el, b.id)}
         renderTile={(inner, bi) => {
@@ -72,7 +73,6 @@ export function NestedBlocks({
               label={meta.label}
               icon={meta.icon}
               order={bi + 1}
-              dragPayload={`move:${cid ?? ""}:${inner.id}`}
               onDelete={() =>
                 upd((x) => {
                   if (isContainerBlock(x)) x.blocks = x.blocks.filter((y) => y.id !== inner.id);
