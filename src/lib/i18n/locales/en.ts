@@ -176,6 +176,20 @@ export const en: Translation = {
     inviteWrongAccount:
       "This invitation was sent to a different address. Sign in with the right account.",
   },
+  chat: {
+    title: "Chat",
+    teamTab: "Team",
+    notesTab: "Notes",
+    directTab: "Direct",
+    teamHint: "Shared chat with co-authors",
+    notesHint: "Only you can see your notes",
+    pickPartner: "Pick a co-author",
+    noPartners: "No one to chat with yet — invite co-authors",
+    empty: "No messages yet",
+    placeholder: "Message…",
+    send: "Send",
+    back: "Back",
+  },
   editor: {
     backToBots: "← Bots",
     draft: "draft",

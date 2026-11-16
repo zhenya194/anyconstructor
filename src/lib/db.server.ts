@@ -102,6 +102,19 @@ const MIGRATIONS: string[] = [
   ALTER TABLE sessions ADD COLUMN user_agent TEXT;
   ALTER TABLE sessions ADD COLUMN last_seen TEXT;
   `,
+  `
+  CREATE TABLE IF NOT EXISTS bot_chat_messages (
+    id TEXT PRIMARY KEY,
+    bot_id TEXT NOT NULL REFERENCES bots(id) ON DELETE CASCADE,
+    author_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK(kind IN ('team', 'note', 'direct')),
+    recipient_id TEXT REFERENCES users(id) ON DELETE CASCADE,
+    body TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_bot_chat_messages_bot
+    ON bot_chat_messages(bot_id, kind, created_at);
+  `,
 ];
 
 function migrate(database: DatabaseSync): void {
@@ -703,6 +716,127 @@ export function markInviteMailsRead(userId: string, token: string): void {
       // Ignore unparsable meta payloads.
     }
   }
+}
+
+// ---------------------------------------------------------------------------
+// Bot chat (team chat, private notes, direct messages)
+// ---------------------------------------------------------------------------
+
+export type ChatKind = "team" | "note" | "direct";
+
+export type ChatPartner = {
+  id: string;
+  email: string;
+  display_name: string | null;
+};
+
+export type ChatMessage = {
+  id: string;
+  kind: ChatKind;
+  author_id: string;
+  author_name: string;
+  author_email: string;
+  recipient_id: string | null;
+  body: string;
+  created_at: string;
+};
+
+/** Everyone with access to the bot except `userId` (the owner plus collaborators). */
+export function listChatPartners(botId: string, userId: string): ChatPartner[] {
+  const rows = db
+    .prepare(
+      `SELECT * FROM (
+         SELECT u.id, u.email, u.display_name
+         FROM bots b
+         JOIN users u ON u.id = b.user_id
+         WHERE b.id = ? AND u.id != ?
+         UNION
+         SELECT u.id, u.email, u.display_name
+         FROM bot_collaborators c
+         JOIN users u ON u.id = c.user_id
+         WHERE c.bot_id = ? AND u.id != ?
+       )
+       ORDER BY display_name IS NULL, display_name, email`,
+    )
+    .all(botId, userId, botId, userId) as ChatPartner[];
+  return rows;
+}
+
+/** True when `userId` is the owner of the bot or one of its collaborators. */
+export function hasBotAccess(botId: string, userId: string): boolean {
+  const row = db
+    .prepare(
+      `SELECT 1 AS ok FROM bots WHERE id = ? AND user_id = ?
+       UNION
+       SELECT 1 AS ok FROM bot_collaborators WHERE bot_id = ? AND user_id = ?`,
+    )
+    .get(botId, userId, botId, userId) as { ok: number } | undefined;
+  return !!row;
+}
+
+export function listChatMessages(
+  botId: string,
+  userId: string,
+  kind: ChatKind,
+  recipientId?: string,
+  limit = 200,
+): ChatMessage[] {
+  const base = `
+    SELECT m.id, m.kind, m.author_id, m.recipient_id, m.body, m.created_at,
+           COALESCE(NULLIF(u.display_name, ''), u.email) AS author_name,
+           u.email AS author_email
+    FROM bot_chat_messages m
+    JOIN users u ON u.id = m.author_id
+  `;
+  if (kind === "team") {
+    return db
+      .prepare(
+        `${base} WHERE m.bot_id = ? AND m.kind = 'team'
+         ORDER BY m.created_at ASC LIMIT ?`,
+      )
+      .all(botId, limit) as ChatMessage[];
+  }
+  if (kind === "note") {
+    return db
+      .prepare(
+        `${base} WHERE m.bot_id = ? AND m.kind = 'note' AND m.author_id = ?
+         ORDER BY m.created_at ASC LIMIT ?`,
+      )
+      .all(botId, userId, limit) as ChatMessage[];
+  }
+  return db
+    .prepare(
+      `${base}
+       WHERE m.bot_id = ? AND m.kind = 'direct'
+         AND ((m.author_id = ? AND m.recipient_id = ?) OR (m.author_id = ? AND m.recipient_id = ?))
+       ORDER BY m.created_at ASC LIMIT ?`,
+    )
+    .all(botId, userId, recipientId ?? "", recipientId ?? "", userId, limit) as ChatMessage[];
+}
+
+export function createChatMessage(
+  botId: string,
+  authorId: string,
+  kind: ChatKind,
+  recipientId: string | null,
+  body: string,
+): ChatMessage {
+  const id = randomUUID();
+  const createdAt = new Date().toISOString();
+  db.prepare(
+    `INSERT INTO bot_chat_messages (id, bot_id, author_id, kind, recipient_id, body, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+  ).run(id, botId, authorId, kind, recipientId, body, createdAt);
+  const row = db
+    .prepare(
+      `SELECT m.id, m.kind, m.author_id, m.recipient_id, m.body, m.created_at,
+              COALESCE(NULLIF(u.display_name, ''), u.email) AS author_name,
+              u.email AS author_email
+       FROM bot_chat_messages m JOIN users u ON u.id = m.author_id
+       WHERE m.id = ?`,
+    )
+    .get(id) as ChatMessage;
+  return row;
 }
 
 /** Client IP for rate-limit buckets; X-Forwarded-For only behind a trusted proxy. */

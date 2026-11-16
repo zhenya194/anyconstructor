@@ -180,6 +180,20 @@ export const de: Translation = {
     inviteWrongAccount:
       "Diese Einladung wurde an eine andere Adresse gesendet. Melde dich mit dem richtigen Konto an.",
   },
+  chat: {
+    title: "Chat",
+    teamTab: "Team",
+    notesTab: "Notizen",
+    directTab: "Direkt",
+    teamHint: "Gemeinsamer Chat mit Mitwirkenden",
+    notesHint: "Nur Sie sehen Ihre Notizen",
+    pickPartner: "Wählen Sie einen Mitwirkenden",
+    noPartners: "Noch niemand da — laden Sie Mitwirkende ein",
+    empty: "Noch keine Nachrichten",
+    placeholder: "Nachricht…",
+    send: "Senden",
+    back: "Zurück",
+  },
   editor: {
     backToBots: "← Bots",
     draft: "Entwurf",

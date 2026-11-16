@@ -176,6 +176,20 @@ export const es: Translation = {
     inviteWrongAccount:
       "Esta invitación se envió a otra dirección. Inicia sesión con la cuenta correcta.",
   },
+  chat: {
+    title: "Chat",
+    teamTab: "Equipo",
+    notesTab: "Notas",
+    directTab: "Privado",
+    teamHint: "Chat compartido con colaboradores",
+    notesHint: "Solo tú ves tus notas",
+    pickPartner: "Elige un colaborador",
+    noPartners: "Aún no hay con quién chatear — invita colaboradores",
+    empty: "Aún no hay mensajes",
+    placeholder: "Mensaje…",
+    send: "Enviar",
+    back: "Atrás",
+  },
   editor: {
     backToBots: "← Bots",
     draft: "borrador",
