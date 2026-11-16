@@ -140,6 +140,20 @@ export interface Translation {
     inviteNotFound: string;
     inviteWrongAccount: string;
   };
+  chat: {
+    title: string;
+    teamTab: string;
+    notesTab: string;
+    directTab: string;
+    teamHint: string;
+    notesHint: string;
+    pickPartner: string;
+    noPartners: string;
+    empty: string;
+    placeholder: string;
+    send: string;
+    back: string;
+  };
   editor: {
     backToBots: string;
     draft: string;

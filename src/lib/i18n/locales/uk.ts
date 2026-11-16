@@ -177,6 +177,20 @@ export const uk: Translation = {
     inviteWrongAccount:
       "Це запрошення надіслано на іншу адресу. Увійдіть під потрібним обліковим записом.",
   },
+  chat: {
+    title: "Чат",
+    teamTab: "Команда",
+    notesTab: "Нотатки",
+    directTab: "Особисті",
+    teamHint: "Спільний чат зі співавторами",
+    notesHint: "Нотатки бачите лише ви",
+    pickPartner: "Оберіть співавтора",
+    noPartners: "Поки немає з ким переписуватися — запросіть співавторів",
+    empty: "Повідомлень поки немає",
+    placeholder: "Повідомлення…",
+    send: "Надіслати",
+    back: "Назад",
+  },
   editor: {
     backToBots: "← Боти",
     draft: "чернетка",
