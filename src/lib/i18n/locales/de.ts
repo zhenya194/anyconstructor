@@ -15,6 +15,46 @@ export const de: Translation = {
     howItWorks: "Wie es funktioniert",
     featuresTitle: "Alles für die Bot-Erstellung",
     stepsTitle: "Drei Schritte zum fertigen Bot",
+    features: [
+      {
+        title: "Visuelle Szenarien",
+        desc: "Ziehen Sie Blöcke für Nachrichten, Schaltflächen und Bedingungen — die Bot-Logik ist als Diagramm sichtbar.",
+      },
+      {
+        title: "Telegram und Discord",
+        desc: "Ein Editor für zwei Plattformen: erstellen Sie ein Szenario und wählen Sie, wo es leben soll.",
+      },
+      {
+        title: "Befehle und Rollen",
+        desc: "Slash-Befehle, Schaltflächen und Reaktionen — für Telegram-Chats und Discord-Server.",
+      },
+      {
+        title: "Projekte im Dashboard",
+        desc: "Alle Bots an einem Ort: anlegen, bearbeiten und Entwürfe aufbewahren.",
+      },
+      {
+        title: "Vorlagen",
+        desc: "Fertige Szenarien für Shop, Terminbuchung und Support — Start mit wenigen Klicks.",
+      },
+      {
+        title: "Vorschau",
+        desc: "Sehen Sie, wie der Bot im Chat aussehen wird, noch vor dem Start.",
+      },
+    ],
+    steps: [
+      {
+        title: "Projekt anlegen",
+        desc: "Wählen Sie eine Plattform — Telegram oder Discord — und geben Sie dem Bot einen Namen.",
+      },
+      {
+        title: "Szenario zusammenstellen",
+        desc: "Wählen Sie eine Vorlage oder starten Sie mit einer leeren Leinwand.",
+      },
+      {
+        title: "Feinschliff",
+        desc: "Ändern Sie Texte, Schaltflächen und Logik, bis der Bot genau so ist, wie Sie ihn brauchen.",
+      },
+    ],
     ctaTitle: "Erstellen Sie Ihren ersten Bot heute",
     ctaSubtitle: "Kostenlose Registrierung.",
     start: "Loslegen",

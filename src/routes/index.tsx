@@ -16,27 +16,6 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
-const features = [
-  [
-    "Визуальные сценарии",
-    "Перетаскивайте блоки сообщений, кнопок и условий — логика бота видна как схема.",
-  ],
-  [
-    "Telegram и Discord",
-    "Один редактор для двух платформ: соберите сценарий и выберите, где он будет жить.",
-  ],
-  ["Команды и роли", "Слэш-команды, кнопки и реакции — для чатов Telegram и серверов Discord."],
-  ["Проекты в кабинете", "Все боты в одном месте: создавайте, редактируйте и храните черновики."],
-  ["Шаблоны", "Готовые сценарии для магазина, записи и поддержки — запуск за пару кликов."],
-  ["Предпросмотр", "Смотрите, как бот будет выглядеть в чате, ещё до запуска."],
-];
-
-const steps = [
-  ["01", "Создайте проект", "Выберите платформу — Telegram или Discord — и дайте боту имя."],
-  ["02", "Соберите сценарий", "Выберите шаблон или начните с чистого холста."],
-  ["03", "Доработайте", "Меняйте тексты, кнопки и логику, пока бот не станет таким, как нужно."],
-];
-
 type ChatLine =
   | { kind: "bot"; text: string }
   | { kind: "user"; text: string }
@@ -212,13 +191,13 @@ function Index() {
       <section id="features" className="mx-auto max-w-6xl px-6 py-24">
         <h2 className="text-3xl font-bold md:text-4xl">{t.landing.featuresTitle}</h2>
         <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {features.map(([title, d]) => (
+          {t.landing.features.map((f) => (
             <div
-              key={title}
+              key={f.title}
               className="rounded-2xl border bg-card p-6 transition hover:border-primary"
             >
-              <h3 className="text-lg font-semibold">{title}</h3>
-              <p className="mt-3 text-sm text-muted-foreground">{d}</p>
+              <h3 className="text-lg font-semibold">{f.title}</h3>
+              <p className="mt-3 text-sm text-muted-foreground">{f.desc}</p>
             </div>
           ))}
         </div>
@@ -227,11 +206,13 @@ function Index() {
       <section id="how" className="mx-auto max-w-6xl px-6 pb-24">
         <h2 className="text-3xl font-bold md:text-4xl">{t.landing.stepsTitle}</h2>
         <div className="mt-12 grid gap-8 md:grid-cols-3">
-          {steps.map(([n, title, d]) => (
-            <div key={n}>
-              <span className="font-display text-5xl font-bold text-accent">{n}</span>
-              <h3 className="mt-4 text-xl font-semibold">{title}</h3>
-              <p className="mt-2 text-muted-foreground">{d}</p>
+          {t.landing.steps.map((s, i) => (
+            <div key={s.title}>
+              <span className="font-display text-5xl font-bold text-accent">
+                {String(i + 1).padStart(2, "0")}
+              </span>
+              <h3 className="mt-4 text-xl font-semibold">{s.title}</h3>
+              <p className="mt-2 text-muted-foreground">{s.desc}</p>
             </div>
           ))}
         </div>

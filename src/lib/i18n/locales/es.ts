@@ -14,6 +14,43 @@ export const es: Translation = {
     howItWorks: "Cómo funciona",
     featuresTitle: "Todo para crear tu bot",
     stepsTitle: "Tres pasos para tu bot",
+    features: [
+      {
+        title: "Escenarios visuales",
+        desc: "Arrastra bloques de mensajes, botones y condiciones — la lógica del bot queda visible como un esquema.",
+      },
+      {
+        title: "Telegram y Discord",
+        desc: "Un solo editor para dos plataformas: arma el escenario y elige dónde vivirá.",
+      },
+      {
+        title: "Comandos y roles",
+        desc: "Comandos slash, botones y reacciones — para chats de Telegram y servidores de Discord.",
+      },
+      {
+        title: "Proyectos en el panel",
+        desc: "Todos los bots en un solo lugar: crea, edita y guarda borradores.",
+      },
+      {
+        title: "Plantillas",
+        desc: "Escenarios listos para tienda, citas y soporte — en un par de clics.",
+      },
+      {
+        title: "Vista previa",
+        desc: "Mira cómo se verá el bot en el chat antes de publicarlo.",
+      },
+    ],
+    steps: [
+      {
+        title: "Crea un proyecto",
+        desc: "Elige una plataforma — Telegram o Discord — y ponle nombre al bot.",
+      },
+      { title: "Arma el escenario", desc: "Elige una plantilla o empieza desde cero." },
+      {
+        title: "Ajústalo",
+        desc: "Cambia textos, botones y lógica hasta que el bot quede como lo necesitas.",
+      },
+    ],
     ctaTitle: "Crea tu primer bot hoy",
     ctaSubtitle: "El registro es gratuito.",
     start: "Comenzar",
