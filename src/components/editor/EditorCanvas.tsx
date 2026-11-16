@@ -1,9 +1,11 @@
-import type {
-  Dispatch,
-  DragEvent,
-  PointerEvent as ReactPointerEvent,
-  RefObject,
-  SetStateAction,
+import {
+  useRef,
+  useState,
+  type Dispatch,
+  type DragEvent,
+  type PointerEvent as ReactPointerEvent,
+  type RefObject,
+  type SetStateAction,
 } from "react";
 import { ChevronDown, Plus, Trash2 } from "lucide-react";
 import { useTranslation } from "@/lib/i18n";
@@ -37,6 +39,8 @@ import {
   type InitBlockType,
   type Platform,
   type TriggerKind,
+  blockContainsId,
+  findBlockDeep,
 } from "@/lib/flow";
 import { dropTargetDataset, sameDropTarget, type DropTarget } from "./constants";
 import { useEditor } from "./EditorContext";
@@ -84,7 +88,7 @@ export function EditorCanvas({
   endPan: (e: ReactPointerEvent<HTMLElement>) => void;
   onDropToGrid: (e: DragEvent, gridEl: HTMLElement | null, target: DropTarget) => void;
   update: (fn: (f: Flow) => Flow | void) => void;
-  updateCmd: (cid: string, fn: (c: CommandBlock) => void) => void;
+  updateCmd: (cid: string, fn: (c: CommandBlock) => void, opts?: { coalesce?: string }) => void;
   addBlock: (
     type: BlockType,
     opts?: { cid?: string | null; parentId?: string | null; cell?: Cell },
@@ -97,7 +101,7 @@ export function EditorCanvas({
   planeSize: { w: number; h: number };
 }) {
   const { t } = useTranslation();
-  const { dropTarget } = useEditor();
+  const { dropTarget, selectedIds, clearSelection, replaceSelection } = useEditor();
   const INIT_META = getInitMeta(t);
   const BLOCK_META = getBlockMeta(t);
   const BLOCK_GROUP_LABELS = getBlockGroupLabels(t);
@@ -105,6 +109,103 @@ export function EditorCanvas({
   const blockMeta = (b: Block | InitBlock) =>
     BLOCK_META.find((m) => m.type === b.type) ?? INIT_META.find((m) => m.type === b.type)!;
   const triggerMeta = (tr: TriggerKind) => TRIGGER_META.find((m) => m.trigger === tr)!;
+
+  // Rubber-band (marquee) selection: drag on the empty plane to select every block the box touches.
+  const [marquee, setMarquee] = useState<{
+    x0: number;
+    y0: number;
+    x1: number;
+    y1: number;
+  } | null>(null);
+  const marqueeRef = useRef<{ x0: number; y0: number; additive: boolean } | null>(null);
+
+  const isEmptyPlaneTarget = (target: EventTarget | null) =>
+    !(target as HTMLElement | null)?.closest(
+      '[data-card], [data-block-id], button, input, textarea, select, a, [contenteditable="true"]',
+    );
+  /** Interactive elements whose clicks must not clear the block selection. */
+  const isInteractiveTarget = (target: EventTarget | null) =>
+    !!(target as HTMLElement | null)?.closest(
+      '[data-block-id], button, input, textarea, select, a, [contenteditable="true"]',
+    );
+
+  /** Drops ids that sit inside another selected block (a deleted container takes its children with it). */
+  const pruneContained = (ids: string[]): string[] => {
+    const located = ids.map((id) => {
+      for (const c of flow.commands) {
+        const b = findBlockDeep(c.blocks, id);
+        if (b) return { id, block: b };
+      }
+      return { id, block: null };
+    });
+    return located
+      .filter(
+        (x) =>
+          !x.block ||
+          !located.some((o) => o.block && o.id !== x.id && blockContainsId(o.block, x.id)),
+      )
+      .map((x) => x.id);
+  };
+
+  const onMainPointerDown = (e: ReactPointerEvent<HTMLElement>) => {
+    startPan(e);
+    if (e.button !== 0 || !isEmptyPlaneTarget(e.target)) return;
+    const additive = e.ctrlKey || e.metaKey || e.shiftKey;
+    marqueeRef.current = { x0: e.clientX, y0: e.clientY, additive };
+    setMarquee({ x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY });
+    // Keep receiving move/up events even when the pointer leaves the canvas.
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    document.body.classList.add("select-none");
+  };
+
+  const onMainPointerMove = (e: ReactPointerEvent<HTMLElement>) => {
+    movePan(e);
+    const m = marqueeRef.current;
+    if (m) setMarquee({ ...m, x1: e.clientX, y1: e.clientY });
+  };
+
+  const onMainPointerCancel = (e: ReactPointerEvent<HTMLElement>) => {
+    endPan(e);
+    marqueeRef.current = null;
+    setMarquee(null);
+    document.body.classList.remove("select-none");
+  };
+
+  const onMainPointerUp = (e: ReactPointerEvent<HTMLElement>) => {
+    endPan(e);
+    const m = marqueeRef.current;
+    if (!m) return;
+    marqueeRef.current = null;
+    setMarquee(null);
+    document.body.classList.remove("select-none");
+    const rect = {
+      left: Math.min(m.x0, e.clientX),
+      right: Math.max(m.x0, e.clientX),
+      top: Math.min(m.y0, e.clientY),
+      bottom: Math.max(m.y0, e.clientY),
+    };
+    if (rect.right - rect.left < 5 && rect.bottom - rect.top < 5) {
+      // Plain click on the empty plane: clear the block selection.
+      if (!m.additive) clearSelection();
+      return;
+    }
+    const hits: string[] = [];
+    planeRef.current?.querySelectorAll("[data-block-id]").forEach((el) => {
+      const r = el.getBoundingClientRect();
+      if (
+        r.right >= rect.left &&
+        r.left <= rect.right &&
+        r.bottom >= rect.top &&
+        r.top <= rect.bottom
+      ) {
+        const id = (el as HTMLElement).dataset["blockId"];
+        if (id) hits.push(id);
+      }
+    });
+    const pruned = pruneContained(hits);
+    if (m.additive) replaceSelection([...new Set([...selectedIds, ...pruned])]);
+    else replaceSelection(pruned);
+  };
   const initSize = initSectionPixelSize(flow.init, flow.layout);
   const initFp = initSectionFootprint(flow.init, flow.layout);
 
@@ -112,10 +213,10 @@ export function EditorCanvas({
     <main
       ref={viewportRef}
       className="bg-glow relative min-h-[70vh] overflow-hidden lg:min-h-0"
-      onPointerDown={startPan}
-      onPointerMove={movePan}
-      onPointerUp={endPan}
-      onPointerCancel={endPan}
+      onPointerDown={onMainPointerDown}
+      onPointerMove={onMainPointerMove}
+      onPointerUp={onMainPointerUp}
+      onPointerCancel={onMainPointerCancel}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => onDropToGrid(e, planeRef.current, { kind: "plane" })}
     >
@@ -151,6 +252,9 @@ export function EditorCanvas({
                 kind: "init",
               })
             }
+            onClick={(e) => {
+              if (!isInteractiveTarget(e.target)) clearSelection();
+            }}
             className={`absolute rounded-2xl border border-orange-500/40 bg-orange-500/[0.04] p-6 shadow-sm ${dropTarget?.kind === "init" ? "ring-2 ring-primary" : ""}`}
             style={{
               left: flow.initPos.c * CELL_W,
@@ -243,7 +347,10 @@ export function EditorCanvas({
                 data-card
                 key={c.id}
                 {...dropTargetDataset({ kind: "cmd", cid: c.id, parentId: null })}
-                onClick={() => setSelId(c.id)}
+                onClick={(e) => {
+                  setSelId(c.id);
+                  if (!isInteractiveTarget(e.target)) clearSelection();
+                }}
                 onDragOver={(e) => {
                   e.preventDefault();
                   setOverId(c.id);
@@ -448,6 +555,18 @@ export function EditorCanvas({
           })}
         </div>
       </div>
+      {marquee && (
+        <div
+          aria-hidden
+          className="pointer-events-none fixed z-40 rounded-sm border border-primary bg-primary/10"
+          style={{
+            left: Math.min(marquee.x0, marquee.x1),
+            top: Math.min(marquee.y0, marquee.y1),
+            width: Math.abs(marquee.x1 - marquee.x0),
+            height: Math.abs(marquee.y1 - marquee.y0),
+          }}
+        />
+      )}
     </main>
   );
 }

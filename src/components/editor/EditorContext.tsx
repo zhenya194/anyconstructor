@@ -28,6 +28,29 @@ export interface EditorContextValue {
   startBlockDrag: (e: ReactPointerEvent | PointerEvent, payload: string, label: string) => void;
   /** The grid a pointer-drag is hovering, or null. Drives the highlight rings. */
   dropTarget: DropTarget | null;
+  /** Ids of the blocks in the current multi-selection. */
+  selectedIds: ReadonlySet<string>;
+  /**
+   * Selects a block. Plain click selects it alone; `additive` (Ctrl/Cmd+click) toggles it
+   * within the current selection.
+   */
+  toggleSelect: (id: string, additive: boolean) => void;
+  /** Replaces the selection with the given ids. */
+  replaceSelection: (ids: string[]) => void;
+  clearSelection: () => void;
+  /** Copies the selection into the editor clipboard. No-op when nothing is selected. */
+  copySelection: () => void;
+  /** Inserts the clipboard contents into the grid of the last selected block. */
+  pasteClipboard: () => void;
+  /**
+   * Duplicates blocks in place. With `ids`, duplicates exactly those; otherwise the
+   * whole current selection.
+   */
+  duplicateBlocks: (ids?: string[]) => void;
+  /** Deletes the selected blocks wherever they live. */
+  deleteSelection: () => void;
+  /** Selects every block in the context of the selection (its grid, else the last command). */
+  selectAll: () => void;
 }
 
 export const EditorContext = createContext<EditorContextValue | null>(null);

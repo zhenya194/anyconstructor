@@ -8,7 +8,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { toast } from "sonner";
-import { Download } from "lucide-react";
+import { Copy, CopyPlus, Download, Trash2 } from "lucide-react";
 import { downloadBotCode, getBot, saveBotFlow, type CodeStyle } from "@/lib/bots";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { MailButton } from "@/components/MailButton";
@@ -34,6 +34,11 @@ import {
   commandPixelSize,
   extractBlockDeep,
   findBlockDeep,
+  cloneBlockWithIds,
+  collectBlockIds,
+  collectBlocksDeep,
+  findBlockLocation,
+  snapshotBlocks,
   findFreeCell,
   isContainerBlock,
   gridExtent,
@@ -62,6 +67,7 @@ import {
   type PlacedItem,
   type Platform,
   type TriggerKind,
+  type ClipboardItem,
 } from "@/lib/flow";
 import { DND, MAX_ZOOM, MIN_ZOOM, type DropTarget } from "@/components/editor/constants";
 import {
@@ -134,6 +140,13 @@ function Editor() {
   const lastAutoErrorRef = useRef<string | null>(null);
   const [selId, setSelId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
+  // Multi-selection of blocks (Ctrl/Cmd+click, rubber-band on the plane).
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
+  const selRef = useRef(selectedIds);
+  selRef.current = selectedIds;
+  /** Last toggled block; paste/select-all anchor to it. */
+  const anchorRef = useRef<string | null>(null);
+  const clipboardRef = useRef<ClipboardItem[]>([]);
 
   // Canvas camera: wheel zooms toward the cursor, holding the wheel (middle-drag) pans.
   const viewportRef = useRef<HTMLElement>(null);
@@ -190,6 +203,8 @@ function Editor() {
     if (bot.data) {
       setFlow(parseFlow(bot.data.flow));
       undoRef.current = { past: [], lastKey: null, lastTime: 0 };
+      setSelectedIds(new Set());
+      anchorRef.current = null;
     }
   }, [bot.data]);
 
@@ -216,7 +231,19 @@ function Editor() {
     }
     flowRef.current = out;
     setFlow(out);
+    pruneSelection(out);
     setDirty(true);
+  }
+
+  /** Drops selected ids that no longer exist in the flow (after deletes, undos, prunes). */
+  function pruneSelection(f: Flow) {
+    const alive = collectBlockIds(f);
+    setSelectedIds((s) => {
+      if (s.size === 0) return s;
+      const ns = new Set([...s].filter((id) => alive.has(id)));
+      return ns.size === s.size ? s : ns;
+    });
+    if (anchorRef.current && !alive.has(anchorRef.current)) anchorRef.current = null;
   }
 
   function undo() {
@@ -230,6 +257,7 @@ function Editor() {
     setDirty(true);
     // Drop the selection if it pointed at something the undo removed.
     setSelId((s) => (s && prev.commands.some((c) => c.id === s) ? s : null));
+    pruneSelection(prev);
   }
 
   // Ctrl/Cmd+Z undoes the last change. Inside text fields the native undo wins.
@@ -271,6 +299,267 @@ function Editor() {
       },
       { coalesce: `init:${bid}` },
     );
+
+  // --- Block selection / clipboard (multi-select, copy, paste, duplicate, delete) ---
+
+  const effectiveAnchor = (f: Flow): string | null => {
+    const a = anchorRef.current;
+    if (a && findBlockLocation(f, a)) return a;
+    for (const id of selRef.current) if (findBlockLocation(f, id)) return id;
+    return null;
+  };
+
+  function toggleSelect(id: string, additive: boolean) {
+    setSelectedIds((s) => {
+      if (!additive) {
+        anchorRef.current = id;
+        return new Set([id]);
+      }
+      const ns = new Set(s);
+      if (ns.has(id)) ns.delete(id);
+      else ns.add(id);
+      anchorRef.current = id;
+      return ns;
+    });
+  }
+
+  function replaceSelection(ids: string[]) {
+    setSelectedIds(new Set(ids));
+    anchorRef.current = ids[ids.length - 1] ?? null;
+  }
+
+  function clearSelection() {
+    setSelectedIds(new Set());
+    anchorRef.current = null;
+  }
+
+  function copySelection() {
+    const items = snapshotBlocks(flowRef.current, selRef.current);
+    if (items.length === 0) return;
+    clipboardRef.current = items;
+    toast.success(`Скопировано блоков: ${items.length}`);
+  }
+
+  /** Inserts `items` into the holder of `anchorId` (or the last command). Returns the new ids. */
+  function insertItems(f: Flow, items: ClipboardItem[], anchorId: string | null): string[] {
+    const newIds: string[] = [];
+    const anchorLoc = anchorId ? findBlockLocation(f, anchorId) : null;
+    const anchorCell = anchorId ? f.layout[anchorId] : undefined;
+    const lastCmdId = f.commands[f.commands.length - 1]?.id ?? null;
+
+    for (const item of items) {
+      if (item.kind === "init") {
+        const clone = cloneBlockWithIds(item.block);
+        const taken = initItems(f);
+        const want = anchorLoc?.kind === "init" && anchorCell ? anchorCell : centerCell(taken);
+        f.layout[clone.id] = findFreeCell(taken, want, { cw: 1, ch: 1 }, clone.id);
+        f.init.push(clone);
+        newIds.push(clone.id);
+        continue;
+      }
+      const cid = anchorLoc?.kind === "cmd" ? anchorLoc.cid : lastCmdId;
+      if (!cid) continue;
+      const cmd = f.commands.find((x) => x.id === cid);
+      if (!cmd) continue;
+      const clone = cloneBlockWithIds(item.block);
+      const parentId = anchorLoc?.kind === "cmd" ? anchorLoc.parentId : null;
+      if (parentId) {
+        // Paste into the same container list the anchor lives in.
+        const parent = findBlockDeep(cmd.blocks, parentId);
+        const list = parent ? nestedBlocks(parent) : null;
+        if (!list) continue;
+        list.push(clone);
+        newIds.push(clone.id);
+        continue;
+      }
+      const { taken } = blockItems(f, cid, null);
+      f.layout[clone.id] = findFreeCell(
+        taken,
+        anchorCell ?? centerCell(taken),
+        blockFootprint(clone, f.layout),
+        clone.id,
+      );
+      cmd.blocks.push(clone);
+      newIds.push(clone.id);
+    }
+    return newIds;
+  }
+
+  function pasteClipboard() {
+    const items = clipboardRef.current;
+    if (items.length === 0) return;
+    const f0 = flowRef.current;
+    const anchorId = effectiveAnchor(f0);
+    const newIds: string[] = [];
+    update((f) => {
+      newIds.push(...insertItems(f, items, anchorId));
+    });
+    if (newIds.length === 0 && items.some((i) => i.kind === "block")) {
+      toast.error(t.editor.addFirstCommand);
+      return;
+    }
+    if (newIds.length > 0) replaceSelection(newIds);
+  }
+
+  function duplicateBlocks(ids?: string[]) {
+    const sel = ids ?? [...selRef.current];
+    if (sel.length === 0) return;
+    const newIds: string[] = [];
+    update((f) => {
+      // Each block is cloned into the list it already lives in.
+      for (const id of sel) {
+        const loc = findBlockLocation(f, id);
+        if (!loc) continue;
+        if (loc.kind === "init") {
+          const src = f.init.find((b) => b.id === id);
+          if (!src) continue;
+          const clone = cloneBlockWithIds(src);
+          const taken = initItems(f);
+          f.layout[clone.id] = findFreeCell(
+            taken,
+            f.layout[id] ?? centerCell(taken),
+            { cw: 1, ch: 1 },
+            clone.id,
+          );
+          f.init.push(clone);
+          newIds.push(clone.id);
+          continue;
+        }
+        const cmd = f.commands.find((x) => x.id === loc.cid);
+        if (!cmd) continue;
+        if (loc.parentId) {
+          const parent = findBlockDeep(cmd.blocks, loc.parentId);
+          const list = parent ? nestedBlocks(parent) : null;
+          const src = findBlockDeep(cmd.blocks, id);
+          if (!list || !src) continue;
+          const clone = cloneBlockWithIds(src);
+          // Nested children are auto-stacked: insert right after the source.
+          list.splice(list.indexOf(src) + 1, 0, clone);
+          newIds.push(clone.id);
+          continue;
+        }
+        const src = cmd.blocks.find((x) => x.id === id);
+        if (!src) continue;
+        const clone = cloneBlockWithIds(src);
+        const { taken } = blockItems(f, loc.cid, null);
+        f.layout[clone.id] = findFreeCell(
+          taken,
+          f.layout[id] ?? centerCell(taken),
+          blockFootprint(clone, f.layout),
+          clone.id,
+        );
+        cmd.blocks.push(clone);
+        newIds.push(clone.id);
+      }
+    });
+    if (newIds.length > 0) replaceSelection(newIds);
+  }
+
+  function deleteSelection() {
+    const ids = selRef.current;
+    if (ids.size === 0) return;
+    update((f) => {
+      for (const id of ids) {
+        const i = f.init.findIndex((b) => b.id === id);
+        if (i >= 0) {
+          f.init.splice(i, 1);
+          delete f.layout[id];
+          continue;
+        }
+        for (const c of f.commands) {
+          if (extractBlockDeep(c.blocks, id)) {
+            delete f.layout[id];
+            break;
+          }
+        }
+      }
+    });
+    clearSelection();
+  }
+
+  function selectAll() {
+    const f = flowRef.current;
+    const anchorId = effectiveAnchor(f);
+    let ids: string[] = [];
+    const loc = anchorId ? findBlockLocation(f, anchorId) : null;
+    if (loc?.kind === "init") {
+      ids = f.init.map((b) => b.id);
+    } else if (loc?.kind === "cmd") {
+      const cmd = f.commands.find((x) => x.id === loc.cid);
+      if (cmd) {
+        if (loc.parentId) {
+          const parent = findBlockDeep(cmd.blocks, loc.parentId);
+          const list = parent ? nestedBlocks(parent) : null;
+          if (list) ids = collectBlocksDeep(list);
+        } else {
+          ids = collectBlocksDeep(cmd.blocks);
+        }
+      }
+    } else {
+      const last = f.commands[f.commands.length - 1];
+      ids = last ? collectBlocksDeep(last.blocks) : f.init.map((b) => b.id);
+    }
+    replaceSelection(ids);
+  }
+
+  // Ctrl/Cmd+C/V/D/A, Delete and Escape for the block selection.
+  // Keep a stable ref to the latest ops for the keydown listener.
+  const selectionOpsRef = useRef({
+    copySelection,
+    pasteClipboard,
+    duplicateBlocks,
+    deleteSelection,
+    selectAll,
+    clearSelection,
+  });
+  selectionOpsRef.current = {
+    copySelection,
+    pasteClipboard,
+    duplicateBlocks,
+    deleteSelection,
+    selectAll,
+    clearSelection,
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+      if (e.altKey) return;
+      const ops = selectionOpsRef.current;
+      const mod = e.ctrlKey || e.metaKey;
+      const key = e.key.toLowerCase();
+      if (mod && key === "c") {
+        if (selRef.current.size === 0) return;
+        e.preventDefault();
+        ops.copySelection();
+        return;
+      }
+      if (mod && key === "v") {
+        e.preventDefault();
+        ops.pasteClipboard();
+        return;
+      }
+      if (mod && key === "d") {
+        e.preventDefault();
+        ops.duplicateBlocks();
+        return;
+      }
+      if (mod && key === "a") {
+        e.preventDefault();
+        ops.selectAll();
+        return;
+      }
+      if (!mod && (key === "delete" || key === "backspace")) {
+        if (selRef.current.size === 0) return;
+        e.preventDefault();
+        ops.deleteSelection();
+        return;
+      }
+      if (key === "escape") ops.clearSelection();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   // --- Grid placement helpers (cells are computed on the flow copy inside `update`) ---
 
@@ -762,6 +1051,15 @@ function Editor() {
     onDropToGrid,
     startBlockDrag,
     dropTarget,
+    selectedIds,
+    toggleSelect,
+    replaceSelection,
+    clearSelection,
+    copySelection,
+    pasteClipboard,
+    duplicateBlocks,
+    deleteSelection,
+    selectAll,
   };
 
   return (
@@ -854,6 +1152,36 @@ function Editor() {
             role={botView.role}
           />
         </div>
+
+        {selectedIds.size > 0 && (
+          <div className="pointer-events-none fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-full border bg-background px-4 py-2 text-sm shadow-lg">
+            <span className="text-muted-foreground">Выделено: {selectedIds.size}</span>
+            <button
+              type="button"
+              className="pointer-events-auto flex items-center gap-1.5 rounded-full px-2 py-1 text-primary hover:bg-secondary"
+              title="Копировать (Ctrl+C)"
+              onClick={copySelection}
+            >
+              <Copy className="h-4 w-4" /> Копировать
+            </button>
+            <button
+              type="button"
+              className="pointer-events-auto flex items-center gap-1.5 rounded-full px-2 py-1 text-primary hover:bg-secondary"
+              title="Дублировать (Ctrl+D)"
+              onClick={() => duplicateBlocks()}
+            >
+              <CopyPlus className="h-4 w-4" /> Дублировать
+            </button>
+            <button
+              type="button"
+              className="pointer-events-auto flex items-center gap-1.5 rounded-full px-2 py-1 text-destructive hover:bg-destructive/10"
+              title="Удалить (Delete)"
+              onClick={deleteSelection}
+            >
+              <Trash2 className="h-4 w-4" /> Удалить
+            </button>
+          </div>
+        )}
 
         {dragGhost && (
           <div
