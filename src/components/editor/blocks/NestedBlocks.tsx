@@ -107,23 +107,42 @@ export function NestedBlocks({
               .filter((g) =>
                 BLOCK_META.some((m) => m.group === g && blockSupportedOn(m.type, bot.platform)),
               )
-              .map((g, gi) => (
-                <div key={g}>
-                  {gi > 0 && <DropdownMenuSeparator />}
-                  <DropdownMenuLabel>{BLOCK_GROUP_LABELS[g]}</DropdownMenuLabel>
-                  {BLOCK_META.filter(
-                    (m) => m.group === g && blockSupportedOn(m.type, bot.platform),
-                  ).map((m) => (
-                    <DropdownMenuItem
-                      key={m.type}
-                      onClick={() => addBlock(m.type, { cid, parentId: b.id })}
-                    >
-                      {m.icon}
-                      {m.label}
-                    </DropdownMenuItem>
-                  ))}
-                </div>
-              ))}
+              .map((g, gi) => {
+                const items = BLOCK_META.filter(
+                  (m) => m.group === g && blockSupportedOn(m.type, bot.platform),
+                );
+                // Dialog (FSM) blocks render ungrouped; their green icons keep them recognizable.
+                if (g === "dialog") {
+                  return (
+                    <div key={g}>
+                      {items.map((m) => (
+                        <DropdownMenuItem
+                          key={m.type}
+                          onClick={() => addBlock(m.type, { cid, parentId: b.id })}
+                        >
+                          <span className="text-green-800 dark:text-green-500">{m.icon}</span>
+                          {m.label}
+                        </DropdownMenuItem>
+                      ))}
+                    </div>
+                  );
+                }
+                return (
+                  <div key={g}>
+                    {gi > 0 && <DropdownMenuSeparator />}
+                    <DropdownMenuLabel>{BLOCK_GROUP_LABELS[g]}</DropdownMenuLabel>
+                    {items.map((m) => (
+                      <DropdownMenuItem
+                        key={m.type}
+                        onClick={() => addBlock(m.type, { cid, parentId: b.id })}
+                      >
+                        {m.icon}
+                        {m.label}
+                      </DropdownMenuItem>
+                    ))}
+                  </div>
+                );
+              })}
           </DropdownMenuContent>
         </DropdownMenu>
         <p className="text-[10px] text-muted-foreground">{opts.footerNote}</p>
