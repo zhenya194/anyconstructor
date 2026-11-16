@@ -207,7 +207,6 @@ export const de: Translation = {
     saved: "Gespeichert",
     blocksSidebar: "Blöcke",
     dragHint: "Ziehen Sie einen Block in einen Befehl oder klicken Sie darauf.",
-    fsmCategory: "FSM · Dialog (Telegram)",
     preview: "Vorschau",
     initializationLabel: "Initialisierung",
     initSubtitle: "Allgemeine Bot-Einstellungen — funktionieren ohne Befehlsbindung.",

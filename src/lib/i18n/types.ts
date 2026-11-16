@@ -167,7 +167,6 @@ export interface Translation {
     saved: string;
     blocksSidebar: string;
     dragHint: string;
-    fsmCategory: string;
     preview: string;
     initializationLabel: string;
     initSubtitle: string;

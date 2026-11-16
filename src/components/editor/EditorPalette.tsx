@@ -54,44 +54,16 @@ export function EditorPalette({
             onClick={() => addInit(m.type)}
           />
         ))}
-        {(() => {
-          const supported = BLOCK_META.filter((b) => blockSupportedOn(b.type, platform));
-          const regular = supported.filter((b) => b.group !== "dialog");
-          const fsm = supported.filter((b) => b.group === "dialog");
-          return (
-            <>
-              {regular.map((b) => (
-                <PaletteItem
-                  key={b.type}
-                  payload={`new:${b.type}`}
-                  icon={b.icon}
-                  label={b.label}
-                  tone={b.group === "db" ? "yellow" : undefined}
-                  onClick={() => addBlock(b.type)}
-                />
-              ))}
-              {fsm.length > 0 && (
-                <>
-                  <div className="border-t border-green-800/30 pt-3">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-green-800 dark:text-green-500">
-                      {t.editor.fsmCategory}
-                    </p>
-                  </div>
-                  {fsm.map((b) => (
-                    <PaletteItem
-                      key={b.type}
-                      payload={`new:${b.type}`}
-                      icon={b.icon}
-                      label={b.label}
-                      tone="green"
-                      onClick={() => addBlock(b.type)}
-                    />
-                  ))}
-                </>
-              )}
-            </>
-          );
-        })()}
+        {BLOCK_META.filter((b) => blockSupportedOn(b.type, platform)).map((b) => (
+          <PaletteItem
+            key={b.type}
+            payload={`new:${b.type}`}
+            icon={b.icon}
+            label={b.label}
+            tone={b.group === "db" ? "yellow" : b.group === "dialog" ? "green" : undefined}
+            onClick={() => addBlock(b.type)}
+          />
+        ))}
       </div>
     </aside>
   );

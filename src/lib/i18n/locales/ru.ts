@@ -199,7 +199,6 @@ export const ru: Translation = {
     saved: "Сохранено",
     blocksSidebar: "Блоки",
     dragHint: "Перетащите блок в команду или нажмите на него.",
-    fsmCategory: "FSM · Диалог (Telegram)",
     preview: "Предпросмотр",
     initializationLabel: "Инициализация",
     initSubtitle: "Общие настройки бота — работают без привязки к команде.",

@@ -203,7 +203,6 @@ export const es: Translation = {
     saved: "Guardado",
     blocksSidebar: "Bloques",
     dragHint: "Arrastra un bloque a un comando o haz clic en él.",
-    fsmCategory: "FSM · Diálogo (Telegram)",
     preview: "Vista previa",
     initializationLabel: "Inicialización",
     initSubtitle: "Configuración general del bot — funciona sin estar vinculado a un comando.",

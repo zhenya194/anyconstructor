@@ -204,7 +204,6 @@ export const uk: Translation = {
     saved: "Збережено",
     blocksSidebar: "Блоки",
     dragHint: "Перетягніть блок у команду або натисніть на нього.",
-    fsmCategory: "FSM · Діалог (Telegram)",
     preview: "Перегляд",
     initializationLabel: "Ініціалізація",
     initSubtitle: "Загальні налаштування бота — працюють без прив'язки до команди.",

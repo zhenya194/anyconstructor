@@ -393,23 +393,44 @@ export function EditorCanvas({
                             (m) => m.group === g && blockSupportedOn(m.type, platform),
                           ),
                         )
-                        .map((g, gi) => (
-                          <div key={g}>
-                            {gi > 0 && <DropdownMenuSeparator />}
-                            <DropdownMenuLabel>{BLOCK_GROUP_LABELS[g]}</DropdownMenuLabel>
-                            {BLOCK_META.filter(
-                              (m) => m.group === g && blockSupportedOn(m.type, platform),
-                            ).map((m) => (
-                              <DropdownMenuItem
-                                key={m.type}
-                                onClick={() => addBlock(m.type, { cid: c.id })}
-                              >
-                                {m.icon}
-                                {m.label}
-                              </DropdownMenuItem>
-                            ))}
-                          </div>
-                        ))}
+                        .map((g, gi) => {
+                          const items = BLOCK_META.filter(
+                            (m) => m.group === g && blockSupportedOn(m.type, platform),
+                          );
+                          // Dialog (FSM) blocks render ungrouped; their green icons keep them recognizable.
+                          if (g === "dialog") {
+                            return (
+                              <div key={g}>
+                                {items.map((m) => (
+                                  <DropdownMenuItem
+                                    key={m.type}
+                                    onClick={() => addBlock(m.type, { cid: c.id })}
+                                  >
+                                    <span className="text-green-800 dark:text-green-500">
+                                      {m.icon}
+                                    </span>
+                                    {m.label}
+                                  </DropdownMenuItem>
+                                ))}
+                              </div>
+                            );
+                          }
+                          return (
+                            <div key={g}>
+                              {gi > 0 && <DropdownMenuSeparator />}
+                              <DropdownMenuLabel>{BLOCK_GROUP_LABELS[g]}</DropdownMenuLabel>
+                              {items.map((m) => (
+                                <DropdownMenuItem
+                                  key={m.type}
+                                  onClick={() => addBlock(m.type, { cid: c.id })}
+                                >
+                                  {m.icon}
+                                  {m.label}
+                                </DropdownMenuItem>
+                              ))}
+                            </div>
+                          );
+                        })}
                     </DropdownMenuContent>
                   </DropdownMenu>
                   <button

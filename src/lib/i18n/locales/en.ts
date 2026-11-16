@@ -203,7 +203,6 @@ export const en: Translation = {
     saved: "Saved",
     blocksSidebar: "Blocks",
     dragHint: "Drag a block into a command or click it.",
-    fsmCategory: "FSM · Dialog (Telegram)",
     preview: "Preview",
     initializationLabel: "Initialization",
     initSubtitle: "General bot settings — work without being tied to a command.",
