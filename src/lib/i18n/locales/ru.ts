@@ -679,6 +679,7 @@ export const ru: Translation = {
     blocksSidebar: "Блоки",
     dragHint: "Перетащите блок в команду или нажмите на него.",
     preview: "Предпросмотр",
+    resizePanel: "Потяните, чтобы изменить ширину панели",
     initializationLabel: "Инициализация",
     initSubtitle: "Общие настройки бота — работают без привязки к команде.",
     dragInitHint:

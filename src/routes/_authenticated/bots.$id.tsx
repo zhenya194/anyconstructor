@@ -4,6 +4,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type CSSProperties,
   type DragEvent,
   type FormEvent,
   type PointerEvent as ReactPointerEvent,
@@ -175,6 +176,32 @@ function Editor() {
   const lastAutoErrorRef = useRef<string | null>(null);
   const [selId, setSelId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
+  // Right sidebar width: draggable via the grip on the panel's left edge; remembered across sessions.
+  const SIDE_W_MIN = 280;
+  const SIDE_W_MAX = 720;
+  const [sideW, setSideW] = useState<number>(() => {
+    const saved = Number(localStorage.getItem("editorSideW"));
+    return Number.isFinite(saved) ? Math.min(SIDE_W_MAX, Math.max(SIDE_W_MIN, saved)) : 340;
+  });
+  useEffect(() => {
+    localStorage.setItem("editorSideW", String(sideW));
+  }, [sideW]);
+  const startSideResize = (e: ReactPointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = sideW;
+    const move = (ev: PointerEvent) => {
+      setSideW(Math.min(SIDE_W_MAX, Math.max(SIDE_W_MIN, startW + ev.clientX - startX)));
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      document.body.classList.remove("select-none", "cursor-col-resize");
+    };
+    document.body.classList.add("select-none", "cursor-col-resize");
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
   // Multi-selection of blocks (Ctrl/Cmd+click, rubber-band on the plane).
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
   const selRef = useRef(selectedIds);
@@ -1444,7 +1471,10 @@ function Editor() {
           </div>
         </header>
 
-        <div className="grid flex-1 lg:min-h-0 lg:grid-cols-[240px_1fr_340px] lg:grid-rows-[minmax(0,1fr)]">
+        <div
+          className="grid flex-1 lg:min-h-0 lg:grid-cols-[240px_minmax(0,1fr)_var(--side-w)] lg:grid-rows-[minmax(0,1fr)]"
+          style={{ "--side-w": `${sideW}px` } as CSSProperties}
+        >
           <EditorPalette
             platform={botView.platform}
             addTrigger={addTrigger}
@@ -1481,6 +1511,7 @@ function Editor() {
             platform={botView.platform}
             botId={id}
             role={botView.role}
+            onResizeStart={startSideResize}
           />
         </div>
 

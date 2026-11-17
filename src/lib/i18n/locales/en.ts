@@ -686,6 +686,7 @@ export const en: Translation = {
     blocksSidebar: "Blocks",
     dragHint: "Drag a block into a command or click it.",
     preview: "Preview",
+    resizePanel: "Drag to resize the panel",
     initializationLabel: "Initialization",
     initSubtitle: "General bot settings — work without being tied to a command.",
     dragInitHint: "Drag «Admin», «Menu commands» or «Database» here from the left list.",

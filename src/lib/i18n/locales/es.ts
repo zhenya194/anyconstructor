@@ -691,6 +691,7 @@ export const es: Translation = {
     blocksSidebar: "Bloques",
     dragHint: "Arrastra un bloque a un comando o haz clic en él.",
     preview: "Vista previa",
+    resizePanel: "Arrastra para cambiar el ancho del panel",
     initializationLabel: "Inicialización",
     initSubtitle: "Configuración general del bot — funciona sin estar vinculado a un comando.",
     dragInitHint:

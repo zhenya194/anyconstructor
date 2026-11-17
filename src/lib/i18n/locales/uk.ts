@@ -690,6 +690,7 @@ export const uk: Translation = {
     blocksSidebar: "Блоки",
     dragHint: "Перетягніть блок у команду або натисніть на нього.",
     preview: "Перегляд",
+    resizePanel: "Потягніть, щоб змінити ширину панелі",
     initializationLabel: "Ініціалізація",
     initSubtitle: "Загальні налаштування бота — працюють без прив'язки до команди.",
     dragInitHint:
