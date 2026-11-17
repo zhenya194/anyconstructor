@@ -15,6 +15,7 @@ import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedSessionsRouteImport } from './routes/_authenticated/sessions'
+import { Route as ResetPasswordTokenRouteImport } from './routes/reset-password.$token'
 import { Route as AuthenticatedBotsIdRouteImport } from './routes/_authenticated/bots.$id'
 import { Route as AuthenticatedInviteTokenRouteImport } from './routes/_authenticated/invite.$token'
 
@@ -47,6 +48,11 @@ const AuthenticatedSessionsRoute = AuthenticatedSessionsRouteImport.update({
   path: '/sessions',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ResetPasswordTokenRoute = ResetPasswordTokenRouteImport.update({
+  id: '/reset-password/$token',
+  path: '/reset-password/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedBotsIdRoute = AuthenticatedBotsIdRouteImport.update({
   id: '/bots/$id',
   path: '/bots/$id',
@@ -65,6 +71,7 @@ export interface FileRoutesByFullPath {
   '/account': typeof AuthenticatedAccountRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/sessions': typeof AuthenticatedSessionsRoute
+  '/reset-password/$token': typeof ResetPasswordTokenRoute
   '/bots/$id': typeof AuthenticatedBotsIdRoute
   '/invite/$token': typeof AuthenticatedInviteTokenRoute
 }
@@ -74,6 +81,7 @@ export interface FileRoutesByTo {
   '/account': typeof AuthenticatedAccountRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/sessions': typeof AuthenticatedSessionsRoute
+  '/reset-password/$token': typeof ResetPasswordTokenRoute
   '/bots/$id': typeof AuthenticatedBotsIdRoute
   '/invite/$token': typeof AuthenticatedInviteTokenRoute
 }
@@ -85,6 +93,7 @@ export interface FileRoutesById {
   '/_authenticated/account': typeof AuthenticatedAccountRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/sessions': typeof AuthenticatedSessionsRoute
+  '/reset-password/$token': typeof ResetPasswordTokenRoute
   '/_authenticated/bots/$id': typeof AuthenticatedBotsIdRoute
   '/_authenticated/invite/$token': typeof AuthenticatedInviteTokenRoute
 }
@@ -96,6 +105,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/dashboard'
     | '/sessions'
+    | '/reset-password/$token'
     | '/bots/$id'
     | '/invite/$token'
   fileRoutesByTo: FileRoutesByTo
@@ -105,6 +115,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/dashboard'
     | '/sessions'
+    | '/reset-password/$token'
     | '/bots/$id'
     | '/invite/$token'
   id:
@@ -115,6 +126,7 @@ export interface FileRouteTypes {
     | '/_authenticated/account'
     | '/_authenticated/dashboard'
     | '/_authenticated/sessions'
+    | '/reset-password/$token'
     | '/_authenticated/bots/$id'
     | '/_authenticated/invite/$token'
   fileRoutesById: FileRoutesById
@@ -123,6 +135,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
+  ResetPasswordTokenRoute: typeof ResetPasswordTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -169,6 +182,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSessionsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/reset-password/$token': {
+      id: '/reset-password/$token'
+      path: '/reset-password/$token'
+      fullPath: '/reset-password/$token'
+      preLoaderRoute: typeof ResetPasswordTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/bots/$id': {
       id: '/_authenticated/bots/$id'
       path: '/bots/$id'
@@ -209,6 +229,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
+  ResetPasswordTokenRoute: ResetPasswordTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

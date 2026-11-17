@@ -1,10 +1,25 @@
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ChevronRight, MonitorSmartphone } from "lucide-react";
-import { signOut, updateDisplayName, updateLocale, updatePassword } from "@/lib/auth";
+import { ChevronRight, MonitorSmartphone, Trash2 } from "lucide-react";
+import {
+  deleteAccount,
+  signOut,
+  updateDisplayName,
+  updateLocale,
+  updatePassword,
+} from "@/lib/auth";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { MailButton } from "@/components/MailButton";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { useTranslation, LOCALES, type Locale } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/account")({
@@ -23,6 +38,7 @@ function AccountPage() {
   const { user } = Route.useRouteContext();
   const navigate = useNavigate();
   const router = useRouter();
+  const qc = useQueryClient();
   const { t, locale, setLocale } = useTranslation();
 
   const [name, setName] = useState(user.display_name ?? "");
@@ -31,6 +47,9 @@ function AccountPage() {
   const [savingName, setSavingName] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
   const [savingLocale, setSavingLocale] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deletePassword, setDeletePassword] = useState("");
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     setSelectedLocale(locale);
@@ -82,6 +101,22 @@ function AccountPage() {
   async function signOutUser() {
     await signOut();
     navigate({ to: "/auth", replace: true });
+  }
+
+  async function removeAccount() {
+    setDeleting(true);
+    try {
+      await deleteAccount({ data: { password: deletePassword } });
+      toast.success(t.account.accountDeleted);
+      setDeleteOpen(false);
+      await qc.cancelQueries();
+      qc.clear();
+      navigate({ to: "/", replace: true });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err));
+    } finally {
+      setDeleting(false);
+    }
   }
 
   const field =
@@ -179,7 +214,67 @@ function AccountPage() {
             {savingPassword ? t.account.saving : t.account.updatePassword}
           </button>
         </form>
+
+        <section className="mt-6 rounded-2xl border border-destructive/40 bg-destructive/5 p-6">
+          <h2 className="font-semibold text-destructive">{t.account.dangerZone}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{t.account.dangerHint}</p>
+          <button
+            type="button"
+            onClick={() => setDeleteOpen(true)}
+            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-destructive px-5 py-3 text-sm font-semibold text-destructive-foreground hover:opacity-90"
+          >
+            <Trash2 className="h-4 w-4" />
+            {t.account.deleteAccount}
+          </button>
+        </section>
       </main>
+
+      <Dialog
+        open={deleteOpen}
+        onOpenChange={(open) => {
+          setDeleteOpen(open);
+          if (!open) setDeletePassword("");
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t.account.deleteAccountTitle}</DialogTitle>
+            <DialogDescription>{t.account.deleteAccountBody}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <label className="block text-sm font-medium" htmlFor="delete-account-password">
+              {t.account.deleteAccountPassword}
+            </label>
+            <input
+              id="delete-account-password"
+              type="password"
+              autoComplete="current-password"
+              value={deletePassword}
+              onChange={(e) => setDeletePassword(e.target.value)}
+              placeholder={t.account.deleteAccountPasswordPlaceholder}
+              className={field}
+            />
+          </div>
+          <DialogFooter className="gap-2">
+            <button
+              type="button"
+              onClick={() => setDeleteOpen(false)}
+              className="rounded-xl bg-secondary px-5 py-3 text-sm font-semibold hover:bg-muted"
+            >
+              {t.account.cancel}
+            </button>
+            <button
+              type="button"
+              onClick={removeAccount}
+              disabled={deleting || !deletePassword}
+              className="inline-flex items-center gap-2 rounded-xl bg-destructive px-5 py-3 text-sm font-semibold text-destructive-foreground hover:opacity-90 disabled:opacity-50"
+            >
+              <Trash2 className="h-4 w-4" />
+              {deleting ? t.account.deleting : t.account.deleteAccountForever}
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
