@@ -1,0 +1,94 @@
+import { describe, expect, it } from "vitest";
+
+import type { Block, CommandBlock, Flow } from "@/lib/flow";
+import { FlowSimulator } from "@/lib/simulator/engine";
+import {
+  clearJournalEvents,
+  getJournalEvents,
+  recordJournalEvent,
+  subscribeJournalEvents,
+  type SimJournalEvent,
+} from "@/lib/simulator/journal";
+
+function command(id: string, name: string, blocks: Block[]): CommandBlock {
+  return { id, trigger: "command", name, description: "", blocks };
+}
+
+function makeFlow(commands: CommandBlock[]): Flow {
+  return { commands, init: [], layout: {}, initPos: { c: 0, r: 0 } };
+}
+
+describe("journal store", () => {
+  it("notifies subscribers and clears per bot", () => {
+    const botId = "journal-store-test";
+    let calls = 0;
+    const unsubscribe = subscribeJournalEvents(botId, () => {
+      calls += 1;
+    });
+    const event: SimJournalEvent = {
+      id: "e1",
+      ts: Date.now(),
+      kind: "reset",
+      actorId: null,
+      command: null,
+      blockType: null,
+      blockId: null,
+      text: "",
+      tone: "info",
+    };
+
+    recordJournalEvent(botId, event);
+    expect(getJournalEvents(botId)).toEqual([event]);
+    expect(calls).toBe(1);
+
+    clearJournalEvents(botId);
+    expect(getJournalEvents(botId)).toEqual([]);
+    expect(calls).toBe(2);
+
+    unsubscribe();
+    recordJournalEvent(botId, event);
+    expect(calls).toBe(2);
+  });
+});
+
+describe("FlowSimulator journal events", () => {
+  it("reports command runs, block triggers and execution errors", async () => {
+    const flow = makeFlow([
+      command("c1", "start", [
+        { id: "b1", type: "message", text: "Привет" },
+        { id: "b2", type: "db_get", table: "missing", column: "", conditions: [], variable: "v" },
+      ]),
+    ]);
+    const events: SimJournalEvent[] = [];
+    const engine = new FlowSimulator("telegram", {
+      delayScale: 0,
+      onEvent: (event) => events.push(event),
+    });
+    engine.restart(flow);
+    await engine.sendText(flow, "/start");
+
+    expect(events.some((e) => e.kind === "reset")).toBe(true);
+    expect(events.some((e) => e.kind === "command" && e.command?.name === "start")).toBe(true);
+    expect(
+      events.some((e) => e.kind === "block" && e.blockType === "message" && e.blockId === "b1"),
+    ).toBe(true);
+    expect(events.some((e) => e.kind === "note" && e.tone === "error")).toBe(true);
+    // Block events carry the command they ran in.
+    const block = events.find((e) => e.kind === "block" && e.blockId === "b1");
+    expect(block?.command?.name).toBe("start");
+  });
+
+  it("attributes events to the selected tester", async () => {
+    const flow = makeFlow([command("c1", "start", [{ id: "b1", type: "message", text: "ok" }])]);
+    const events: SimJournalEvent[] = [];
+    const engine = new FlowSimulator("telegram", {
+      delayScale: 0,
+      onEvent: (event) => events.push(event),
+    });
+    engine.restart(flow);
+    engine.testerId = "admin-1";
+    await engine.sendText(flow, "/start");
+
+    expect(events.some((e) => e.actorId === "admin-1" && e.kind === "command")).toBe(true);
+  });
+});

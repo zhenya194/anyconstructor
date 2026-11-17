@@ -11,6 +11,7 @@
  *   in-memory SQLite-like store seeded from the flow's `db_init` block.
  */
 import type { Block, Flow, Platform } from "../flow";
+import type { SimJournalEvent, SimJournalInput } from "./journal";
 
 export type SimButton = { label: string; kind: "callback" | "url"; value: string };
 export type SimPoll = {
@@ -94,7 +95,13 @@ type SimTable = {
 };
 
 type Guard = { kind: "admin" } | { kind: "step"; step: string };
-type StepListener = { step: string; variable: string; blocks: Block[]; guards: Guard[] };
+type StepListener = {
+  step: string;
+  variable: string;
+  blocks: Block[];
+  guards: Guard[];
+  command: { id: string; name: string; trigger: "command" | "message" };
+};
 
 const cloneRows = (rows: string[][]) => rows.map((r) => r.map((c) => c));
 
@@ -110,10 +117,18 @@ export class FlowSimulator {
   private tables = new Map<string, SimTable>();
   /** Bump per reset/restart; async continuations from an old run check this. */
   private generation = 0;
+  /** Optional sink for the editor journal (command runs, blocks, errors). */
+  private onEvent: ((event: SimJournalEvent) => void) | undefined;
+  /** Command whose blocks are currently executing; attached to block events. */
+  private currentCommand: StepListener["command"] | null = null;
 
-  constructor(platform: Platform, opts: { delayScale?: number } = {}) {
+  constructor(
+    platform: Platform,
+    opts: { delayScale?: number; onEvent?: (event: SimJournalEvent) => void } = {},
+  ) {
     this.platform = platform;
     this.delayScale = opts.delayScale ?? 1;
+    this.onEvent = opts.onEvent;
   }
 
   subscribe = (listener: () => void) => {
@@ -128,6 +143,22 @@ export class FlowSimulator {
     for (const l of this.listeners) l();
   }
 
+  /** Sends one structured event to the journal sink (when the editor attached one). */
+  private journal(input: SimJournalInput) {
+    if (!this.onEvent) return;
+    this.onEvent({
+      id: uid(),
+      ts: Date.now(),
+      kind: input.kind,
+      actorId: this.testerId,
+      command: input.command ?? null,
+      blockType: input.blockType ?? null,
+      blockId: input.blockId ?? null,
+      text: input.text ?? "",
+      tone: input.tone ?? "info",
+    });
+  }
+
   private pushItem(item: FeedInput): FeedItem {
     const full = { ...item, id: uid(), ts: Date.now() } as FeedItem;
     this.emit({ feed: [...this.snap.feed, full] });
@@ -135,6 +166,7 @@ export class FlowSimulator {
   }
 
   private note(text: string, tone: "info" | "warn" | "ok" | "error" = "info") {
+    this.journal({ kind: "note", text, tone, command: this.currentCommand });
     this.pushItem({ kind: "note", tone, text });
   }
 
@@ -167,9 +199,11 @@ export class FlowSimulator {
   /** Clears everything and re-runs the flow's init blocks, like a bot (re)start. */
   restart(flow: Flow) {
     this.generation += 1;
+    this.currentCommand = null;
     this.tables = new Map();
     this.pendingAsk = null;
     this.snap = initialSnapshot();
+    this.journal({ kind: "reset" });
     this.runInit(flow, this.generation);
   }
 
@@ -178,6 +212,7 @@ export class FlowSimulator {
     this.note("Инициализация бота…", "info");
     for (const b of flow.init) {
       if (this.generation !== g) return;
+      this.journal({ kind: "init", blockType: b.type, blockId: b.id });
       switch (b.type) {
         case "admin": {
           const n = b.admins.filter((a) => a.userId.trim().length > 0).length;
@@ -233,6 +268,7 @@ export class FlowSimulator {
     const text = raw.trim();
     if (!text) return;
     const g = this.generation;
+    this.journal({ kind: "user", text });
     this.pushItem({ kind: "user", text });
     if (this.snap.replyKeyboard?.oneTime) {
       // Telegram hides a one-time keyboard after the user presses a button.
@@ -284,24 +320,29 @@ export class FlowSimulator {
 
   // --- Dispatch ------------------------------------------------------------
 
-  private collectListeners(blocks: Block[], guards: Guard[], out: StepListener[]) {
+  private collectListeners(
+    command: StepListener["command"],
+    blocks: Block[],
+    guards: Guard[],
+    out: StepListener[],
+  ) {
     for (const b of blocks) {
       switch (b.type) {
         case "fsm_listen": {
           const step = b.step.trim();
           if (step.length > 0) {
-            out.push({ step, variable: b.variable.trim(), blocks: b.blocks, guards });
-            this.collectListeners(b.blocks, guards, out);
+            out.push({ step, variable: b.variable.trim(), blocks: b.blocks, guards, command });
+            this.collectListeners(command, b.blocks, guards, out);
           }
           break;
         }
         case "admin_if":
-          this.collectListeners(b.blocks, [...guards, { kind: "admin" }], out);
+          this.collectListeners(command, b.blocks, [...guards, { kind: "admin" }], out);
           break;
         case "fsm_if": {
           const step = b.step.trim();
           if (step.length > 0) {
-            this.collectListeners(b.blocks, [...guards, { kind: "step", step }], out);
+            this.collectListeners(command, b.blocks, [...guards, { kind: "step", step }], out);
           }
           break;
         }
@@ -328,11 +369,18 @@ export class FlowSimulator {
     }
     // 2) FSM step listeners (handlers/steps.py in the generated bot), in flow order.
     const listeners: StepListener[] = [];
-    for (const c of flow.commands) this.collectListeners(c.blocks, [], listeners);
+    for (const c of flow.commands) {
+      this.collectListeners(
+        { id: c.id, name: c.name, trigger: c.trigger },
+        c.blocks,
+        [],
+        listeners,
+      );
+    }
     for (const l of listeners) {
       if (l.step === this.snap.step && this.guardsPass(l.guards)) {
         if (l.variable) this.setVar(l.variable, text);
-        await this.runBlocks(flow, l.blocks, 0, g);
+        await this.runCommand(flow, l.command, l.blocks, 0, g);
         return true;
       }
     }
@@ -343,7 +391,13 @@ export class FlowSimulator {
         (c) => c.trigger === "command" && c.name.trim().toLowerCase() === name,
       );
       if (cmd) {
-        await this.runBlocks(flow, cmd.blocks, 0, g);
+        await this.runCommand(
+          flow,
+          { id: cmd.id, name: cmd.name, trigger: cmd.trigger },
+          cmd.blocks,
+          0,
+          g,
+        );
         return true;
       }
       return false;
@@ -351,7 +405,13 @@ export class FlowSimulator {
     // 4) Exact-text message triggers (aiogram F.text == name).
     const cmd = flow.commands.find((c) => c.trigger === "message" && c.name === text);
     if (cmd) {
-      await this.runBlocks(flow, cmd.blocks, 0, g);
+      await this.runCommand(
+        flow,
+        { id: cmd.id, name: cmd.name, trigger: cmd.trigger },
+        cmd.blocks,
+        0,
+        g,
+      );
       return true;
     }
     return false;
@@ -381,6 +441,24 @@ export class FlowSimulator {
   /** Re-entrancy counter: nested `goto` runs must not clear the flag at their end. */
   private runningDepth = 0;
 
+  /** Runs a command's blocks and tags every block event with that command. */
+  private async runCommand(
+    flow: Flow,
+    command: StepListener["command"],
+    blocks: Block[],
+    depth: number,
+    g: number,
+  ) {
+    const previous = this.currentCommand;
+    this.currentCommand = command;
+    this.journal({ kind: "command", command });
+    try {
+      await this.runBlocks(flow, blocks, depth, g);
+    } finally {
+      this.currentCommand = previous;
+    }
+  }
+
   /** Executes blocks (depth-capped). `g` — generation for stale-run checks. */
   private async runBlocks(flow: Flow, blocks: Block[], depth: number, g: number) {
     if (depth > 25) {
@@ -409,6 +487,12 @@ export class FlowSimulator {
   }
 
   private async runBlock(flow: Flow, b: Block, depth: number, g: number) {
+    this.journal({
+      kind: "block",
+      blockType: b.type,
+      blockId: b.id,
+      command: this.currentCommand,
+    });
     const sendText = (
       text: string,
       extra: Partial<Omit<Extract<FeedItem, { kind: "bot" }>, "id" | "ts" | "kind">> = {},
@@ -554,7 +638,13 @@ export class FlowSimulator {
           this.note(`Переход к «${b.command || "…"}»: команда не найдена — пропущен`, "warn");
           return;
         }
-        await this.runBlocks(flow, target.blocks, depth + 1, g);
+        await this.runCommand(
+          flow,
+          { id: target.id, name: target.name, trigger: target.trigger },
+          target.blocks,
+          depth + 1,
+          g,
+        );
         return;
       }
 

@@ -21,18 +21,36 @@ import { cn } from "@/lib/utils";
 import { useTranslation } from "@/lib/i18n";
 import type { Flow, Platform } from "@/lib/flow";
 import { FlowSimulator, type FeedItem, type SimButton } from "@/lib/simulator/engine";
+import { recordJournalEvent } from "@/lib/simulator/journal";
 
 /**
  * «Песочница»: actually runs the flow in the browser — commands, variables, FSM steps,
  * in-memory DB, real HTTP requests — while never starting the real bot.
  */
-export function EditorSandbox({ flow, platform }: { flow: Flow; platform: Platform }) {
+export function EditorSandbox({
+  flow,
+  platform,
+  botId,
+}: {
+  flow: Flow;
+  platform: Platform;
+  botId: string;
+}) {
   const { t } = useTranslation();
-  const engineRef = useRef<FlowSimulator | null>(null);
-  if (!engineRef.current || engineRef.current.platform !== platform) {
-    engineRef.current = new FlowSimulator(platform);
+  const engineRef = useRef<{ engine: FlowSimulator; botId: string } | null>(null);
+  if (
+    !engineRef.current ||
+    engineRef.current.engine.platform !== platform ||
+    engineRef.current.botId !== botId
+  ) {
+    engineRef.current = {
+      botId,
+      engine: new FlowSimulator(platform, {
+        onEvent: (event) => recordJournalEvent(botId, event),
+      }),
+    };
   }
-  const engine = engineRef.current;
+  const engine = engineRef.current.engine;
   // Latest flow for actions; the sandbox never mutates it.
   const flowRef = useRef(flow);
   flowRef.current = flow;
