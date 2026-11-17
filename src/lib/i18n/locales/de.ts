@@ -157,6 +157,13 @@ export const de: Translation = {
         : `Zu viele Versuche. Versuchen Sie es in ${Math.ceil(seconds / 60)} Min. erneut.`,
     invalidMailId: "Ungültige Nachrichten-ID",
     invalidTemplateId: "Ungültige Vorlagen-ID",
+    signUpFailed: "Konto konnte nicht erstellt werden. Melden Sie sich stattdessen an.",
+    displayNameTooLong: "Der Name ist zu lang",
+    passwordTooLong: "Das Passwort ist zu lang",
+    flowTooLarge: "Dieser Flow ist zu groß zum Speichern",
+    inviteExpired: "Diese Einladung ist abgelaufen",
+    invalidCommandName:
+      "Befehlsnamen: 1–32 Zeichen — Kleinbuchstaben, Ziffern und Unterstriche",
   },
   theme: {
     light: "Helles Design",
@@ -202,6 +209,7 @@ export const de: Translation = {
       userIdPlaceholder: "Nutzer-ID, z. B. 123456789",
       removeAdmin: "Administrator entfernen",
       addAdmin: "+ Administrator",
+      requiresPerm: "Benötigte Berechtigung",
       hint: (max) => `Administratoren werden per Nutzer-ID vergeben — maximal ${max}.`,
       emptyText: "Ziehen Sie Blöcke für Administratoren hierher",
       footerNote: "Wird nur für Administratoren ausgeführt",
@@ -474,6 +482,7 @@ export const de: Translation = {
     templateCommands: (count) => `${count} Befehl${count === 1 ? "" : "e"}`,
     deleteTemplate: "Vorlage löschen",
     deleteTemplateConfirm: "Diese Vorlage löschen?",
+    deleteBotConfirm: "Diesen Bot löschen? Er verschwindet für alle Mitautoren.",
     templateDeleted: "Vorlage gelöscht",
     loading: "Wird geladen…",
     noBots: "Noch keine Bots. Erstellen Sie oben den ersten.",
@@ -506,6 +515,8 @@ export const de: Translation = {
     saveName: "Name speichern",
     passwordSection: "Passwort",
     newPasswordHint: "Neues Passwort, mindestens 6 Zeichen.",
+    currentPassword: "Aktuelles Passwort",
+    currentPasswordPlaceholder: "Aktuelles Passwort",
     newPasswordPlaceholder: "Neues Passwort",
     updatePassword: "Passwort aktualisieren",
     nameSaved: "Name gespeichert",
@@ -536,10 +547,13 @@ export const de: Translation = {
     passwordChangedBody:
       "Ihr Passwort wurde geändert.\n\nFalls Sie das nicht waren, stellen Sie sofort den Zugriff wieder her und kontaktieren Sie den Support.",
     passwordResetRequestedSubject: "Passwort zurücksetzen",
-    passwordResetRequestedBody:
-      "Jemand hat eine Zurücksetzung des Passworts für Ihr BotForge-Konto angefordert.\n\nDer Link in dieser E-Mail ist eine Stunde gültig. Falls Sie das nicht waren, ignorieren Sie sie einfach.",
+    passwordResetRequestedBody: (link) =>
+      `Jemand hat eine Zurücksetzung des Passworts für Ihr BotForge-Konto angefordert.\n\nÖffnen Sie diesen Link, um ein neues Passwort zu wählen (eine Stunde gültig):\n${link}\n\nFalls Sie das nicht waren, ignorieren Sie diese Nachricht einfach.`,
     passwordResetDoneBody:
       "Ihr Passwort wurde über den Wiederherstellungslink zurückgesetzt.\n\nFalls Sie das nicht waren, fordern Sie einen neuen Zurücksetzungslink an und kontaktieren Sie den Support.",
+    signupAttemptSubject: "Registrierungsversuch in BotForge",
+    signupAttemptBody:
+      "Jemand hat versucht, ein BotForge-Konto mit Ihrer E-Mail-Adresse zu erstellen.\n\nFalls Sie das waren, melden Sie sich einfach an. Falls nicht, ändern Sie sofort Ihr Passwort.",
     inviteSubject: "Einladung zum Mitwirken an einem Projekt",
     inviteBody: (inviterName, botName) =>
       `${inviterName} hat Sie eingeladen, dem Projekt-Bot „${botName}“ auf BotForge als Mitautor beizutreten. Klicken Sie auf die Schaltfläche unten, um die Einladung anzunehmen.`,

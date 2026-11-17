@@ -141,10 +141,12 @@ export type AdminBlock = {
   admins: AdminEntry[];
 };
 
-/** Runs the inner blocks only when the triggering user is a registered admin. */
+/** Runs the inner blocks only when the triggering user is a registered admin WITH the given permission. */
 export type AdminIfBlock = {
   id: string;
   type: "admin_if";
+  /** Permission the admin must hold (old flows default to "settings"). */
+  permission: AdminPermission;
   blocks: Block[];
 };
 

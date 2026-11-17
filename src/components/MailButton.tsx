@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCheck, Mail, MailOpen, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import {
   clearMails,
   deleteMail,
@@ -9,7 +10,7 @@ import {
   markMailRead,
   type Mail as MailItem,
 } from "@/lib/mail";
-import { useTranslation } from "@/lib/i18n";
+import { localizeServerError, useTranslation } from "@/lib/i18n";
 
 export function MailButton() {
   const { t, locale } = useTranslation();
@@ -51,21 +52,25 @@ export function MailButton() {
   const toggleRead = useMutation({
     mutationFn: (input: { id: string; read: boolean }) => markMailRead({ data: input }),
     onSuccess: invalidate,
+    onError: (e) => toast.error(localizeServerError(e, t)),
   });
 
   const remove = useMutation({
     mutationFn: (id: string) => deleteMail({ data: { id } }),
     onSuccess: invalidate,
+    onError: (e) => toast.error(localizeServerError(e, t)),
   });
 
   const markAll = useMutation({
     mutationFn: () => markAllMailsRead(),
     onSuccess: invalidate,
+    onError: (e) => toast.error(localizeServerError(e, t)),
   });
 
   const clearAll = useMutation({
     mutationFn: () => clearMails(),
     onSuccess: invalidate,
+    onError: (e) => toast.error(localizeServerError(e, t)),
   });
 
   function formatDate(iso: string) {
@@ -186,7 +191,7 @@ export function MailButton() {
                     </p>
                     {token && (
                       <a
-                        href={`/invite/${token}`}
+                        href={`/invite/${encodeURIComponent(token)}`}
                         className="mt-2 inline-flex items-center rounded-full bg-primary px-4 py-1.5 text-xs font-semibold text-primary-foreground hover:opacity-90"
                       >
                         {t.mail.join}

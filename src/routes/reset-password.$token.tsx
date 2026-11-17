@@ -44,6 +44,7 @@ function ResetPasswordPage() {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (busy) return;
     if (password !== repeat) {
       toast.error(t.auth.resetMismatch);
       return;
@@ -122,6 +123,7 @@ function ResetPasswordPage() {
                 type="password"
                 required
                 minLength={6}
+                maxLength={128}
                 autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -135,6 +137,7 @@ function ResetPasswordPage() {
                 type="password"
                 required
                 minLength={6}
+                maxLength={128}
                 autoComplete="new-password"
                 value={repeat}
                 onChange={(e) => setRepeat(e.target.value)}

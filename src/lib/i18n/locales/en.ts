@@ -142,6 +142,13 @@ export const en: Translation = {
         : `Too many attempts. Try again in ${Math.ceil(seconds / 60)} min.`,
     invalidMailId: "Invalid mail id",
     invalidTemplateId: "Invalid template id",
+    signUpFailed: "Could not create the account. Try signing in instead.",
+    displayNameTooLong: "The name is too long",
+    passwordTooLong: "The password is too long",
+    flowTooLarge: "This flow is too large to save",
+    inviteExpired: "This invitation has expired",
+    invalidCommandName:
+      "Command names must be 1-32 characters: lowercase letters, digits and underscores",
   },
   theme: {
     light: "Light theme",
@@ -187,6 +194,7 @@ export const en: Translation = {
       userIdPlaceholder: "User ID, e.g. 123456789",
       removeAdmin: "Remove administrator",
       addAdmin: "+ Administrator",
+      requiresPerm: "Requires permission",
       hint: (max) => `Administrators are assigned by user ID — up to ${max}.`,
       emptyText: "Drag blocks for the administrator here",
       footerNote: "Runs only for administrators",
@@ -455,6 +463,7 @@ export const en: Translation = {
     templateCommands: (count) => `${count} command${count === 1 ? "" : "s"}`,
     deleteTemplate: "Delete template",
     deleteTemplateConfirm: "Delete this template?",
+    deleteBotConfirm: "Delete this bot? It disappears for every co-author.",
     templateDeleted: "Template deleted",
     loading: "Loading…",
     noBots: "No bots yet. Create your first one above.",
@@ -487,6 +496,8 @@ export const en: Translation = {
     saveName: "Save name",
     passwordSection: "Password",
     newPasswordHint: "New password, at least 6 characters.",
+    currentPassword: "Current password",
+    currentPasswordPlaceholder: "Current password",
     newPasswordPlaceholder: "New password",
     updatePassword: "Update password",
     nameSaved: "Name saved",
@@ -517,10 +528,13 @@ export const en: Translation = {
     passwordChangedBody:
       "Your password was changed successfully.\n\nIf this wasn't you, restore access immediately and contact support.",
     passwordResetRequestedSubject: "Password reset",
-    passwordResetRequestedBody:
-      "Someone requested a password reset for your BotForge account.\n\nThe link in this email is valid for one hour. If this wasn't you, just ignore it.",
+    passwordResetRequestedBody: (link) =>
+      `Someone requested a password reset for your BotForge account.\n\nOpen this link to choose a new password (valid for one hour):\n${link}\n\nIf this wasn't you, just ignore this message.`,
     passwordResetDoneBody:
       "Your password was reset via the recovery link.\n\nIf this wasn't you, request a reset again and contact support.",
+    signupAttemptSubject: "Signup attempt on BotForge",
+    signupAttemptBody:
+      "Someone tried to create a BotForge account with your email address.\n\nIf this was you, just sign in. If not, change your password right away.",
     inviteSubject: "Invitation to join a project",
     inviteBody: (inviterName, botName) =>
       `${inviterName} invited you to join the project-bot “${botName}” on BotForge as a co-author. Click the button below to accept the invitation.`,

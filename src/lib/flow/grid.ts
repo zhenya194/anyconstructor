@@ -60,6 +60,13 @@ export function isFreeCell(
   return fits(busyCells(taken, selfId), cell, size);
 }
 
+/** Bottom row covered by any placed item, for the "fresh row" fallback. */
+function maxUsedRow(taken: Iterable<PlacedItem>): number {
+  let maxRow = -1;
+  for (const it of taken) maxRow = Math.max(maxRow, it.pos.r + it.size.ch - 1);
+  return maxRow;
+}
+
 /** Nearest cell to `want` where `size` fits: the cell itself, else the closest free one. */
 export function findFreeCell(
   taken: Iterable<PlacedItem>,
@@ -70,7 +77,7 @@ export function findFreeCell(
   const busy = busyCells(taken, selfId);
   if (fits(busy, want, size)) return want;
   const dist2 = (x: Cell) => (x.c - want.c) ** 2 + (x.r - want.r) ** 2;
-  for (let d = 1; d < 128; d++) {
+  for (let d = 1; d < 4096; d++) {
     const ring: Cell[] = [];
     for (let dc = -d; dc <= d; dc++) {
       ring.push({ c: want.c + dc, r: want.r - d });
@@ -85,7 +92,8 @@ export function findFreeCell(
       if (fits(busy, cell, size)) return cell;
     }
   }
-  return want;
+  // No free cell within reach: drop onto a fresh row below everything placed so far.
+  return { c: 0, r: maxUsedRow(taken) + 1 };
 }
 
 /** First free cell in reading order — auto-layout for items without a saved cell. */
@@ -97,7 +105,8 @@ export function firstFreeCell(taken: Iterable<PlacedItem>, size: Footprint): Cel
       if (fits(busy, cell, size)) return cell;
     }
   }
-  return { c: 0, r: 0 };
+  // Never return an occupied cell: fall back to a fresh row below everything placed.
+  return { c: 0, r: maxUsedRow(taken) + 1 };
 }
 
 /** Item list in placed form, ready for occupancy math. */

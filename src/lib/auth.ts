@@ -22,13 +22,20 @@ export type SessionInfo = {
 type SignUpInput = { email: string; password: string; name: string };
 type SignInInput = { email: string; password: string };
 
+const MAX_EMAIL_LENGTH = 254;
+const MAX_PASSWORD_LENGTH = 128;
+const MAX_NAME_LENGTH = 80;
+
 function parseSignUp(input: unknown): SignUpInput {
   const i = input as Partial<SignUpInput> | null;
   const email = typeof i?.email === "string" ? i.email.trim().toLowerCase() : "";
   const password = typeof i?.password === "string" ? i.password : "";
   const name = typeof i?.name === "string" ? i.name.trim() : "";
   if (!email.includes("@")) throw appError("invalidEmail");
+  if (email.length > MAX_EMAIL_LENGTH) throw appError("invalidEmail");
   if (password.length < 6) throw appError("passwordTooShort");
+  if (password.length > MAX_PASSWORD_LENGTH) throw appError("passwordTooLong");
+  if (name.length > MAX_NAME_LENGTH) throw appError("displayNameTooLong");
   return { email, password, name };
 }
 
@@ -37,7 +44,9 @@ function parseSignIn(input: unknown): SignInInput {
   const email = typeof i?.email === "string" ? i.email.trim().toLowerCase() : "";
   const password = typeof i?.password === "string" ? i.password : "";
   if (!email.includes("@")) throw appError("invalidEmail");
+  if (email.length > MAX_EMAIL_LENGTH) throw appError("invalidEmail");
   if (!password) throw appError("passwordRequired");
+  if (password.length > MAX_PASSWORD_LENGTH) throw appError("passwordTooLong");
   return { email, password };
 }
 
@@ -53,7 +62,26 @@ export const signUp = createServerFn({ method: "POST" })
     const { SIGNUP_IP_LIMIT } = await import("./auth-rate");
     // Count every signup attempt (success or not) so open-registration spam dies here.
     db.enforceRateLimit(`signup:ip:${db.clientIp()}`, SIGNUP_IP_LIMIT);
-    if (db.findUserByEmail(data.email)) throw appError("emailTaken");
+    const existing = db.findUserByEmail(data.email);
+    if (existing) {
+      // Do not reveal that the mailbox is registered: nudge the owner to reset their
+      // password (it may have been a stray signup attempt or someone probing), then
+      // fail with a generic error indistinguishable from any other signup failure.
+      try {
+        const { userContentLocale } = await import("./server-locale.server");
+        const { mailStrings } = await import("./i18n/server-mail");
+        const mails = mailStrings(userContentLocale(db.getUserLocale(existing.id)));
+        db.createMail(
+          existing.id,
+          mails.signupAttemptSubject,
+          mails.signupAttemptBody,
+          "security",
+        );
+      } catch (err) {
+        console.error("Failed to notify owner about signup attempt", err);
+      }
+      throw appError("signUpFailed");
+    }
     const user = db.createUser(data.email, data.password, data.name || null);
     const { userContentLocale } = await import("./server-locale.server");
     const { mailStrings } = await import("./i18n/server-mail");
@@ -88,7 +116,13 @@ export const signIn = createServerFn({ method: "POST" })
     db.enforceRateLimit(`login:ip:${ip}`, LOGIN_IP_LIMIT);
     db.enforceRateLimit(`login:email:${data.email}`, LOGIN_EMAIL_LIMIT);
     const user = db.findUserByEmail(data.email);
-    if (!user || !db.verifyPassword(data.password, user.password_hash))
+    if (!user) {
+      // Burn one scrypt verify against a throwaway hash so the timing of the
+      // unknown-account path matches the wrong-password path (no user oracle).
+      db.verifyPasswordDummy(data.password);
+      throw appError("invalidCredentials");
+    }
+    if (!db.verifyPassword(data.password, user.password_hash))
       throw appError("invalidCredentials");
     // Successful login resets the account (and IP) counters.
     db.clearRateLimit(`login:email:${data.email}`);
@@ -133,7 +167,8 @@ export const revokeSession = createServerFn({ method: "POST" })
       typeof (input as { id?: unknown } | null)?.id === "string"
         ? (input as { id: string }).id.trim()
         : "";
-    if (!/^[0-9a-f]{64}$/.test(id)) throw appError("invalidSession");
+    // Public session ids are 16 random bytes hex-encoded (32 chars).
+    if (!/^[0-9a-f]{32}$/.test(id)) throw appError("invalidSession");
     return { id };
   })
   .handler(async ({ data }): Promise<{ ok: true }> => {
@@ -154,17 +189,28 @@ export const signOutEverywhere = createServerFn({ method: "POST" }).handler(
 );
 
 export const updatePassword = createServerFn({ method: "POST" })
-  .validator((input: unknown): { password: string } => {
+  .validator((input: unknown): { currentPassword: string; password: string } => {
+    const currentPassword =
+      typeof (input as { currentPassword?: unknown } | null)?.currentPassword === "string"
+        ? (input as { currentPassword: string }).currentPassword
+        : "";
     const password =
       typeof (input as { password?: unknown } | null)?.password === "string"
         ? (input as { password: string }).password
         : "";
+    if (!currentPassword) throw appError("passwordRequired");
     if (password.length < 6) throw appError("passwordTooShort");
-    return { password };
+    if (password.length > MAX_PASSWORD_LENGTH) throw appError("passwordTooLong");
+    return { currentPassword, password };
   })
   .handler(async ({ data }): Promise<{ ok: true }> => {
     const db = await import("./db.server");
+    const { PASSWORD_CHANGE_LIMIT } = await import("./auth-rate");
     const user = requireUser(db.currentSessionUser());
+    db.enforceRateLimit(`pwdchange:${user.id}`, PASSWORD_CHANGE_LIMIT);
+    if (!db.verifyUserPassword(user.id, data.currentPassword)) {
+      throw appError("wrongPassword");
+    }
     const { userContentLocale } = await import("./server-locale.server");
     const { mailStrings } = await import("./i18n/server-mail");
     const mails = mailStrings(userContentLocale(db.getUserLocale(user.id)));
@@ -175,6 +221,8 @@ export const updatePassword = createServerFn({ method: "POST" })
       mails.passwordChangedBody,
       "password_changed",
     );
+    // The password just changed: kick every other device off, keep the current one.
+    db.destroyOtherSessions(user.id);
     return { ok: true };
   });
 
@@ -184,6 +232,7 @@ export const updateDisplayName = createServerFn({ method: "POST" })
       typeof (input as { name?: unknown } | null)?.name === "string"
         ? (input as { name: string }).name.trim()
         : "";
+    if (name.length > MAX_NAME_LENGTH) throw appError("displayNameTooLong");
     return { name };
   })
   .handler(async ({ data }): Promise<{ ok: true }> => {
@@ -223,6 +272,7 @@ function parseEmail(input: unknown): { email: string } {
       ? (input as { email: string }).email.trim().toLowerCase()
       : "";
   if (!email.includes("@")) throw appError("invalidEmail");
+  if (email.length > MAX_EMAIL_LENGTH) throw appError("invalidEmail");
   return { email };
 }
 
@@ -236,9 +286,14 @@ function parseResetToken(input: unknown): { token: string } {
 }
 
 /**
- * Starts a password reset. There is no mail transport yet (see ideas.md), so the
- * token is returned to the caller and the UI shows the link instead of sending
- * it. Unknown emails get `token: null` and no mail, so the form stays neutral.
+ * Starts a password reset. The reset link is delivered inside the app: an
+ * in-app mail carrying `/reset-password/<token>` goes to the account's mailbox
+ * (there is no SMTP transport yet). Unknown emails get the same response and
+ * the same code path, only no mail is created, so the form stays neutral.
+ *
+ * Development escape hatch: setting DEV_RETURN_RESET_TOKEN=1 makes the server
+ * return the token so local dev can open the reset link without mail. NEVER
+ * set this in production — it hands the reset token to whoever asked for it.
  */
 export const requestPasswordReset = createServerFn({ method: "POST" })
   .validator(parseEmail)
@@ -256,10 +311,14 @@ export const requestPasswordReset = createServerFn({ method: "POST" })
     db.createMail(
       user.id,
       mails.passwordResetRequestedSubject,
-      mails.passwordResetRequestedBody,
+      mails.passwordResetRequestedBody(`/reset-password/${token}`),
       "password_reset",
     );
-    return { ok: true, token };
+    if (process.env["DEV_RETURN_RESET_TOKEN"] === "1") {
+      // Local development only (see the doc comment above). Never log the token.
+      return { ok: true, token };
+    }
+    return { ok: true, token: null };
   });
 
 /** Reports whether a reset link is still usable, so the page can explain itself. */
@@ -279,6 +338,7 @@ export const resetPassword = createServerFn({ method: "POST" })
         ? (input as { password: string }).password
         : "";
     if (password.length < 6) throw appError("passwordTooShort");
+    if (password.length > MAX_PASSWORD_LENGTH) throw appError("passwordTooLong");
     return { token, password };
   })
   .handler(async ({ data }): Promise<{ ok: true }> => {
@@ -309,7 +369,9 @@ export const deleteAccount = createServerFn({ method: "POST" })
   })
   .handler(async ({ data }): Promise<{ ok: true }> => {
     const db = await import("./db.server");
+    const { PASSWORD_CHANGE_LIMIT } = await import("./auth-rate");
     const user = requireUser(db.currentSessionUser());
+    db.enforceRateLimit(`delete-account:${user.id}`, PASSWORD_CHANGE_LIMIT);
     if (!db.verifyUserPassword(user.id, data.password)) throw appError("wrongPassword");
     db.deleteUserAccount(user.id);
     return { ok: true };

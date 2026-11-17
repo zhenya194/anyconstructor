@@ -10,7 +10,7 @@
  * - The app's own database is never touched: `db_*` blocks operate on a throwaway
  *   in-memory SQLite-like store seeded from the flow's `db_init` block.
  */
-import type { Block, Flow, Platform } from "../flow";
+import type { AdminPermission, Block, Flow, Platform } from "../flow";
 import type { SimJournalEvent, SimJournalInput } from "./journal";
 import { ru } from "../i18n/locales/ru";
 import type { Translation } from "../i18n/types";
@@ -107,7 +107,7 @@ type SimTable = {
   rows: Record<string, string | number>[];
 };
 
-type Guard = { kind: "admin" } | { kind: "step"; step: string };
+type Guard = { kind: "admin"; permission: AdminPermission } | { kind: "step"; step: string };
 type StepListener = {
   step: string;
   variable: string;
@@ -370,7 +370,10 @@ export class FlowSimulator {
           break;
         }
         case "admin_if":
-          this.collectListeners(command, b.blocks, [...guards, { kind: "admin" }], out);
+          this.collectListeners(command, b.blocks, [
+            ...guards,
+            { kind: "admin", permission: b.permission ?? "settings" },
+          ], out);
           break;
         case "fsm_if": {
           const step = b.step.trim();
@@ -383,12 +386,27 @@ export class FlowSimulator {
     }
   }
 
-  private isAdmin(): boolean {
-    return this.testerId !== null;
+  /**
+   * Mirrors the generated bot's `is_admin(user_id, permission)`: the tester must
+   * be registered in an admin init block AND hold the required permission.
+   */
+  private isAdmin(flow: Flow, permission: AdminPermission): boolean {
+    if (this.testerId === null) return false;
+    for (const b of flow.init) {
+      if (b.type !== "admin") continue;
+      for (const a of b.admins) {
+        if (a.userId.trim() === this.testerId && a.permissions.includes(permission)) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
-  private guardsPass(guards: Guard[]): boolean {
-    return guards.every((g) => (g.kind === "admin" ? this.isAdmin() : this.snap.step === g.step));
+  private guardsPass(guards: Guard[], flow: Flow): boolean {
+    return guards.every((g) =>
+      g.kind === "admin" ? this.isAdmin(flow, g.permission) : this.snap.step === g.step,
+    );
   }
 
   private async dispatch(flow: Flow, text: string, g: number): Promise<boolean> {
@@ -411,7 +429,7 @@ export class FlowSimulator {
       );
     }
     for (const l of listeners) {
-      if (l.step === this.snap.step && this.guardsPass(l.guards)) {
+      if (l.step === this.snap.step && this.guardsPass(l.guards, flow)) {
         if (l.variable) this.setVar(l.variable, text);
         await this.runCommand(flow, l.command, l.blocks, 0, g);
         return true;
@@ -749,7 +767,8 @@ export class FlowSimulator {
         return;
 
       case "admin_if":
-        if (this.isAdmin()) await this.runBlocks(flow, b.blocks, depth + 1, g);
+        if (this.isAdmin(flow, b.permission ?? "settings"))
+          await this.runBlocks(flow, b.blocks, depth + 1, g);
         return;
 
       case "db_insert": {

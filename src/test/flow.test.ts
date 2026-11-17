@@ -175,7 +175,7 @@ describe("parseFlow", () => {
       body: "{}",
       variable: "r",
     });
-    expect(blocks[5]).toEqual({ id: "b6", type: "goto", command: "othercmd" });
+    expect(blocks[5]).toEqual({ id: "b6", type: "goto", command: "other cmd!" });
   });
 
   it("normalizes set_variable, pin and delete blocks", () => {
@@ -345,8 +345,9 @@ describe("parseFlow", () => {
         },
       ],
     });
+    // With no commands in the flow every entry stays a (canonically cleaned) dead name.
     expect(flow.init).toEqual([
-      { id: "i1", type: "commands_menu", all: true, commands: ["start", "help"] },
+      { id: "i1", type: "commands_menu", all: true, commands: ["start", "help!"] },
       { id: "i2", type: "commands_menu", all: false, commands: ["news"] },
       {
         id: "i4",
@@ -354,6 +355,95 @@ describe("parseFlow", () => {
         admins: [{ userId: "123", permissions: ["stats"] }],
       },
     ]);
+  });
+
+  it("validates command-trigger names and canonicalizes them", () => {
+    expect(() =>
+      parseFlow({
+        commands: [{ id: "c1", trigger: "command", name: "Привет", description: "", blocks: [] }],
+      }),
+    ).toThrow(/appError:invalidCommandName/);
+    expect(() =>
+      parseFlow({ commands: [{ id: "c1", trigger: "command", name: "", description: "", blocks: [] }] }),
+    ).toThrow(/appError:invalidCommandName/);
+    expect(() =>
+      parseFlow({
+        commands: [{ id: "c1", trigger: "command", name: "a".repeat(33), description: "", blocks: [] }],
+      }),
+    ).toThrow(/appError:invalidCommandName/);
+    // A leading slash and upper case are accepted and canonicalized.
+    const ok = parseFlow({
+      commands: [{ id: "c1", trigger: "command", name: " /Start ", description: "", blocks: [] }],
+    });
+    expect(ok.commands[0]!.name).toBe("start");
+    // Message triggers stay free-form; line breaks are collapsed onto one line.
+    const msgFlow = parseFlow({
+      commands: [{ id: "c1", trigger: "message", name: "Привет\nмир", description: "", blocks: [] }],
+    });
+    expect(msgFlow.commands[0]!.name).toBe("Привет мир");
+  });
+
+  it("resolves commands_menu entries to command ids and keeps dead ones", () => {
+    const flow = parseFlow({
+      commands: [
+        { id: "c-start", trigger: "command", name: "start", description: "", blocks: [] },
+        { id: "c-help", trigger: "command", name: "help", description: "", blocks: [] },
+      ],
+      init: [
+        { id: "menu", type: "commands_menu", all: false, commands: ["start", "/HELP", "c-start", "gone"] },
+      ],
+    });
+    const menu = flow.init.find((b) => b.type === "commands_menu");
+    expect(menu).toMatchObject({ commands: ["c-start", "c-help", "gone"] });
+  });
+
+  it("clamps poll/quiz/buttons/select fields to the platform limits", () => {
+    const flow = parseFlow({
+      commands: [
+        {
+          id: "c1",
+          name: "start",
+          description: "",
+          blocks: [
+            { id: "p", type: "poll", question: "Я".repeat(400), options: ["", "  ", "a".repeat(150), "ok1", "ok2", "ok3"] },
+            { id: "q", type: "quiz", question: "Q", options: ["a", "", "c"], correct: 2, explanation: "E".repeat(300) },
+            {
+              id: "b",
+              type: "buttons",
+              text: "t",
+              buttons: [
+                { label: "L".repeat(100), kind: "url", value: "javascript:alert(1)" },
+                { label: "Good", kind: "url", value: "https://x.com" },
+                { label: "NoData", kind: "callback", value: "  " },
+                { label: "Cb", kind: "callback", value: "v" },
+              ],
+            },
+            { id: "s", type: "select_menu", text: "", placeholder: "P".repeat(200), options: ["a", "b"], variable: "1bad" },
+          ],
+        },
+      ],
+    });
+    const blocks = flow.commands[0]!.blocks;
+    const poll = blocks[0]!;
+    if (poll.type !== "poll") throw new Error("expected poll");
+    expect(poll.question).toBe("Я".repeat(300));
+    expect(poll.options).toEqual(["a".repeat(100), "ok1", "ok2", "ok3"]);
+    const quiz = blocks[1]!;
+    if (quiz.type !== "quiz") throw new Error("expected quiz");
+    expect(quiz.options).toEqual(["a", "c"]);
+    // The correct answer followed its option through the drop of the blank middle one.
+    expect(quiz.correct).toBe(1);
+    expect(quiz.explanation).toBe("E".repeat(200));
+    const buttons = blocks[2]!;
+    if (buttons.type !== "buttons") throw new Error("expected buttons");
+    expect(buttons.buttons).toEqual([
+      { label: "Good", kind: "url", value: "https://x.com" },
+      { label: "Cb", kind: "callback", value: "v" },
+    ]);
+    const select = blocks[3]!;
+    if (select.type !== "select_menu") throw new Error("expected select_menu");
+    expect(select.placeholder).toBe("P".repeat(150));
+    expect(select.variable).toBe("");
   });
 
   it("normalizes nested admin_if blocks and drops stray init blocks inside", () => {

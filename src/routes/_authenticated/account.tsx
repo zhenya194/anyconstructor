@@ -42,6 +42,7 @@ function AccountPage() {
   const { t, locale, setLocale } = useTranslation();
 
   const [name, setName] = useState(user.display_name ?? "");
+  const [currentPassword, setCurrentPassword] = useState("");
   const [password, setPassword] = useState("");
   const [selectedLocale, setSelectedLocale] = useState<Locale>(locale);
   const [savingName, setSavingName] = useState(false);
@@ -57,6 +58,7 @@ function AccountPage() {
 
   async function submitName(e: FormEvent) {
     e.preventDefault();
+    if (savingName || savingPassword || savingLocale || deleting) return;
     setSavingName(true);
     try {
       await updateDisplayName({ data: { name } });
@@ -71,9 +73,11 @@ function AccountPage() {
 
   async function submitPassword(e: FormEvent) {
     e.preventDefault();
+    if (savingName || savingPassword || savingLocale || deleting) return;
     setSavingPassword(true);
     try {
-      await updatePassword({ data: { password } });
+      await updatePassword({ data: { currentPassword, password } });
+      setCurrentPassword("");
       setPassword("");
       toast.success(t.account.passwordUpdated);
     } catch (err) {
@@ -85,6 +89,7 @@ function AccountPage() {
 
   async function submitLocale(e: FormEvent) {
     e.preventDefault();
+    if (savingName || savingPassword || savingLocale || deleting) return;
     setSavingLocale(true);
     try {
       await updateLocale({ data: { locale: selectedLocale } });
@@ -99,11 +104,16 @@ function AccountPage() {
   }
 
   async function signOutUser() {
+    // Drop cached queries before leaving so the next person at this browser
+    // never sees this user's bots/mail/sessions, even briefly.
+    await qc.cancelQueries();
+    qc.clear();
     await signOut();
     navigate({ to: "/auth", replace: true });
   }
 
   async function removeAccount() {
+    if (savingName || savingPassword || savingLocale || deleting) return;
     setDeleting(true);
     try {
       await deleteAccount({ data: { password: deletePassword } });
@@ -174,7 +184,7 @@ function AccountPage() {
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder={t.account.namePlaceholder}
-            maxLength={64}
+            maxLength={80}
             className={field}
           />
           <button disabled={savingName} className={button}>
@@ -201,10 +211,24 @@ function AccountPage() {
         <form onSubmit={submitPassword} className="mt-6 space-y-3 rounded-2xl border bg-card p-6">
           <h2 className="font-semibold">{t.account.passwordSection}</h2>
           <p className="text-sm text-muted-foreground">{t.account.newPasswordHint}</p>
+          <label className="block text-sm font-medium" htmlFor="current-password">
+            {t.account.currentPassword}
+          </label>
+          <input
+            id="current-password"
+            type="password"
+            required
+            autoComplete="current-password"
+            value={currentPassword}
+            onChange={(e) => setCurrentPassword(e.target.value)}
+            placeholder={t.account.currentPasswordPlaceholder}
+            className={field}
+          />
           <input
             type="password"
             required
             minLength={6}
+            maxLength={128}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder={t.account.newPasswordPlaceholder}

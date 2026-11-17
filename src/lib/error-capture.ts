@@ -1,11 +1,38 @@
 // Captures the original Error out-of-band so server.ts can recover the stack
 // when h3 has already swallowed the throw into a generic 500 Response.
+//
+// The capture state lives in an AsyncLocalStorage, NOT a module global: a global
+// "last error" can be attributed to the wrong concurrent SSR request. Every
+// request enters the scope via runWithErrorCapture (server.ts) and reads it back
+// with consumeCapturedError; outside that scope capture is a no-op.
 
-let lastCapturedError: { error: unknown; at: number } | undefined;
-const TTL_MS = 5_000;
+import { AsyncLocalStorage } from "node:async_hooks";
+
+type CaptureStore = { error?: unknown };
+
+const captureAls = new AsyncLocalStorage<CaptureStore>();
 
 function record(error: unknown) {
-  lastCapturedError = { error, at: Date.now() };
+  const store = captureAls.getStore();
+  if (store && !store.error) store.error = error;
+}
+
+/**
+ * Runs `fn` inside a capture scope. Any Error-like value logged (or thrown and
+ * logged) during this async call chain becomes available to
+ * consumeCapturedError for the duration of the request.
+ */
+export async function runWithErrorCapture<T>(fn: () => Promise<T>): Promise<T> {
+  return captureAls.run({ error: undefined }, fn);
+}
+
+/** Reads (and clears) the error captured for the current async scope. */
+export function consumeCapturedError(): unknown {
+  const store = captureAls.getStore();
+  if (!store?.error) return undefined;
+  const error = store.error;
+  store.error = undefined;
+  return error;
 }
 
 // h3's HTTPError serializes to {"status":500,"unhandled":true,"message":"HTTPError"} —
@@ -51,7 +78,7 @@ function isErrorLike(value: unknown): value is Error {
 
 // Wrap console.error so errors logged by any layer — including h3's internal
 // unhandled-error logging, which this file cannot hook directly — are both
-// recorded for consumeLastCapturedError and expanded before serialization.
+// recorded for consumeCapturedError and expanded before serialization.
 const originalConsoleError = console.error.bind(console);
 console.error = (...args: unknown[]) => {
   const expanded = args.map((arg) => {
@@ -67,15 +94,4 @@ if (typeof globalThis.addEventListener === "function") {
   globalThis.addEventListener("unhandledrejection", (event) =>
     record((event as PromiseRejectionEvent).reason),
   );
-}
-
-export function consumeLastCapturedError(): unknown {
-  if (!lastCapturedError) return undefined;
-  if (Date.now() - lastCapturedError.at > TTL_MS) {
-    lastCapturedError = undefined;
-    return undefined;
-  }
-  const { error } = lastCapturedError;
-  lastCapturedError = undefined;
-  return error;
 }

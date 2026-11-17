@@ -17,7 +17,7 @@ import { summarizeFlowChange, type BotAuditAction, type BotAuditRecord } from ".
 import { nextRateDecision, type RateLimitRule, type RateState } from "./auth-rate";
 import { appError } from "./errors";
 import type { SessionInfo, SessionUser } from "./auth";
-import type { Bot } from "./bots";
+import type { Bot, BotSummary } from "./bots";
 import { parseFlow } from "./flow";
 import { isResetTokenActive, PASSWORD_RESET_TTL_MS } from "./password-reset";
 
@@ -159,6 +159,11 @@ const MIGRATIONS: string[] = [
   CREATE INDEX IF NOT EXISTS idx_password_resets_user
     ON password_resets(user_id);
   `,
+  `
+  ALTER TABLE sessions ADD COLUMN public_id TEXT;
+  UPDATE sessions SET public_id = lower(hex(randomblob(16))) WHERE public_id IS NULL;
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_sessions_public_id ON sessions(public_id);
+  `,
 ];
 
 function migrate(database: DatabaseSync): void {
@@ -214,9 +219,28 @@ export function hashPassword(password: string): string {
 }
 
 export function verifyPassword(password: string, stored: string): boolean {
-  const [salt, hash] = stored.split(":");
-  if (!salt || !hash) return false;
-  return timingSafeEqual(scryptSync(password, salt, 64), Buffer.from(hash, "hex"));
+  try {
+    const [salt, hash] = stored.split(":");
+    if (!salt || !hash) return false;
+    const expected = Buffer.from(hash, "hex");
+    // timingSafeEqual throws on length mismatch; a corrupt row must not blow up the login path.
+    if (expected.length !== 64) return false;
+    return timingSafeEqual(scryptSync(password, salt, 64), expected);
+  } catch {
+    // Corrupt hex, odd salt, scrypt failure — any error means "no match".
+    return false;
+  }
+}
+
+let dummyHash: string | undefined;
+
+/**
+ * Burns one scrypt verify against a lazily-created throwaway hash, so the
+ * unknown-account sign-in path costs the same as a real password check.
+ */
+export function verifyPasswordDummy(password: string): void {
+  if (!dummyHash) dummyHash = hashPassword("botforge-dummy-password");
+  verifyPassword(password, dummyHash);
 }
 
 export function findUserByEmail(email: string): UserRow | undefined {
@@ -339,11 +363,12 @@ function hashToken(token: string): string {
 
 export function createSession(userId: string): string {
   const token = randomBytes(32).toString("hex");
+  const publicId = randomBytes(16).toString("hex");
   const now = Date.now();
   const nowIso = new Date(now).toISOString();
   db.prepare("DELETE FROM sessions WHERE expires_at <= ?").run(nowIso);
   db.prepare(
-    "INSERT INTO sessions (token_hash, user_id, expires_at, created_at, ip, user_agent, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    "INSERT INTO sessions (token_hash, user_id, expires_at, created_at, ip, user_agent, last_seen, public_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
   ).run(
     hashToken(token),
     userId,
@@ -352,6 +377,7 @@ export function createSession(userId: string): string {
     clientIp(),
     requestUserAgent(),
     nowIso,
+    publicId,
   );
   return token;
 }
@@ -404,6 +430,7 @@ export function setSessionCookie(token: string): void {
   setCookie(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
+    secure: process.env["NODE_ENV"] === "production",
     path: "/",
     maxAge: SESSION_MAX_AGE,
   });
@@ -416,7 +443,7 @@ export function destroyCurrentSession(): void {
 }
 
 type SessionRow = {
-  token_hash: string;
+  public_id: string;
   created_at: string;
   expires_at: string;
   ip: string | null;
@@ -427,36 +454,56 @@ type SessionRow = {
 /** Active logins of a user, newest first; marks the session of the current request. */
 export function listUserSessions(userId: string): SessionInfo[] {
   const token = getCookie(SESSION_COOKIE);
-  const currentHash = token ? hashToken(token) : null;
+  let currentPublicId: string | null = null;
+  if (token) {
+    const row = db
+      .prepare("SELECT public_id FROM sessions WHERE token_hash = ?")
+      .get(hashToken(token)) as { public_id: string | null } | undefined;
+    currentPublicId = row?.public_id ?? null;
+  }
   const rows = db
     .prepare(
-      `SELECT token_hash, created_at, expires_at, ip, user_agent, last_seen
+      `SELECT public_id, created_at, expires_at, ip, user_agent, last_seen
        FROM sessions
        WHERE user_id = ? AND expires_at > ?
        ORDER BY created_at DESC`,
     )
     .all(userId, new Date().toISOString()) as SessionRow[];
   return rows.map((row) => ({
-    id: row.token_hash,
+    id: row.public_id,
     created_at: row.created_at,
     expires_at: row.expires_at,
     ip: row.ip,
     user_agent: row.user_agent,
     last_seen: row.last_seen,
-    current: row.token_hash === currentHash,
+    current: row.public_id === currentPublicId,
   }));
 }
 
 /** Ends one session of this user; returns false when it no longer exists. */
 export function revokeSession(userId: string, id: string): boolean {
-  const result = db
-    .prepare("DELETE FROM sessions WHERE token_hash = ? AND user_id = ?")
-    .run(id, userId);
-  if (Number(result.changes) === 0) return false;
+  const row = db
+    .prepare("SELECT token_hash FROM sessions WHERE public_id = ? AND user_id = ?")
+    .get(id, userId) as { token_hash: string } | undefined;
+  if (!row) return false;
+  db.prepare("DELETE FROM sessions WHERE public_id = ? AND user_id = ?").run(id, userId);
   // Revoking the current device must also drop its cookie.
   const token = getCookie(SESSION_COOKIE);
-  if (token && hashToken(token) === id) deleteCookie(SESSION_COOKIE, { path: "/" });
+  if (token && hashToken(token) === row.token_hash) deleteCookie(SESSION_COOKIE, { path: "/" });
   return true;
+}
+
+/** Ends every session of this user except the one of the current request; returns the number ended. */
+export function destroyOtherSessions(userId: string): number {
+  const token = getCookie(SESSION_COOKIE);
+  if (token) {
+    const result = db
+      .prepare("DELETE FROM sessions WHERE user_id = ? AND token_hash != ?")
+      .run(userId, hashToken(token));
+    return Number(result.changes);
+  }
+  const result = db.prepare("DELETE FROM sessions WHERE user_id = ?").run(userId);
+  return Number(result.changes);
 }
 
 /** Ends every session of this user (including the current one) and clears the cookie. */
@@ -509,7 +556,7 @@ export function createMail(
 
 export function listMails(userId: string): MailRecord[] {
   const rows = db
-    .prepare("SELECT * FROM mails WHERE user_id = ? ORDER BY created_at DESC")
+    .prepare("SELECT * FROM mails WHERE user_id = ? ORDER BY created_at DESC LIMIT 200")
     .all(userId) as MailRow[];
   return rows.map(toMail);
 }
@@ -556,19 +603,41 @@ function toBot(row: BotRow, role: "owner" | "editor" = "owner"): Bot {
   };
 }
 
-export function listBots(userId: string): Bot[] {
+/** List rows without the flow column — the dashboard never reads it. */
+type BotSummaryRow = Omit<BotRow, "flow">;
+
+function toBotSummary(
+  row: BotSummaryRow,
+  role: "owner" | "editor" = "owner",
+): BotSummary {
+  return {
+    id: row.id,
+    user_id: row.user_id,
+    name: row.name,
+    platform: row.platform,
+    username: row.username,
+    is_active: row.is_active === 1,
+    created_at: row.created_at,
+    role,
+    shared: role === "editor",
+  };
+}
+
+export function listBots(userId: string): BotSummary[] {
   const owned = db
-    .prepare("SELECT * FROM bots WHERE user_id = ? ORDER BY created_at DESC")
-    .all(userId) as BotRow[];
+    .prepare(
+      "SELECT id, user_id, name, platform, username, is_active, created_at FROM bots WHERE user_id = ? ORDER BY created_at DESC",
+    )
+    .all(userId) as BotSummaryRow[];
   const shared = db
     .prepare(
-      `SELECT b.* FROM bots b
+      `SELECT b.id, b.user_id, b.name, b.platform, b.username, b.is_active, b.created_at FROM bots b
        JOIN bot_collaborators c ON c.bot_id = b.id
        WHERE c.user_id = ?
        ORDER BY b.created_at DESC`,
     )
-    .all(userId) as BotRow[];
-  return [...owned.map((r) => toBot(r, "owner")), ...shared.map((r) => toBot(r, "editor"))].sort(
+    .all(userId) as BotSummaryRow[];
+  return [...owned.map((r) => toBotSummary(r, "owner")), ...shared.map((r) => toBotSummary(r, "editor"))].sort(
     (a, b) => b.created_at.localeCompare(a.created_at),
   );
 }
@@ -873,6 +942,7 @@ export type PendingInvite = {
 };
 
 export function listPendingInvites(botId: string): PendingInvite[] {
+  deleteExpiredInvites();
   return db
     .prepare(
       `SELECT i.id, i.email, u.display_name, i.created_at
@@ -925,6 +995,30 @@ export function deleteInviteMails(userId: string, token: string): void {
   }
 }
 
+/** A bot invite stays usable for 7 days after it was sent. */
+export const INVITE_TTL_MS = 7 * 24 * 60 * 60_000;
+
+/** True when an unaccepted invite created at `createdAt` is older than the TTL. */
+export function isInviteExpired(createdAt: string, now = Date.now()): boolean {
+  const created = Date.parse(createdAt);
+  return !Number.isFinite(created) || now - created >= INVITE_TTL_MS;
+}
+
+/** True when an unaccepted invite with this token exists but is older than the TTL. */
+export function isInviteExpiredByToken(token: string): boolean {
+  const row = db
+    .prepare("SELECT created_at, accepted_at FROM bot_invites WHERE token = ?")
+    .get(token) as { created_at: string; accepted_at: string | null } | undefined;
+  return !!row && !row.accepted_at && isInviteExpired(row.created_at);
+}
+
+/** Drops invites that were never accepted and outlived the TTL (shared by list/create). */
+function deleteExpiredInvites(): void {
+  db.prepare(
+    "DELETE FROM bot_invites WHERE accepted_at IS NULL AND created_at < ?",
+  ).run(new Date(Date.now() - INVITE_TTL_MS).toISOString());
+}
+
 export type InvitePreview = {
   token: string;
   bot_id: string;
@@ -932,6 +1026,8 @@ export type InvitePreview = {
   inviterName: string;
   email: string;
   accepted: boolean;
+  /** Raw creation timestamp, so callers can apply the TTL check in one place. */
+  created_at: string;
 };
 
 function toInvitePreview(row: {
@@ -941,6 +1037,7 @@ function toInvitePreview(row: {
   inviterName: string;
   email: string;
   accepted_at: string | null;
+  created_at: string;
 }): InvitePreview {
   return {
     token: row.token,
@@ -949,11 +1046,12 @@ function toInvitePreview(row: {
     inviterName: row.inviterName,
     email: row.email,
     accepted: row.accepted_at !== null,
+    created_at: row.created_at,
   };
 }
 
 const INVITE_SELECT = `
-  SELECT i.token, i.bot_id, i.email, i.accepted_at,
+  SELECT i.token, i.bot_id, i.email, i.accepted_at, i.created_at,
          b.name AS botName,
          COALESCE(NULLIF(u.display_name, ''), u.email) AS inviterName
   FROM bot_invites i
@@ -962,6 +1060,7 @@ const INVITE_SELECT = `
 `;
 
 export function createInvite(botId: string, email: string, invitedBy: string): { token: string } {
+  deleteExpiredInvites();
   const token = randomBytes(24).toString("hex");
   db.prepare(
     `INSERT INTO bot_invites (id, token, bot_id, email, invited_by, created_at)
@@ -974,6 +1073,8 @@ export function createInvite(botId: string, email: string, invitedBy: string): {
 export function findInviteByToken(token: string): InvitePreview | null {
   const row = db.prepare(`${INVITE_SELECT} WHERE i.token = ?`).get(token) as unknown as
     (InvitePreview & { accepted_at: string | null }) | undefined;
+  // Unaccepted invites older than the TTL are indistinguishable from missing ones.
+  if (row && !row.accepted_at && isInviteExpired(row.created_at)) return null;
   return row ? toInvitePreview(row) : null;
 }
 
@@ -981,6 +1082,7 @@ export function findPendingInvite(botId: string, email: string): InvitePreview |
   const row = db
     .prepare(`${INVITE_SELECT} WHERE i.bot_id = ? AND i.email = ? AND i.accepted_at IS NULL`)
     .get(botId, email) as unknown as (InvitePreview & { accepted_at: string | null }) | undefined;
+  if (row && isInviteExpired(row.created_at)) return null;
   return row ? toInvitePreview(row) : null;
 }
 
@@ -990,10 +1092,15 @@ export function pendingInvitesForEmail(email: string): InvitePreview[] {
       `${INVITE_SELECT} WHERE i.email = ? AND i.accepted_at IS NULL ORDER BY i.created_at ASC`,
     )
     .all(email) as unknown as (InvitePreview & { accepted_at: string | null })[];
-  return rows.map(toInvitePreview);
+  return rows.filter((row) => !isInviteExpired(row.created_at)).map(toInvitePreview);
 }
 
 export function acceptInvite(token: string, userId: string): { botId: string } | null {
+  const raw = db
+    .prepare("SELECT created_at, accepted_at FROM bot_invites WHERE token = ?")
+    .get(token) as { created_at: string; accepted_at: string | null } | undefined;
+  if (!raw) return null;
+  if (!raw.accepted_at && isInviteExpired(raw.created_at)) throw appError("inviteExpired");
   const invite = findInviteByToken(token);
   if (!invite) return null;
   if (invite.accepted) return { botId: invite.bot_id };
@@ -1151,9 +1258,15 @@ export function createChatMessage(
   return row;
 }
 
-/** Client IP for rate-limit buckets; X-Forwarded-For only behind a trusted proxy. */
+/**
+ * Client IP for rate-limit buckets. X-Forwarded-For is honoured only when the
+ * TRUST_PROXY=1 env var is set (i.e. the app runs behind a trusted reverse
+ * proxy such as nginx/Cloudflare that sets/overwrites that header). Behind a
+ * direct connection omit TRUST_PROXY so the header cannot be spoofed to evade
+ * rate limits; the socket IP is used instead.
+ */
 export function clientIp(): string {
-  return getRequestIP({ xForwardedFor: true }) ?? "unknown";
+  return getRequestIP({ xForwardedFor: process.env["TRUST_PROXY"] === "1" }) ?? "unknown";
 }
 
 function readRateState(bucket: string): RateState | undefined {
@@ -1185,6 +1298,11 @@ export function applyRateLimit(
     now: number,
   ) => { state: RateState; blocked: boolean; retryAfterMs: number },
 ): { blocked: boolean; retryAfterMs: number } {
+  // Opportunistically drop buckets whose window started over a day ago —
+  // otherwise this table grows unbounded under attack.
+  db.prepare("DELETE FROM auth_rate_limits WHERE window_start < ?").run(
+    Date.now() - 24 * 60 * 60_000,
+  );
   const now = Date.now();
   const decision = decide(readRateState(bucket), now);
   if (!decision.blocked) writeRateState(bucket, decision.state);

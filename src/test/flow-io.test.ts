@@ -93,6 +93,7 @@ describe("filterFlowForPlatform", () => {
           {
             id: "admin",
             type: "admin_if",
+            permission: "settings",
             blocks: [{ id: "inner", type: "embed", title: "", description: "", color: "" }],
           },
         ],

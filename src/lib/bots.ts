@@ -28,6 +28,9 @@ export type Bot = {
   shared?: boolean;
 };
 
+/** List rows without the (potentially huge) flow payload — the dashboard never reads it. */
+export type BotSummary = Omit<Bot, "flow">;
+
 export type BotPlatformFilter = "all" | "telegram" | "discord";
 
 export interface BotFilterOptions {
@@ -56,12 +59,14 @@ function parseId(input: unknown): { id: string } {
   return { id };
 }
 
-export const listBots = createServerFn({ method: "POST" }).handler(async (): Promise<Bot[]> => {
-  const db = await import("./db.server");
-  const user = db.currentSessionUser();
-  if (!user) throw appError("unauthorized");
-  return db.listBots(user.id);
-});
+export const listBots = createServerFn({ method: "POST" }).handler(
+  async (): Promise<BotSummary[]> => {
+    const db = await import("./db.server");
+    const user = db.currentSessionUser();
+    if (!user) throw appError("unauthorized");
+    return db.listBots(user.id);
+  },
+);
 
 export const createBot = createServerFn({ method: "POST" })
   .validator(
@@ -109,6 +114,20 @@ export const getBot = createServerFn({ method: "POST" })
 
 const MAX_BOT_NAME_LENGTH = 80;
 
+/** Serialized-flow cap: keeps SQLite rows and in-memory zips bounded. */
+export const MAX_FLOW_BYTES = 512 * 1024;
+
+/** Rejects oversized flows before they reach the database or the zip builder. */
+function checkFlowSize(flow: unknown): void {
+  let size = 0;
+  try {
+    size = JSON.stringify(flow ?? null)?.length ?? 0;
+  } catch {
+    size = MAX_FLOW_BYTES + 1; // unserializable input: fail closed
+  }
+  if (size > MAX_FLOW_BYTES) throw appError("flowTooLarge");
+}
+
 /** Trims and validates a new bot name shared by create/rename flows. */
 export function parseBotName(input: unknown): string {
   const name = typeof input === "string" ? input.trim() : "";
@@ -134,7 +153,9 @@ export const renameBot = createServerFn({ method: "POST" })
 
 export const saveBotFlow = createServerFn({ method: "POST" })
   .validator((input: unknown): { id: string; flow: unknown } => {
-    return { ...parseId(input), flow: (input as { flow?: unknown } | null)?.flow };
+    const flow = (input as { flow?: unknown } | null)?.flow;
+    checkFlowSize(flow);
+    return { ...parseId(input), flow };
   })
   .handler(async ({ data }): Promise<{ ok: true }> => {
     const db = await import("./db.server");
@@ -158,6 +179,7 @@ export const deleteBot = createServerFn({ method: "POST" })
 export const downloadBotCode = createServerFn({ method: "POST" })
   .validator((input: unknown): { id: string; style: CodeStyle; flow: unknown } => {
     const i = input as { id?: unknown; style?: unknown; flow?: unknown } | null;
+    checkFlowSize(i?.flow);
     return {
       ...parseId(i),
       style: i?.style === "multi" ? "multi" : "single",
@@ -293,9 +315,9 @@ export const addCollaborator = createServerFn({ method: "POST" })
     }
     const inviterName = user.display_name || user.email;
     const target = db.findUserByEmail(data.email);
-    if (!target) {
-      throw appError("userNotRegistered");
-    }
+    // Never reveal whether the email is registered: an invite is created either
+    // way. Registered users get the mail now; others get it on signup
+    // (see signUp's pendingInvitesForEmail delivery).
     if (target && db.isCollaborator(data.botId, target.id)) {
       throw appError("alreadyCollaborator");
     }
@@ -305,7 +327,9 @@ export const addCollaborator = createServerFn({ method: "POST" })
       throw appError("inviteAlreadySent");
     }
     const { token } = db.createInvite(data.botId, data.email, user.id);
-    await sendInviteMail(db, target.id, inviterName, bot.name, token);
+    if (target) {
+      await sendInviteMail(db, target.id, inviterName, bot.name, token);
+    }
     return { ok: true };
   });
 

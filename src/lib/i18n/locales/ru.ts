@@ -142,6 +142,13 @@ export const ru: Translation = {
         : `Слишком много попыток. Попробуйте через ${Math.ceil(seconds / 60)} мин.`,
     invalidMailId: "Некорректный id письма",
     invalidTemplateId: "Некорректный id шаблона",
+    signUpFailed: "Не удалось создать аккаунт. Попробуйте войти.",
+    displayNameTooLong: "Слишком длинное имя",
+    passwordTooLong: "Слишком длинный пароль",
+    flowTooLarge: "Этот сценарий слишком велик для сохранения",
+    inviteExpired: "Срок действия приглашения истёк",
+    invalidCommandName:
+      "Имя команды: 1–32 символа — строчные буквы, цифры и подчёркивание",
   },
   theme: {
     light: "Светлая тема",
@@ -187,6 +194,7 @@ export const ru: Translation = {
       userIdPlaceholder: "ID пользователя, напр. 123456789",
       removeAdmin: "Убрать администратора",
       addAdmin: "+ Администратор",
+      requiresPerm: "Требуется право",
       hint: (max) => `Администраторы назначаются по ID пользователя — назначить можно до ${max}.`,
       emptyText: "Перетащите сюда блоки для администратора",
       footerNote: "Выполняется только для администраторов",
@@ -450,6 +458,7 @@ export const ru: Translation = {
     templateCommands: (count) => `${count} команд`,
     deleteTemplate: "Удалить шаблон",
     deleteTemplateConfirm: "Удалить этот шаблон?",
+    deleteBotConfirm: "Удалить этого бота? Он исчезнет у всех соавторов.",
     templateDeleted: "Шаблон удалён",
     loading: "Загрузка…",
     noBots: "Пока нет ботов. Создайте первого выше.",
@@ -482,6 +491,8 @@ export const ru: Translation = {
     saveName: "Сохранить имя",
     passwordSection: "Пароль",
     newPasswordHint: "Новый пароль от 6 символов.",
+    currentPassword: "Текущий пароль",
+    currentPasswordPlaceholder: "Текущий пароль",
     newPasswordPlaceholder: "Новый пароль",
     updatePassword: "Обновить пароль",
     nameSaved: "Имя сохранено",
@@ -511,10 +522,13 @@ export const ru: Translation = {
     passwordChangedBody:
       "Ваш пароль был успешно изменён.\n\nЕсли это были не вы, немедленно восстановите доступ и обратитесь в поддержку.",
     passwordResetRequestedSubject: "Сброс пароля",
-    passwordResetRequestedBody:
-      "Кто-то запросил сброс пароля для вашего аккаунта BotForge.\n\nСсылка из этого письма действует один час. Если это были не вы, просто проигнорируйте его.",
+    passwordResetRequestedBody: (link) =>
+      `Кто-то запросил сброс пароля для вашего аккаунта BotForge.\n\nОткройте ссылку, чтобы задать новый пароль (действует один час):\n${link}\n\nЕсли это были не вы, просто проигнорируйте письмо.`,
     passwordResetDoneBody:
       "Пароль был сброшен по ссылке восстановления.\n\nЕсли это были не вы, запросите сброс ещё раз и обратитесь в поддержку.",
+    signupAttemptSubject: "Попытка регистрации в BotForge",
+    signupAttemptBody:
+      "Кто-то попытался создать аккаунт BotForge с вашей почтой.\n\nЕсли это были вы — просто войдите. Если нет — смените пароль прямо сейчас.",
     inviteSubject: "Приглашение присоединиться к проекту",
     inviteBody: (inviterName, botName) =>
       `${inviterName} пригласил(а) вас присоединиться к проекту-боту «${botName}» в BotForge в качестве соавтора. Нажмите кнопку ниже, чтобы принять приглашение.`,

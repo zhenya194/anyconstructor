@@ -100,6 +100,11 @@ function AuthPage() {
 
         {mode === "reset" && resetRequested ? (
           <div className="mt-6 space-y-3 rounded-2xl border bg-secondary/40 p-4">
+            {/*
+              The API never returns the reset token in production (the link is
+              delivered to the in-app mailbox). A token only appears here when
+              DEV_RETURN_RESET_TOKEN=1 is set for local development.
+            */}
             <p className="font-semibold">
               {resetToken ? t.auth.resetLinkCreated : t.auth.resetIfExists}
             </p>

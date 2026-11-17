@@ -145,6 +145,13 @@ export const es: Translation = {
         : `Demasiados intentos. Vuelve a intentarlo en ${Math.ceil(seconds / 60)} min.`,
     invalidMailId: "ID de correo no válido",
     invalidTemplateId: "ID de plantilla no válido",
+    signUpFailed: "No se pudo crear la cuenta. Intenta iniciar sesión.",
+    displayNameTooLong: "El nombre es demasiado largo",
+    passwordTooLong: "La contraseña es demasiado larga",
+    flowTooLarge: "Este flujo es demasiado grande para guardar",
+    inviteExpired: "Esta invitación ha caducado",
+    invalidCommandName:
+      "Los nombres de comando deben tener 1-32 caracteres: minúsculas, dígitos y guiones bajos",
   },
   theme: {
     light: "Tema claro",
@@ -190,6 +197,7 @@ export const es: Translation = {
       userIdPlaceholder: "ID de usuario, p. ej. 123456789",
       removeAdmin: "Quitar administrador",
       addAdmin: "+ Administrador",
+      requiresPerm: "Permiso requerido",
       hint: (max) => `Los administradores se asignan por ID de usuario — hasta ${max}.`,
       emptyText: "Arrastra aquí los bloques para el administrador",
       footerNote: "Se ejecuta solo para administradores",
@@ -460,6 +468,7 @@ export const es: Translation = {
     templateCommands: (count) => `${count} comando${count === 1 ? "" : "s"}`,
     deleteTemplate: "Eliminar plantilla",
     deleteTemplateConfirm: "¿Eliminar esta plantilla?",
+    deleteBotConfirm: "¿Eliminar este bot? Desaparecerá para todos los colaboradores.",
     templateDeleted: "Plantilla eliminada",
     loading: "Cargando…",
     noBots: "Aún no hay bots. Crea el primero arriba.",
@@ -492,6 +501,8 @@ export const es: Translation = {
     saveName: "Guardar nombre",
     passwordSection: "Contraseña",
     newPasswordHint: "Nueva contraseña, mínimo 6 caracteres.",
+    currentPassword: "Contraseña actual",
+    currentPasswordPlaceholder: "Contraseña actual",
     newPasswordPlaceholder: "Nueva contraseña",
     updatePassword: "Actualizar contraseña",
     nameSaved: "Nombre guardado",
@@ -522,10 +533,13 @@ export const es: Translation = {
     passwordChangedBody:
       "Tu contraseña se ha actualizado correctamente.\n\nSi no fuiste tú, recupera el acceso de inmediato y contacta con soporte.",
     passwordResetRequestedSubject: "Restablecimiento de contraseña",
-    passwordResetRequestedBody:
-      "Alguien ha solicitado restablecer la contraseña de tu cuenta BotForge.\n\nEl enlace de este correo es válido por una hora. Si no fuiste tú, simplemente ignóralo.",
+    passwordResetRequestedBody: (link) =>
+      `Alguien ha solicitado restablecer la contraseña de tu cuenta BotForge.\n\nAbre este enlace para elegir una nueva contraseña (válido por una hora):\n${link}\n\nSi no fuiste tú, simplemente ignora este correo.`,
     passwordResetDoneBody:
       "Tu contraseña se restableció mediante el enlace de recuperación.\n\nSi no fuiste tú, solicita un restablecimiento de nuevo y contacta con soporte.",
+    signupAttemptSubject: "Intento de registro en BotForge",
+    signupAttemptBody:
+      "Alguien intentó crear una cuenta de BotForge con tu correo.\n\nSi fuiste tú, simplemente inicia sesión. Si no, cambia tu contraseña ahora mismo.",
     inviteSubject: "Invitación a un proyecto",
     inviteBody: (inviterName, botName) =>
       `${inviterName} te ha invitado a unirte al bot del proyecto «${botName}» en BotForge como colaborador. Pulsa el botón de abajo para aceptar la invitación.`,

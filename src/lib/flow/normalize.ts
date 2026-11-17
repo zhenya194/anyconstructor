@@ -1,3 +1,4 @@
+import { appError } from "../errors";
 import type {
   AdminEntry,
   AdminPermission,
@@ -46,12 +47,23 @@ import {
 import {
   clampDelay,
   DEFAULT_NEW_BLOCK_LABELS,
-  normalizeCommand,
   uid,
   type NewBlockLabels,
 } from "./factory";
 
 const ADMIN_PERMISSION_SET: ReadonlySet<string> = new Set<string>(ADMIN_PERMISSION_KEYS);
+
+/** Telegram caps: poll/quiz question 300, option 100, quiz explanation 200; button label 80. */
+const MAX_POLL_QUESTION = 300;
+const MAX_POLL_OPTION = 100;
+const MAX_QUIZ_EXPLANATION = 200;
+const MAX_BUTTON_LABEL = 80;
+/** Discord select-menu placeholder limit. */
+const MAX_SELECT_PLACEHOLDER = 150;
+/** Inline url buttons must open something the platforms accept. */
+const URL_SCHEME_RE = /^(https?:\/\/|tg:\/\/)/i;
+/** Strict variable-name form used by select menus (the value lands in a Python dict). */
+const VAR_NAME_RE = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
 
 const INIT_BLOCK_TYPES: ReadonlySet<string> = new Set<InitBlockType>([
   "admin",
@@ -190,17 +202,46 @@ export function normalizeDbName(name: string): string {
   return normalizeVariableName(name).replace(/^(\d)/, "_$1");
 }
 
+/**
+ * Canonical comparison form of a command name: trimmed, lowercased, leading slash(es)
+ * stripped. Command names themselves are validated against this form in parseFlow.
+ */
+export function canonicalCommandName(name: string): string {
+  return name.trim().toLowerCase().replace(/^\/+/, "");
+}
+
+/** Clamps a text field to `max` characters (trimmed first — trailing spaces are noise). */
+function clampText(s: string, max: number): string {
+  return s.trim().slice(0, max);
+}
+
 function toInlineButtons(raw: unknown, labels: NewBlockLabels): InlineButton[] {
   if (!Array.isArray(raw)) return [{ label: labels.button(1), kind: "callback", value: "" }];
-  return raw.map((b) => {
-    if (typeof b === "string") return { label: b, kind: "callback" as const, value: "" };
+  const out: InlineButton[] = [];
+  for (const b of raw) {
+    if (typeof b === "string") {
+      // Flows saved before typed buttons: "buttons" was a plain string[].
+      const label = clampText(b, MAX_BUTTON_LABEL);
+      if (label.length > 0) out.push({ label, kind: "callback", value: "" });
+      continue;
+    }
     const o = b as Record<string, unknown>;
-    return {
-      label: typeof o["label"] === "string" ? o["label"] : "",
-      kind: o["kind"] === "url" ? ("url" as const) : ("callback" as const),
-      value: typeof o["value"] === "string" ? o["value"] : "",
-    };
-  });
+    const label = clampText(typeof o["label"] === "string" ? o["label"] : "", MAX_BUTTON_LABEL);
+    const kind = o["kind"] === "url" ? ("url" as const) : ("callback" as const);
+    const value = (typeof o["value"] === "string" ? o["value"] : "").trim();
+    if (label.length === 0) continue;
+    if (kind === "url") {
+      if (!URL_SCHEME_RE.test(value)) {
+        console.warn(`BotForge: url button dropped (invalid url): ${value}`);
+        continue;
+      }
+    } else if (value.length === 0) {
+      // A callback button with no data can never be told apart at runtime.
+      continue;
+    }
+    out.push({ label, kind, value });
+  }
+  return out.length > 0 ? out : [{ label: labels.button(1), kind: "callback", value: "" }];
 }
 
 function toKeyboardRows(raw: unknown, labels: NewBlockLabels): string[][] {
@@ -211,17 +252,29 @@ function toKeyboardRows(raw: unknown, labels: NewBlockLabels): string[][] {
   return rows.length > 0 ? rows : [[labels.button(1)]];
 }
 
-function toPollOptions(raw: unknown, labels: NewBlockLabels): string[] {
+/**
+ * Poll/quiz options: blank entries dropped, each clamped to 100 chars, at most 10
+ * (the Telegram limit), padded to the minimum. `kept` maps surviving old indices.
+ */
+function toPollOptions(raw: unknown, labels: NewBlockLabels): { options: string[]; kept: number[] } {
   const opts = Array.isArray(raw) ? raw.filter((o): o is string => typeof o === "string") : [];
-  const clamped = opts.slice(0, MAX_POLL_OPTIONS);
-  while (clamped.length < MIN_POLL_OPTIONS) clamped.push(labels.option(clamped.length + 1));
-  return clamped;
+  const kept: number[] = [];
+  const out: string[] = [];
+  for (let i = 0; i < opts.length; i++) {
+    const s = opts[i]!.trim();
+    if (s.length === 0) continue;
+    kept.push(i);
+    out.push(s.slice(0, MAX_POLL_OPTION));
+  }
+  const options = out.slice(0, MAX_POLL_OPTIONS);
+  while (options.length < MIN_POLL_OPTIONS) options.push(labels.option(options.length + 1));
+  return { options, kept: kept.slice(0, MAX_POLL_OPTIONS) };
 }
 
-/** Select-menu options: 1–25 entries (the Discord limit). */
+/** Select-menu options: 1–25 entries of ≤ 100 chars (the Discord limit). */
 function toSelectOptions(raw: unknown, labels: NewBlockLabels): string[] {
   const opts = Array.isArray(raw) ? raw.filter((o): o is string => typeof o === "string") : [];
-  const clamped = opts.slice(0, MAX_SELECT_OPTIONS);
+  const clamped = opts.map((o) => o.slice(0, MAX_POLL_OPTION)).slice(0, MAX_SELECT_OPTIONS);
   while (clamped.length < MIN_SELECT_OPTIONS) clamped.push(labels.option(clamped.length + 1));
   return clamped;
 }
@@ -282,16 +335,22 @@ function toDbTables(raw: unknown): DbTable[] {
   });
 }
 
-/** Command names for the Telegram menu: normalized, deduped, empties dropped. */
-function toCommandNames(raw: unknown): string[] {
+/**
+ * Canonical form of the menu entries as saved: trimmed, lowercased, leading slash
+ * stripped, deduped. parseFlow later resolves them to command ids (name → id).
+ */
+function toMenuEntries(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
-  return [
-    ...new Set(
-      raw
-        .map((n) => normalizeCommand(typeof n === "string" ? n : ""))
-        .filter((n): n is string => n.length > 0),
-    ),
-  ];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const e of raw) {
+    if (typeof e !== "string") continue;
+    const c = canonicalCommandName(e);
+    if (c.length === 0 || seen.has(c)) continue;
+    seen.add(c);
+    out.push(c);
+  }
+  return out;
 }
 
 /** Nested block lists keep command blocks only; stray init blocks are dropped. */
@@ -339,26 +398,38 @@ function normalizeBlock(
         id,
         type: "select_menu",
         text: typeof raw["text"] === "string" ? raw["text"] : "",
-        placeholder: typeof raw["placeholder"] === "string" ? raw["placeholder"] : "",
+        placeholder: clampText(
+          typeof raw["placeholder"] === "string" ? raw["placeholder"] : "",
+          MAX_SELECT_PLACEHOLDER,
+        ),
         options: toSelectOptions(raw["options"], labels),
-        variable: normalizeVariableName(typeof raw["variable"] === "string" ? raw["variable"] : ""),
+        variable: VAR_NAME_RE.test(typeof raw["variable"] === "string" ? raw["variable"] : "")
+          ? (raw["variable"] as string)
+          : "",
       };
     case "poll":
       return {
         id,
         type: "poll",
-        question: typeof raw["question"] === "string" ? raw["question"] : "",
-        options: toPollOptions(raw["options"], labels),
+        question: clampText(typeof raw["question"] === "string" ? raw["question"] : "", MAX_POLL_QUESTION),
+        options: toPollOptions(raw["options"], labels).options,
       };
     case "quiz": {
-      const options = toPollOptions(raw["options"], labels);
+      const { options, kept } = toPollOptions(raw["options"], labels);
+      // Reindex the correct answer over the surviving options BEFORE clamping it,
+      // so dropped options do not silently move the answer to another option.
+      const rawCorrect = Number(raw["correct"]);
+      const reindexed = kept.indexOf(rawCorrect);
       return {
         id,
         type: "quiz",
-        question: typeof raw["question"] === "string" ? raw["question"] : "",
+        question: clampText(typeof raw["question"] === "string" ? raw["question"] : "", MAX_POLL_QUESTION),
         options,
-        correct: clampQuizCorrect(Number(raw["correct"]), options.length),
-        explanation: typeof raw["explanation"] === "string" ? raw["explanation"] : "",
+        correct: clampQuizCorrect(reindexed >= 0 ? reindexed : rawCorrect, options.length),
+        explanation: clampText(
+          typeof raw["explanation"] === "string" ? raw["explanation"] : "",
+          MAX_QUIZ_EXPLANATION,
+        ),
       };
     }
     case "reaction": {
@@ -404,7 +475,7 @@ function normalizeBlock(
       return {
         id,
         type: "goto",
-        command: normalizeCommand(typeof raw["command"] === "string" ? raw["command"] : ""),
+        command: canonicalCommandName(typeof raw["command"] === "string" ? raw["command"] : ""),
       };
     case "delay":
       return { id, type: "delay", seconds: clampDelay(Number(raw["seconds"])) };
@@ -441,6 +512,11 @@ function normalizeBlock(
       return {
         id,
         type: "admin_if",
+        // Old flows saved before permissions: the engine treats them as "settings".
+        permission:
+          typeof raw["permission"] === "string" && ADMIN_PERMISSION_SET.has(raw["permission"])
+            ? (raw["permission"] as AdminPermission)
+            : "settings",
         blocks: normalizeBlockList(raw["blocks"], labels),
       };
     case "commands_menu":
@@ -448,7 +524,7 @@ function normalizeBlock(
         id,
         type: "commands_menu",
         all: raw["all"] === true,
-        commands: toCommandNames(raw["commands"]),
+        commands: toMenuEntries(raw["commands"]),
       };
     case "db_init":
       return { id, type: "db_init", tables: toDbTables(raw["tables"]) };
@@ -600,15 +676,46 @@ export function parseFlow(raw: unknown, labels: NewBlockLabels = DEFAULT_NEW_BLO
             }
             blocks.push(n);
           }
+          const trigger = c.trigger === "message" ? ("message" as const) : ("command" as const);
+          const rawName = typeof c.name === "string" ? c.name : "";
+          let name: string;
+          if (trigger === "command") {
+            // Telegram: ^[a-z0-9_]{1,32}$; Discord allows the same set plus "-".
+            // Rejecting here keeps set_my_commands / tree.sync() 4xx away from bot start.
+            name = canonicalCommandName(rawName);
+            if (!/^[a-z0-9_]{1,32}$/.test(name)) throw appError("invalidCommandName");
+          } else {
+            // Message triggers are free-form text; line breaks would break the
+            // generated F.text == comparison, so collapse them to one space.
+            name = rawName.trim().replace(/[\r\n]+/g, " ");
+          }
           return {
             id: typeof c.id === "string" ? c.id : uid(),
-            trigger: c.trigger === "message" ? ("message" as const) : ("command" as const),
-            name: typeof c.name === "string" ? c.name.trim() : "",
+            trigger,
+            name,
             description: typeof c.description === "string" ? c.description : "",
             blocks,
           };
         })
       : [];
+  // commands_menu entries are stored as command ids: resolve any saved name to the
+  // command's id so the menu survives renames. Unresolvable entries are kept and
+  // skipped loudly by codegen (the user may still be mid-edit).
+  const menuCommands = commands.filter((c) => c.trigger === "command");
+  const byId = new Map(menuCommands.map((c) => [c.id, c]));
+  const byName = new Map(menuCommands.map((c) => [c.name, c]));
+  for (const b of init) {
+    if (b.type !== "commands_menu") continue;
+    const resolved: string[] = [];
+    const seen = new Set<string>();
+    for (const entry of b.commands) {
+      const hit = byId.has(entry) ? entry : (byName.get(entry)?.id ?? entry);
+      if (seen.has(hit)) continue;
+      seen.add(hit);
+      resolved.push(hit);
+    }
+    b.commands = resolved;
+  }
   const flow: Flow = {
     commands,
     init,

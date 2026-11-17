@@ -94,6 +94,7 @@ export interface Translation {
     draft: string;
     editor: string;
     delete: string;
+    deleteBotConfirm: string;
     botCreated: string;
     botDeleted: string;
     rename: string;
@@ -120,6 +121,8 @@ export interface Translation {
     saveName: string;
     passwordSection: string;
     newPasswordHint: string;
+    currentPassword: string;
+    currentPasswordPlaceholder: string;
     newPasswordPlaceholder: string;
     updatePassword: string;
     nameSaved: string;
@@ -147,8 +150,11 @@ export interface Translation {
     passwordChangedSubject: string;
     passwordChangedBody: string;
     passwordResetRequestedSubject: string;
-    passwordResetRequestedBody: string;
+    /** In-app reset mail: receives the full `/reset-password/<token>` link. */
+    passwordResetRequestedBody: (link: string) => string;
     passwordResetDoneBody: string;
+    signupAttemptSubject: string;
+    signupAttemptBody: string;
     inviteSubject: string;
     inviteBody: (inviterName: string, botName: string) => string;
   };
@@ -305,6 +311,14 @@ export interface Translation {
     rateLimited: (seconds: number) => string;
     invalidMailId: string;
     invalidTemplateId: string;
+    /** Generic signup failure — must not reveal whether the email is registered. */
+    signUpFailed: string;
+    displayNameTooLong: string;
+    passwordTooLong: string;
+    flowTooLarge: string;
+    inviteExpired: string;
+    /** Command name must be a safe Telegram/Discord identifier. */
+    invalidCommandName: string;
   };
   theme: {
     light: string;
@@ -352,6 +366,8 @@ export interface Translation {
       removeAdmin: string;
       addAdmin: string;
       hint: (max: number) => string;
+      /** Label for the permission picker on the "If admin" block. */
+      requiresPerm: string;
       emptyText: string;
       footerNote: string;
     };

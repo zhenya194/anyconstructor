@@ -42,8 +42,12 @@ export function LocaleProvider({ initialLocale, children }: LocaleProviderProps)
   const [locale, setLocaleState] = useState<Locale>(() => {
     if (initialLocale && SUPPORTED.has(initialLocale)) return initialLocale;
     if (typeof localStorage !== "undefined") {
-      const stored = localStorage.getItem("locale");
-      if (stored && SUPPORTED.has(stored)) return stored as Locale;
+      try {
+        const stored = localStorage.getItem("locale");
+        if (stored && SUPPORTED.has(stored)) return stored as Locale;
+      } catch {
+        // Safari private mode can throw on localStorage access; fall through.
+      }
     }
     return getSystemLocale();
   });
@@ -51,7 +55,11 @@ export function LocaleProvider({ initialLocale, children }: LocaleProviderProps)
   function setLocale(next: Locale) {
     setLocaleState(next);
     if (typeof localStorage !== "undefined") {
-      localStorage.setItem("locale", next);
+      try {
+        localStorage.setItem("locale", next);
+      } catch {
+        // Storage may be unavailable (e.g. Safari private mode); the locale still applies.
+      }
     }
     if (typeof document !== "undefined") {
       document.documentElement.lang = next;
