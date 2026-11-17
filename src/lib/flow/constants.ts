@@ -36,6 +36,10 @@ export const MAX_POLL_OPTIONS = 10;
 export const MAX_KB_ROWS = 10;
 export const MAX_KB_ROW_BUTTONS = 8;
 
+/** Discord select menu accepts 1–25 options. */
+export const MIN_SELECT_OPTIONS = 1;
+export const MAX_SELECT_OPTIONS = 25;
+
 /** Max length of the message text a "message" trigger matches. */
 export const MAX_TRIGGER_TEXT = 256;
 

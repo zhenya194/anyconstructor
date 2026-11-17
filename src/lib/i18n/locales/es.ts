@@ -356,6 +356,7 @@ export const es: Translation = {
       set_role: "Otorgar/revocar rol",
       message: "Mensaje",
       buttons: "Botones inline",
+      select_menu: "Menú desplegable",
       embed: "Tarjeta embed",
       reply_keyboard: "Teclado (bajo entrada)",
       remove_keyboard: "Ocultar teclado",

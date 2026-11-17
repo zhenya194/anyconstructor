@@ -25,10 +25,12 @@ import {
   MAX_DB_PAIRS,
   MAX_DB_TABLES,
   MAX_POLL_OPTIONS,
+  MAX_SELECT_OPTIONS,
   MAX_USER_ID,
   MAX_VARIABLE_NAME,
   MAX_STEP_NAME,
   MIN_POLL_OPTIONS,
+  MIN_SELECT_OPTIONS,
   REACTION_EMOJIS,
 } from "./constants";
 import {
@@ -139,7 +141,7 @@ const FSM_BLOCK_TYPES: ReadonlySet<string> = new Set([
 /** Blocks the palette offers on the given platform (codegen skips the rest). */
 export function blockSupportedOn(type: BlockType, platform: Platform): boolean {
   if (platform === "telegram") {
-    return type !== "embed" && type !== "set_role";
+    return type !== "embed" && type !== "set_role" && type !== "select_menu";
   }
   // Discord has no reply keyboard, quiz polls, a Telegram-style command menu or dialog steps.
   return (
@@ -207,6 +209,14 @@ function toPollOptions(raw: unknown): string[] {
   const opts = Array.isArray(raw) ? raw.filter((o): o is string => typeof o === "string") : [];
   const clamped = opts.slice(0, MAX_POLL_OPTIONS);
   while (clamped.length < MIN_POLL_OPTIONS) clamped.push(`Вариант ${clamped.length + 1}`);
+  return clamped;
+}
+
+/** Select-menu options: 1–25 entries (the Discord limit). */
+function toSelectOptions(raw: unknown): string[] {
+  const opts = Array.isArray(raw) ? raw.filter((o): o is string => typeof o === "string") : [];
+  const clamped = opts.slice(0, MAX_SELECT_OPTIONS);
+  while (clamped.length < MIN_SELECT_OPTIONS) clamped.push(`Вариант ${clamped.length + 1}`);
   return clamped;
 }
 
@@ -314,6 +324,15 @@ function normalizeBlock(raw: Record<string, unknown>): Block | InitBlock | null 
         id,
         type: "remove_keyboard",
         text: typeof raw["text"] === "string" ? raw["text"] : "",
+      };
+    case "select_menu":
+      return {
+        id,
+        type: "select_menu",
+        text: typeof raw["text"] === "string" ? raw["text"] : "",
+        placeholder: typeof raw["placeholder"] === "string" ? raw["placeholder"] : "",
+        options: toSelectOptions(raw["options"]),
+        variable: normalizeVariableName(typeof raw["variable"] === "string" ? raw["variable"] : ""),
       };
     case "poll":
       return {

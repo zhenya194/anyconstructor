@@ -41,6 +41,18 @@ export type ReplyKeyboardBlock = {
 /** ReplyKeyboardRemove: hides the custom keyboard. */
 export type RemoveKeyboardBlock = { id: string; type: "remove_keyboard"; text: string };
 
+/** Discord select menu (discord.ui.Select): the chosen option is stored in a variable. */
+export type SelectMenuBlock = {
+  id: string;
+  type: "select_menu";
+  text: string;
+  placeholder: string;
+  /** 1–25 options (the Discord limit). */
+  options: string[];
+  /** Variable that receives the chosen option; empty = do not store. */
+  variable: string;
+};
+
 export type PollBlock = { id: string; type: "poll"; question: string; options: string[] };
 
 /** Quiz poll (sendPoll type=quiz): one correct option and an optional explanation. */
@@ -191,6 +203,7 @@ export type Block =
   | DelayBlock
   | ReplyKeyboardBlock
   | RemoveKeyboardBlock
+  | SelectMenuBlock
   | ReactionBlock
   | AskBlock
   | SetVariableBlock

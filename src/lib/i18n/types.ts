@@ -314,6 +314,7 @@ export interface Translation {
       set_role: string;
       message: string;
       buttons: string;
+      select_menu: string;
       embed: string;
       reply_keyboard: string;
       remove_keyboard: string;

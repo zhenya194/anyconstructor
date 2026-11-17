@@ -355,6 +355,7 @@ export const uk: Translation = {
       set_role: "Видати/забрати роль",
       message: "Повідомлення",
       buttons: "Інлайн-кнопки",
+      select_menu: "Випадний список",
       embed: "Embed-картка",
       reply_keyboard: "Клавіатура (під вводом)",
       remove_keyboard: "Сховати клавіатуру",

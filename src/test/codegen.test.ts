@@ -650,14 +650,18 @@ describe("generateBotFiles: Discord platform", () => {
     expect(py).toContain("import discord");
     expect(py).toContain("from discord.ext import commands");
     expect(py).toContain('DISCORD_TOKEN = os.getenv("DISCORD_TOKEN", "")');
-    expect(py).toContain('commands.Bot(command_prefix=["!", "/"]');
+    expect(py).toContain('commands.Bot(command_prefix="!"');
     expect(py).toContain('await message.channel.send("Привет из Discord!")');
     expect(py).toContain('title="Инфо"');
     expect(py).toContain("description=fmt(");
     expect(py).toContain("color=0x5865f2");
     expect(py).toContain("message.guild.get_role(987654321098765432)");
     expect(py).toContain("await message.author.add_roles(_role)");
-    expect(py).toContain('@bot.command(name="start")');
+    expect(py).toContain('@bot.tree.command(name="start", description="start")');
+    expect(py).toContain("async def slash_start(interaction: discord.Interaction) -> None:");
+    expect(py).toContain("await interaction.response.defer()");
+    expect(py).toContain("SlashMessage(interaction)");
+    expect(py).toContain("await bot.tree.sync()");
     expect(py).toContain("async def on_message(message: discord.Message) -> None:");
     expect(py).toContain("bot.run(DISCORD_TOKEN)");
   });
@@ -703,6 +707,9 @@ describe("generateBotFiles: Discord platform", () => {
     const py = files["bot.py"]!;
     expect(py).toContain("def make_buttons_view");
     expect(py).toContain('view=make_buttons_view([("Сайт", "url", "https://example.com")');
+    // Poll lines avoid nested same-quote f-strings (they break on Python < 3.12).
+    expect(py).toContain('_poll_lines = ["📊 **" + "Как дела?" + "**\\n"]');
+    expect(py).toContain('_poll_lines.append("1️⃣" + " " + "Хорошо")');
     expect(py).toContain('await message.add_reaction("🔥")');
     expect(py).toContain("await wait_for_reply(message)");
     expect(py).toContain('uvars["name"] = await wait_for_reply(message)');
@@ -726,8 +733,94 @@ describe("generateBotFiles: Discord platform", () => {
     expect(files["config.py"]).toContain("DISCORD_TOKEN");
     expect(files["main.py"]).toContain("setup_handlers(bot)");
     expect(files["main.py"]).toContain("bot.run(config.DISCORD_TOKEN)");
-    expect(files["handlers/__init__.py"]).toContain('@bot.command(name="start")');
+    expect(files["main.py"]).toContain("await bot.tree.sync()");
+    expect(files["main.py"]).toContain('commands.Bot(command_prefix="!"');
+    expect(files["handlers/__init__.py"]).toContain(
+      '@bot.tree.command(name="start", description="start")',
+    );
+    expect(files["handlers/__init__.py"]).toContain("await interaction.response.defer()");
     expect(files["handlers/__init__.py"]).toContain('if message.content == "Привет":');
+    expect(files["handlers/__init__.py"]).toContain("class SlashMessage");
+  });
+
+  it("generates a select menu that stores the choice in a variable", () => {
+    const files = generateBotFiles(
+      "demo",
+      flow([
+        cmd("menu", [
+          {
+            id: "sm1",
+            type: "select_menu",
+            text: "Выбери размер",
+            placeholder: "Размер",
+            options: ["S", "M", "L"],
+            variable: "size",
+          },
+          msg("Размер: {size}"),
+        ]),
+      ]),
+      "single",
+      "discord",
+    );
+
+    const py = files["bot.py"]!;
+    expect(py).toContain(
+      "def make_select_view(options: list[str], variable: str, placeholder: str)",
+    );
+    expect(py).toContain('view=make_select_view(["S", "M", "L"], "size", "Размер"),');
+    expect(py).toContain("discord.ui.Select(");
+    expect(py).toContain("discord.SelectOption");
+    expect(py).toContain("user_vars_of(interaction.user.id)[variable] = str(values[0])");
+    expect(py).toContain("if not _msg.sent:");
+  });
+
+  it("ships make_select_view in storage.py for the multi-file style", () => {
+    const files = generateBotFiles(
+      "demo",
+      flow([
+        cmd("menu", [
+          {
+            id: "sm1",
+            type: "select_menu",
+            text: "Выбери размер",
+            placeholder: "",
+            options: ["S", "M"],
+            variable: "size",
+          },
+        ]),
+      ]),
+      "multi",
+      "discord",
+    );
+
+    expect(files["storage.py"]).toContain("def make_select_view");
+    expect(files["handlers/h_menu.py"]).toContain("make_select_view");
+  });
+
+  it("omits the slash machinery entirely when the flow has no slash commands", () => {
+    const files = generateBotFiles(
+      "demo",
+      flow([cmd("Привет", [msg("ку")], "message")]),
+      "single",
+      "discord",
+    );
+
+    const py = files["bot.py"]!;
+    expect(py).not.toContain("SlashMessage");
+    expect(py).not.toContain("bot.tree.sync");
+    expect(py).not.toContain("_TREE_SYNCED");
+    expect(py).toContain("async def on_message(");
+  });
+
+  it("falls back to the command name when the slash description is empty", () => {
+    const files = generateBotFiles(
+      "demo",
+      flow([{ ...cmd("start", [msg("hi")]), description: "   " }]),
+      "single",
+      "discord",
+    );
+
+    expect(files["bot.py"]).toContain('description="start"');
   });
 });
 
