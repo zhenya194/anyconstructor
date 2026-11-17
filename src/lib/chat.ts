@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { appError } from "./errors";
 
 export type ChatKind = "team" | "note" | "direct";
 
@@ -21,7 +22,7 @@ export type ChatMessage = {
 
 function parseBotId(input: unknown): { botId: string } {
   const botId = (input as { botId?: unknown } | null)?.botId;
-  if (typeof botId !== "string" || !botId) throw new Error("Некорректный id бота");
+  if (typeof botId !== "string" || !botId) throw appError("invalidBotId");
   return { botId };
 }
 
@@ -36,11 +37,11 @@ function parseList(input: unknown): {
   const raw = input as { kind?: unknown; recipientId?: unknown } | null;
   const kind = raw?.kind;
   if (kind !== "team" && kind !== "note" && kind !== "direct") {
-    throw new Error("Некорректный тип чата");
+    throw appError("invalidChatType");
   }
   const recipientId =
     typeof raw?.recipientId === "string" && raw.recipientId ? raw.recipientId : undefined;
-  if (kind === "direct" && !recipientId) throw new Error("Выберите собеседника");
+  if (kind === "direct" && !recipientId) throw appError("pickRecipient");
   return { botId, kind, recipientId };
 }
 
@@ -55,8 +56,8 @@ function parseSend(input: unknown): {
     typeof (input as { body?: unknown } | null)?.body === "string"
       ? ((input as { body: string }).body ?? "").trim()
       : "";
-  if (!body) throw new Error("Введите сообщение");
-  if (body.length > MAX_BODY) throw new Error("Сообщение слишком длинное");
+  if (!body) throw appError("messageEmpty");
+  if (body.length > MAX_BODY) throw appError("messageTooLong");
   return { ...parsed, body };
 }
 
@@ -67,7 +68,7 @@ export const listChatPartners = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<ChatPartner[]> => {
     const db = await import("./db.server");
     const user = db.currentSessionUser();
-    if (!user) throw new Error("Не авторизован");
+    if (!user) throw appError("unauthorized");
     db.requireBotAccess(user.id, data.botId);
     return db.listChatPartners(data.botId, user.id);
   });
@@ -77,11 +78,11 @@ export const listChatMessages = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<ChatMessageView[]> => {
     const db = await import("./db.server");
     const user = db.currentSessionUser();
-    if (!user) throw new Error("Не авторизован");
+    if (!user) throw appError("unauthorized");
     db.requireBotAccess(user.id, data.botId);
     if (data.kind === "direct") {
       if (!data.recipientId || !db.hasBotAccess(data.botId, data.recipientId)) {
-        throw new Error("Собеседник не найден среди соавторов");
+        throw appError("recipientNotCollaborator");
       }
     }
     return db
@@ -94,14 +95,14 @@ export const sendChatMessage = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<ChatMessage> => {
     const db = await import("./db.server");
     const user = db.currentSessionUser();
-    if (!user) throw new Error("Не авторизован");
+    if (!user) throw appError("unauthorized");
     db.requireBotAccess(user.id, data.botId);
     if (data.kind === "direct") {
       if (!data.recipientId || data.recipientId === user.id) {
-        throw new Error("Выберите собеседника среди соавторов");
+        throw appError("pickRecipient");
       }
       if (!db.hasBotAccess(data.botId, data.recipientId)) {
-        throw new Error("Собеседник не найден среди соавторов");
+        throw appError("recipientNotCollaborator");
       }
     }
     return db.createChatMessage(

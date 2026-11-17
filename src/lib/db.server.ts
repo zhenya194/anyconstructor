@@ -15,6 +15,7 @@ import {
 
 import { summarizeFlowChange, type BotAuditAction, type BotAuditRecord } from "./audit";
 import { nextRateDecision, type RateLimitRule, type RateState } from "./auth-rate";
+import { appError } from "./errors";
 import type { SessionInfo, SessionUser } from "./auth";
 import type { Bot } from "./bots";
 import { parseFlow } from "./flow";
@@ -314,7 +315,7 @@ export function consumePasswordReset(token: string, password: string): string | 
 /** Deletes the account with everything it owns (foreign keys cascade) and drops the cookie. */
 export function deleteUserAccount(userId: string): void {
   const result = db.prepare("DELETE FROM users WHERE id = ?").run(userId);
-  if (Number(result.changes) === 0) throw new Error("Аккаунт не найден");
+  if (Number(result.changes) === 0) throw appError("accountNotFound");
   deleteCookie(SESSION_COOKIE, { path: "/" });
 }
 
@@ -585,20 +586,20 @@ export function getBot(userId: string, id: string): Bot | null {
   return null;
 }
 
-/** Like getBot but throws a Russian user-facing error when access is denied. */
+/** Like getBot but throws a coded user-facing error when access is denied (the client localizes it). */
 export function requireBotAccess(
   userId: string,
   id: string,
 ): { bot: Bot; role: "owner" | "editor" } {
   const bot = getBot(userId, id);
-  if (!bot) throw new Error("Бот не найден");
+  if (!bot) throw appError("botNotFound");
   return { bot, role: bot.role ?? "owner" };
 }
 
 export function requireBotOwner(userId: string, id: string): Bot {
   const row = fetchBotRow(id);
-  if (!row) throw new Error("Бот не найден");
-  if (row.user_id !== userId) throw new Error("Только владелец может выполнить это действие");
+  if (!row) throw appError("botNotFound");
+  if (row.user_id !== userId) throw appError("ownerOnly");
   return toBot(row, "owner");
 }
 
@@ -1190,15 +1191,11 @@ export function applyRateLimit(
   return { blocked: decision.blocked, retryAfterMs: decision.retryAfterMs };
 }
 
-/** Guard helper: throws a Russian user-facing error when the bucket is over its rule. */
+/** Guard helper: throws a coded user-facing error (the client localizes it) when the bucket is over its rule. */
 export function enforceRateLimit(bucket: string, rule: RateLimitRule): void {
   const result = applyRateLimit(bucket, (state, now) => nextRateDecision(state, now, rule));
   if (result.blocked) {
     const seconds = Math.ceil(result.retryAfterMs / 1000);
-    const message =
-      seconds < 60
-        ? `Слишком много попыток. Попробуйте через ${seconds} сек.`
-        : `Слишком много попыток. Попробуйте через ${Math.ceil(seconds / 60)} мин.`;
-    throw new Error(message);
+    throw appError("rateLimited", seconds);
   }
 }

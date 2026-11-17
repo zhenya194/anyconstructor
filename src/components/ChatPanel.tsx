@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Send } from "lucide-react";
 import { toast } from "sonner";
 import { listChatMessages, listChatPartners, sendChatMessage, type ChatKind } from "@/lib/chat";
-import { useTranslation } from "@/lib/i18n";
+import { localizeServerError, useTranslation } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -69,7 +69,7 @@ export function ChatPanel({ botId, active }: Props) {
       setBody("");
       invalidate();
     },
-    onError: (e) => toast.error(e.message),
+    onError: (e) => toast.error(localizeServerError(e, t)),
   });
 
   function submit(e: FormEvent) {

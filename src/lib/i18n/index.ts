@@ -6,7 +6,7 @@ import { es } from "./locales/es";
 import { ru } from "./locales/ru";
 import { uk } from "./locales/uk";
 
-export type { Locale, Translation } from "./types";
+export type { Locale, Translation, DemoBot, DemoChatLine } from "./types";
 
 // ---------------------------------------------------------------------------
 // Locale types & metadata
@@ -76,6 +76,8 @@ export function useTranslation() {
   if (!ctx) throw new Error("useTranslation must be used within a LocaleProvider");
   return ctx;
 }
+
+export { localizeServerError } from "./localize-error";
 
 // ---------------------------------------------------------------------------
 // Helpers

@@ -16,7 +16,7 @@ import { deleteUserTemplate, listUserTemplates } from "@/lib/user-templates";
 import { TEMPLATE_IDS, type TemplateChoice } from "@/lib/templates";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { MailButton } from "@/components/MailButton";
-import { useTranslation } from "@/lib/i18n";
+import { localizeServerError, useTranslation } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
@@ -63,7 +63,7 @@ function Dashboard() {
       toast.success(t.dashboard.botCreated);
       qc.invalidateQueries({ queryKey: ["bots"] });
     },
-    onError: (e) => toast.error(e.message),
+    onError: (e) => toast.error(localizeServerError(e, t)),
   });
 
   const remove = useMutation({
@@ -85,7 +85,7 @@ function Dashboard() {
       setRenamingId(null);
       qc.invalidateQueries({ queryKey: ["bots"] });
     },
-    onError: (e) => toast.error(e.message),
+    onError: (e) => toast.error(localizeServerError(e, t)),
   });
 
   function startRename(id: string, currentName: string) {
@@ -112,7 +112,7 @@ function Dashboard() {
       setTemplate((current) => (current === `custom:${templateId}` ? "base" : current));
       qc.invalidateQueries({ queryKey: ["user-templates"] });
     },
-    onError: (e) => toast.error(e.message),
+    onError: (e) => toast.error(localizeServerError(e, t)),
   });
 
   async function signOutUser() {

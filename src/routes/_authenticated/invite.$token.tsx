@@ -6,7 +6,7 @@ import { Users } from "lucide-react";
 import { acceptInvite, getInvite } from "@/lib/bots";
 import { MailButton } from "@/components/MailButton";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { useTranslation } from "@/lib/i18n";
+import { localizeServerError, useTranslation } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/invite/$token")({
   head: () => ({
@@ -43,7 +43,7 @@ function InvitePage() {
       toast.success(t.collab.inviteAccepted);
       navigate({ to: "/bots/$id", params: { id: botId } });
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : String(err));
+      toast.error(localizeServerError(err, t));
       setJoining(false);
     }
   }

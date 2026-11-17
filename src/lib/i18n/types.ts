@@ -4,6 +4,14 @@ type GreetingFn = (name: string) => string;
 
 type LandingCard = { title: string; desc: string };
 
+export type DemoChatLine =
+  { kind: "bot" | "user"; text: string } | { kind: "buttons"; items: string[] };
+
+export interface DemoBot {
+  name: string;
+  chat: DemoChatLine[];
+}
+
 export interface Translation {
   landing: {
     navFeatures: string;
@@ -23,6 +31,9 @@ export interface Translation {
     ctaTitle: string;
     ctaSubtitle: string;
     start: string;
+    /** Hero demo mini-bots (shown rotating next to the headline). */
+    demoSubtitle: string;
+    demoBots: DemoBot[];
   };
   auth: {
     pageTitle: string;
@@ -128,6 +139,18 @@ export interface Translation {
     deleteAccountForever: string;
     deleting: string;
     accountDeleted: string;
+  };
+  /** Server-generated mail content (in-app mailbox), keyed by recipient language. */
+  mails: {
+    welcomeSubject: string;
+    welcomeBody: (name: string | null) => string;
+    passwordChangedSubject: string;
+    passwordChangedBody: string;
+    passwordResetRequestedSubject: string;
+    passwordResetRequestedBody: string;
+    passwordResetDoneBody: string;
+    inviteSubject: string;
+    inviteBody: (inviterName: string, botName: string) => string;
   };
   mail: {
     title: string;
@@ -241,6 +264,291 @@ export interface Translation {
     send: string;
     back: string;
   };
+  errors: {
+    /** Fallback shown when a server error has no matching code. */
+    generic: string;
+    unauthorized: string;
+    invalidEmail: string;
+    passwordTooShort: string;
+    passwordRequired: string;
+    emailTaken: string;
+    invalidCredentials: string;
+    invalidSession: string;
+    sessionEnded: string;
+    invalidResetLink: string;
+    resetLinkInvalid: string;
+    wrongPassword: string;
+    invalidLocale: string;
+    invalidBotId: string;
+    botNotFound: string;
+    botNameRequired: string;
+    botNameTooLong: (max: number) => string;
+    templateNotFound: string;
+    templateNameRequired: string;
+    templateLimitReached: (max: number) => string;
+    invalidInviteToken: string;
+    invalidInviteId: string;
+    inviteGone: string;
+    inviteWrongAccount: string;
+    cannotInviteOwner: string;
+    userNotRegistered: string;
+    alreadyCollaborator: string;
+    inviteAlreadySent: string;
+    invalidChatType: string;
+    pickRecipient: string;
+    messageEmpty: string;
+    messageTooLong: string;
+    recipientNotCollaborator: string;
+    accountNotFound: string;
+    ownerOnly: string;
+    /** Rate-limit hit; receives seconds until the window resets. */
+    rateLimited: (seconds: number) => string;
+    invalidMailId: string;
+    invalidTemplateId: string;
+  };
+  theme: {
+    light: string;
+    dark: string;
+  };
+  /** Per-block editor UI: placeholders, hints, headings and small actions. */
+  blocks: {
+    reaction: {
+      big: string;
+      hint: string;
+    };
+    ask: {
+      questionPlaceholder: string;
+      variablePlaceholder: string;
+      hint: string;
+    };
+    setVariable: {
+      variablePlaceholder: string;
+      valuePlaceholder: string;
+      hint: string;
+    };
+    pinMessage: {
+      hint: string;
+    };
+    deleteMessage: {
+      botLast: string;
+      user: string;
+      hint: string;
+    };
+    httpRequest: {
+      bodyPlaceholder: string;
+      variablePlaceholder: string;
+      hint: string;
+    };
+    goto: {
+      commandPlaceholder: string;
+      hint: string;
+    };
+    delay: {
+      wait: string;
+      unit: string;
+    };
+    admin: {
+      userIdPlaceholder: string;
+      removeAdmin: string;
+      addAdmin: string;
+      hint: (max: number) => string;
+      emptyText: string;
+      footerNote: string;
+    };
+    fsm: {
+      stepPlaceholder: string;
+      setHint: string;
+      resetHint: string;
+      ifEmptyText: string;
+      ifFooterNote: string;
+      variableLabel: string;
+      variablePlaceholder: string;
+      listenEmptyText: string;
+      listenFooterNote: string;
+    };
+    message: {
+      textPlaceholder: string;
+      aboveButtonsPlaceholder: string;
+      buttonTextPlaceholder: string;
+      removeButton: string;
+      inlineButtonKind: string;
+      linkButtonKind: string;
+      addButton: string;
+      newButtonLabel: (n: number) => string;
+      replyWithKeyboardPlaceholder: string;
+      removeRow: string;
+      addRow: string;
+      placeholderInputPlaceholder: string;
+      resize: string;
+      oneTime: string;
+      replyHint: (max: number) => string;
+      removeKeyboardPlaceholder: string;
+      removeKeyboardHint: string;
+    };
+    poll: {
+      questionPlaceholder: string;
+      optionPlaceholder: (n: number) => string;
+      removeOption: string;
+      addOption: string;
+      hint: (min: number, max: number) => string;
+    };
+    quiz: {
+      questionPlaceholder: string;
+      correctAnswer: string;
+      explanationPlaceholder: string;
+      hint: string;
+    };
+    db: {
+      tablePlaceholder: string;
+      tableShortPlaceholder: string;
+      columnPlaceholder: string;
+      columnOptionalPlaceholder: string;
+      valuePlaceholder: string;
+      addValue: string;
+      conditionColumnPlaceholder: string;
+      conditionValuePlaceholder: string;
+      addCondition: string;
+      insertHint: string;
+      saveToVariablePlaceholder: string;
+      getHint: string;
+      newValues: string;
+      conditions: string;
+      updateHint: string;
+      deleteHint: string;
+    };
+    dbPairs: {
+      removePair: string;
+    };
+    dbInit: {
+      tableNamePlaceholder: string;
+      removeTable: string;
+      columnPlaceholder: string;
+      typeText: string;
+      typeInteger: string;
+      typeReal: string;
+      removeColumn: string;
+      addColumn: string;
+      addTable: string;
+      hint: string;
+    };
+    commandsMenu: {
+      allCommands: string;
+      emptyHint: string;
+      allShown: string;
+      selectedShown: string;
+      descHint: string;
+    };
+    selectMenu: {
+      textLabel: string;
+      textPlaceholder: string;
+      placeholderLabel: string;
+      placeholderPlaceholder: string;
+      optionsLabel: (max: number) => string;
+      /** Reuses poll's optionPlaceholder for the option rows. */
+      variableLabel: string;
+      variablePlaceholder: string;
+      hint: (variable?: string) => string;
+    };
+    discord: {
+      embedTitle: string;
+      embedTitlePlaceholder: string;
+      embedDescription: string;
+      embedDescriptionPlaceholder: string;
+      embedColor: string;
+      embedHint: string;
+      action: string;
+      give: string;
+      remove: string;
+      roleIdLabel: string;
+      roleIdPlaceholder: string;
+      roleHint: string;
+    };
+  };
+  /** Read-only preview rendering of blocks (editor preview panel). */
+  preview: {
+    emptyMessage: string;
+    adminsHeader: string;
+    idNotSet: string;
+    noPermissions: string;
+    adminIfTitle: string;
+    noBlocks: string;
+    nonAdminSkips: string;
+    fsmStep: string;
+    fsmReset: string;
+    fsmIfTitle: string;
+    fsmListenTitle: string;
+    notSet: string;
+    textLabel: string;
+    commandsMenuTitle: string;
+    allCommands: string;
+    noneSelected: string;
+    pollFallback: string;
+    quizFallback: string;
+    reactionPrefix: string;
+    askSaves: string;
+    intoVariable: (name: string) => string;
+    pinNote: string;
+    deletePrefix: string;
+    deleteUserMessage: string;
+    deleteBotMessage: string;
+    gotoPrefix: string;
+    delayNote: (seconds: number) => string;
+    keyboardNote: (oneTime: boolean) => string;
+    keyboardHidden: string;
+    dbTables: string;
+    tablesNotSet: string;
+    noColumns: string;
+    dbInsertPrefix: string;
+    dbGetPrefix: string;
+    dbDeletePrefix: string;
+    allEntries: string;
+    joinAnd: string;
+    embedFallback: string;
+    roleIdMissing: string;
+    selectMenuCount: (count: number) => string;
+    selectVariableNote: (name: string) => string;
+  };
+  /** Notes emitted by the in-browser sandbox simulator (journal and feed). */
+  simulator: {
+    initStart: string;
+    adminsRegistered: (n: number) => string;
+    commandsMenuTelegramOnly: string;
+    menuCommandsInstalled: (list: string) => string;
+    menuCommandsNone: string;
+    dbTablesCreated: (list: string) => string;
+    dbNoTables: string;
+    silentNoHandler: string;
+    inlineButtonPressed: (label: string, data: string) => string;
+    quizCorrect: string;
+    quizWrong: (explanation?: string) => string;
+    gotoTooDeep: string;
+    pollFallback: string;
+    quizFallback: string;
+    quizDiscordSkipped: string;
+    reactionNote: (emoji: string, big: boolean) => string;
+    pinNothing: string;
+    deleteNothing: string;
+    httpNoUrl: string;
+    httpError: (method: string, url: string, msg: string) => string;
+    gotoTargetMissing: (command: string) => string;
+    delayNote: (seconds: number) => string;
+    fsmSetDiscordSkipped: string;
+    fsmStepMissing: string;
+    fsmResetDiscordSkipped: string;
+    fsmIfDiscordSkipped: string;
+    fsmIfStepMissing: string;
+    dbTableMissingInit: (table: string) => string;
+    dbTableMissing: (table: string) => string;
+    dbInsertNoColumns: string;
+    dbUpdateNoColumns: string;
+    embedTelegramOnly: string;
+    roleTelegramOnly: string;
+    roleNote: (give: boolean, role: string) => string;
+    roleMissing: string;
+    selectPicked: (label: string, variable?: string) => string;
+    selectMenuTelegramOnly: string;
+    selectMenuNoOptions: string;
+  };
   editor: {
     backToBots: string;
     draft: string;
@@ -294,6 +602,29 @@ export interface Translation {
     };
     addFirstCommand: string;
     block: string;
+    /** "+ Блок" button in the dropdown used to add blocks to containers. */
+    addBlock: string;
+    /** Icon button that deletes the whole command. */
+    deleteCommand: string;
+    /** Loading placeholder for the editor page. */
+    loading: string;
+    botNotFound: string;
+    backToBotsList: string;
+    /** Toast after the multi-block clipboard copy. */
+    blocksCopied: (count: number) => string;
+    selectedCount: (count: number) => string;
+    selectionCopy: string;
+    selectionCopyTitle: string;
+    selectionDuplicate: string;
+    selectionDuplicateTitle: string;
+    selectionDelete: string;
+    selectionDeleteTitle: string;
+    descriptionPlaceholder: string;
+    /** Admin capability toggles of the admin block and preview text. */
+    adminPermissions: Record<
+      "broadcast" | "manage_users" | "moderation" | "stats" | "settings" | "content",
+      string
+    >;
     messageQuickAdd: string;
     flowErrors: {
       commandNeedsName: string;
