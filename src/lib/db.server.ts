@@ -13,9 +13,11 @@ import {
   setCookie,
 } from "@tanstack/react-start/server";
 
+import { summarizeFlowChange, type BotAuditAction, type BotAuditRecord } from "./audit";
 import { nextRateDecision, type RateLimitRule, type RateState } from "./auth-rate";
 import type { SessionInfo, SessionUser } from "./auth";
 import type { Bot } from "./bots";
+import { parseFlow } from "./flow";
 
 const DB_PATH = path.resolve(process.cwd(), "data", "app.db");
 mkdirSync(path.dirname(DB_PATH), { recursive: true });
@@ -114,6 +116,33 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX IF NOT EXISTS idx_bot_chat_messages_bot
     ON bot_chat_messages(bot_id, kind, created_at);
+  `,
+  `
+  CREATE TABLE IF NOT EXISTS bot_templates (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    platform TEXT NOT NULL DEFAULT 'telegram',
+    flow TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_bot_templates_user
+    ON bot_templates(user_id, created_at);
+  `,
+  `
+  CREATE TABLE IF NOT EXISTS bot_audit_log (
+    id TEXT PRIMARY KEY,
+    bot_id TEXT NOT NULL REFERENCES bots(id) ON DELETE CASCADE,
+    actor_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+    action TEXT NOT NULL,
+    subject TEXT,
+    meta TEXT,
+    created_at TEXT NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_bot_audit_log_bot
+    ON bot_audit_log(bot_id, created_at);
   `,
 ];
 
@@ -507,12 +536,182 @@ export function createBot(
 
 export function updateBotFlow(userId: string, id: string, flow: unknown): void {
   const { bot } = requireBotAccess(userId, id);
-  db.prepare("UPDATE bots SET flow = ? WHERE id = ?").run(JSON.stringify(flow), bot.id);
+  const before = parseFlow(bot.flow);
+  const after = parseFlow(flow);
+  db.prepare("UPDATE bots SET flow = ? WHERE id = ?").run(JSON.stringify(after), bot.id);
+  // Autosave may re-save an unchanged flow; only real content edits go to the journal.
+  const summary = summarizeFlowChange(before, after);
+  if (summary.changed) logBotAudit(bot.id, userId, "flow_updated", null, summary);
 }
 
 export function deleteBot(userId: string, id: string): void {
   requireBotOwner(userId, id);
   db.prepare("DELETE FROM bots WHERE id = ?").run(id);
+}
+
+// ---------------------------------------------------------------------------
+// Audit trail: who changed the flow, invited or removed co-authors, etc.
+// ---------------------------------------------------------------------------
+
+type BotAuditRow = {
+  id: string;
+  bot_id: string;
+  actor_id: string | null;
+  actor_name: string | null;
+  actor_email: string | null;
+  action: string;
+  subject: string | null;
+  meta: string | null;
+  created_at: string;
+};
+
+/** Appends one journal entry; `meta` is stored as JSON and parsed back on read. */
+export function logBotAudit(
+  botId: string,
+  actorId: string | null,
+  action: BotAuditAction,
+  subject: string | null = null,
+  meta: unknown = null,
+): void {
+  db.prepare(
+    `INSERT INTO bot_audit_log (id, bot_id, actor_id, action, subject, meta, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    randomUUID(),
+    botId,
+    actorId,
+    action,
+    subject,
+    meta === null ? null : JSON.stringify(meta),
+    new Date().toISOString(),
+  );
+}
+
+/** Audit entries of one bot, newest first, with the actor's display name resolved. */
+export function listBotAudit(botId: string, limit = 200): BotAuditRecord[] {
+  const rows = db
+    .prepare(
+      `SELECT a.id, a.bot_id, a.actor_id, a.action, a.subject, a.meta, a.created_at,
+              COALESCE(NULLIF(u.display_name, ''), u.email) AS actor_name,
+              u.email AS actor_email
+       FROM bot_audit_log a
+       LEFT JOIN users u ON u.id = a.actor_id
+       WHERE a.bot_id = ?
+       ORDER BY a.created_at DESC
+       LIMIT ?`,
+    )
+    .all(botId, limit) as BotAuditRow[];
+  return rows.map((row) => {
+    let meta: BotAuditRecord["meta"] = null;
+    if (row.meta) {
+      try {
+        meta = JSON.parse(row.meta) as BotAuditRecord["meta"];
+      } catch {
+        meta = null;
+      }
+    }
+    return { ...row, meta };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Saved templates (user-made flows reused when creating bots)
+// ---------------------------------------------------------------------------
+
+export type SavedTemplate = {
+  id: string;
+  name: string;
+  platform: string;
+  /** Number of handlers in the stored flow; shown on the dashboard card. */
+  commandCount: number;
+  created_at: string;
+};
+
+type TemplateRow = {
+  id: string;
+  user_id: string;
+  name: string;
+  platform: string;
+  flow: string;
+  created_at: string;
+};
+
+function countFlowCommands(raw: string): number {
+  try {
+    const flow = JSON.parse(raw) as { commands?: unknown };
+    return Array.isArray(flow.commands) ? flow.commands.length : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function toSavedTemplate(row: TemplateRow): SavedTemplate {
+  return {
+    id: row.id,
+    name: row.name,
+    platform: row.platform,
+    commandCount: countFlowCommands(row.flow),
+    created_at: row.created_at,
+  };
+}
+
+export function listUserTemplates(userId: string): SavedTemplate[] {
+  const rows = db
+    .prepare("SELECT * FROM bot_templates WHERE user_id = ? ORDER BY created_at DESC")
+    .all(userId) as TemplateRow[];
+  return rows.map(toSavedTemplate);
+}
+
+export function countUserTemplates(userId: string): number {
+  const row = db
+    .prepare("SELECT COUNT(*) AS count FROM bot_templates WHERE user_id = ?")
+    .get(userId) as { count: number };
+  return row.count;
+}
+
+export function getUserTemplate(
+  userId: string,
+  id: string,
+): { id: string; name: string; platform: string; flow: unknown } | null {
+  const row = db
+    .prepare("SELECT * FROM bot_templates WHERE id = ? AND user_id = ?")
+    .get(id, userId) as TemplateRow | undefined;
+  if (!row) return null;
+  let flow: unknown = { commands: [], init: [] };
+  try {
+    flow = JSON.parse(row.flow) as unknown;
+  } catch {
+    // A corrupted template row behaves like an empty flow.
+  }
+  return { id: row.id, name: row.name, platform: row.platform, flow };
+}
+
+export function createUserTemplate(
+  userId: string,
+  name: string,
+  platform: string,
+  flow: unknown,
+): SavedTemplate {
+  const id = randomUUID();
+  const createdAt = new Date().toISOString();
+  db.prepare(
+    "INSERT INTO bot_templates (id, user_id, name, platform, flow, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+  ).run(id, userId, name, platform, JSON.stringify(flow), createdAt);
+  return toSavedTemplate({
+    id,
+    user_id: userId,
+    name,
+    platform,
+    flow: JSON.stringify(flow),
+    created_at: createdAt,
+  });
+}
+
+export function deleteUserTemplate(userId: string, id: string): boolean {
+  const result = db
+    .prepare("DELETE FROM bot_templates WHERE id = ? AND user_id = ?")
+    .run(id, userId);
+  return Number(result.changes) > 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -535,7 +734,15 @@ export function addCollaborator(botId: string, userId: string): void {
 }
 
 export function removeCollaborator(botId: string, userId: string): void {
-  db.prepare("DELETE FROM bot_collaborators WHERE bot_id = ? AND user_id = ?").run(botId, userId);
+  const target = db.prepare("SELECT email FROM users WHERE id = ?").get(userId) as
+    { email: string } | undefined;
+  const result = db
+    .prepare("DELETE FROM bot_collaborators WHERE bot_id = ? AND user_id = ?")
+    .run(botId, userId);
+  const actor = currentSessionUser();
+  if (Number(result.changes) > 0 && actor) {
+    logBotAudit(botId, actor.id, "collaborator_removed", target?.email ?? null);
+  }
 }
 
 export function isCollaborator(botId: string, userId: string): boolean {
@@ -584,12 +791,14 @@ export function cancelInvite(botId: string, inviteId: string): boolean {
     )
     .get(inviteId, botId) as { id: string; token: string; email: string } | undefined;
   if (!invite) return false;
+  const actor = currentSessionUser();
   db.exec("BEGIN");
   try {
     db.prepare("DELETE FROM bot_invites WHERE id = ?").run(invite.id);
     const target = db.prepare("SELECT id FROM users WHERE email = ?").get(invite.email) as
       { id: string } | undefined;
     if (target) deleteInviteMails(target.id, invite.token);
+    if (actor) logBotAudit(botId, actor.id, "invite_cancelled", invite.email);
     db.exec("COMMIT");
   } catch (err) {
     db.exec("ROLLBACK");
@@ -657,6 +866,7 @@ export function createInvite(botId: string, email: string, invitedBy: string): {
     `INSERT INTO bot_invites (id, token, bot_id, email, invited_by, created_at)
      VALUES (?, ?, ?, ?, ?, ?)`,
   ).run(randomUUID(), token, botId, email, invitedBy, new Date().toISOString());
+  logBotAudit(botId, invitedBy, "collaborator_invited", email);
   return { token };
 }
 
@@ -692,6 +902,7 @@ export function acceptInvite(token: string, userId: string): { botId: string } |
     db.prepare(
       "UPDATE bot_invites SET accepted_at = ? WHERE token = ? AND accepted_at IS NULL",
     ).run(new Date().toISOString(), token);
+    logBotAudit(invite.bot_id, userId, "invite_accepted", invite.email);
     db.exec("COMMIT");
   } catch (err) {
     db.exec("ROLLBACK");

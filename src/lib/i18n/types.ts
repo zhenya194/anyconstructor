@@ -53,6 +53,11 @@ export interface Translation {
       support: { name: string; desc: string };
       base: { name: string; desc: string };
     };
+    myTemplates: string;
+    templateCommands: (count: number) => string;
+    deleteTemplate: string;
+    deleteTemplateConfirm: string;
+    templateDeleted: string;
     loading: string;
     noBots: string;
     draft: string;
@@ -165,6 +170,25 @@ export interface Translation {
     saving: string;
     save: string;
     saved: string;
+    flowMenu: string;
+    exportJson: string;
+    importJson: string;
+    importConfirm: string;
+    importDone: (commands: number) => string;
+    importErrors: {
+      empty: string;
+      invalidJson: string;
+      notFlow: string;
+      noContent: string;
+      tooLarge: string;
+    };
+    saveAsTemplate: string;
+    templateName: string;
+    templateNamePlaceholder: string;
+    templateNameHint: string;
+    saveTemplate: string;
+    templateSaved: string;
+    cancel: string;
     blocksSidebar: string;
     dragHint: string;
     preview: string;

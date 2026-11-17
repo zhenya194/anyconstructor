@@ -156,6 +156,27 @@ export function initBlockSupportedOn(type: InitBlockType, platform: Platform): b
   return true;
 }
 
+/**
+ * Drops blocks the target platform cannot run (nested blocks included) and
+ * re-lays out the rest. Used when a flow/template made for one platform is
+ * reused on the other one.
+ */
+export function filterFlowForPlatform(flow: Flow, platform: Platform): Flow {
+  const keep = (blocks: Block[]): Block[] =>
+    blocks
+      .filter((b) => blockSupportedOn(b.type, platform))
+      .map((b) => {
+        const nested = nestedBlocks(b);
+        if (nested) nested.splice(0, nested.length, ...keep(nested));
+        return b;
+      });
+
+  const clone = structuredClone(flow);
+  for (const c of clone.commands) c.blocks = keep(c.blocks);
+  clone.init = clone.init.filter((b) => initBlockSupportedOn(b.type, platform));
+  return parseFlow(clone);
+}
+
 /** Normalizes a SQLite identifier (table/column): latin/digits/underscore, never starts with a digit. */
 export function normalizeDbName(name: string): string {
   return normalizeVariableName(name).replace(/^(\d)/, "_$1");

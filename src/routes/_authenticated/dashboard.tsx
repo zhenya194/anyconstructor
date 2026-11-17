@@ -1,11 +1,12 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, useMemo, useRef, useLayoutEffect, type FormEvent } from "react";
-import { Search, X } from "lucide-react";
+import { Search, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { signOut } from "@/lib/auth";
 import { createBot, deleteBot, listBots, filterBots, type BotPlatformFilter } from "@/lib/bots";
-import { TEMPLATE_IDS, type TemplateId } from "@/lib/templates";
+import { deleteUserTemplate, listUserTemplates } from "@/lib/user-templates";
+import { TEMPLATE_IDS, type TemplateChoice } from "@/lib/templates";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { MailButton } from "@/components/MailButton";
 import { useTranslation } from "@/lib/i18n";
@@ -29,7 +30,7 @@ function Dashboard() {
   const { t } = useTranslation();
   const [name, setName] = useState("");
   const [platform, setPlatform] = useState<"telegram" | "discord">("telegram");
-  const [template, setTemplate] = useState<TemplateId>("base");
+  const [template, setTemplate] = useState<TemplateChoice>("base");
   const [searchQuery, setSearchQuery] = useState("");
   const [platformFilter, setPlatformFilter] = useState<BotPlatformFilter>("all");
 
@@ -66,6 +67,22 @@ function Dashboard() {
     },
   });
 
+  const savedTemplates = useQuery({
+    queryKey: ["user-templates"],
+    queryFn: () => listUserTemplates(),
+  });
+
+  const removeTemplate = useMutation({
+    mutationFn: (templateId: string) => deleteUserTemplate({ data: { id: templateId } }),
+    onSuccess: (_result, templateId) => {
+      toast.success(t.dashboard.templateDeleted);
+      // The selection falls back to the base template when the chosen one is gone.
+      setTemplate((current) => (current === `custom:${templateId}` ? "base" : current));
+      qc.invalidateQueries({ queryKey: ["user-templates"] });
+    },
+    onError: (e) => toast.error(e.message),
+  });
+
   async function signOutUser() {
     await qc.cancelQueries();
     qc.clear();
@@ -91,6 +108,7 @@ function Dashboard() {
   }, [list, searchQuery, platformFilter]);
 
   const isFiltered = searchQuery.trim() !== "" || platformFilter !== "all";
+  const myTemplates = savedTemplates.data ?? [];
 
   // Measure the active filter button so the blue pill can slide to it.
   useLayoutEffect(() => {
@@ -218,6 +236,54 @@ function Dashboard() {
                 );
               })}
             </div>
+            {myTemplates.length > 0 && (
+              <div className="mt-5">
+                <p className="text-sm font-semibold">{t.dashboard.myTemplates}</p>
+                <div className="mt-2 grid gap-2 sm:grid-cols-3">
+                  {myTemplates.map((tpl) => {
+                    const choice = `custom:${tpl.id}` as const;
+                    const active = template === choice;
+                    return (
+                      <div
+                        key={tpl.id}
+                        className={`flex items-start gap-1 rounded-xl border p-3 ${
+                          active
+                            ? "border-primary bg-primary/5"
+                            : "bg-background hover:bg-secondary"
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setTemplate(choice)}
+                          aria-pressed={active}
+                          className="min-w-0 flex-1 text-left"
+                        >
+                          <span className="block truncate text-sm font-semibold">{tpl.name}</span>
+                          <span className="mt-1 block text-xs text-muted-foreground">
+                            {tpl.platform === "discord" ? "Discord" : "Telegram"} ·{" "}
+                            {t.dashboard.templateCommands(tpl.commandCount)}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          title={t.dashboard.deleteTemplate}
+                          aria-label={t.dashboard.deleteTemplate}
+                          disabled={removeTemplate.isPending}
+                          onClick={() => {
+                            if (window.confirm(t.dashboard.deleteTemplateConfirm)) {
+                              removeTemplate.mutate(tpl.id);
+                            }
+                          }}
+                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-destructive hover:bg-secondary disabled:opacity-40"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         </form>
 
