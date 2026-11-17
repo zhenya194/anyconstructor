@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Eye, FlaskConical, MessageCircle, ScrollText, Users } from "lucide-react";
 import { useTranslation } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -26,6 +26,7 @@ export function EditorSidebar({
   platform,
   botId,
   role,
+  onResizeStart,
 }: {
   flow: Flow;
   previewId: string | undefined;
@@ -34,15 +35,28 @@ export function EditorSidebar({
   platform: Platform;
   botId: string;
   role: "owner" | "editor";
+  /** Pointer-down on the left-edge grip; the parent drives the grid column width. */
+  onResizeStart: (e: ReactPointerEvent<HTMLDivElement>) => void;
 }) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<"preview" | "sandbox" | "collab" | "journal" | "chat">("preview");
 
   return (
-    <aside className="flex min-h-0 flex-col border-t lg:border-t-0 lg:border-l">
+    <aside className="relative flex min-h-0 flex-col border-t lg:border-t-0 lg:border-l">
+      {/* Drag grip that widens/narrows the whole panel (desktop only). */}
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label={t.editor.resizePanel}
+        title={t.editor.resizePanel}
+        onPointerDown={onResizeStart}
+        className="group absolute top-0 -left-1 z-20 hidden h-full w-2 cursor-col-resize touch-none items-center justify-center lg:flex"
+      >
+        <div className="h-full w-px bg-transparent transition-colors group-hover:bg-primary/70" />
+      </div>
       <div className="p-2 pb-0">
         <div
-          className="flex rounded-full border bg-secondary/60 p-1"
+          className="flex flex-wrap gap-1 rounded-xl border bg-secondary/60 p-1"
           role="tablist"
           aria-label={t.editor.sandbox.title}
         >
@@ -63,14 +77,14 @@ export function EditorSidebar({
               onClick={() => setTab(id)}
               title={label}
               className={cn(
-                "flex min-w-0 flex-1 items-center justify-center gap-1 rounded-full px-2 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors",
+                "flex items-center justify-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors",
                 tab === id
                   ? "bg-background text-foreground shadow-sm"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
               <Icon className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">{label}</span>
+              <span>{label}</span>
             </button>
           ))}
         </div>

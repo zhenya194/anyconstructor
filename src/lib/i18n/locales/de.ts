@@ -706,6 +706,7 @@ export const de: Translation = {
     blocksSidebar: "Blöcke",
     dragHint: "Ziehen Sie einen Block in einen Befehl oder klicken Sie darauf.",
     preview: "Vorschau",
+    resizePanel: "Ziehen, um die Breite des Panels zu ändern",
     initializationLabel: "Initialisierung",
     initSubtitle: "Allgemeine Bot-Einstellungen — funktionieren ohne Befehlsbindung.",
     dragInitHint:
