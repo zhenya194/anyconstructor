@@ -6,6 +6,7 @@ import {
   History,
   Info,
   MessageSquare,
+  Pencil,
   Play,
   RefreshCw,
   RotateCcw,
@@ -300,6 +301,13 @@ function EventRow({ row, t, locale }: { row: Row; t: Translation; locale: string
 function auditView(record: BotAuditRecord, t: Translation) {
   const base = { toneClass: "", actor: record.actor_name || record.actor_email || t.journal.guest };
   switch (record.action) {
+    case "bot_renamed":
+      return {
+        ...base,
+        icon: <Pencil className="h-3.5 w-3.5" />,
+        title: t.journal.actionRenamed,
+        detail: record.subject,
+      };
     case "flow_updated":
       return {
         ...base,

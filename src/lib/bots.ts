@@ -68,8 +68,7 @@ export const createBot = createServerFn({ method: "POST" })
       input: unknown,
     ): { name: string; platform: "telegram" | "discord"; template: TemplateChoice } => {
       const i = input as { name?: unknown; platform?: unknown; template?: unknown } | null;
-      const name = typeof i?.name === "string" ? i.name.trim() : "";
-      if (!name) throw new Error("Введите название бота");
+      const name = parseBotName(i?.name);
       return {
         name,
         platform: i?.platform === "discord" ? "discord" : "telegram",
@@ -105,6 +104,31 @@ export const getBot = createServerFn({ method: "POST" })
     const user = db.currentSessionUser();
     if (!user) throw new Error("Не авторизован");
     return db.getBot(user.id, data.id);
+  });
+
+const MAX_BOT_NAME_LENGTH = 80;
+
+/** Trims and validates a new bot name shared by create/rename flows. */
+export function parseBotName(input: unknown): string {
+  const name = typeof input === "string" ? input.trim() : "";
+  if (!name) throw new Error("Введите название бота");
+  if (name.length > MAX_BOT_NAME_LENGTH) {
+    throw new Error(`Название бота не должно превышать ${MAX_BOT_NAME_LENGTH} символов`);
+  }
+  return name;
+}
+
+export const renameBot = createServerFn({ method: "POST" })
+  .validator((input: unknown): { id: string; name: string } => {
+    const { id } = parseId(input);
+    return { id, name: parseBotName((input as { name?: unknown } | null)?.name) };
+  })
+  .handler(async ({ data }): Promise<{ ok: true }> => {
+    const db = await import("./db.server");
+    const user = db.currentSessionUser();
+    if (!user) throw new Error("Не авторизован");
+    db.updateBotName(user.id, data.id, data.name);
+    return { ok: true };
   });
 
 export const saveBotFlow = createServerFn({ method: "POST" })

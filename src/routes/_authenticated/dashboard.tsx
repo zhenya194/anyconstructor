@@ -1,10 +1,17 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, useMemo, useRef, useLayoutEffect, type FormEvent } from "react";
-import { Search, Trash2, X } from "lucide-react";
+import { Search, Trash2, X, Pencil, Check } from "lucide-react";
 import { toast } from "sonner";
 import { signOut } from "@/lib/auth";
-import { createBot, deleteBot, listBots, filterBots, type BotPlatformFilter } from "@/lib/bots";
+import {
+  createBot,
+  deleteBot,
+  listBots,
+  renameBot,
+  filterBots,
+  type BotPlatformFilter,
+} from "@/lib/bots";
 import { deleteUserTemplate, listUserTemplates } from "@/lib/user-templates";
 import { TEMPLATE_IDS, type TemplateChoice } from "@/lib/templates";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -33,6 +40,8 @@ function Dashboard() {
   const [template, setTemplate] = useState<TemplateChoice>("base");
   const [searchQuery, setSearchQuery] = useState("");
   const [platformFilter, setPlatformFilter] = useState<BotPlatformFilter>("all");
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameValue, setRenameValue] = useState("");
 
   const filterRefs = useRef<Partial<Record<BotPlatformFilter, HTMLButtonElement | null>>>({});
   const [filterPill, setFilterPill] = useState({ left: 0, width: 0 });
@@ -66,6 +75,29 @@ function Dashboard() {
       qc.invalidateQueries({ queryKey: ["bots"] });
     },
   });
+
+  const rename = useMutation({
+    mutationFn: async ({ id, name }: { id: string; name: string }) => {
+      await renameBot({ data: { id, name } });
+    },
+    onSuccess: () => {
+      toast.success(t.dashboard.botRenamed);
+      setRenamingId(null);
+      qc.invalidateQueries({ queryKey: ["bots"] });
+    },
+    onError: (e) => toast.error(e.message),
+  });
+
+  function startRename(id: string, currentName: string) {
+    setRenamingId(id);
+    setRenameValue(currentName);
+  }
+
+  function submitRename(e: FormEvent) {
+    e.preventDefault();
+    if (!renamingId || !renameValue.trim()) return;
+    rename.mutate({ id: renamingId, name: renameValue.trim() });
+  }
 
   const savedTemplates = useQuery({
     queryKey: ["user-templates"],
@@ -406,13 +438,58 @@ function Dashboard() {
                   {b.name[0]?.toUpperCase()}
                 </div>
                 <div>
-                  <Link
-                    to="/bots/$id"
-                    params={{ id: b.id }}
-                    className="font-semibold hover:text-primary"
-                  >
-                    {b.name}
-                  </Link>
+                  {renamingId === b.id ? (
+                    <form onSubmit={submitRename} className="flex items-center gap-1.5">
+                      <input
+                        autoFocus
+                        value={renameValue}
+                        onChange={(e) => setRenameValue(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Escape") setRenamingId(null);
+                        }}
+                        maxLength={80}
+                        aria-label={t.dashboard.rename}
+                        className="rounded-lg border bg-background px-3 py-1.5 text-sm outline-none focus:border-primary"
+                      />
+                      <button
+                        type="submit"
+                        disabled={rename.isPending || !renameValue.trim()}
+                        title={t.dashboard.renameSave}
+                        aria-label={t.dashboard.renameSave}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-primary hover:bg-secondary disabled:opacity-40"
+                      >
+                        <Check className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setRenamingId(null)}
+                        title={t.dashboard.renameCancel}
+                        aria-label={t.dashboard.renameCancel}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </form>
+                  ) : (
+                    <div className="flex items-center gap-1.5">
+                      <Link
+                        to="/bots/$id"
+                        params={{ id: b.id }}
+                        className="font-semibold hover:text-primary"
+                      >
+                        {b.name}
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => startRename(b.id, b.name)}
+                        title={t.dashboard.rename}
+                        aria-label={t.dashboard.rename}
+                        className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  )}
                   <div className="mt-0.5 flex items-center gap-2">
                     <span
                       className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-xs font-medium ${

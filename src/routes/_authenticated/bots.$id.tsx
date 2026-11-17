@@ -5,11 +5,12 @@ import {
   useRef,
   useState,
   type DragEvent,
+  type FormEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { toast } from "sonner";
-import { Copy, CopyPlus, Download, MoreHorizontal, Trash2 } from "lucide-react";
-import { downloadBotCode, getBot, saveBotFlow, type CodeStyle } from "@/lib/bots";
+import { Check, Copy, CopyPlus, Download, MoreHorizontal, Pencil, Trash2, X } from "lucide-react";
+import { downloadBotCode, getBot, renameBot, saveBotFlow, type CodeStyle } from "@/lib/bots";
 import { flowFileName, parseFlowFile, serializeFlowFile } from "@/lib/flow-io";
 import { saveBotAsTemplate } from "@/lib/user-templates";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -137,6 +138,9 @@ function Editor() {
   const [savingTemplate, setSavingTemplate] = useState(false);
   const [templateOpen, setTemplateOpen] = useState(false);
   const [templateName, setTemplateName] = useState("");
+  const [renaming, setRenaming] = useState(false);
+  const [nameValue, setNameValue] = useState("");
+  const [renamePending, setRenamePending] = useState(false);
   const importInputRef = useRef<HTMLInputElement>(null);
   // Undo history: snapshots of the flow taken before each change. Rapid edits of the
   // same block (typing) share one snapshot via a coalesce key + time window. `future`
@@ -189,7 +193,7 @@ function Editor() {
       setView((v) => {
         const scale = Math.min(
           MAX_ZOOM,
-          Math.max(MIN_ZOOM, v.scale * Math.exp(-e.deltaY * 0.0015)),
+          Math.max(MIN_ZOOM, v.scale * Math.exp(-e.deltaY * 0.00075)),
         );
         return {
           scale,
@@ -1067,6 +1071,28 @@ function Editor() {
     }
   }
 
+  async function submitRename(e: FormEvent) {
+    e.preventDefault();
+    const next = nameValue.trim();
+    const current = bot.data?.name ?? "";
+    if (!next || next === current) {
+      setRenaming(false);
+      return;
+    }
+    setRenamePending(true);
+    try {
+      await renameBot({ data: { id, name: next } });
+      toast.success(t.dashboard.botRenamed);
+      setRenaming(false);
+      qc.invalidateQueries({ queryKey: ["bot", id] });
+      qc.invalidateQueries({ queryKey: ["bots"] });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err));
+    } finally {
+      setRenamePending(false);
+    }
+  }
+
   /** Bot name and platform from the loaded bot, for the exported file envelope. */
   function exportedMeta(): { name: string; platform: Platform } {
     const data = bot.data as { name?: string; platform?: string } | undefined;
@@ -1194,7 +1220,55 @@ function Editor() {
                 {t.editor.backToBots}
               </Link>
               <div>
-                <p className="font-semibold">{botView.name}</p>
+                {renaming ? (
+                  <form onSubmit={submitRename} className="flex items-center gap-1.5">
+                    <input
+                      autoFocus
+                      value={nameValue}
+                      onChange={(e) => setNameValue(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Escape") setRenaming(false);
+                      }}
+                      maxLength={80}
+                      aria-label={t.dashboard.rename}
+                      className="rounded-lg border bg-background px-3 py-1 text-sm outline-none focus:border-primary"
+                    />
+                    <button
+                      type="submit"
+                      disabled={renamePending || !nameValue.trim()}
+                      title={t.dashboard.renameSave}
+                      aria-label={t.dashboard.renameSave}
+                      className="flex h-7 w-7 items-center justify-center rounded-md text-primary hover:bg-secondary disabled:opacity-40"
+                    >
+                      <Check className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRenaming(false)}
+                      title={t.dashboard.renameCancel}
+                      aria-label={t.dashboard.renameCancel}
+                      className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </form>
+                ) : (
+                  <div className="flex items-center gap-1.5">
+                    <p className="font-semibold">{botView.name}</p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNameValue(botView.name);
+                        setRenaming(true);
+                      }}
+                      title={t.dashboard.rename}
+                      aria-label={t.dashboard.rename}
+                      className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                )}
                 <p className="text-xs text-muted-foreground">
                   {isDiscord ? "Discord" : "Telegram"} · {t.editor.draft}
                 </p>
