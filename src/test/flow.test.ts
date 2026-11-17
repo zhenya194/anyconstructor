@@ -815,9 +815,7 @@ describe("auto-stacked container children", () => {
     const ifBlock = flow.commands[0]!.blocks[0]!;
     const size = blockPixelSize(ifBlock, flow.layout);
     expect(size.w).toBe(CARD_PAD * 2 + TILE_W);
-    expect(size.h).toBe(
-      ADMIN_IF_HEADER_H + (2 * TILE_H + TILE_GAP) + ADMIN_IF_FOOTER_H + CARD_PAD,
-    );
+    expect(size.h).toBe(ADMIN_IF_HEADER_H + (2 * TILE_H + TILE_GAP) + ADMIN_IF_FOOTER_H + CARD_PAD);
     expect(stackedPixelSize([], {})).toEqual({ w: TILE_W, h: TILE_H });
   });
 
