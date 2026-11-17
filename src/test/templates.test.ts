@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { generateBotFiles } from "@/lib/codegen";
 import { blockSupportedOn, initBlockSupportedOn, parseFlow, type Platform } from "@/lib/flow";
-import { TEMPLATE_IDS, isTemplateId, templateFlow } from "@/lib/templates";
+import {
+  TEMPLATE_IDS,
+  customTemplateKey,
+  isTemplateChoice,
+  isTemplateId,
+  templateFlow,
+} from "@/lib/templates";
 
 const PLATFORMS: Platform[] = ["telegram", "discord"];
 
@@ -12,6 +18,15 @@ describe("creation templates", () => {
     expect(isTemplateId("quiz")).toBe(true);
     expect(isTemplateId("clinic")).toBe(false);
     expect(isTemplateId(undefined)).toBe(false);
+  });
+
+  it("separates built-in templates from user-saved ones", () => {
+    expect(isTemplateChoice("quiz")).toBe(true);
+    expect(isTemplateChoice("custom:abc")).toBe(true);
+    expect(isTemplateChoice("custom:")).toBe(false);
+    expect(isTemplateChoice(42)).toBe(false);
+    expect(customTemplateKey("custom:abc")).toBe("abc");
+    expect(customTemplateKey("base")).toBeNull();
   });
 
   for (const platform of PLATFORMS) {

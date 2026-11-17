@@ -15,6 +15,32 @@ export function isTemplateId(value: unknown): value is TemplateId {
   return typeof value === "string" && (TEMPLATE_IDS as readonly string[]).includes(value);
 }
 
+/** Saved user templates are referenced as `custom:<id>` in the create-bot form. */
+export const CUSTOM_TEMPLATE_PREFIX = "custom:";
+
+export type TemplateChoice = TemplateId | `custom:${string}`;
+
+export function isCustomTemplate(value: unknown): value is `custom:${string}` {
+  return (
+    typeof value === "string" &&
+    value.length > CUSTOM_TEMPLATE_PREFIX.length &&
+    value.startsWith(CUSTOM_TEMPLATE_PREFIX)
+  );
+}
+
+/** Template id stored in the DB, or null for the built-in templates. */
+export function customTemplateKey(value: TemplateChoice): string | null {
+  return isCustomTemplate(value) ? value.slice(CUSTOM_TEMPLATE_PREFIX.length) : null;
+}
+
+export function isTemplateChoice(value: unknown): value is TemplateChoice {
+  return isTemplateId(value) || isCustomTemplate(value);
+}
+
+/** Upper bound of saved templates per user and the longest template name. */
+export const MAX_SAVED_TEMPLATES = 50;
+export const MAX_TEMPLATE_NAME = 80;
+
 function message(text: string): Block {
   return { id: uid(), type: "message", text };
 }

@@ -8,11 +8,21 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { toast } from "sonner";
-import { Copy, CopyPlus, Download, Trash2 } from "lucide-react";
+import { Copy, CopyPlus, Download, MoreHorizontal, Trash2 } from "lucide-react";
 import { downloadBotCode, getBot, saveBotFlow, type CodeStyle } from "@/lib/bots";
+import { flowFileName, parseFlowFile, serializeFlowFile } from "@/lib/flow-io";
+import { saveBotAsTemplate } from "@/lib/user-templates";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { MailButton } from "@/components/MailButton";
 import { useTranslation } from "@/lib/i18n";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -124,6 +134,10 @@ function Editor() {
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [savingTemplate, setSavingTemplate] = useState(false);
+  const [templateOpen, setTemplateOpen] = useState(false);
+  const [templateName, setTemplateName] = useState("");
+  const importInputRef = useRef<HTMLInputElement>(null);
   // Undo history: snapshots of the flow taken before each change. Rapid edits of the
   // same block (typing) share one snapshot via a coalesce key + time window.
   const undoRef = useRef<{ past: Flow[]; lastKey: string | null; lastTime: number }>({
@@ -1017,6 +1031,78 @@ function Editor() {
     }
   }
 
+  /** Bot name and platform from the loaded bot, for the exported file envelope. */
+  function exportedMeta(): { name: string; platform: Platform } {
+    const data = bot.data as { name?: string; platform?: string } | undefined;
+    return {
+      name: data?.name ?? "bot",
+      platform: data?.platform === "discord" ? "discord" : "telegram",
+    };
+  }
+
+  function exportFlow() {
+    const meta = exportedMeta();
+    const text = serializeFlowFile(flowRef.current, meta);
+    const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = flowFileName(meta.name);
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
+
+  async function importFlowFile(file: File) {
+    if (file.size > MAX_IMPORT_BYTES) {
+      toast.error(t.editor.importErrors.tooLarge);
+      return;
+    }
+    const result = parseFlowFile(await file.text());
+    if (!result.ok) {
+      toast.error(t.editor.importErrors[result.error]);
+      return;
+    }
+    if (!window.confirm(t.editor.importConfirm)) return;
+    // Replaces the whole flow; one undo snapshot brings the previous one back.
+    update((f) => {
+      f.commands = result.flow.commands;
+      f.init = result.flow.init;
+      f.layout = result.flow.layout;
+      f.initPos = result.flow.initPos;
+    });
+    setSelId(result.flow.commands[0]?.id ?? null);
+    clearSelection();
+    toast.success(t.editor.importDone(result.flow.commands.length));
+  }
+
+  async function saveTemplate() {
+    const name = templateName.trim();
+    if (!name) return;
+    const problem = flowProblem(flowRef.current, t);
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
+    setSavingTemplate(true);
+    try {
+      await saveBotAsTemplate({ data: { botId: id, name, flow: flowRef.current } });
+      toast.success(t.editor.templateSaved);
+      setTemplateOpen(false);
+      setTemplateName("");
+      qc.invalidateQueries({ queryKey: ["user-templates"] });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err));
+    } finally {
+      setSavingTemplate(false);
+    }
+  }
+
+  function openTemplateDialog() {
+    setTemplateName(exportedMeta().name);
+    setTemplateOpen(true);
+  }
+
   if (bot.isLoading) return <p className="p-10 text-muted-foreground">Загрузка…</p>;
   if (bot.error || !bot.data)
     return (
@@ -1081,6 +1167,41 @@ function Editor() {
             <div className="flex items-center gap-3">
               <MailButton />
               <ThemeToggle />
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    title={t.editor.flowMenu}
+                    aria-label={t.editor.flowMenu}
+                    className="flex h-9 w-9 items-center justify-center rounded-full border hover:bg-secondary"
+                  >
+                    <MoreHorizontal className="h-4 w-4" />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuLabel>{t.editor.flowMenu}</DropdownMenuLabel>
+                  <DropdownMenuItem onClick={exportFlow}>{t.editor.exportJson}</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => importInputRef.current?.click()}>
+                    {t.editor.importJson}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={openTemplateDialog}>
+                    {t.editor.saveAsTemplate}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <input
+                ref={importInputRef}
+                type="file"
+                accept=".json,application/json"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  // Clear so picking the same file again still fires onChange.
+                  e.target.value = "";
+                  if (file) void importFlowFile(file);
+                }}
+              />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <button
@@ -1191,6 +1312,44 @@ function Editor() {
             {dragGhost.label}
           </div>
         )}
+
+        <Dialog open={templateOpen} onOpenChange={setTemplateOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{t.editor.saveAsTemplate}</DialogTitle>
+              <DialogDescription>{t.editor.templateNameHint}</DialogDescription>
+            </DialogHeader>
+            <label htmlFor="template-name" className="text-sm font-semibold">
+              {t.editor.templateName}
+            </label>
+            <input
+              id="template-name"
+              value={templateName}
+              onChange={(e) => setTemplateName(e.target.value)}
+              placeholder={t.editor.templateNamePlaceholder}
+              maxLength={80}
+              autoFocus
+              className="rounded-xl border bg-background px-4 py-2.5 text-sm outline-none focus:border-primary"
+            />
+            <DialogFooter className="gap-2">
+              <button
+                type="button"
+                onClick={() => setTemplateOpen(false)}
+                className="rounded-full border px-4 py-2 text-sm font-semibold hover:bg-secondary"
+              >
+                {t.editor.cancel}
+              </button>
+              <button
+                type="button"
+                onClick={saveTemplate}
+                disabled={savingTemplate || !templateName.trim()}
+                className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+              >
+                {savingTemplate ? t.editor.saving : t.editor.saveTemplate}
+              </button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </EditorContext.Provider>
   );

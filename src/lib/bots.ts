@@ -1,8 +1,14 @@
 import { createServerFn } from "@tanstack/react-start";
 
 import type { CodeStyle } from "./codegen";
-import { parseFlow, type Flow } from "./flow";
-import { isTemplateId, templateFlow, type TemplateId } from "./templates";
+import { parseFlow, filterFlowForPlatform, type Flow } from "./flow";
+import {
+  CUSTOM_TEMPLATE_PREFIX,
+  isTemplateChoice,
+  isTemplateId,
+  templateFlow,
+  type TemplateChoice,
+} from "./templates";
 
 export type { CodeStyle };
 
@@ -58,14 +64,16 @@ export const listBots = createServerFn({ method: "POST" }).handler(async (): Pro
 
 export const createBot = createServerFn({ method: "POST" })
   .validator(
-    (input: unknown): { name: string; platform: "telegram" | "discord"; template: TemplateId } => {
+    (
+      input: unknown,
+    ): { name: string; platform: "telegram" | "discord"; template: TemplateChoice } => {
       const i = input as { name?: unknown; platform?: unknown; template?: unknown } | null;
       const name = typeof i?.name === "string" ? i.name.trim() : "";
       if (!name) throw new Error("Введите название бота");
       return {
         name,
         platform: i?.platform === "discord" ? "discord" : "telegram",
-        template: isTemplateId(i?.template) ? i.template : "base",
+        template: isTemplateChoice(i?.template) ? i.template : "base",
       };
     },
   )
@@ -73,9 +81,22 @@ export const createBot = createServerFn({ method: "POST" })
     const db = await import("./db.server");
     const user = db.currentSessionUser();
     if (!user) throw new Error("Не авторизован");
-    const flow = parseFlow(templateFlow(data.template, data.platform));
+    const flow = initialFlowFor(db, user.id, data.template, data.platform);
     return db.createBot(user.id, data.name, data.platform, flow);
   });
+
+/** Built-in starter scenario or the current user's saved template, fitted to `platform`. */
+function initialFlowFor(
+  db: typeof import("./db.server"),
+  userId: string,
+  template: TemplateChoice,
+  platform: "telegram" | "discord",
+): Flow {
+  if (isTemplateId(template)) return parseFlow(templateFlow(template, platform));
+  const saved = db.getUserTemplate(userId, template.slice(CUSTOM_TEMPLATE_PREFIX.length));
+  if (!saved) throw new Error("Шаблон не найден");
+  return filterFlowForPlatform(parseFlow(saved.flow), platform);
+}
 
 export const getBot = createServerFn({ method: "POST" })
   .validator(parseId)
