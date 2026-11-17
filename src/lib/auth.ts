@@ -211,3 +211,101 @@ export const updateLocale = createServerFn({ method: "POST" })
     db.updateUserLocale(user.id, data.locale);
     return { ok: true };
   });
+
+// ---------------------------------------------------------------------------
+// Password reset and account deletion
+// ---------------------------------------------------------------------------
+
+const RESET_TOKEN_PATTERN = /^[0-9a-f]{64}$/;
+
+function parseEmail(input: unknown): { email: string } {
+  const email =
+    typeof (input as { email?: unknown } | null)?.email === "string"
+      ? (input as { email: string }).email.trim().toLowerCase()
+      : "";
+  if (!email.includes("@")) throw new Error("Некорректный email");
+  return { email };
+}
+
+function parseResetToken(input: unknown): { token: string } {
+  const token =
+    typeof (input as { token?: unknown } | null)?.token === "string"
+      ? (input as { token: string }).token.trim()
+      : "";
+  if (!RESET_TOKEN_PATTERN.test(token)) throw new Error("Некорректная ссылка сброса пароля");
+  return { token };
+}
+
+/**
+ * Starts a password reset. There is no mail transport yet (see ideas.md), so the
+ * token is returned to the caller and the UI shows the link instead of sending
+ * it. Unknown emails get `token: null` and no mail, so the form stays neutral.
+ */
+export const requestPasswordReset = createServerFn({ method: "POST" })
+  .validator(parseEmail)
+  .handler(async ({ data }): Promise<{ ok: true; token: string | null }> => {
+    const db = await import("./db.server");
+    const { RESET_EMAIL_LIMIT, RESET_IP_LIMIT } = await import("./auth-rate");
+    db.enforceRateLimit(`reset:ip:${db.clientIp()}`, RESET_IP_LIMIT);
+    db.enforceRateLimit(`reset:email:${data.email}`, RESET_EMAIL_LIMIT);
+    const user = db.findUserByEmail(data.email);
+    if (!user) return { ok: true, token: null };
+    const { token } = db.createPasswordReset(user.id);
+    db.createMail(
+      user.id,
+      "Сброс пароля",
+      "Кто-то запросил сброс пароля для вашего аккаунта BotForge.\n\nСсылка из этого письма действует один час. Если это были не вы, просто проигнорируйте его.",
+      "password_reset",
+    );
+    return { ok: true, token };
+  });
+
+/** Reports whether a reset link is still usable, so the page can explain itself. */
+export const checkPasswordReset = createServerFn({ method: "POST" })
+  .validator(parseResetToken)
+  .handler(async ({ data }): Promise<{ valid: boolean }> => {
+    const db = await import("./db.server");
+    return { valid: db.findActivePasswordReset(data.token) !== null };
+  });
+
+/** Sets a new password from a reset link and signs the account out everywhere. */
+export const resetPassword = createServerFn({ method: "POST" })
+  .validator((input: unknown): { token: string; password: string } => {
+    const { token } = parseResetToken(input);
+    const password =
+      typeof (input as { password?: unknown } | null)?.password === "string"
+        ? (input as { password: string }).password
+        : "";
+    if (password.length < 6) throw new Error("Пароль должен быть не короче 6 символов");
+    return { token, password };
+  })
+  .handler(async ({ data }): Promise<{ ok: true }> => {
+    const db = await import("./db.server");
+    const userId = db.consumePasswordReset(data.token, data.password);
+    if (!userId) throw new Error("Ссылка для сброса пароля недействительна или устарела");
+    db.createMail(
+      userId,
+      "Пароль изменён",
+      "Пароль был сброшен по ссылке восстановления.\n\nЕсли это были не вы, запросите сброс ещё раз и обратитесь в поддержку.",
+      "password_changed",
+    );
+    return { ok: true };
+  });
+
+/** Irreversibly deletes the current account after confirming its password. */
+export const deleteAccount = createServerFn({ method: "POST" })
+  .validator((input: unknown): { password: string } => {
+    const password =
+      typeof (input as { password?: unknown } | null)?.password === "string"
+        ? (input as { password: string }).password
+        : "";
+    if (!password) throw new Error("Укажите пароль");
+    return { password };
+  })
+  .handler(async ({ data }): Promise<{ ok: true }> => {
+    const db = await import("./db.server");
+    const user = requireUser(db.currentSessionUser());
+    if (!db.verifyUserPassword(user.id, data.password)) throw new Error("Неверный пароль");
+    db.deleteUserAccount(user.id);
+    return { ok: true };
+  });

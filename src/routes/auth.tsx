@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { getSessionUser, signIn, signUp } from "@/lib/auth";
+import { getSessionUser, requestPasswordReset, signIn, signUp } from "@/lib/auth";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useTranslation, type Locale } from "@/lib/i18n";
 
@@ -17,7 +17,7 @@ export const Route = createFileRoute("/auth")({
   component: AuthPage,
 });
 
-type Mode = "signin" | "signup";
+type Mode = "signin" | "signup" | "reset";
 
 function AuthPage() {
   const navigate = useNavigate();
@@ -28,6 +28,8 @@ function AuthPage() {
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
+  const [resetToken, setResetToken] = useState<string | null>(null);
+  const [resetRequested, setResetRequested] = useState(false);
 
   useEffect(() => {
     getSessionUser().then((user) => {
@@ -38,10 +40,28 @@ function AuthPage() {
     });
   }, [navigate, setLocale]);
 
+  function openReset() {
+    setMode("reset");
+    setResetToken(null);
+    setResetRequested(false);
+  }
+
+  function backToSignIn() {
+    setMode("signin");
+    setResetToken(null);
+    setResetRequested(false);
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     try {
+      if (mode === "reset") {
+        const result = await requestPasswordReset({ data: { email } });
+        setResetToken(result.token);
+        setResetRequested(true);
+        return;
+      }
       if (mode === "signin") {
         const user = await signIn({ data: { email, password } });
         if (user.locale) setLocale(user.locale as Locale);
@@ -59,7 +79,8 @@ function AuthPage() {
     }
   }
 
-  const title = mode === "signin" ? t.auth.signIn : t.auth.signUp;
+  const title =
+    mode === "signin" ? t.auth.signIn : mode === "signup" ? t.auth.signUp : t.auth.resetTitle;
   const input =
     "w-full rounded-xl border bg-background px-4 py-3 text-sm outline-none focus:border-primary";
 
@@ -73,58 +94,111 @@ function AuthPage() {
           <ThemeToggle />
         </div>
         <h1 className="mt-6 text-2xl font-bold">{title}</h1>
+        {mode === "reset" && (
+          <p className="mt-2 text-sm text-muted-foreground">{t.auth.resetHint}</p>
+        )}
 
-        <form onSubmit={submit} className="mt-6 space-y-3">
-          {mode === "signup" && (
+        {mode === "reset" && resetRequested ? (
+          <div className="mt-6 space-y-3 rounded-2xl border bg-secondary/40 p-4">
+            <p className="font-semibold">
+              {resetToken ? t.auth.resetLinkCreated : t.auth.resetIfExists}
+            </p>
+            {resetToken && (
+              <>
+                <p className="text-sm text-muted-foreground">{t.auth.resetLinkHint}</p>
+                <Link
+                  to="/reset-password/$token"
+                  params={{ token: resetToken }}
+                  className="block w-full rounded-xl bg-primary px-4 py-3 text-center font-semibold text-primary-foreground hover:opacity-90"
+                >
+                  {t.auth.openResetLink}
+                </Link>
+              </>
+            )}
+            <button type="button" onClick={backToSignIn} className="text-sm text-primary">
+              {t.auth.backToSignIn}
+            </button>
+          </div>
+        ) : (
+          <form onSubmit={submit} className="mt-6 space-y-3">
+            {mode === "signup" && (
+              <input
+                className={input}
+                placeholder={t.auth.namePlaceholder}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+            )}
             <input
               className={input}
-              placeholder={t.auth.namePlaceholder}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
+              type="email"
+              required
+              placeholder="Email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
             />
-          )}
-          <input
-            className={input}
-            type="email"
-            required
-            placeholder="Email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-          <input
-            className={input}
-            type="password"
-            required
-            minLength={6}
-            placeholder={t.auth.passwordPlaceholder}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-          <button
-            disabled={busy}
-            className="w-full rounded-xl bg-primary px-4 py-3 font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50"
-          >
-            {busy ? t.auth.wait : mode === "signin" ? t.auth.signInBtn : t.auth.signUpBtn}
-          </button>
-        </form>
+            {mode !== "reset" && (
+              <input
+                className={input}
+                type="password"
+                required
+                minLength={6}
+                placeholder={t.auth.passwordPlaceholder}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            )}
+            {mode === "signin" && (
+              <button
+                type="button"
+                onClick={openReset}
+                className="text-sm text-primary hover:underline"
+              >
+                {t.auth.forgotPassword}
+              </button>
+            )}
+            <button
+              disabled={busy}
+              className="w-full rounded-xl bg-primary px-4 py-3 font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50"
+            >
+              {busy
+                ? t.auth.wait
+                : mode === "signin"
+                  ? t.auth.signInBtn
+                  : mode === "signup"
+                    ? t.auth.signUpBtn
+                    : t.auth.sendResetLink}
+            </button>
+          </form>
+        )}
 
-        <div className="mt-6 space-y-2 text-center text-sm text-muted-foreground">
-          {mode === "signin" ? (
-            <p>
-              {t.auth.noAccount}{" "}
-              <button className="text-primary" onClick={() => setMode("signup")}>
-                {t.auth.signUpBtn}
-              </button>
-            </p>
-          ) : (
-            <p>
-              {t.auth.hasAccount}{" "}
-              <button className="text-primary" onClick={() => setMode("signin")}>
-                {t.auth.signInBtn}
-              </button>
-            </p>
-          )}
-        </div>
+        {!resetRequested && (
+          <div className="mt-6 space-y-2 text-center text-sm text-muted-foreground">
+            {mode === "signin" && (
+              <p>
+                {t.auth.noAccount}{" "}
+                <button className="text-primary" onClick={() => setMode("signup")}>
+                  {t.auth.signUpBtn}
+                </button>
+              </p>
+            )}
+            {mode === "signup" && (
+              <p>
+                {t.auth.hasAccount}{" "}
+                <button className="text-primary" onClick={() => setMode("signin")}>
+                  {t.auth.signInBtn}
+                </button>
+              </p>
+            )}
+            {mode === "reset" && (
+              <p>
+                <button className="text-primary" onClick={backToSignIn}>
+                  {t.auth.backToSignIn}
+                </button>
+              </p>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

@@ -31,6 +31,12 @@ export const LOGIN_EMAIL_LIMIT: RateLimitRule = { max: 5, windowMs: 10_000 };
 /** Sign-ups from one IP — blocks mass account creation. */
 export const SIGNUP_IP_LIMIT: RateLimitRule = { max: 5, windowMs: 60 * 60_000 };
 
+/** Password-reset requests from one IP — stops mail spam and token probing. */
+export const RESET_IP_LIMIT: RateLimitRule = { max: 5, windowMs: 60 * 60_000 };
+
+/** Password-reset requests for one account. */
+export const RESET_EMAIL_LIMIT: RateLimitRule = { max: 3, windowMs: 60 * 60_000 };
+
 /**
  * Advance the counter for one attempt.
  * - Expired/missing window → start a fresh window at 1.

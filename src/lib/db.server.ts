@@ -18,6 +18,7 @@ import { nextRateDecision, type RateLimitRule, type RateState } from "./auth-rat
 import type { SessionInfo, SessionUser } from "./auth";
 import type { Bot } from "./bots";
 import { parseFlow } from "./flow";
+import { isResetTokenActive, PASSWORD_RESET_TTL_MS } from "./password-reset";
 
 const DB_PATH = path.resolve(process.cwd(), "data", "app.db");
 mkdirSync(path.dirname(DB_PATH), { recursive: true });
@@ -144,6 +145,19 @@ const MIGRATIONS: string[] = [
   CREATE INDEX IF NOT EXISTS idx_bot_audit_log_bot
     ON bot_audit_log(bot_id, created_at);
   `,
+  `
+  CREATE TABLE IF NOT EXISTS password_resets (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token_hash TEXT NOT NULL UNIQUE,
+    expires_at TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    used_at TEXT
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_password_resets_user
+    ON password_resets(user_id);
+  `,
 ];
 
 function migrate(database: DatabaseSync): void {
@@ -221,8 +235,87 @@ export function createUser(
   return { id, email, display_name: displayName, locale };
 }
 
+export function verifyUserPassword(userId: string, password: string): boolean {
+  const row = db.prepare("SELECT password_hash FROM users WHERE id = ?").get(userId) as
+    { password_hash: string } | undefined;
+  return row ? verifyPassword(password, row.password_hash) : false;
+}
+
 export function updateUserPassword(userId: string, password: string): void {
   db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(hashPassword(password), userId);
+}
+
+// ---------------------------------------------------------------------------
+// Password reset ("forgot password") tokens
+// ---------------------------------------------------------------------------
+
+/** Issues a single-use reset token and drops this user's previous pending ones. */
+export function createPasswordReset(userId: string): { token: string; expiresAt: string } {
+  const token = randomBytes(32).toString("hex");
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + PASSWORD_RESET_TTL_MS).toISOString();
+  db.prepare("DELETE FROM password_resets WHERE expires_at <= ?").run(now.toISOString());
+  db.prepare("DELETE FROM password_resets WHERE user_id = ? AND used_at IS NULL").run(userId);
+  db.prepare(
+    "INSERT INTO password_resets (id, user_id, token_hash, expires_at, created_at) VALUES (?, ?, ?, ?, ?)",
+  ).run(randomUUID(), userId, hashToken(token), expiresAt, now.toISOString());
+  return { token, expiresAt };
+}
+
+type PasswordResetRow = {
+  id: string;
+  user_id: string;
+  email: string;
+  expires_at: string;
+  used_at: string | null;
+};
+
+/** Resolves a reset token to its account; null when missing, already used or expired. */
+export function findActivePasswordReset(
+  token: string,
+): { id: string; userId: string; email: string } | null {
+  const row = db
+    .prepare(
+      `SELECT r.id, r.user_id, u.email, r.expires_at, r.used_at
+       FROM password_resets r
+       JOIN users u ON u.id = r.user_id
+       WHERE r.token_hash = ?`,
+    )
+    .get(hashToken(token)) as PasswordResetRow | undefined;
+  if (!row || !isResetTokenActive(row)) return null;
+  return { id: row.id, userId: row.user_id, email: row.email };
+}
+
+/** Sets a new password from a valid token, burns every token and ends all sessions. */
+export function consumePasswordReset(token: string, password: string): string | null {
+  const reset = findActivePasswordReset(token);
+  if (!reset) return null;
+  db.exec("BEGIN");
+  try {
+    db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(
+      hashPassword(password),
+      reset.userId,
+    );
+    db.prepare("UPDATE password_resets SET used_at = ? WHERE user_id = ?").run(
+      new Date().toISOString(),
+      reset.userId,
+    );
+    db.prepare("DELETE FROM sessions WHERE user_id = ?").run(reset.userId);
+    db.exec("COMMIT");
+  } catch (err) {
+    db.exec("ROLLBACK");
+    throw err;
+  }
+  // Whoever opened the link is signed out as well.
+  deleteCookie(SESSION_COOKIE, { path: "/" });
+  return reset.userId;
+}
+
+/** Deletes the account with everything it owns (foreign keys cascade) and drops the cookie. */
+export function deleteUserAccount(userId: string): void {
+  const result = db.prepare("DELETE FROM users WHERE id = ?").run(userId);
+  if (Number(result.changes) === 0) throw new Error("Аккаунт не найден");
+  deleteCookie(SESSION_COOKIE, { path: "/" });
 }
 
 export function updateUserName(userId: string, displayName: string | null): void {
@@ -532,6 +625,13 @@ export function createBot(
     role: "owner",
     shared: false,
   };
+}
+
+export function updateBotName(userId: string, id: string, name: string): void {
+  const { bot } = requireBotAccess(userId, id);
+  if (bot.name === name) return;
+  db.prepare("UPDATE bots SET name = ? WHERE id = ?").run(name, bot.id);
+  logBotAudit(bot.id, userId, "bot_renamed", name);
 }
 
 export function updateBotFlow(userId: string, id: string, flow: unknown): void {

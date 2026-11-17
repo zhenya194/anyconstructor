@@ -37,6 +37,26 @@ export interface Translation {
     accountCreated: string;
     noAccount: string;
     hasAccount: string;
+    forgotPassword: string;
+    resetTitle: string;
+    resetHint: string;
+    sendResetLink: string;
+    resetLinkCreated: string;
+    resetLinkHint: string;
+    openResetLink: string;
+    resetIfExists: string;
+    backToSignIn: string;
+    resetPageSubtitle: string;
+    resetChecking: string;
+    resetInvalidTitle: string;
+    resetInvalidHint: string;
+    resetPasswordLabel: string;
+    resetRepeatLabel: string;
+    resetMismatch: string;
+    resetSubmit: string;
+    resetSuccessTitle: string;
+    resetSuccessHint: string;
+    resetGoSignIn: string;
   };
   dashboard: {
     pageTitle: string;
@@ -65,6 +85,10 @@ export interface Translation {
     delete: string;
     botCreated: string;
     botDeleted: string;
+    rename: string;
+    renameSave: string;
+    renameCancel: string;
+    botRenamed: string;
     searchPlaceholder: string;
     filterAll: string;
     filterTelegram: string;
@@ -93,6 +117,17 @@ export interface Translation {
     languageHint: string;
     saveLanguage: string;
     languageSaved: string;
+    dangerZone: string;
+    dangerHint: string;
+    deleteAccount: string;
+    deleteAccountTitle: string;
+    deleteAccountBody: string;
+    deleteAccountPassword: string;
+    deleteAccountPasswordPlaceholder: string;
+    cancel: string;
+    deleteAccountForever: string;
+    deleting: string;
+    accountDeleted: string;
   };
   mail: {
     title: string;
@@ -172,6 +207,7 @@ export interface Translation {
     actionInviteCancelled: string;
     actionCollaboratorRemoved: string;
     actionInviteAccepted: string;
+    actionRenamed: string;
     summaryCommands: string;
     summaryBlocks: string;
     added: string;
