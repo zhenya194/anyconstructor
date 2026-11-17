@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { appError } from "./errors";
 
 export type Mail = {
   id: string;
@@ -41,7 +42,7 @@ function toMail(row: {
 
 function parseId(input: unknown): { id: string } {
   const id = (input as { id?: unknown } | null)?.id;
-  if (typeof id !== "string" || !id) throw new Error("Некорректный id письма");
+  if (typeof id !== "string" || !id) throw appError("invalidMailId");
   return { id };
 }
 
@@ -54,7 +55,7 @@ function parseMarkRead(input: unknown): { id: string; read: boolean } {
 export const listMails = createServerFn({ method: "POST" }).handler(async (): Promise<Mail[]> => {
   const db = await import("./db.server");
   const user = db.currentSessionUser();
-  if (!user) throw new Error("Не авторизован");
+  if (!user) throw appError("unauthorized");
   return db.listMails(user.id).map(toMail);
 });
 
@@ -62,7 +63,7 @@ export const unreadMailCount = createServerFn({ method: "POST" }).handler(
   async (): Promise<number> => {
     const db = await import("./db.server");
     const user = db.currentSessionUser();
-    if (!user) throw new Error("Не авторизован");
+    if (!user) throw appError("unauthorized");
     return db.countUnreadMails(user.id);
   },
 );
@@ -72,7 +73,7 @@ export const markMailRead = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<{ ok: true }> => {
     const db = await import("./db.server");
     const user = db.currentSessionUser();
-    if (!user) throw new Error("Не авторизован");
+    if (!user) throw appError("unauthorized");
     db.markMailRead(user.id, data.id, data.read);
     return { ok: true };
   });
@@ -81,7 +82,7 @@ export const markAllMailsRead = createServerFn({ method: "POST" }).handler(
   async (): Promise<{ ok: true }> => {
     const db = await import("./db.server");
     const user = db.currentSessionUser();
-    if (!user) throw new Error("Не авторизован");
+    if (!user) throw appError("unauthorized");
     db.markAllMailsRead(user.id);
     return { ok: true };
   },
@@ -92,7 +93,7 @@ export const deleteMail = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<{ ok: true }> => {
     const db = await import("./db.server");
     const user = db.currentSessionUser();
-    if (!user) throw new Error("Не авторизован");
+    if (!user) throw appError("unauthorized");
     db.deleteMail(user.id, data.id);
     return { ok: true };
   });
@@ -101,7 +102,7 @@ export const clearMails = createServerFn({ method: "POST" }).handler(
   async (): Promise<{ ok: true }> => {
     const db = await import("./db.server");
     const user = db.currentSessionUser();
-    if (!user) throw new Error("Не авторизован");
+    if (!user) throw appError("unauthorized");
     db.clearMails(user.id);
     return { ok: true };
   },

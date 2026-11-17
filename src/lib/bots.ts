@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { appError } from "./errors";
 
 import type { CodeStyle } from "./codegen";
 import { parseFlow, filterFlowForPlatform, type Flow } from "./flow";
@@ -51,14 +52,14 @@ export function filterBots<T extends { name: string; platform: string }>(
 
 function parseId(input: unknown): { id: string } {
   const id = (input as { id?: unknown } | null)?.id;
-  if (typeof id !== "string" || !id) throw new Error("Некорректный id бота");
+  if (typeof id !== "string" || !id) throw appError("invalidBotId");
   return { id };
 }
 
 export const listBots = createServerFn({ method: "POST" }).handler(async (): Promise<Bot[]> => {
   const db = await import("./db.server");
   const user = db.currentSessionUser();
-  if (!user) throw new Error("Не авторизован");
+  if (!user) throw appError("unauthorized");
   return db.listBots(user.id);
 });
 
@@ -79,7 +80,7 @@ export const createBot = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<Bot> => {
     const db = await import("./db.server");
     const user = db.currentSessionUser();
-    if (!user) throw new Error("Не авторизован");
+    if (!user) throw appError("unauthorized");
     const flow = initialFlowFor(db, user.id, data.template, data.platform);
     return db.createBot(user.id, data.name, data.platform, flow);
   });
@@ -93,7 +94,7 @@ function initialFlowFor(
 ): Flow {
   if (isTemplateId(template)) return parseFlow(templateFlow(template, platform));
   const saved = db.getUserTemplate(userId, template.slice(CUSTOM_TEMPLATE_PREFIX.length));
-  if (!saved) throw new Error("Шаблон не найден");
+  if (!saved) throw appError("templateNotFound");
   return filterFlowForPlatform(parseFlow(saved.flow), platform);
 }
 
@@ -102,7 +103,7 @@ export const getBot = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<Bot | null> => {
     const db = await import("./db.server");
     const user = db.currentSessionUser();
-    if (!user) throw new Error("Не авторизован");
+    if (!user) throw appError("unauthorized");
     return db.getBot(user.id, data.id);
   });
 
@@ -111,9 +112,9 @@ const MAX_BOT_NAME_LENGTH = 80;
 /** Trims and validates a new bot name shared by create/rename flows. */
 export function parseBotName(input: unknown): string {
   const name = typeof input === "string" ? input.trim() : "";
-  if (!name) throw new Error("Введите название бота");
+  if (!name) throw appError("botNameRequired");
   if (name.length > MAX_BOT_NAME_LENGTH) {
-    throw new Error(`Название бота не должно превышать ${MAX_BOT_NAME_LENGTH} символов`);
+    throw appError("botNameTooLong", MAX_BOT_NAME_LENGTH);
   }
   return name;
 }
@@ -126,7 +127,7 @@ export const renameBot = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<{ ok: true }> => {
     const db = await import("./db.server");
     const user = db.currentSessionUser();
-    if (!user) throw new Error("Не авторизован");
+    if (!user) throw appError("unauthorized");
     db.updateBotName(user.id, data.id, data.name);
     return { ok: true };
   });
@@ -138,7 +139,7 @@ export const saveBotFlow = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<{ ok: true }> => {
     const db = await import("./db.server");
     const user = db.currentSessionUser();
-    if (!user) throw new Error("Не авторизован");
+    if (!user) throw appError("unauthorized");
     const flow: Flow = parseFlow(data.flow);
     db.updateBotFlow(user.id, data.id, flow);
     return { ok: true };
@@ -149,7 +150,7 @@ export const deleteBot = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<{ ok: true }> => {
     const db = await import("./db.server");
     const user = db.currentSessionUser();
-    if (!user) throw new Error("Не авторизован");
+    if (!user) throw appError("unauthorized");
     db.deleteBot(user.id, data.id);
     return { ok: true };
   });
@@ -166,9 +167,9 @@ export const downloadBotCode = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<{ filename: string; content: string }> => {
     const db = await import("./db.server");
     const user = db.currentSessionUser();
-    if (!user) throw new Error("Не авторизован");
+    if (!user) throw appError("unauthorized");
     const bot = db.getBot(user.id, data.id);
-    if (!bot) throw new Error("Бот не найден");
+    if (!bot) throw appError("botNotFound");
     const platform = bot.platform === "discord" ? "discord" : "telegram";
     const { generateBotFiles } = await import("./codegen");
     const { zipFilesBase64 } = await import("./zip.server");
@@ -195,7 +196,7 @@ export type PendingInvite = {
 
 function parseBotId(input: unknown): { botId: string } {
   const botId = (input as { botId?: unknown } | null)?.botId;
-  if (typeof botId !== "string" || !botId) throw new Error("Некорректный id бота");
+  if (typeof botId !== "string" || !botId) throw appError("invalidBotId");
   return { botId };
 }
 
@@ -205,52 +206,47 @@ function parseEmail(input: unknown): { botId: string; email: string } {
     typeof (input as { email?: unknown } | null)?.email === "string"
       ? ((input as { email: string }).email ?? "").trim().toLowerCase()
       : "";
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Некорректный email");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw appError("invalidEmail");
   return { botId, email };
 }
 
 function parseToken(input: unknown): { token: string } {
   const token = (input as { token?: unknown } | null)?.token;
-  if (typeof token !== "string" || !token) throw new Error("Некорректный токен приглашения");
+  if (typeof token !== "string" || !token) throw appError("invalidInviteToken");
   return { token };
 }
 
 function parseRemoveCollaborator(input: unknown): { botId: string; userId: string } {
   const { botId } = parseBotId(input);
   const userId = (input as { userId?: unknown } | null)?.userId;
-  if (typeof userId !== "string" || !userId) throw new Error("Некорректный id пользователя");
+  if (typeof userId !== "string" || !userId) throw appError("invalidUserId");
   return { botId, userId };
 }
 
 function parseCancelInvite(input: unknown): { botId: string; inviteId: string } {
   const { botId } = parseBotId(input);
   const inviteId = (input as { inviteId?: unknown } | null)?.inviteId;
-  if (typeof inviteId !== "string" || !inviteId) throw new Error("Некорректный id приглашения");
+  if (typeof inviteId !== "string" || !inviteId) throw appError("invalidInviteId");
   return { botId, inviteId };
 }
 
-export function inviteMailContent(
-  inviterName: string,
-  botName: string,
-): {
-  subject: string;
-  body: string;
-} {
-  return {
-    subject: "Приглашение присоединиться к проекту",
-    body: `${inviterName} пригласил(а) вас присоединиться к проекту-боту «${botName}» в BotForge в качестве соавтора. Нажмите кнопку ниже, чтобы принять приглашение.`,
-  };
-}
-
-function sendInviteMail(
+async function sendInviteMail(
   db: typeof import("./db.server"),
   userId: string,
   inviterName: string,
   botName: string,
   token: string,
-): void {
-  const { subject, body } = inviteMailContent(inviterName, botName);
-  db.createMail(userId, subject, body, "invite", JSON.stringify({ token, botName }));
+): Promise<void> {
+  const { userContentLocale } = await import("./server-locale.server");
+  const { mailStrings } = await import("./i18n/server-mail");
+  const mails = mailStrings(userContentLocale(db.getUserLocale(userId)));
+  db.createMail(
+    userId,
+    mails.inviteSubject,
+    mails.inviteBody(inviterName, botName),
+    "invite",
+    JSON.stringify({ token, botName }),
+  );
 }
 
 export const listPendingInvites = createServerFn({ method: "POST" })
@@ -258,7 +254,7 @@ export const listPendingInvites = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<PendingInvite[]> => {
     const db = await import("./db.server");
     const user = db.currentSessionUser();
-    if (!user) throw new Error("Не авторизован");
+    if (!user) throw appError("unauthorized");
     db.requireBotAccess(user.id, data.botId);
     return db.listPendingInvites(data.botId);
   });
@@ -268,10 +264,10 @@ export const cancelInvite = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<{ ok: true }> => {
     const db = await import("./db.server");
     const user = db.currentSessionUser();
-    if (!user) throw new Error("Не авторизован");
+    if (!user) throw appError("unauthorized");
     db.requireBotOwner(user.id, data.botId);
     const ok = db.cancelInvite(data.botId, data.inviteId);
-    if (!ok) throw new Error("Приглашение не найдено или уже принято");
+    if (!ok) throw appError("inviteGone");
     return { ok: true };
   });
 
@@ -280,7 +276,7 @@ export const listCollaborators = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<Collaborator[]> => {
     const db = await import("./db.server");
     const user = db.currentSessionUser();
-    if (!user) throw new Error("Не авторизован");
+    if (!user) throw appError("unauthorized");
     db.requireBotAccess(user.id, data.botId);
     return db.listCollaborators(data.botId);
   });
@@ -290,26 +286,26 @@ export const addCollaborator = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<{ ok: true }> => {
     const db = await import("./db.server");
     const user = db.currentSessionUser();
-    if (!user) throw new Error("Не авторизован");
+    if (!user) throw appError("unauthorized");
     const bot = db.requireBotOwner(user.id, data.botId);
     if (data.email === user.email.toLowerCase()) {
-      throw new Error("Нельзя пригласить владельца бота");
+      throw appError("cannotInviteOwner");
     }
     const inviterName = user.display_name || user.email;
     const target = db.findUserByEmail(data.email);
     if (!target) {
-      throw new Error("Пользователь с такой почтой не зарегистрирован");
+      throw appError("userNotRegistered");
     }
     if (target && db.isCollaborator(data.botId, target.id)) {
-      throw new Error("Этот пользователь уже соавтор");
+      throw appError("alreadyCollaborator");
     }
     // Pending invite for the same bot+email: block duplicate sends.
     const pending = db.findPendingInvite(data.botId, data.email);
     if (pending) {
-      throw new Error("Приглашение этому пользователю уже отправлено");
+      throw appError("inviteAlreadySent");
     }
     const { token } = db.createInvite(data.botId, data.email, user.id);
-    sendInviteMail(db, target.id, inviterName, bot.name, token);
+    await sendInviteMail(db, target.id, inviterName, bot.name, token);
     return { ok: true };
   });
 
@@ -318,7 +314,7 @@ export const removeCollaborator = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<{ ok: true }> => {
     const db = await import("./db.server");
     const user = db.currentSessionUser();
-    if (!user) throw new Error("Не авторизован");
+    if (!user) throw appError("unauthorized");
     db.requireBotOwner(user.id, data.botId);
     db.removeCollaborator(data.botId, data.userId);
     return { ok: true };
@@ -337,7 +333,7 @@ export const getInvite = createServerFn({ method: "POST" })
     } | null> => {
       const db = await import("./db.server");
       const user = db.currentSessionUser();
-      if (!user) throw new Error("Не авторизован");
+      if (!user) throw appError("unauthorized");
       const invite = db.findInviteByToken(data.token);
       if (!invite) return null;
       return {
@@ -354,15 +350,15 @@ export const acceptInvite = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<{ botId: string }> => {
     const db = await import("./db.server");
     const user = db.currentSessionUser();
-    if (!user) throw new Error("Не авторизован");
+    if (!user) throw appError("unauthorized");
     const invite = db.findInviteByToken(data.token);
-    if (!invite) throw new Error("Приглашение не найдено или уже использовано");
+    if (!invite) throw appError("inviteGone");
     if (invite.accepted) return { botId: invite.bot_id };
     if (invite.email !== user.email.toLowerCase()) {
-      throw new Error("Это приглашение отправлено на другой адрес");
+      throw appError("inviteWrongAccount");
     }
     const result = db.acceptInvite(data.token, user.id);
-    if (!result) throw new Error("Приглашение не найдено или уже использовано");
+    if (!result) throw appError("inviteGone");
     return result;
   });
 

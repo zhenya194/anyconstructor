@@ -9,7 +9,7 @@ import {
   listPendingInvites,
   removeCollaborator,
 } from "@/lib/bots";
-import { useTranslation } from "@/lib/i18n";
+import { localizeServerError, useTranslation } from "@/lib/i18n";
 
 type Props = {
   botId: string;
@@ -45,19 +45,19 @@ export function CollaboratorsPanel({ botId, role }: Props) {
       toast.success(t.collab.inviteSent);
       invalidate();
     },
-    onError: (e) => toast.error(e.message),
+    onError: (e) => toast.error(localizeServerError(e, t)),
   });
 
   const remove = useMutation({
     mutationFn: (userId: string) => removeCollaborator({ data: { botId, userId } }),
     onSuccess: invalidate,
-    onError: (e) => toast.error(e.message),
+    onError: (e) => toast.error(localizeServerError(e, t)),
   });
 
   const cancel = useMutation({
     mutationFn: (inviteId: string) => cancelInvite({ data: { botId, inviteId } }),
     onSuccess: invalidate,
-    onError: (e) => toast.error(e.message),
+    onError: (e) => toast.error(localizeServerError(e, t)),
   });
 
   function submit(e: FormEvent) {

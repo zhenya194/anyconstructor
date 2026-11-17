@@ -20,7 +20,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { useTranslation, LOCALES, type Locale } from "@/lib/i18n";
+import { localizeServerError, useTranslation, LOCALES, type Locale } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/account")({
   head: () => ({
@@ -63,7 +63,7 @@ function AccountPage() {
       await router.invalidate();
       toast.success(t.account.nameSaved);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : String(err));
+      toast.error(localizeServerError(err, t));
     } finally {
       setSavingName(false);
     }
@@ -77,7 +77,7 @@ function AccountPage() {
       setPassword("");
       toast.success(t.account.passwordUpdated);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : String(err));
+      toast.error(localizeServerError(err, t));
     } finally {
       setSavingPassword(false);
     }
@@ -92,7 +92,7 @@ function AccountPage() {
       await router.invalidate();
       toast.success(t.account.languageSaved);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : String(err));
+      toast.error(localizeServerError(err, t));
     } finally {
       setSavingLocale(false);
     }
@@ -113,7 +113,7 @@ function AccountPage() {
       qc.clear();
       navigate({ to: "/", replace: true });
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : String(err));
+      toast.error(localizeServerError(err, t));
     } finally {
       setDeleting(false);
     }

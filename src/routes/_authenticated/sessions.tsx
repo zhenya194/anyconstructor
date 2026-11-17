@@ -11,7 +11,7 @@ import {
   type SessionInfo,
 } from "@/lib/auth";
 import { parseUserAgent } from "@/lib/ua";
-import { useTranslation } from "@/lib/i18n";
+import { localizeServerError, useTranslation } from "@/lib/i18n";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { MailButton } from "@/components/MailButton";
 
@@ -75,7 +75,7 @@ function SessionsPage() {
       }
       await qc.invalidateQueries({ queryKey: ["sessions"] });
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : String(err));
+      toast.error(localizeServerError(err, t));
     } finally {
       setBusyId(null);
     }
@@ -90,7 +90,7 @@ function SessionsPage() {
       qc.clear();
       navigate({ to: "/auth", replace: true });
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : String(err));
+      toast.error(localizeServerError(err, t));
     } finally {
       setSigningOutAll(false);
     }

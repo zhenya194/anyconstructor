@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { CheckCircle2, ShieldAlert } from "lucide-react";
 import { checkPasswordReset, resetPassword } from "@/lib/auth";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { useTranslation } from "@/lib/i18n";
+import { localizeServerError, useTranslation } from "@/lib/i18n";
 
 export const Route = createFileRoute("/reset-password/$token")({
   head: () => ({
@@ -54,7 +54,7 @@ function ResetPasswordPage() {
       setStatus("done");
       toast.success(t.auth.resetSuccessTitle);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : String(err));
+      toast.error(localizeServerError(err, t));
       // A burnt or expired link must stop looking usable.
       const check = await checkPasswordReset({ data: { token } }).catch(() => ({ valid: false }));
       if (!check.valid) setStatus("invalid");

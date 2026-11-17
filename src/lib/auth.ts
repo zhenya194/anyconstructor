@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { appError } from "./errors";
 
 export type SessionUser = {
   id: string;
@@ -26,8 +27,8 @@ function parseSignUp(input: unknown): SignUpInput {
   const email = typeof i?.email === "string" ? i.email.trim().toLowerCase() : "";
   const password = typeof i?.password === "string" ? i.password : "";
   const name = typeof i?.name === "string" ? i.name.trim() : "";
-  if (!email.includes("@")) throw new Error("Некорректный email");
-  if (password.length < 6) throw new Error("Пароль должен быть не короче 6 символов");
+  if (!email.includes("@")) throw appError("invalidEmail");
+  if (password.length < 6) throw appError("passwordTooShort");
   return { email, password, name };
 }
 
@@ -35,13 +36,13 @@ function parseSignIn(input: unknown): SignInInput {
   const i = input as Partial<SignInInput> | null;
   const email = typeof i?.email === "string" ? i.email.trim().toLowerCase() : "";
   const password = typeof i?.password === "string" ? i.password : "";
-  if (!email.includes("@")) throw new Error("Некорректный email");
-  if (!password) throw new Error("Укажите пароль");
+  if (!email.includes("@")) throw appError("invalidEmail");
+  if (!password) throw appError("passwordRequired");
   return { email, password };
 }
 
 function requireUser(user: SessionUser | null): SessionUser {
-  if (!user) throw new Error("Не авторизован");
+  if (!user) throw appError("unauthorized");
   return user;
 }
 
@@ -52,19 +53,19 @@ export const signUp = createServerFn({ method: "POST" })
     const { SIGNUP_IP_LIMIT } = await import("./auth-rate");
     // Count every signup attempt (success or not) so open-registration spam dies here.
     db.enforceRateLimit(`signup:ip:${db.clientIp()}`, SIGNUP_IP_LIMIT);
-    if (db.findUserByEmail(data.email))
-      throw new Error("Такой email уже зарегистрирован — войдите");
+    if (db.findUserByEmail(data.email)) throw appError("emailTaken");
     const user = db.createUser(data.email, data.password, data.name || null);
+    const { userContentLocale } = await import("./server-locale.server");
+    const { mailStrings } = await import("./i18n/server-mail");
+    const mails = mailStrings(userContentLocale(db.getUserLocale(user.id)));
     // Best-effort: deliver pending bot invitations for this email. Never fail signup.
     try {
-      const { inviteMailContent } = await import("./bots");
       const pending = db.pendingInvitesForEmail(user.email);
       for (const invite of pending) {
-        const { subject, body } = inviteMailContent(invite.inviterName, invite.botName);
         db.createMail(
           user.id,
-          subject,
-          body,
+          mails.inviteSubject,
+          mails.inviteBody(invite.inviterName, invite.botName),
           "invite",
           JSON.stringify({ token: invite.token, botName: invite.botName }),
         );
@@ -72,12 +73,7 @@ export const signUp = createServerFn({ method: "POST" })
     } catch (err) {
       console.error("Failed to deliver pending bot invites on signup", err);
     }
-    db.createMail(
-      user.id,
-      "Добро пожаловать в BotForge!",
-      `Здравствуйте${data.name ? `, ${data.name}` : ""}!\n\nСпасибо за регистрацию в BotForge. Здесь вы можете создавать ботов для Telegram и Discord без программирования.\n\nЕсли у вас возникнут вопросы — напишите в поддержку.\n\nС уважением,\nкоманда BotForge`,
-      "welcome",
-    );
+    db.createMail(user.id, mails.welcomeSubject, mails.welcomeBody(data.name || null), "welcome");
     db.setSessionCookie(db.createSession(user.id));
     return user;
   });
@@ -93,7 +89,7 @@ export const signIn = createServerFn({ method: "POST" })
     db.enforceRateLimit(`login:email:${data.email}`, LOGIN_EMAIL_LIMIT);
     const user = db.findUserByEmail(data.email);
     if (!user || !db.verifyPassword(data.password, user.password_hash))
-      throw new Error("Неверный email или пароль");
+      throw appError("invalidCredentials");
     // Successful login resets the account (and IP) counters.
     db.clearRateLimit(`login:email:${data.email}`);
     db.clearRateLimit(`login:ip:${ip}`);
@@ -137,14 +133,14 @@ export const revokeSession = createServerFn({ method: "POST" })
       typeof (input as { id?: unknown } | null)?.id === "string"
         ? (input as { id: string }).id.trim()
         : "";
-    if (!/^[0-9a-f]{64}$/.test(id)) throw new Error("Некорректная сессия");
+    if (!/^[0-9a-f]{64}$/.test(id)) throw appError("invalidSession");
     return { id };
   })
   .handler(async ({ data }): Promise<{ ok: true }> => {
     const db = await import("./db.server");
     const user = requireUser(db.currentSessionUser());
     const ok = db.revokeSession(user.id, data.id);
-    if (!ok) throw new Error("Сессия уже завершена");
+    if (!ok) throw appError("sessionEnded");
     return { ok: true };
   });
 
@@ -163,17 +159,20 @@ export const updatePassword = createServerFn({ method: "POST" })
       typeof (input as { password?: unknown } | null)?.password === "string"
         ? (input as { password: string }).password
         : "";
-    if (password.length < 6) throw new Error("Пароль должен быть не короче 6 символов");
+    if (password.length < 6) throw appError("passwordTooShort");
     return { password };
   })
   .handler(async ({ data }): Promise<{ ok: true }> => {
     const db = await import("./db.server");
     const user = requireUser(db.currentSessionUser());
+    const { userContentLocale } = await import("./server-locale.server");
+    const { mailStrings } = await import("./i18n/server-mail");
+    const mails = mailStrings(userContentLocale(db.getUserLocale(user.id)));
     db.updateUserPassword(user.id, data.password);
     db.createMail(
       user.id,
-      "Пароль изменён",
-      "Ваш пароль был успешно изменён.\n\nЕсли это были не вы, немедленно восстановите доступ и обратитесь в поддержку.",
+      mails.passwordChangedSubject,
+      mails.passwordChangedBody,
       "password_changed",
     );
     return { ok: true };
@@ -201,7 +200,7 @@ export const updateLocale = createServerFn({ method: "POST" })
         ? (input as { locale: string }).locale.trim().toLowerCase()
         : "";
     if (!["ru", "en", "de", "es", "uk"].includes(locale)) {
-      throw new Error("Invalid locale");
+      throw appError("invalidLocale");
     }
     return { locale };
   })
@@ -223,7 +222,7 @@ function parseEmail(input: unknown): { email: string } {
     typeof (input as { email?: unknown } | null)?.email === "string"
       ? (input as { email: string }).email.trim().toLowerCase()
       : "";
-  if (!email.includes("@")) throw new Error("Некорректный email");
+  if (!email.includes("@")) throw appError("invalidEmail");
   return { email };
 }
 
@@ -232,7 +231,7 @@ function parseResetToken(input: unknown): { token: string } {
     typeof (input as { token?: unknown } | null)?.token === "string"
       ? (input as { token: string }).token.trim()
       : "";
-  if (!RESET_TOKEN_PATTERN.test(token)) throw new Error("Некорректная ссылка сброса пароля");
+  if (!RESET_TOKEN_PATTERN.test(token)) throw appError("invalidResetLink");
   return { token };
 }
 
@@ -250,11 +249,14 @@ export const requestPasswordReset = createServerFn({ method: "POST" })
     db.enforceRateLimit(`reset:email:${data.email}`, RESET_EMAIL_LIMIT);
     const user = db.findUserByEmail(data.email);
     if (!user) return { ok: true, token: null };
+    const { userContentLocale } = await import("./server-locale.server");
+    const { mailStrings } = await import("./i18n/server-mail");
+    const mails = mailStrings(userContentLocale(db.getUserLocale(user.id)));
     const { token } = db.createPasswordReset(user.id);
     db.createMail(
       user.id,
-      "Сброс пароля",
-      "Кто-то запросил сброс пароля для вашего аккаунта BotForge.\n\nСсылка из этого письма действует один час. Если это были не вы, просто проигнорируйте его.",
+      mails.passwordResetRequestedSubject,
+      mails.passwordResetRequestedBody,
       "password_reset",
     );
     return { ok: true, token };
@@ -276,17 +278,20 @@ export const resetPassword = createServerFn({ method: "POST" })
       typeof (input as { password?: unknown } | null)?.password === "string"
         ? (input as { password: string }).password
         : "";
-    if (password.length < 6) throw new Error("Пароль должен быть не короче 6 символов");
+    if (password.length < 6) throw appError("passwordTooShort");
     return { token, password };
   })
   .handler(async ({ data }): Promise<{ ok: true }> => {
     const db = await import("./db.server");
     const userId = db.consumePasswordReset(data.token, data.password);
-    if (!userId) throw new Error("Ссылка для сброса пароля недействительна или устарела");
+    if (!userId) throw appError("resetLinkInvalid");
+    const { userContentLocale } = await import("./server-locale.server");
+    const { mailStrings } = await import("./i18n/server-mail");
+    const mails = mailStrings(userContentLocale(db.getUserLocale(userId)));
     db.createMail(
       userId,
-      "Пароль изменён",
-      "Пароль был сброшен по ссылке восстановления.\n\nЕсли это были не вы, запросите сброс ещё раз и обратитесь в поддержку.",
+      mails.passwordChangedSubject,
+      mails.passwordResetDoneBody,
       "password_changed",
     );
     return { ok: true };
@@ -299,13 +304,13 @@ export const deleteAccount = createServerFn({ method: "POST" })
       typeof (input as { password?: unknown } | null)?.password === "string"
         ? (input as { password: string }).password
         : "";
-    if (!password) throw new Error("Укажите пароль");
+    if (!password) throw appError("passwordRequired");
     return { password };
   })
   .handler(async ({ data }): Promise<{ ok: true }> => {
     const db = await import("./db.server");
     const user = requireUser(db.currentSessionUser());
-    if (!db.verifyUserPassword(user.id, data.password)) throw new Error("Неверный пароль");
+    if (!db.verifyUserPassword(user.id, data.password)) throw appError("wrongPassword");
     db.deleteUserAccount(user.id);
     return { ok: true };
   });

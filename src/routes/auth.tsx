@@ -3,7 +3,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { getSessionUser, requestPasswordReset, signIn, signUp } from "@/lib/auth";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { useTranslation, type Locale } from "@/lib/i18n";
+import { localizeServerError, useTranslation, type Locale } from "@/lib/i18n";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -73,7 +73,7 @@ function AuthPage() {
       await router.invalidate();
       navigate({ to: "/dashboard", replace: true });
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : String(err));
+      toast.error(localizeServerError(err, t));
     } finally {
       setBusy(false);
     }
