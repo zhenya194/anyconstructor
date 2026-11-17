@@ -354,6 +354,7 @@ export const en: Translation = {
       set_role: "Grant/revoke role",
       message: "Message",
       buttons: "Inline buttons",
+      select_menu: "Select menu",
       embed: "Embed card",
       reply_keyboard: "Keyboard (below input)",
       remove_keyboard: "Hide keyboard",

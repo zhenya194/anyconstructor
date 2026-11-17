@@ -170,6 +170,54 @@ describe("FlowSimulator", () => {
     expect(notes[0]!.kind === "note" && notes[0]!.text).toContain("Жми");
   });
 
+  it("a select menu stores the picked option in a variable (Discord)", async () => {
+    const flow = makeFlow([
+      cmd("size", "command", [
+        {
+          id: bid(),
+          type: "select_menu",
+          text: "Выбери размер",
+          placeholder: "Размер",
+          options: ["S", "M", "L"],
+          variable: "size",
+        },
+        { id: bid(), type: "message", text: "Размер: {size}" },
+      ]),
+    ]);
+    const engine = freshEngine(flow, "discord");
+    await engine.sendText(flow, "/size");
+    const msg = engine.getSnapshot().feed.find((f) => f.kind === "bot" && f.select);
+    expect(msg).toBeDefined();
+    expect(msg!.kind === "bot" && msg!.select?.picked).toBe(null);
+    engine.pressSelect(msg!.id, 2);
+    expect(engine.getSnapshot().vars["size"]).toBe("L");
+    const after = engine.getSnapshot().feed.find((f) => f.id === msg!.id);
+    expect(after?.kind === "bot" && after.select?.picked).toBe(2);
+    // Picking again overwrites the variable.
+    engine.pressSelect(msg!.id, 0);
+    expect(engine.getSnapshot().vars["size"]).toBe("S");
+    // A selection without a variable still records the pick but stores nothing.
+    const flow2 = makeFlow([
+      cmd("plain", "command", [
+        {
+          id: bid(),
+          type: "select_menu",
+          text: "Выбери",
+          placeholder: "",
+          options: ["A", "B"],
+          variable: "",
+        },
+      ]),
+    ]);
+    const engine2 = freshEngine(flow2, "discord");
+    await engine2.sendText(flow2, "/plain");
+    const msg2 = engine2.getSnapshot().feed.find((f) => f.kind === "bot" && f.select);
+    engine2.pressSelect(msg2!.id, 1);
+    expect(engine2.getSnapshot().vars[""]).toBeUndefined();
+    const picked2 = engine2.getSnapshot().feed.find((f) => f.id === msg2!.id);
+    expect(picked2?.kind === "bot" && picked2.select?.picked).toBe(1);
+  });
+
   it("voting in a quiz records the vote and reports correctness", async () => {
     const flow = makeFlow([
       cmd("quiz", "command", [

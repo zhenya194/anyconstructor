@@ -404,6 +404,7 @@ function renderBlock(b: Block, level: number, ctx: Ctx, track: boolean): string[
     }
     case "embed":
     case "set_role":
+    case "select_menu":
       // Discord-only blocks never reach Telegram codegen (the palette hides them).
       return [`${i}pass  # блок доступен только в Discord`];
   }

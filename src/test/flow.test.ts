@@ -507,6 +507,13 @@ describe("newBlock", () => {
       oneTime: false,
     });
     expect(newBlock("remove_keyboard")).toMatchObject({ type: "remove_keyboard", text: "" });
+    expect(newBlock("select_menu")).toMatchObject({
+      type: "select_menu",
+      text: "",
+      placeholder: "",
+      options: ["Вариант 1", "Вариант 2"],
+      variable: "",
+    });
     expect(newBlock("buttons")).toMatchObject({
       type: "buttons",
       buttons: [{ label: "Кнопка 1", kind: "callback", value: "" }],
@@ -649,6 +656,14 @@ describe("Discord support in flow", () => {
               action: "give",
               roleId: "123456789012345678",
             },
+            {
+              id: "b3",
+              type: "select_menu",
+              text: "Размер",
+              placeholder: "Выберите",
+              options: ["S", "M"],
+              variable: "size",
+            },
           ],
         },
       ],
@@ -667,12 +682,54 @@ describe("Discord support in flow", () => {
         action: "give",
         roleId: "123456789012345678",
       },
+      {
+        id: "b3",
+        type: "select_menu",
+        text: "Размер",
+        placeholder: "Выберите",
+        options: ["S", "M"],
+        variable: "size",
+      },
     ]);
+  });
+
+  it("clamps select-menu options to the Discord limit of 25", () => {
+    const flow = parseFlow({
+      commands: [
+        {
+          id: "c1",
+          name: "menu",
+          description: "",
+          blocks: [
+            {
+              id: "b1",
+              type: "select_menu",
+              text: "",
+              placeholder: "",
+              options: Array.from({ length: 30 }, (_, i) => `Опция ${i + 1}`),
+              variable: "choice",
+            },
+            {
+              id: "b2",
+              type: "select_menu",
+              text: "",
+              placeholder: "",
+              options: [],
+              variable: "choice",
+            },
+          ],
+        },
+      ],
+    });
+    const [big, empty] = flow.commands[0]!.blocks;
+    expect(big?.type === "select_menu" && big.options).toHaveLength(25);
+    expect(empty?.type === "select_menu" && empty.options).toEqual(["Вариант 1"]);
   });
 
   it("filters supported blocks by platform", () => {
     expect(blockSupportedOn("embed", "discord")).toBe(true);
     expect(blockSupportedOn("set_role", "discord")).toBe(true);
+    expect(blockSupportedOn("select_menu", "discord")).toBe(true);
     expect(blockSupportedOn("message", "discord")).toBe(true);
     expect(blockSupportedOn("reply_keyboard", "discord")).toBe(false);
     expect(blockSupportedOn("remove_keyboard", "discord")).toBe(false);
@@ -680,6 +737,7 @@ describe("Discord support in flow", () => {
 
     expect(blockSupportedOn("embed", "telegram")).toBe(false);
     expect(blockSupportedOn("set_role", "telegram")).toBe(false);
+    expect(blockSupportedOn("select_menu", "telegram")).toBe(false);
     expect(blockSupportedOn("reply_keyboard", "telegram")).toBe(true);
     expect(blockSupportedOn("quiz", "telegram")).toBe(true);
   });

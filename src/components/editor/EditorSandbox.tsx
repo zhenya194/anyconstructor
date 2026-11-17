@@ -20,7 +20,12 @@ import {
 import { cn } from "@/lib/utils";
 import { useTranslation } from "@/lib/i18n";
 import type { Flow, Platform } from "@/lib/flow";
-import { FlowSimulator, type FeedItem, type SimButton } from "@/lib/simulator/engine";
+import {
+  FlowSimulator,
+  type FeedItem,
+  type SimButton,
+  type SimSelect,
+} from "@/lib/simulator/engine";
 import { recordJournalEvent } from "@/lib/simulator/journal";
 
 /**
@@ -142,6 +147,7 @@ export function EditorSandbox({
             item={item}
             onPressButton={(i) => engine.pressInline(item.id, i)}
             onVote={(i) => engine.votePoll(item.id, i)}
+            onPickSelect={(i) => engine.pressSelect(item.id, i)}
           />
         ))}
         {snap.typing && <TypingDots />}
@@ -252,10 +258,12 @@ function FeedRow({
   item,
   onPressButton,
   onVote,
+  onPickSelect,
 }: {
   item: FeedItem;
   onPressButton: (index: number) => void;
   onVote: (index: number) => void;
+  onPickSelect: (index: number) => void;
 }) {
   if (item.kind === "user") {
     return (
@@ -305,6 +313,7 @@ function FeedRow({
         </div>
       )}
       {item.poll && <PollCard poll={item.poll} onVote={onVote} />}
+      {item.select && <SelectCard select={item.select} onPick={onPickSelect} />}
       {item.buttons && item.buttons.length > 0 && (
         <div className="grid grid-cols-2 gap-1">
           {item.buttons.map((btn, i) => (
@@ -331,6 +340,35 @@ function InlineButton({ btn, onPress }: { btn: SimButton; onPress: () => void })
     <button type="button" onClick={onPress} className={cls}>
       {btn.label}
     </button>
+  );
+}
+
+function SelectCard({ select, onPick }: { select: SimSelect; onPick: (index: number) => void }) {
+  return (
+    <div className="w-fit min-w-48 max-w-full rounded-2xl rounded-tl-sm bg-bubble p-2">
+      <div className="relative">
+        <select
+          value={select.picked === null ? "" : String(select.picked)}
+          onChange={(e) => {
+            const v = e.target.value;
+            if (v !== "") onPick(Number(v));
+          }}
+          aria-label={select.placeholder || "Выберите вариант"}
+          className="w-full appearance-none truncate rounded-lg border bg-card px-2 py-2 pr-8 text-xs text-foreground outline-none focus:border-primary"
+        >
+          <option value="">{select.placeholder || "Выберите вариант"}</option>
+          {select.options.map((o, i) => (
+            <option key={i} value={String(i)}>
+              {o}
+            </option>
+          ))}
+        </select>
+        <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+      </div>
+      {select.variable && (
+        <p className="mt-1 px-1 text-[10px] text-muted-foreground">Выбор → «{select.variable}»</p>
+      )}
+    </div>
   );
 }
 

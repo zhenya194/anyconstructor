@@ -39,18 +39,19 @@ function discordReadme(entry: string, withDb: boolean): string {
   return [
     "# Discord-бот из BotForge",
     "",
-    "Код на Python 3 + discord.py + python-dotenv.",
+    "Код на Python 3.12+ + discord.py + python-dotenv.",
     "",
     "## Настройка и запуск",
     "",
     "1. Создайте бота в [Discord Developer Portal](https://discord.com/developers/applications):",
     "   - Создайте приложение (**New Application**), перейдите в раздел **Bot**.",
     "   - Нажмите **Reset Token** и скопируйте токен.",
-    "   - В блоке **Privileged Gateway Intents** обязательно включите **Message Content Intent**.",
+    "   - В блоке **Privileged Gateway Intents** обязательно включите **Message Content Intent** (нужен для триггеров на сообщения и ответа на «Спросить и сохранить»; слэш-командам он не требуется).",
     "2. Добавьте бота на свой сервер через **OAuth2 → URL Generator**:",
-    "   - Выберите область `bot`.",
+    "   - Выберите области `bot` и `applications.commands` (без второй слэш-команды не появятся).",
     "   - Выберите права (`Send Messages`, `Embed Links`, `Add Reactions`, `Manage Roles` и др.).",
     "   - Откройте сгенерированную ссылку в браузере и добавьте бота на сервер.",
+    "   Команды бота — слэш-команды (`/start`, …): при первом запуске бот синхронизирует их с Discord (кнопка `/` в чате показывает список).",
     "3. Установите зависимости: `pip install -r requirements.txt`.",
     "4. Впишите токен бота в файл `.env`:",
     "   `DISCORD_TOKEN=ваш_токен`",
@@ -58,6 +59,12 @@ function discordReadme(entry: string, withDb: boolean): string {
     ...(withDb ? ["   Файл базы данных `bot.db` создастся рядом с кодом при первом запуске."] : []),
     "",
   ].join("\n");
+}
+
+/** Discord app-command descriptions are 1–100 chars; fall back to the command name. */
+function slashDescription(description: string, name: string): string {
+  const d = description.replace(/\s+/g, " ").trim().slice(0, 100);
+  return d.length > 0 ? d : name;
 }
 
 const DISCORD_BUTTONS_BODY = `def make_buttons_view(buttons_data: list[tuple[str, str, str]]) -> discord.ui.View:
@@ -78,6 +85,69 @@ const DISCORD_BUTTONS_BODY = `def make_buttons_view(buttons_data: list[tuple[str
             btn.callback = _cb
             view.add_item(btn)
     return view`;
+
+/**
+ * Factory of a select-menu view. The chosen option is written into the user's
+ * variables (like «Спросить и сохранить»), then the interaction is acknowledged.
+ */
+const DISCORD_SELECT_BODY = `def make_select_view(options: list[str], variable: str, placeholder: str) -> discord.ui.View:
+    view = discord.ui.View(timeout=None)
+    cleaned = [s[:100] for s in dict.fromkeys(s.strip() for s in options) if s][:25] or ["—"]
+    select = discord.ui.Select(
+        placeholder=(placeholder or "Выберите вариант")[:150],
+        options=[discord.SelectOption(label=o, value=o) for o in cleaned],
+        custom_id="botforge_select_" + str(abs(hash((variable, tuple(cleaned)))))[:16],
+        min_values=1,
+        max_values=1,
+    )
+
+    async def _cb(interaction: discord.Interaction) -> None:
+        if variable:
+            values = (interaction.data or {}).get("values", [])
+            if values:
+                user_vars_of(interaction.user.id)[variable] = str(values[0])
+        await interaction.response.defer()
+
+    select.callback = _cb
+    view.add_item(select)
+    return view`;
+
+/**
+ * Shim that lets slash-command interactions reuse the message-oriented handlers:
+ * sends go through the interaction response/follow-ups, `author`/`guild` map to the
+ * invoking user/member. `.delete()`/`.add_reaction()` raise so the blocks that
+ * cannot make sense in a slash command are skipped by their try/except guards.
+ */
+const DISCORD_SLASH_BODY = `class SlashMessage:
+    """Adapts a slash-command interaction to the bits of a message the handlers use."""
+
+    def __init__(self, interaction: discord.Interaction) -> None:
+        self._interaction = interaction
+        self.author = interaction.user
+        self.guild = interaction.guild
+        self.content = ""
+        self.sent = False
+        self.channel = _SlashChannel(interaction, self)
+
+    async def delete(self) -> None:
+        raise discord.DiscordException("slash-команде нечего удалять")
+
+    async def add_reaction(self, emoji) -> None:
+        raise discord.DiscordException("слэш-команда не привязана к сообщению")
+
+
+class _SlashChannel:
+    """Answers the interaction first (or goes through follow-ups after the defer)."""
+
+    def __init__(self, interaction: discord.Interaction, owner: "SlashMessage") -> None:
+        self._interaction = interaction
+        self._owner = owner
+
+    async def send(self, content=None, **kwargs) -> discord.Message:
+        if not self._interaction.response.is_done():
+            await self._interaction.response.defer()
+        self._owner.sent = True
+        return await self._interaction.followup.send(content=content, **kwargs)`;
 
 const DISCORD_STORAGE_BODY = `import asyncio
 import re
@@ -113,6 +183,7 @@ type DiscordNeeds = {
   fmt: boolean;
   sent: boolean;
   buttons: boolean;
+  selectMenu: boolean;
   ask: boolean;
   poll: boolean;
   reaction: boolean;
@@ -129,6 +200,7 @@ function newDiscordNeeds(): DiscordNeeds {
     fmt: false,
     sent: false,
     buttons: false,
+    selectMenu: false,
     ask: false,
     poll: false,
     reaction: false,
@@ -144,6 +216,9 @@ function scanDiscordNeeds(blocks: Block[], n: DiscordNeeds): void {
     switch (b.type) {
       case "buttons":
         if (b.buttons.length > 0) n.buttons = true;
+        break;
+      case "select_menu":
+        if (b.options.length > 0) n.selectMenu = true;
         break;
       case "poll":
         n.poll = true;
@@ -194,6 +269,7 @@ function mergeDiscordNeeds(a: DiscordNeeds, b: DiscordNeeds): DiscordNeeds {
     fmt: a.fmt || b.fmt,
     sent: a.sent || b.sent,
     buttons: a.buttons || b.buttons,
+    selectMenu: a.selectMenu || b.selectMenu,
     ask: a.ask || b.ask,
     poll: a.poll || b.poll,
     reaction: a.reaction || b.reaction,
@@ -225,6 +301,17 @@ function renderDiscordBlock(b: Block, level: number, ctx: Ctx, track: boolean): 
         `${i}${lead}await message.channel.send(`,
         `${i}${INDENT}${emitText(b.text)},`,
         `${i}${INDENT}view=make_buttons_view([${tuples.join(", ")}]),`,
+        `${i})`,
+      ];
+    }
+    case "select_menu": {
+      const opts = b.options.map(emitText);
+      if (opts.length === 0) return [`${i}pass  # добавьте варианты списка`];
+      const placeholder = b.placeholder.trim().length > 0 ? emitText(b.placeholder) : '""';
+      return [
+        `${i}${lead}await message.channel.send(`,
+        `${i}${INDENT}${emitText(b.text)},`,
+        `${i}${INDENT}view=make_select_view([${opts.join(", ")}], ${pyStr(b.variable.trim())}, ${placeholder}),`,
         `${i})`,
       ];
     }
@@ -261,10 +348,10 @@ function renderDiscordBlock(b: Block, level: number, ctx: Ctx, track: boolean): 
     }
     case "poll": {
       const lines = [
-        `${i}_poll_lines = [f"📊 **{${emitText(b.question)}}**\\n"]`,
+        `${i}_poll_lines = ["📊 **" + ${emitText(b.question)} + "**\\n"]`,
         ...b.options.map(
           (opt, idx) =>
-            `${i}_poll_lines.append(f"${DISCORD_POLL_EMOJIS[idx] ?? "▪️"} {${emitText(opt)}}")`,
+            `${i}_poll_lines.append(${pyStr(DISCORD_POLL_EMOJIS[idx] ?? "▪️")} + " " + ${emitText(opt)})`,
         ),
       ];
       const targetMsg = track ? "sent_msg" : "_poll_msg";
@@ -455,6 +542,12 @@ function singleFileDiscord(flow: Flow, allNeeds: DiscordNeeds, ctx: Ctx, botName
     for (const l of DISCORD_BUTTONS_BODY.split("\n")) lines.push(l);
   }
 
+  if (allNeeds.selectMenu) {
+    lines.push("");
+    lines.push("");
+    for (const l of DISCORD_SELECT_BODY.split("\n")) lines.push(l);
+  }
+
   if (allNeeds.http) {
     lines.push("");
     lines.push("");
@@ -472,11 +565,20 @@ function singleFileDiscord(flow: Flow, allNeeds: DiscordNeeds, ctx: Ctx, botName
     }
   }
 
+  const hasSlash = cmdIdx.length > 0;
+
+  if (hasSlash) {
+    lines.push("");
+    lines.push("");
+    for (const l of DISCORD_SLASH_BODY.split("\n")) lines.push(l);
+  }
+
   lines.push("");
   lines.push("");
+  if (hasSlash) lines.push("_TREE_SYNCED = False");
   lines.push("intents = discord.Intents.default()");
   lines.push("intents.message_content = True");
-  lines.push('bot = commands.Bot(command_prefix=["!", "/"], intents=intents, help_command=None)');
+  lines.push('bot = commands.Bot(command_prefix="!", intents=intents, help_command=None)');
 
   for (const i of [...cmdIdx, ...msgIdx]) {
     const cmd = flow.commands[i]!;
@@ -493,9 +595,15 @@ function singleFileDiscord(flow: Flow, allNeeds: DiscordNeeds, ctx: Ctx, botName
     const cmd = flow.commands[i]!;
     lines.push("");
     lines.push("");
-    lines.push(`@bot.command(name=${pyStr(cmd.name)})`);
-    lines.push(`async def cmd_${ctx.idents[i]}(ctx: commands.Context) -> None:`);
-    lines.push(`${INDENT}await run_${ctx.idents[i]}(ctx.message)`);
+    lines.push(
+      `@bot.tree.command(name=${pyStr(cmd.name)}, description=${pyStr(slashDescription(cmd.description, cmd.name))})`,
+    );
+    lines.push(`async def slash_${ctx.idents[i]}(interaction: discord.Interaction) -> None:`);
+    lines.push(`${INDENT}await interaction.response.defer()`);
+    lines.push(`${INDENT}_msg = SlashMessage(interaction)`);
+    lines.push(`${INDENT}await run_${ctx.idents[i]}(_msg)`);
+    lines.push(`${INDENT}if not _msg.sent:`);
+    lines.push(`${INDENT}${INDENT}await interaction.followup.send("✅", ephemeral=True)`);
   }
 
   lines.push("");
@@ -520,12 +628,23 @@ function singleFileDiscord(flow: Flow, allNeeds: DiscordNeeds, ctx: Ctx, botName
   }
 
   lines.push("");
-  lines.push(`${INDENT}await bot.process_commands(message)`);
-
-  lines.push("");
   lines.push("");
   lines.push("@bot.event");
   lines.push("async def on_ready() -> None:");
+  if (hasSlash) {
+    lines.push(`${INDENT}global _TREE_SYNCED`);
+    lines.push(`${INDENT}if not _TREE_SYNCED:`);
+    lines.push(`${INDENT}${INDENT}try:`);
+    lines.push(`${INDENT}${INDENT}${INDENT}_synced = await bot.tree.sync()`);
+    lines.push(
+      `${INDENT}${INDENT}${INDENT}print(f"Slash-команды синхронизированы: {len(_synced)}")`,
+    );
+    lines.push(`${INDENT}${INDENT}except discord.DiscordException as e:`);
+    lines.push(
+      `${INDENT}${INDENT}${INDENT}print(f"Не удалось синхронизировать slash-команды: {e}")`,
+    );
+    lines.push(`${INDENT}${INDENT}_TREE_SYNCED = True`);
+  }
   lines.push(`${INDENT}print(f"Бот {bot.user} успешно запущен!")`);
 
   lines.push("");
@@ -559,6 +678,7 @@ function discordModuleFile(cmd: CommandBlock, ctx: Ctx): string {
   if (n.ask) fromStorage.push("wait_for_reply");
   if (n.fmt) fromStorage.push("fmt");
   if (n.buttons) fromStorage.push("make_buttons_view");
+  if (n.selectMenu) fromStorage.push("make_select_view");
   local.push(`from storage import ${fromStorage.sort().join(", ")}`);
   lines.push(...local.sort());
   lines.push("");
@@ -625,6 +745,9 @@ def is_admin(user_id: int) -> bool:
   if (allNeeds.buttons) {
     storageParts.push(DISCORD_BUTTONS_BODY);
   }
+  if (allNeeds.selectMenu) {
+    storageParts.push(DISCORD_SELECT_BODY);
+  }
   files["storage.py"] = pythonFile(
     "Переменные пользователей и ожидание их ответов.",
     storageParts.join("\n\n"),
@@ -658,21 +781,26 @@ def is_admin(user_id: int) -> bool:
   }
 
   const modNames = [...cmdIdx, ...msgIdx].map((i) => modules[i]!);
+  const hasSlash = cmdIdx.length > 0;
   const hLines: string[] = [
     "import discord",
     "from discord.ext import commands",
     "from storage import PENDING_REPLIES",
-    `from . import ${[...new Set(modNames)].sort().join(", ")}`,
+    ...(modNames.length > 0 ? [`from . import ${[...new Set(modNames)].sort().join(", ")}`] : []),
     "",
-    "",
-    "def setup_handlers(bot: commands.Bot) -> None:",
   ];
+  if (hasSlash) hLines.push(...DISCORD_SLASH_BODY.split("\n"), "");
+  hLines.push("", "def setup_handlers(bot: commands.Bot) -> None:");
   for (const i of cmdIdx) {
     const cmd = flow.commands[i]!;
     hLines.push(
-      `${INDENT}@bot.command(name=${pyStr(cmd.name)})`,
-      `${INDENT}async def cmd_${idents[i]}(ctx: commands.Context) -> None:`,
-      `${INDENT}${INDENT}await ${modules[i]}.run(ctx.message)`,
+      `${INDENT}@bot.tree.command(name=${pyStr(cmd.name)}, description=${pyStr(slashDescription(cmd.description, cmd.name))})`,
+      `${INDENT}async def slash_${idents[i]}(interaction: discord.Interaction) -> None:`,
+      `${INDENT}${INDENT}await interaction.response.defer()`,
+      `${INDENT}${INDENT}_msg = SlashMessage(interaction)`,
+      `${INDENT}${INDENT}await ${modules[i]}.run(_msg)`,
+      `${INDENT}${INDENT}if not _msg.sent:`,
+      `${INDENT}${INDENT}${INDENT}await interaction.followup.send("✅", ephemeral=True)`,
       "",
     );
   }
@@ -697,7 +825,6 @@ def is_admin(user_id: int) -> bool:
       `${INDENT}${INDENT}${INDENT}return`,
     );
   }
-  hLines.push("", `${INDENT}${INDENT}await bot.process_commands(message)`);
   files["handlers/__init__.py"] = pythonFile("Обработчики бота.", hLines.join("\n"));
 
   const mainLines = [
@@ -708,13 +835,26 @@ def is_admin(user_id: int) -> bool:
     "from handlers import setup_handlers",
     ...(hasDbInit ? ["from db import init_db"] : []),
     "",
+    ...(hasSlash ? ["_TREE_SYNCED = False", ""] : []),
     "intents = discord.Intents.default()",
     "intents.message_content = True",
-    'bot = commands.Bot(command_prefix=["!", "/"], intents=intents, help_command=None)',
+    'bot = commands.Bot(command_prefix="!", intents=intents, help_command=None)',
     "",
     "",
     "@bot.event",
     "async def on_ready() -> None:",
+    ...(hasSlash
+      ? [
+          `${INDENT}global _TREE_SYNCED`,
+          `${INDENT}if not _TREE_SYNCED:`,
+          `${INDENT}${INDENT}try:`,
+          `${INDENT}${INDENT}${INDENT}_synced = await bot.tree.sync()`,
+          `${INDENT}${INDENT}${INDENT}print(f"Slash-команды синхронизированы: {len(_synced)}")`,
+          `${INDENT}${INDENT}except discord.DiscordException as e:`,
+          `${INDENT}${INDENT}${INDENT}print(f"Не удалось синхронизировать slash-команды: {e}")`,
+          `${INDENT}${INDENT}_TREE_SYNCED = True`,
+        ]
+      : []),
     `${INDENT}print(f"Бот {bot.user} успешно запущен!")`,
     "",
     "",

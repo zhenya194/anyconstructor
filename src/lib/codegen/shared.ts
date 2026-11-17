@@ -106,6 +106,8 @@ export function blockTexts(b: Block): string[] {
       return [b.text, b.placeholder, ...b.rows.flat()];
     case "remove_keyboard":
       return [b.text];
+    case "select_menu":
+      return [b.text, b.placeholder, ...b.options];
     case "poll":
       return [b.question, ...b.options];
     case "quiz":

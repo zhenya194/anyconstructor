@@ -362,6 +362,7 @@ export const de: Translation = {
       set_role: "Rolle vergeben/entziehen",
       message: "Nachricht",
       buttons: "Inline-Schaltflächen",
+      select_menu: "Dropdown-Auswahl",
       embed: "Embed-Karte",
       reply_keyboard: "Tastatur (unter Eingabe)",
       remove_keyboard: "Tastatur ausblenden",

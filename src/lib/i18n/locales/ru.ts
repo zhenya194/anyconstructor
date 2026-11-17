@@ -350,6 +350,7 @@ export const ru: Translation = {
       set_role: "Выдать/забрать роль",
       message: "Сообщение",
       buttons: "Инлайн-кнопки",
+      select_menu: "Выпадающий список",
       embed: "Embed-карточка",
       reply_keyboard: "Клавиатура (под вводом)",
       remove_keyboard: "Скрыть клавиатуру",

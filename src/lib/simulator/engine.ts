@@ -23,6 +23,13 @@ export type SimPoll = {
   voted: number | null;
 };
 export type SimEmbed = { title: string; description: string; color: string };
+export type SimSelect = {
+  placeholder: string;
+  variable: string;
+  options: string[];
+  /** Index of the option the tester picked (re-pick allowed). */
+  picked: number | null;
+};
 
 export type FeedItem =
   | {
@@ -32,6 +39,7 @@ export type FeedItem =
       buttons?: SimButton[];
       poll?: SimPoll;
       embed?: SimEmbed;
+      select?: SimSelect;
       pinned: boolean;
       ts: number;
     }
@@ -302,6 +310,22 @@ export class FlowSimulator {
     );
   }
 
+  /** A user picks an option in a select menu; the choice is stored like `interaction.data.values`. */
+  pressSelect(messageId: string, optionIndex: number) {
+    const item = this.snap.feed.find((x) => x.id === messageId);
+    if (!item || item.kind !== "bot" || !item.select) return;
+    const s = item.select;
+    const label = s.options[optionIndex];
+    if (label === undefined) return;
+    this.patchItem(messageId, (it) =>
+      it.kind === "bot" && it.select
+        ? { ...it, select: { ...it.select, picked: optionIndex } }
+        : it,
+    );
+    if (s.variable) this.setVar(s.variable, label);
+    this.note(s.variable ? `Выбрано «${label}» → «${s.variable}»` : `Выбрано «${label}»`, "info");
+  }
+
   /** A user votes in a poll / answers a quiz. */
   votePoll(messageId: string, optionIndex: number) {
     this.patchItem(messageId, (item) => {
@@ -517,6 +541,28 @@ export class FlowSimulator {
           value: this.fmt(x.value),
         }));
         sendText(b.text, buttons.length > 0 ? { buttons } : {});
+        return;
+      }
+
+      case "select_menu": {
+        if (this.platform === "telegram") {
+          this.note("«Выпадающий список» доступен только в Discord — блок пропущен", "warn");
+          return;
+        }
+        const options = b.options.map((o) => this.fmt(o)).filter((o) => o.trim().length > 0);
+        if (options.length === 0) {
+          this.note("«Выпадающий список»: не указаны варианты — блок пропущен", "warn");
+          if (b.text.trim().length > 0) sendText(b.text);
+          return;
+        }
+        sendText(b.text, {
+          select: {
+            placeholder: this.fmt(b.placeholder),
+            variable: b.variable.trim(),
+            options,
+            picked: null,
+          },
+        });
         return;
       }
 

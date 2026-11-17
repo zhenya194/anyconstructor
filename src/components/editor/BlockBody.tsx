@@ -22,7 +22,7 @@ import {
   DelayEditor,
 } from "./blocks/actions";
 import { DbInsertEditor, DbGetEditor, DbUpdateEditor, DbDeleteEditor } from "./blocks/db";
-import { EmbedEditor, SetRoleEditor } from "./blocks/discord";
+import { EmbedEditor, SetRoleEditor, SelectMenuEditor } from "./blocks/discord";
 
 /** Renders the settings panel of one block (or init block). */
 export function BlockBody({ cid, b }: { cid: string | null; b: Block | InitBlock }) {
@@ -89,5 +89,7 @@ export function BlockBody({ cid, b }: { cid: string | null; b: Block | InitBlock
       return <EmbedEditor b={b} upd={upd} cid={cid} />;
     case "set_role":
       return <SetRoleEditor b={b} upd={upd} cid={cid} />;
+    case "select_menu":
+      return <SelectMenuEditor b={b} upd={upd} cid={cid} />;
   }
 }

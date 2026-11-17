@@ -1,4 +1,5 @@
 import {
+  ChevronDown,
   CornerDownRight,
   Database,
   Eraser,
@@ -143,6 +144,19 @@ export function PreviewBlock({ b }: { b: Block | InitBlock }) {
               </span>
             ))}
           </div>
+        </div>
+      );
+    case "select_menu":
+      return (
+        <div className="max-w-[85%] space-y-1">
+          {b.text && <p className={bubble}>{b.text}</p>}
+          <p className="flex items-center justify-between gap-2 rounded-lg bg-secondary px-2 py-1.5 text-xs text-primary">
+            <span className="truncate">{b.placeholder || "Выберите вариант"}</span>
+            <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+          </p>
+          <p className="text-[10px] text-muted-foreground">
+            {b.options.length} вариант(ов){b.variable ? ` → «${b.variable}»` : ""}
+          </p>
         </div>
       );
     case "poll":

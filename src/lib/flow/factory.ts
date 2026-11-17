@@ -57,6 +57,15 @@ export function newBlock(type: BlockType): Block {
       };
     case "remove_keyboard":
       return { id, type, text: "" };
+    case "select_menu":
+      return {
+        id,
+        type,
+        text: "",
+        placeholder: "",
+        options: ["Вариант 1", "Вариант 2"],
+        variable: "",
+      };
     case "admin_if":
       return { id, type, blocks: [] };
     case "db_insert":

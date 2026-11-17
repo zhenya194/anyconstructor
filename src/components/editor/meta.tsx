@@ -30,6 +30,7 @@ import {
   RotateCcw,
   Slash,
   MessageCircle,
+  ListChecks,
 } from "lucide-react";
 import {
   isInitBlock,
@@ -83,6 +84,12 @@ export function getBlockMeta(
       type: "buttons",
       label: t.editor.blockMeta.buttons,
       icon: <LayoutGrid className="h-4 w-4" />,
+      group: "message",
+    },
+    {
+      type: "select_menu",
+      label: t.editor.blockMeta.select_menu,
+      icon: <ListChecks className="h-4 w-4" />,
       group: "message",
     },
     {
