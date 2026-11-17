@@ -12,6 +12,11 @@
  */
 import type { Block, Flow, Platform } from "../flow";
 import type { SimJournalEvent, SimJournalInput } from "./journal";
+import { ru } from "../i18n/locales/ru";
+import type { Translation } from "../i18n/types";
+
+/** Localized simulator notes; defaults to Russian (kept for tests and non-localized callers). */
+export type SimulatorMessages = Translation["simulator"];
 
 export type SimButton = { label: string; kind: "callback" | "url"; value: string };
 export type SimPoll = {
@@ -129,14 +134,20 @@ export class FlowSimulator {
   private onEvent: ((event: SimJournalEvent) => void) | undefined;
   /** Command whose blocks are currently executing; attached to block events. */
   private currentCommand: StepListener["command"] | null = null;
+  private msg: SimulatorMessages;
 
   constructor(
     platform: Platform,
-    opts: { delayScale?: number; onEvent?: (event: SimJournalEvent) => void } = {},
+    opts: {
+      delayScale?: number;
+      onEvent?: (event: SimJournalEvent) => void;
+      messages?: SimulatorMessages;
+    } = {},
   ) {
     this.platform = platform;
     this.delayScale = opts.delayScale ?? 1;
     this.onEvent = opts.onEvent;
+    this.msg = opts.messages ?? ru.simulator;
   }
 
   subscribe = (listener: () => void) => {
@@ -217,19 +228,19 @@ export class FlowSimulator {
 
   private runInit(flow: Flow, g: number) {
     if (flow.init.length === 0) return;
-    this.note("Инициализация бота…", "info");
+    this.note(this.msg.initStart, "info");
     for (const b of flow.init) {
       if (this.generation !== g) return;
       this.journal({ kind: "init", blockType: b.type, blockId: b.id });
       switch (b.type) {
         case "admin": {
           const n = b.admins.filter((a) => a.userId.trim().length > 0).length;
-          this.note(`Администраторы зарегистрированы: ${n}`, "ok");
+          this.note(this.msg.adminsRegistered(n), "ok");
           break;
         }
         case "commands_menu": {
           if (this.platform === "discord") {
-            this.note("«Команды в меню» пропущен: блок доступен только в Telegram", "warn");
+            this.note(this.msg.commandsMenuTelegramOnly, "warn");
             break;
           }
           const names = flow.commands
@@ -238,8 +249,8 @@ export class FlowSimulator {
           const picked = b.all ? names : names.filter((n) => b.commands.includes(n));
           this.note(
             picked.length > 0
-              ? `Меню команд установлено: ${picked.map((n) => `/${n}`).join(" ")}`
-              : "Меню команд: команды не выбраны",
+              ? this.msg.menuCommandsInstalled(picked.map((n) => `/${n}`).join(" "))
+              : this.msg.menuCommandsNone,
             "ok",
           );
           break;
@@ -258,9 +269,7 @@ export class FlowSimulator {
             created.push(name);
           }
           this.note(
-            created.length > 0
-              ? `Таблицы БД созданы: ${created.join(", ")}`
-              : "БД: таблицы не заданы",
+            created.length > 0 ? this.msg.dbTablesCreated(created.join(", ")) : this.msg.dbNoTables,
             created.length > 0 ? "ok" : "warn",
           );
           break;
@@ -292,7 +301,7 @@ export class FlowSimulator {
     const handled = await Promise.race([dispatchPromise, suspend.then(() => true)]);
     this.suspendResolver = null;
     if (!handled && this.generation === g) {
-      this.note("Бот молчит: нет обработчика для этого сообщения", "warn");
+      this.note(this.msg.silentNoHandler, "warn");
     }
   }
 
@@ -304,10 +313,7 @@ export class FlowSimulator {
     if (!btn) return;
     if (btn.kind === "url") return; // rendered as an <a href> in the UI
     const data = btn.value || btn.label;
-    this.note(
-      `Нажата inline-кнопка «${btn.label}» (callback: ${data}). В сгенерированном боте обработчик не задан — нажатие ни к чему не привязано.`,
-      "warn",
-    );
+    this.note(this.msg.inlineButtonPressed(btn.label, data), "warn");
   }
 
   /** A user picks an option in a select menu; the choice is stored like `interaction.data.values`. */
@@ -323,7 +329,10 @@ export class FlowSimulator {
         : it,
     );
     if (s.variable) this.setVar(s.variable, label);
-    this.note(s.variable ? `Выбрано «${label}» → «${s.variable}»` : `Выбрано «${label}»`, "info");
+    this.note(
+      s.variable ? this.msg.selectPicked(label, s.variable) : this.msg.selectPicked(label),
+      "info",
+    );
   }
 
   /** A user votes in a poll / answers a quiz. */
@@ -337,8 +346,8 @@ export class FlowSimulator {
     const item = this.snap.feed.find((x) => x.id === messageId);
     if (item && item.kind === "bot" && item.poll && item.poll.isQuiz) {
       const { correct, explanation } = item.poll;
-      if (optionIndex === correct) this.note("Верно!", "ok");
-      else this.note(explanation ? `Неверно. ${explanation}` : "Неверно", "warn");
+      if (optionIndex === correct) this.note(this.msg.quizCorrect, "ok");
+      else this.note(this.msg.quizWrong(explanation === "" ? undefined : explanation), "warn");
     }
   }
 
@@ -486,7 +495,7 @@ export class FlowSimulator {
   /** Executes blocks (depth-capped). `g` — generation for stale-run checks. */
   private async runBlocks(flow: Flow, blocks: Block[], depth: number, g: number) {
     if (depth > 25) {
-      this.note("Слишком глубокий goto — остановлено (возможен цикл)", "error");
+      this.note(this.msg.gotoTooDeep, "error");
       return;
     }
     this.runningDepth += 1;
@@ -546,12 +555,12 @@ export class FlowSimulator {
 
       case "select_menu": {
         if (this.platform === "telegram") {
-          this.note("«Выпадающий список» доступен только в Discord — блок пропущен", "warn");
+          this.note(this.msg.selectMenuTelegramOnly, "warn");
           return;
         }
         const options = b.options.map((o) => this.fmt(o)).filter((o) => o.trim().length > 0);
         if (options.length === 0) {
-          this.note("«Выпадающий список»: не указаны варианты — блок пропущен", "warn");
+          this.note(this.msg.selectMenuNoOptions, "warn");
           if (b.text.trim().length > 0) sendText(b.text);
           return;
         }
@@ -586,7 +595,7 @@ export class FlowSimulator {
       case "poll":
         sendText("", {
           poll: {
-            question: this.fmt(b.question) || "Опрос",
+            question: this.fmt(b.question) || this.msg.pollFallback,
             options: b.options.map((o) => this.fmt(o)),
             isQuiz: false,
             correct: -1,
@@ -598,12 +607,12 @@ export class FlowSimulator {
 
       case "quiz":
         if (this.platform === "discord") {
-          this.note("«Викторина» не поддерживается на Discord — блок пропущен", "warn");
+          this.note(this.msg.quizDiscordSkipped, "warn");
           return;
         }
         sendText("", {
           poll: {
-            question: this.fmt(b.question) || "Викторина",
+            question: this.fmt(b.question) || this.msg.quizFallback,
             options: b.options.map((o) => this.fmt(o)),
             isQuiz: true,
             correct: b.correct,
@@ -614,7 +623,7 @@ export class FlowSimulator {
         return;
 
       case "reaction":
-        this.note(`Реакция на ваше сообщение: ${b.emoji}${b.big ? " (большая)" : ""}`);
+        this.note(this.msg.reactionNote(b.emoji, b.big));
         return;
 
       case "ask": {
@@ -632,7 +641,7 @@ export class FlowSimulator {
         if (last) {
           this.patchItem(last.id, (it) => (it.kind === "bot" ? { ...it, pinned: true } : it));
         } else {
-          this.note("Закреплять нечего: бот ещё ничего не отправлял", "warn");
+          this.note(this.msg.pinNothing, "warn");
         }
         return;
       }
@@ -640,14 +649,14 @@ export class FlowSimulator {
       case "delete_message": {
         const target = b.target === "user" ? this.lastUserItem() : this.lastBotItem();
         if (target) this.removeItem(target.id);
-        else this.note("Удалять нечего", "warn");
+        else this.note(this.msg.deleteNothing, "warn");
         return;
       }
 
       case "http_request": {
         const url = this.fmt(b.url);
         if (!url.trim()) {
-          this.note("HTTP: не указан URL — блок пропущен", "warn");
+          this.note(this.msg.httpNoUrl, "warn");
           return;
         }
         this.emit({ typing: true });
@@ -670,7 +679,7 @@ export class FlowSimulator {
           if (b.variable.trim()) this.setVar(b.variable.trim(), body);
         } catch (err) {
           const msg = err instanceof Error ? err.message : String(err);
-          this.note(`HTTP ${b.method} ${url} — ошибка: ${msg}`, "error");
+          this.note(this.msg.httpError(b.method, url, msg), "error");
           if (b.variable.trim()) this.setVar(b.variable.trim(), "");
         } finally {
           this.emit({ typing: false });
@@ -681,7 +690,7 @@ export class FlowSimulator {
       case "goto": {
         const target = flow.commands.find((c) => c.name === b.command.trim());
         if (!target) {
-          this.note(`Переход к «${b.command || "…"}»: команда не найдена — пропущен`, "warn");
+          this.note(this.msg.gotoTargetMissing(b.command || "…"), "warn");
           return;
         }
         await this.runCommand(
@@ -697,7 +706,7 @@ export class FlowSimulator {
       case "delay": {
         this.emit({ typing: true });
         const ms = Math.max(0, b.seconds) * 1000 * this.delayScale;
-        this.note(`⏱ Пауза ${b.seconds} сек.`);
+        this.note(this.msg.delayNote(b.seconds));
         await sleep(ms);
         this.emit({ typing: false });
         return;
@@ -705,17 +714,17 @@ export class FlowSimulator {
 
       case "fsm_set": {
         if (this.platform === "discord") {
-          this.note("«Шаг диалога» не поддерживается на Discord — блок пропущен", "warn");
+          this.note(this.msg.fsmSetDiscordSkipped, "warn");
           return;
         }
         if (b.step.trim()) this.setStep(b.step.trim());
-        else this.note("Шаг диалога не указан", "warn");
+        else this.note(this.msg.fsmStepMissing, "warn");
         return;
       }
 
       case "fsm_reset":
         if (this.platform === "discord") {
-          this.note("«Сброс шага» не поддерживается на Discord — блок пропущен", "warn");
+          this.note(this.msg.fsmResetDiscordSkipped, "warn");
           return;
         }
         this.setStep("");
@@ -723,12 +732,12 @@ export class FlowSimulator {
 
       case "fsm_if": {
         if (this.platform === "discord") {
-          this.note("«Если шаг» не поддерживается на Discord — блок пропущен", "warn");
+          this.note(this.msg.fsmIfDiscordSkipped, "warn");
           return;
         }
         const step = b.step.trim();
         if (!step) {
-          this.note("«Если шаг»: шаг не указан — блок пропущен", "warn");
+          this.note(this.msg.fsmIfStepMissing, "warn");
           return;
         }
         if (this.snap.step === step) await this.runBlocks(flow, b.blocks, depth + 1, g);
@@ -747,14 +756,11 @@ export class FlowSimulator {
         const table = this.tables.get(b.table.trim());
         const vals = b.values.filter((v) => v.column.trim().length > 0);
         if (!table) {
-          this.note(
-            `БД: таблица «${b.table || "…"}» не найдена — сначала нужен «Инициализация: БД»`,
-            "error",
-          );
+          this.note(this.msg.dbTableMissingInit(b.table || "…"), "error");
           return;
         }
         if (vals.length === 0) {
-          this.note("БД: INSERT без столбцов — блок пропущен", "warn");
+          this.note(this.msg.dbInsertNoColumns, "warn");
           return;
         }
         const row: Record<string, string | number> = {};
@@ -767,7 +773,7 @@ export class FlowSimulator {
       case "db_get": {
         const table = this.tables.get(b.table.trim());
         if (!table) {
-          this.note(`БД: таблица «${b.table || "…"}» не найдена`, "error");
+          this.note(this.msg.dbTableMissing(b.table || "…"), "error");
           if (b.variable.trim()) this.setVar(b.variable.trim(), "");
           return;
         }
@@ -782,11 +788,11 @@ export class FlowSimulator {
         const table = this.tables.get(b.table.trim());
         const sets = b.values.filter((v) => v.column.trim().length > 0);
         if (!table) {
-          this.note(`БД: таблица «${b.table || "…"}» не найдена`, "error");
+          this.note(this.msg.dbTableMissing(b.table || "…"), "error");
           return;
         }
         if (sets.length === 0) {
-          this.note("БД: UPDATE без столбцов — блок пропущен", "warn");
+          this.note(this.msg.dbUpdateNoColumns, "warn");
           return;
         }
         for (const row of table.rows) {
@@ -799,7 +805,7 @@ export class FlowSimulator {
       case "db_delete": {
         const table = this.tables.get(b.table.trim());
         if (!table) {
-          this.note(`БД: таблица «${b.table || "…"}» не найдена`, "error");
+          this.note(this.msg.dbTableMissing(b.table || "…"), "error");
           return;
         }
         table.rows = table.rows.filter((r) => !this.matchRow(r, b.conditions));
@@ -808,7 +814,7 @@ export class FlowSimulator {
 
       case "embed": {
         if (this.platform === "telegram") {
-          this.note("«Embed» доступен только в Discord — блок пропущен", "warn");
+          this.note(this.msg.embedTelegramOnly, "warn");
           return;
         }
         sendText("", {
@@ -823,14 +829,12 @@ export class FlowSimulator {
 
       case "set_role": {
         if (this.platform === "telegram") {
-          this.note("«Роль» доступна только в Discord — блок пропущен", "warn");
+          this.note(this.msg.roleTelegramOnly, "warn");
           return;
         }
         const role = b.roleId.trim();
         this.note(
-          role
-            ? `${b.action === "give" ? "Выдать" : "Забрать"} роль ${role} (в симуляции роли не меняются)`
-            : "ID роли не указан",
+          role ? this.msg.roleNote(b.action === "give", role) : this.msg.roleMissing,
           role ? "info" : "warn",
         );
         return;

@@ -25,7 +25,7 @@ export function MessageEditor({ b, upd, cid }: BlockEditorProps<MessageBlock>) {
     <textarea
       value={b.text}
       rows={2}
-      placeholder="Текст сообщения"
+      placeholder={t.blocks.message.textPlaceholder}
       className={`${field} resize-y`}
       onChange={(e) =>
         upd((x) => {
@@ -43,7 +43,7 @@ export function ButtonsEditor({ b, upd, cid }: BlockEditorProps<ButtonsBlock>) {
       <textarea
         value={b.text}
         rows={2}
-        placeholder="Текст над кнопками"
+        placeholder={t.blocks.message.aboveButtonsPlaceholder}
         className={`${field} resize-y`}
         onChange={(e) =>
           upd((x) => {
@@ -57,7 +57,7 @@ export function ButtonsEditor({ b, upd, cid }: BlockEditorProps<ButtonsBlock>) {
             <div className="flex items-center gap-1">
               <input
                 value={btn.label}
-                placeholder="Текст кнопки"
+                placeholder={t.blocks.message.buttonTextPlaceholder}
                 className="w-full bg-transparent px-2 py-1.5 text-sm outline-none"
                 onChange={(e) =>
                   upd((x) => {
@@ -66,7 +66,7 @@ export function ButtonsEditor({ b, upd, cid }: BlockEditorProps<ButtonsBlock>) {
                 }
               />
               <IconBtn
-                label="Убрать кнопку"
+                label={t.blocks.message.removeButton}
                 onClick={() =>
                   upd((x) => {
                     if (x.type === "buttons") x.buttons.splice(i, 1);
@@ -89,8 +89,8 @@ export function ButtonsEditor({ b, upd, cid }: BlockEditorProps<ButtonsBlock>) {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="callback">Ответ боту</SelectItem>
-                  <SelectItem value="url">Ссылка</SelectItem>
+                  <SelectItem value="callback">{t.blocks.message.inlineButtonKind}</SelectItem>
+                  <SelectItem value="url">{t.blocks.message.linkButtonKind}</SelectItem>
                 </SelectContent>
               </Select>
               <input
@@ -113,7 +113,7 @@ export function ButtonsEditor({ b, upd, cid }: BlockEditorProps<ButtonsBlock>) {
               upd((x) => {
                 if (x.type === "buttons")
                   x.buttons.push({
-                    label: `Кнопка ${x.buttons.length + 1}`,
+                    label: t.blocks.message.newButtonLabel(x.buttons.length + 1),
                     kind: "callback",
                     value: "",
                   });
@@ -121,7 +121,7 @@ export function ButtonsEditor({ b, upd, cid }: BlockEditorProps<ButtonsBlock>) {
             }
             className="rounded-lg border border-dashed px-3 py-1.5 text-sm text-primary"
           >
-            + Кнопка
+            {t.blocks.message.addButton}
           </button>
         )}
       </div>
@@ -136,7 +136,7 @@ export function ReplyKeyboardEditor({ b, upd, cid }: BlockEditorProps<ReplyKeybo
       <textarea
         value={b.text}
         rows={2}
-        placeholder="Сообщение, которое придёт вместе с клавиатурой"
+        placeholder={t.blocks.message.replyWithKeyboardPlaceholder}
         className={`${field} resize-y`}
         onChange={(e) =>
           upd((x) => {
@@ -155,7 +155,7 @@ export function ReplyKeyboardEditor({ b, upd, cid }: BlockEditorProps<ReplyKeybo
                 >
                   <input
                     value={label}
-                    placeholder={`Кнопка ${bi + 1}`}
+                    placeholder={t.blocks.message.newButtonLabel(bi + 1)}
                     className="w-24 bg-transparent px-2 py-1.5 text-xs outline-none"
                     onChange={(e) =>
                       upd((x) => {
@@ -164,7 +164,7 @@ export function ReplyKeyboardEditor({ b, upd, cid }: BlockEditorProps<ReplyKeybo
                     }
                   />
                   <IconBtn
-                    label="Убрать кнопку"
+                    label={t.blocks.message.removeButton}
                     onClick={() =>
                       upd((x) => {
                         if (x.type === "reply_keyboard") x.rows[ri]!.splice(bi, 1);
@@ -181,17 +181,17 @@ export function ReplyKeyboardEditor({ b, upd, cid }: BlockEditorProps<ReplyKeybo
                   onClick={() =>
                     upd((x) => {
                       if (x.type === "reply_keyboard")
-                        x.rows[ri]!.push(`Кнопка ${x.rows[ri]!.length + 1}`);
+                        x.rows[ri]!.push(t.blocks.message.newButtonLabel(x.rows[ri]!.length + 1));
                     })
                   }
                   className="rounded-md border border-dashed px-2 py-1 text-xs text-primary"
                 >
-                  + Кнопка
+                  {t.blocks.message.addButton}
                 </button>
               )}
               {b.rows.length > 1 && (
                 <IconBtn
-                  label="Убрать ряд"
+                  label={t.blocks.message.removeRow}
                   onClick={() =>
                     upd((x) => {
                       if (x.type === "reply_keyboard") x.rows.splice(ri, 1);
@@ -209,18 +209,18 @@ export function ReplyKeyboardEditor({ b, upd, cid }: BlockEditorProps<ReplyKeybo
             type="button"
             onClick={() =>
               upd((x) => {
-                if (x.type === "reply_keyboard") x.rows.push(["Кнопка 1"]);
+                if (x.type === "reply_keyboard") x.rows.push([t.blocks.message.newButtonLabel(1)]);
               })
             }
             className="rounded-lg border border-dashed px-3 py-1.5 text-sm text-primary"
           >
-            + Ряд кнопок
+            {t.blocks.message.addRow}
           </button>
         )}
       </div>
       <input
         value={b.placeholder}
-        placeholder="Подсказка в поле ввода (необязательно)"
+        placeholder={t.blocks.message.placeholderInputPlaceholder}
         className={field}
         onChange={(e) =>
           upd((x) => {
@@ -240,7 +240,7 @@ export function ReplyKeyboardEditor({ b, upd, cid }: BlockEditorProps<ReplyKeybo
               })
             }
           />
-          Подогнать размер
+          {t.blocks.message.resize}
         </label>
         <label className="flex items-center gap-2">
           <input
@@ -253,11 +253,11 @@ export function ReplyKeyboardEditor({ b, upd, cid }: BlockEditorProps<ReplyKeybo
               })
             }
           />
-          Скрыть после нажатия
+          {t.blocks.message.oneTime}
         </label>
       </div>
       <p className="text-xs text-muted-foreground">
-        Кнопки закрепляются под полем ввода (ReplyKeyboardMarkup), до {MAX_KB_ROW_BUTTONS} в ряду.
+        {t.blocks.message.replyHint(MAX_KB_ROW_BUTTONS)}
       </p>
     </div>
   );
@@ -269,7 +269,7 @@ export function RemoveKeyboardEditor({ b, upd, cid }: BlockEditorProps<RemoveKey
     <div className="space-y-2">
       <input
         value={b.text}
-        placeholder="Текст сообщения (необязательно)"
+        placeholder={t.blocks.message.removeKeyboardPlaceholder}
         className={field}
         onChange={(e) =>
           upd((x) => {
@@ -277,9 +277,7 @@ export function RemoveKeyboardEditor({ b, upd, cid }: BlockEditorProps<RemoveKey
           })
         }
       />
-      <p className="text-xs text-muted-foreground">
-        Скрывает закреплённую клавиатуру (ReplyKeyboardRemove).
-      </p>
+      <p className="text-xs text-muted-foreground">{t.blocks.message.removeKeyboardHint}</p>
     </div>
   );
 }

@@ -18,7 +18,7 @@ export function DbInsertEditor({ b, upd, cid }: BlockEditorProps<DbInsertBlock>)
     <div className="space-y-2">
       <input
         value={b.table}
-        placeholder="Таблица, напр. users"
+        placeholder={t.blocks.db.tablePlaceholder}
         className={dbField}
         onChange={(e) =>
           upd((x) => {
@@ -28,9 +28,9 @@ export function DbInsertEditor({ b, upd, cid }: BlockEditorProps<DbInsertBlock>)
       />
       <DbPairs
         pairs={b.values}
-        colPlaceholder="Столбец"
-        valuePlaceholder="Значение, можно {переменную}"
-        addLabel="+ Значение"
+        colPlaceholder={t.blocks.db.columnPlaceholder}
+        valuePlaceholder={t.blocks.db.valuePlaceholder}
+        addLabel={t.blocks.db.addValue}
         max={MAX_DB_PAIRS}
         onPatch={(i, patch) =>
           upd((x) => {
@@ -48,9 +48,7 @@ export function DbInsertEditor({ b, upd, cid }: BlockEditorProps<DbInsertBlock>)
           })
         }
       />
-      <p className="text-xs text-muted-foreground">
-        Добавит строку в таблицу. Таблица создаётся блоком «База данных» в Инициализации.
-      </p>
+      <p className="text-xs text-muted-foreground">{t.blocks.db.insertHint}</p>
     </div>
   );
 }
@@ -62,7 +60,7 @@ export function DbGetEditor({ b, upd, cid }: BlockEditorProps<DbGetBlock>) {
       <div className="flex gap-2">
         <input
           value={b.table}
-          placeholder="Таблица"
+          placeholder={t.blocks.db.tableShortPlaceholder}
           className={dbFieldFlex}
           onChange={(e) =>
             upd((x) => {
@@ -72,7 +70,7 @@ export function DbGetEditor({ b, upd, cid }: BlockEditorProps<DbGetBlock>) {
         />
         <input
           value={b.column}
-          placeholder="Столбец (пусто = первый)"
+          placeholder={t.blocks.db.columnOptionalPlaceholder}
           className={dbFieldFlex}
           onChange={(e) =>
             upd((x) => {
@@ -83,7 +81,7 @@ export function DbGetEditor({ b, upd, cid }: BlockEditorProps<DbGetBlock>) {
       </div>
       <input
         value={b.variable}
-        placeholder="Сохранить в переменную, напр. user_name"
+        placeholder={t.blocks.db.saveToVariablePlaceholder}
         className={dbField}
         onChange={(e) =>
           upd((x) => {
@@ -93,9 +91,9 @@ export function DbGetEditor({ b, upd, cid }: BlockEditorProps<DbGetBlock>) {
       />
       <DbPairs
         pairs={b.conditions}
-        colPlaceholder="Столбец условия"
-        valuePlaceholder="Значение"
-        addLabel="+ Условие"
+        colPlaceholder={t.blocks.db.conditionColumnPlaceholder}
+        valuePlaceholder={t.blocks.db.conditionValuePlaceholder}
+        addLabel={t.blocks.db.addCondition}
         max={MAX_DB_PAIRS}
         onPatch={(i, patch) =>
           upd((x) => {
@@ -113,10 +111,7 @@ export function DbGetEditor({ b, upd, cid }: BlockEditorProps<DbGetBlock>) {
           })
         }
       />
-      <p className="text-xs text-muted-foreground">
-        Найдёт первую подходящую строку и запишет значение в переменную. Без условий — первая строка
-        таблицы.
-      </p>
+      <p className="text-xs text-muted-foreground">{t.blocks.db.getHint}</p>
     </div>
   );
 }
@@ -127,7 +122,7 @@ export function DbUpdateEditor({ b, upd, cid }: BlockEditorProps<DbUpdateBlock>)
     <div className="space-y-2">
       <input
         value={b.table}
-        placeholder="Таблица"
+        placeholder={t.blocks.db.tableShortPlaceholder}
         className={dbField}
         onChange={(e) =>
           upd((x) => {
@@ -136,13 +131,13 @@ export function DbUpdateEditor({ b, upd, cid }: BlockEditorProps<DbUpdateBlock>)
         }
       />
       <p className="text-[10px] font-semibold uppercase tracking-wider text-yellow-600 dark:text-yellow-400">
-        Новые значения
+        {t.blocks.db.newValues}
       </p>
       <DbPairs
         pairs={b.values}
-        colPlaceholder="Столбец"
-        valuePlaceholder="Значение, можно {переменную}"
-        addLabel="+ Значение"
+        colPlaceholder={t.blocks.db.columnPlaceholder}
+        valuePlaceholder={t.blocks.db.valuePlaceholder}
+        addLabel={t.blocks.db.addValue}
         max={MAX_DB_PAIRS}
         onPatch={(i, patch) =>
           upd((x) => {
@@ -161,13 +156,13 @@ export function DbUpdateEditor({ b, upd, cid }: BlockEditorProps<DbUpdateBlock>)
         }
       />
       <p className="text-[10px] font-semibold uppercase tracking-wider text-yellow-600 dark:text-yellow-400">
-        Условия
+        {t.blocks.db.conditions}
       </p>
       <DbPairs
         pairs={b.conditions}
-        colPlaceholder="Столбец условия"
-        valuePlaceholder="Значение"
-        addLabel="+ Условие"
+        colPlaceholder={t.blocks.db.conditionColumnPlaceholder}
+        valuePlaceholder={t.blocks.db.conditionValuePlaceholder}
+        addLabel={t.blocks.db.addCondition}
         max={MAX_DB_PAIRS}
         onPatch={(i, patch) =>
           upd((x) => {
@@ -185,9 +180,7 @@ export function DbUpdateEditor({ b, upd, cid }: BlockEditorProps<DbUpdateBlock>)
           })
         }
       />
-      <p className="text-xs text-muted-foreground">
-        Изменит строки, подходящие под условия. Без условий — все строки таблицы.
-      </p>
+      <p className="text-xs text-muted-foreground">{t.blocks.db.updateHint}</p>
     </div>
   );
 }
@@ -198,7 +191,7 @@ export function DbDeleteEditor({ b, upd, cid }: BlockEditorProps<DbDeleteBlock>)
     <div className="space-y-2">
       <input
         value={b.table}
-        placeholder="Таблица"
+        placeholder={t.blocks.db.tableShortPlaceholder}
         className={dbField}
         onChange={(e) =>
           upd((x) => {
@@ -208,9 +201,9 @@ export function DbDeleteEditor({ b, upd, cid }: BlockEditorProps<DbDeleteBlock>)
       />
       <DbPairs
         pairs={b.conditions}
-        colPlaceholder="Столбец условия"
-        valuePlaceholder="Значение"
-        addLabel="+ Условие"
+        colPlaceholder={t.blocks.db.conditionColumnPlaceholder}
+        valuePlaceholder={t.blocks.db.conditionValuePlaceholder}
+        addLabel={t.blocks.db.addCondition}
         max={MAX_DB_PAIRS}
         onPatch={(i, patch) =>
           upd((x) => {
@@ -228,9 +221,7 @@ export function DbDeleteEditor({ b, upd, cid }: BlockEditorProps<DbDeleteBlock>)
           })
         }
       />
-      <p className="text-xs text-muted-foreground">
-        Удалит строки по условиям. Без условий — удалит все записи таблицы.
-      </p>
+      <p className="text-xs text-muted-foreground">{t.blocks.db.deleteHint}</p>
     </div>
   );
 }

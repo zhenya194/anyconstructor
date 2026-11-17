@@ -1,7 +1,7 @@
 import { useTranslation } from "@/lib/i18n";
 import { X } from "lucide-react";
 import {
-  ADMIN_PERMISSIONS,
+  ADMIN_PERMISSION_KEYS,
   MAX_ADMINS,
   normalizeUserId,
   type AdminBlock,
@@ -23,7 +23,7 @@ export function AdminEditor({ b, upd, cid }: BlockEditorProps<AdminBlock>) {
           <div className="flex items-center gap-1">
             <input
               value={a.userId}
-              placeholder="ID пользователя, напр. 123456789"
+              placeholder={t.blocks.admin.userIdPlaceholder}
               inputMode="numeric"
               className="w-full rounded-md border bg-background px-2 py-1.5 text-sm outline-none focus:border-orange-500"
               onChange={(e) =>
@@ -33,7 +33,7 @@ export function AdminEditor({ b, upd, cid }: BlockEditorProps<AdminBlock>) {
               }
             />
             <IconBtn
-              label="Убрать администратора"
+              label={t.blocks.admin.removeAdmin}
               onClick={() =>
                 upd((x) => {
                   if (x.type === "admin") x.admins.splice(ai, 1);
@@ -44,19 +44,19 @@ export function AdminEditor({ b, upd, cid }: BlockEditorProps<AdminBlock>) {
             </IconBtn>
           </div>
           <div className="flex flex-wrap gap-1">
-            {ADMIN_PERMISSIONS.map((p) => {
-              const on = a.permissions.includes(p.key);
+            {ADMIN_PERMISSION_KEYS.map((key) => {
+              const on = a.permissions.includes(key);
               return (
                 <button
-                  key={p.key}
+                  key={key}
                   type="button"
                   onClick={() =>
                     upd((x) => {
                       if (x.type !== "admin") return;
                       const cur = x.admins[ai]!;
                       cur.permissions = on
-                        ? cur.permissions.filter((k) => k !== p.key)
-                        : [...cur.permissions, p.key];
+                        ? cur.permissions.filter((k) => k !== key)
+                        : [...cur.permissions, key];
                     })
                   }
                   className={`rounded-full border px-2.5 py-1 text-xs transition ${
@@ -65,7 +65,7 @@ export function AdminEditor({ b, upd, cid }: BlockEditorProps<AdminBlock>) {
                       : "border-border text-muted-foreground hover:border-orange-500/50 hover:text-foreground"
                   }`}
                 >
-                  {p.label}
+                  {t.editor.adminPermissions[key]}
                 </button>
               );
             })}
@@ -82,12 +82,10 @@ export function AdminEditor({ b, upd, cid }: BlockEditorProps<AdminBlock>) {
           }
           className="rounded-lg border border-dashed border-orange-500/50 px-3 py-1.5 text-sm text-orange-600 dark:text-orange-400"
         >
-          + Администратор
+          {t.blocks.admin.addAdmin}
         </button>
       )}
-      <p className="text-xs text-muted-foreground">
-        Администраторы назначаются по ID пользователя — назначить можно до {MAX_ADMINS}.
-      </p>
+      <p className="text-xs text-muted-foreground">{t.blocks.admin.hint(MAX_ADMINS)}</p>
     </div>
   );
 }
@@ -101,8 +99,8 @@ export function AdminIfEditor({ b, upd, cid }: BlockEditorProps<AdminIfBlock>) {
       upd={upd}
       opts={{
         accent: "orange",
-        emptyText: "Перетащите сюда блоки для администратора",
-        footerNote: "Выполняется только для администраторов",
+        emptyText: t.blocks.admin.emptyText,
+        footerNote: t.blocks.admin.footerNote,
       }}
     />
   );

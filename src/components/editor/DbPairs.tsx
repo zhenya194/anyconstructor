@@ -2,6 +2,7 @@ import { X } from "lucide-react";
 import { normalizeDbName } from "@/lib/flow";
 import { dbPairField } from "./constants";
 import { IconBtn } from "./IconBtn";
+import { useTranslation } from "@/lib/i18n";
 
 /** Column/value pair rows shared by the insert/update/get/delete DB blocks (yellow accent). */
 export function DbPairs({
@@ -23,6 +24,7 @@ export function DbPairs({
   onAdd: () => void;
   onRemove: (i: number) => void;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="space-y-1">
       {pairs.map((p, i) => (
@@ -39,7 +41,7 @@ export function DbPairs({
             className={dbPairField}
             onChange={(e) => onPatch(i, { value: e.target.value })}
           />
-          <IconBtn label="Убрать строку" onClick={() => onRemove(i)}>
+          <IconBtn label={t.blocks.dbPairs.removePair} onClick={() => onRemove(i)}>
             <X className="h-3.5 w-3.5" />
           </IconBtn>
         </div>

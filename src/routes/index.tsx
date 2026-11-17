@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useEffect, useState } from "react";
 import { getSessionUser } from "@/lib/auth";
-import { useTranslation } from "@/lib/i18n";
+import { useTranslation, type DemoBot } from "@/lib/i18n";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -16,80 +16,18 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
-type ChatLine =
-  | { kind: "bot"; text: string }
-  | { kind: "user"; text: string }
-  | { kind: "buttons"; items: string[] };
-
-type MiniBot = {
-  name: string;
-  avatar: string;
-  subtitle: string;
-  chat: ChatLine[];
-};
-
-const miniBots: MiniBot[] = [
-  {
-    name: "Shop Bot",
-    avatar: "B",
-    subtitle: "бот",
-    chat: [
-      { kind: "bot", text: "Привет! 👋 Что хотите заказать?" },
-      { kind: "buttons", items: ["☕ Кофе", "🥐 Выпечка", "🎁 Наборы", "📦 Мой заказ"] },
-      { kind: "user", text: "☕ Кофе" },
-      { kind: "bot", text: "Отлично! Капучино 250 ₽ — добавить в заказ?" },
-    ],
-  },
-  {
-    name: "Support Bot",
-    avatar: "S",
-    subtitle: "бот",
-    chat: [
-      { kind: "bot", text: "Здравствуйте! С чем вам помочь?" },
-      {
-        kind: "buttons",
-        items: ["🔌 Не работает бот", "💳 Оплата", "👤 Мой аккаунт", "💬 Живой человек"],
-      },
-      { kind: "user", text: "🔌 Не работает бот" },
-      { kind: "bot", text: "Опишите проблему — отвечу в течение 5 минут." },
-    ],
-  },
-  {
-    name: "Quiz Bot",
-    avatar: "Q",
-    subtitle: "бот",
-    chat: [
-      { kind: "bot", text: "Раунд 1 из 5 🧠 Сколько будет 7 × 8?" },
-      { kind: "buttons", items: ["48", "54", "56", "64"] },
-      { kind: "user", text: "56" },
-      { kind: "bot", text: "Верно! 🎉 +1 очко. Следующий вопрос через секунду." },
-    ],
-  },
-  {
-    name: "Delivery Bot",
-    avatar: "D",
-    subtitle: "бот",
-    chat: [
-      { kind: "bot", text: "Ваш заказ №1042 уже в пути 🚚" },
-      { kind: "buttons", items: ["📍 Где курьер", "📞 Позвонить", "🔁 Перенести", "❌ Отменить"] },
-      { kind: "user", text: "📍 Где курьер" },
-      { kind: "bot", text: "Курьер будет у вас сегодня до 18:00." },
-    ],
-  },
-];
-
 const BOT_ROTATE_MS = 8000;
 
-function MiniBotCard({ bot }: { bot: MiniBot }) {
+function MiniBotCard({ bot, subtitle }: { bot: DemoBot; subtitle: string }) {
   return (
     <div className="rounded-3xl border bg-card p-5 shadow-2xl animate-in fade-in-0 slide-in-from-bottom-4 duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]">
       <div className="flex items-center gap-3 border-b pb-4">
         <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary font-bold text-primary-foreground">
-          {bot.avatar}
+          {bot.name.charAt(0)}
         </div>
         <div>
           <p className="font-semibold">{bot.name}</p>
-          <p className="text-xs text-muted-foreground">{bot.subtitle}</p>
+          <p className="text-xs text-muted-foreground">{subtitle}</p>
         </div>
       </div>
       <div className="space-y-3 py-5 text-sm">
@@ -133,12 +71,13 @@ function Index() {
   useEffect(() => {
     getSessionUser().then((user) => setSignedIn(!!user));
   }, []);
+  const demos = t.landing.demoBots;
   useEffect(() => {
-    // Стартуем с рандомного бота и меняем их по порядку каждые 8 секунд.
-    setBotIndex(Math.floor(Math.random() * miniBots.length));
-    const id = setInterval(() => setBotIndex((i) => (i + 1) % miniBots.length), BOT_ROTATE_MS);
+    // Start at a random bot and rotate through them every 8 seconds.
+    setBotIndex(Math.floor(Math.random() * demos.length));
+    const id = setInterval(() => setBotIndex((i) => (i + 1) % demos.length), BOT_ROTATE_MS);
     return () => clearInterval(id);
-  }, []);
+  }, [demos.length]);
   return (
     <div className="min-h-screen">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
@@ -184,7 +123,11 @@ function Index() {
             </div>
           </div>
 
-          <MiniBotCard key={botIndex} bot={miniBots[botIndex]} />
+          <MiniBotCard
+            key={botIndex}
+            bot={demos[botIndex % demos.length]!}
+            subtitle={t.landing.demoSubtitle}
+          />
         </div>
       </section>
 
