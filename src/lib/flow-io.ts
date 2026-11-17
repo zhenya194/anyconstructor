@@ -3,7 +3,13 @@
  * Files carry a small envelope with the bot name/platform so an imported flow
  * can be shown in the right context, but plain `Flow` JSON is accepted too.
  */
-import { parseFlow, type Flow, type Platform } from "./flow";
+import {
+  parseFlow,
+  DEFAULT_NEW_BLOCK_LABELS,
+  type Flow,
+  type NewBlockLabels,
+  type Platform,
+} from "./flow";
 
 export const FLOW_FILE_FORMAT = "botforge.flow";
 export const FLOW_FILE_VERSION = 1;
@@ -68,8 +74,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 /**
  * Reads an exported flow file (or a bare `Flow` object) and normalizes it.
  * Never throws: invalid input comes back as an error code for the UI to translate.
+ * `labels` localizes the placeholder content of repaired blocks (editor passes its locale).
  */
-export function parseFlowFile(text: string): FlowImportResult {
+export function parseFlowFile(
+  text: string,
+  labels: NewBlockLabels = DEFAULT_NEW_BLOCK_LABELS,
+): FlowImportResult {
   if (text.trim() === "") return { ok: false, error: "empty" };
   let raw: unknown;
   try {
@@ -87,7 +97,7 @@ export function parseFlowFile(text: string): FlowImportResult {
     return { ok: false, error: "notFlow" };
   }
 
-  const flow = parseFlow(flowRaw);
+  const flow = parseFlow(flowRaw, labels);
   if (flow.commands.length === 0 && flow.init.length === 0) {
     return { ok: false, error: "noContent" };
   }

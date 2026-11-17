@@ -24,10 +24,10 @@ export function EmbedEditor({ b, upd, cid }: BlockEditorProps<EmbedBlock>) {
   return (
     <div className="space-y-3">
       <div>
-        <p className="text-xs font-medium text-muted-foreground">Заголовок</p>
+        <p className="text-xs font-medium text-muted-foreground">{t.blocks.discord.embedTitle}</p>
         <input
           value={b.title}
-          placeholder="Заголовок embed-сообщения"
+          placeholder={t.blocks.discord.embedTitlePlaceholder}
           className={field}
           onChange={(e) =>
             upd((x) => {
@@ -37,11 +37,13 @@ export function EmbedEditor({ b, upd, cid }: BlockEditorProps<EmbedBlock>) {
         />
       </div>
       <div>
-        <p className="text-xs font-medium text-muted-foreground">Описание</p>
+        <p className="text-xs font-medium text-muted-foreground">
+          {t.blocks.discord.embedDescription}
+        </p>
         <textarea
           value={b.description}
           rows={3}
-          placeholder="Текст embed (можно использовать {переменные})"
+          placeholder={t.blocks.discord.embedDescriptionPlaceholder}
           className={`${field} resize-y`}
           onChange={(e) =>
             upd((x) => {
@@ -51,7 +53,7 @@ export function EmbedEditor({ b, upd, cid }: BlockEditorProps<EmbedBlock>) {
         />
       </div>
       <div>
-        <p className="text-xs font-medium text-muted-foreground">Цвет полоски (HEX)</p>
+        <p className="text-xs font-medium text-muted-foreground">{t.blocks.discord.embedColor}</p>
         <div className="flex items-center gap-2">
           <input
             type="color"
@@ -75,9 +77,7 @@ export function EmbedEditor({ b, upd, cid }: BlockEditorProps<EmbedBlock>) {
           />
         </div>
       </div>
-      <p className="text-xs text-muted-foreground">
-        Карточка с цветной полосой сбоку. Доступно только в Discord.
-      </p>
+      <p className="text-xs text-muted-foreground">{t.blocks.discord.embedHint}</p>
     </div>
   );
 }
@@ -87,11 +87,11 @@ export function SelectMenuEditor({ b, upd, cid }: BlockEditorProps<SelectMenuBlo
   return (
     <div className="space-y-3">
       <div>
-        <p className="text-xs font-medium text-muted-foreground">Текст над списком</p>
+        <p className="text-xs font-medium text-muted-foreground">{t.blocks.selectMenu.textLabel}</p>
         <textarea
           value={b.text}
           rows={2}
-          placeholder="Текст над списком (можно использовать {переменные})"
+          placeholder={t.blocks.selectMenu.textPlaceholder}
           className={`${field} resize-y`}
           onChange={(e) =>
             upd((x) => {
@@ -101,10 +101,12 @@ export function SelectMenuEditor({ b, upd, cid }: BlockEditorProps<SelectMenuBlo
         />
       </div>
       <div>
-        <p className="text-xs font-medium text-muted-foreground">Подсказка в закрытом списке</p>
+        <p className="text-xs font-medium text-muted-foreground">
+          {t.blocks.selectMenu.placeholderLabel}
+        </p>
         <input
           value={b.placeholder}
-          placeholder="Выберите вариант"
+          placeholder={t.blocks.selectMenu.placeholderPlaceholder}
           className={field}
           onChange={(e) =>
             upd((x) => {
@@ -115,13 +117,13 @@ export function SelectMenuEditor({ b, upd, cid }: BlockEditorProps<SelectMenuBlo
       </div>
       <div className="space-y-2">
         <p className="text-xs font-medium text-muted-foreground">
-          Варианты (до {MAX_SELECT_OPTIONS})
+          {t.blocks.selectMenu.optionsLabel(MAX_SELECT_OPTIONS)}
         </p>
         {b.options.map((opt, i) => (
           <div key={i} className="flex items-center gap-1">
             <input
               value={opt}
-              placeholder={`Вариант ${i + 1}`}
+              placeholder={t.blocks.poll.optionPlaceholder(i + 1)}
               className="w-full bg-transparent px-2 py-1.5 text-sm outline-none rounded-lg border focus:border-primary"
               onChange={(e) =>
                 upd((x) => {
@@ -131,7 +133,7 @@ export function SelectMenuEditor({ b, upd, cid }: BlockEditorProps<SelectMenuBlo
             />
             {b.options.length > 1 && (
               <IconBtn
-                label="Убрать вариант"
+                label={t.blocks.poll.removeOption}
                 onClick={() =>
                   upd((x) => {
                     if (x.type === "select_menu") x.options.splice(i, 1);
@@ -148,20 +150,23 @@ export function SelectMenuEditor({ b, upd, cid }: BlockEditorProps<SelectMenuBlo
             type="button"
             onClick={() =>
               upd((x) => {
-                if (x.type === "select_menu") x.options.push(`Вариант ${x.options.length + 1}`);
+                if (x.type === "select_menu")
+                  x.options.push(t.blocks.poll.optionPlaceholder(x.options.length + 1));
               })
             }
             className="rounded-lg border border-dashed px-3 py-1.5 text-sm text-primary"
           >
-            + Вариант
+            {t.blocks.poll.addOption}
           </button>
         )}
       </div>
       <div>
-        <p className="text-xs font-medium text-muted-foreground">Переменная для выбора</p>
+        <p className="text-xs font-medium text-muted-foreground">
+          {t.blocks.selectMenu.variableLabel}
+        </p>
         <input
           value={b.variable}
-          placeholder="например, choice"
+          placeholder={t.blocks.selectMenu.variablePlaceholder}
           className={field}
           onChange={(e) =>
             upd((x) => {
@@ -171,8 +176,7 @@ export function SelectMenuEditor({ b, upd, cid }: BlockEditorProps<SelectMenuBlo
         />
       </div>
       <p className="text-xs text-muted-foreground">
-        Выпадающий список под сообщением (select menu). Выбранный вариант сохранится в переменную
-        {b.variable ? ` «${b.variable}»` : ""}. Доступно только в Discord.
+        {t.blocks.selectMenu.hint(b.variable.trim() === "" ? undefined : b.variable.trim())}
       </p>
     </div>
   );
@@ -183,7 +187,7 @@ export function SetRoleEditor({ b, upd, cid }: BlockEditorProps<SetRoleBlock>) {
   return (
     <div className="space-y-3">
       <div>
-        <p className="text-xs font-medium text-muted-foreground">Действие</p>
+        <p className="text-xs font-medium text-muted-foreground">{t.blocks.discord.action}</p>
         <Select
           value={b.action}
           onValueChange={(v) =>
@@ -198,16 +202,16 @@ export function SetRoleEditor({ b, upd, cid }: BlockEditorProps<SetRoleBlock>) {
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="give">Выдать роль</SelectItem>
-            <SelectItem value="remove">Забрать роль</SelectItem>
+            <SelectItem value="give">{t.blocks.discord.give}</SelectItem>
+            <SelectItem value="remove">{t.blocks.discord.remove}</SelectItem>
           </SelectContent>
         </Select>
       </div>
       <div>
-        <p className="text-xs font-medium text-muted-foreground">ID роли (Snowflake)</p>
+        <p className="text-xs font-medium text-muted-foreground">{t.blocks.discord.roleIdLabel}</p>
         <input
           value={b.roleId}
-          placeholder="ID роли, напр. 123456789012345678"
+          placeholder={t.blocks.discord.roleIdPlaceholder}
           inputMode="numeric"
           className={field}
           onChange={(e) =>
@@ -217,10 +221,7 @@ export function SetRoleEditor({ b, upd, cid }: BlockEditorProps<SetRoleBlock>) {
           }
         />
       </div>
-      <p className="text-xs text-muted-foreground">
-        Выдаёт или забирает роль у пользователя. Бот должен иметь право «Управление ролями» (Manage
-        Roles), а его роль на сервере должна быть выше выдаваемой.
-      </p>
+      <p className="text-xs text-muted-foreground">{t.blocks.discord.roleHint}</p>
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { blockTone } from "./meta";
 import { IconBtn } from "./IconBtn";
 import { DragGrip } from "./DragGrip";
 import { useEditor } from "./EditorContext";
+import { useTranslation } from "@/lib/i18n";
 
 /** Shared tile chrome for blocks on a grid (command blocks, nested «Если админ» blocks, init blocks). */
 export function BlockCard({
@@ -30,6 +31,7 @@ export function BlockCard({
   icon: ReactNode;
 }) {
   const { selectedIds, toggleSelect, duplicateBlocks } = useEditor();
+  const { t } = useTranslation();
   const selected = selectedIds.has(b.id);
   const onSelect = (e: ReactMouseEvent<HTMLDivElement>) => {
     // Never steal clicks from form controls or buttons inside the tile body.
@@ -73,7 +75,7 @@ export function BlockCard({
           {order}
         </span>
         <IconBtn
-          label="Дублировать"
+          label={t.editor.selectionDuplicate}
           onClick={() => {
             // When this tile is part of a multi-selection, duplicate the whole selection.
             duplicateBlocks(selected && selectedIds.size > 1 ? undefined : [b.id]);
@@ -81,7 +83,7 @@ export function BlockCard({
         >
           <Copy className="h-3.5 w-3.5" />
         </IconBtn>
-        <IconBtn label="Удалить блок" onClick={onDelete}>
+        <IconBtn label={t.editor.selectionDelete} onClick={onDelete}>
           <Trash2 className="h-3.5 w-3.5" />
         </IconBtn>
       </div>

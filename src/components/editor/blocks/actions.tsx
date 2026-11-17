@@ -53,11 +53,9 @@ export function ReactionEditor({ b, upd, cid }: BlockEditorProps<ReactionBlock>)
             })
           }
         />
-        Крупная реакция
+        {t.blocks.reaction.big}
       </label>
-      <p className="text-xs text-muted-foreground">
-        Поставит реакцию на сообщение пользователя (setMessageReaction).
-      </p>
+      <p className="text-xs text-muted-foreground">{t.blocks.reaction.hint}</p>
     </div>
   );
 }
@@ -69,7 +67,7 @@ export function AskEditor({ b, upd, cid }: BlockEditorProps<AskBlock>) {
       <textarea
         value={b.text}
         rows={2}
-        placeholder="Вопрос пользователю"
+        placeholder={t.blocks.ask.questionPlaceholder}
         className={`${field} resize-y`}
         onChange={(e) =>
           upd((x) => {
@@ -79,7 +77,7 @@ export function AskEditor({ b, upd, cid }: BlockEditorProps<AskBlock>) {
       />
       <input
         value={b.variable}
-        placeholder="Имя переменной, напр. user_name"
+        placeholder={t.blocks.ask.variablePlaceholder}
         className={field}
         onChange={(e) =>
           upd((x) => {
@@ -87,9 +85,7 @@ export function AskEditor({ b, upd, cid }: BlockEditorProps<AskBlock>) {
           })
         }
       />
-      <p className="text-xs text-muted-foreground">
-        Спросит у пользователя и сохранит ответ в переменную (латиница, цифры, «_»).
-      </p>
+      <p className="text-xs text-muted-foreground">{t.blocks.ask.hint}</p>
     </div>
   );
 }
@@ -100,7 +96,7 @@ export function SetVariableEditor({ b, upd, cid }: BlockEditorProps<SetVariableB
     <div className="space-y-2">
       <input
         value={b.variable}
-        placeholder="Имя переменной, напр. user_name"
+        placeholder={t.blocks.setVariable.variablePlaceholder}
         className={field}
         onChange={(e) =>
           upd((x) => {
@@ -110,7 +106,7 @@ export function SetVariableEditor({ b, upd, cid }: BlockEditorProps<SetVariableB
       />
       <input
         value={b.value}
-        placeholder="Значение, можно {другая_переменная}"
+        placeholder={t.blocks.setVariable.valuePlaceholder}
         className={field}
         onChange={(e) =>
           upd((x) => {
@@ -118,20 +114,14 @@ export function SetVariableEditor({ b, upd, cid }: BlockEditorProps<SetVariableB
           })
         }
       />
-      <p className="text-xs text-muted-foreground">
-        Запишет значение в переменную. В текстах сообщений её можно подставить как {"{имя}"}.
-      </p>
+      <p className="text-xs text-muted-foreground">{t.blocks.setVariable.hint}</p>
     </div>
   );
 }
 
 export function PinMessageEditor({ b, upd, cid }: BlockEditorProps<PinMessageBlock>) {
   const { t } = useTranslation();
-  return (
-    <p className="text-xs text-muted-foreground">
-      Закрепит последнее сообщение бота, отправленное выше по сценарию (pinChatMessage).
-    </p>
-  );
+  return <p className="text-xs text-muted-foreground">{t.blocks.pinMessage.hint}</p>;
 }
 
 export function DeleteMessageEditor({ b, upd, cid }: BlockEditorProps<DeleteMessageBlock>) {
@@ -150,14 +140,11 @@ export function DeleteMessageEditor({ b, upd, cid }: BlockEditorProps<DeleteMess
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value="bot_last">Сообщение бота (последнее)</SelectItem>
-          <SelectItem value="user">Сообщение пользователя</SelectItem>
+          <SelectItem value="bot_last">{t.blocks.deleteMessage.botLast}</SelectItem>
+          <SelectItem value="user">{t.blocks.deleteMessage.user}</SelectItem>
         </SelectContent>
       </Select>
-      <p className="text-xs text-muted-foreground">
-        Удалит выбранное сообщение (deleteMessage). Свои сообщения бот удаляет в любом чате,
-        сообщения пользователей — только в группах, где он админ.
-      </p>
+      <p className="text-xs text-muted-foreground">{t.blocks.deleteMessage.hint}</p>
     </div>
   );
 }
@@ -198,7 +185,7 @@ export function HttpRequestEditor({ b, upd, cid }: BlockEditorProps<HttpRequestB
         <textarea
           value={b.body}
           rows={2}
-          placeholder="Тело запроса (JSON, необязательно)"
+          placeholder={t.blocks.httpRequest.bodyPlaceholder}
           className={`${field} resize-y text-xs`}
           onChange={(e) =>
             upd((x) => {
@@ -209,7 +196,7 @@ export function HttpRequestEditor({ b, upd, cid }: BlockEditorProps<HttpRequestB
       )}
       <input
         value={b.variable}
-        placeholder="Сохранить ответ в переменную (необязательно)"
+        placeholder={t.blocks.httpRequest.variablePlaceholder}
         className={field}
         onChange={(e) =>
           upd((x) => {
@@ -217,9 +204,7 @@ export function HttpRequestEditor({ b, upd, cid }: BlockEditorProps<HttpRequestB
           })
         }
       />
-      <p className="text-xs text-muted-foreground">
-        Вызов внешнего API: тело ответа можно записать в переменную.
-      </p>
+      <p className="text-xs text-muted-foreground">{t.blocks.httpRequest.hint}</p>
     </div>
   );
 }
@@ -232,7 +217,7 @@ export function GotoEditor({ b, upd, cid }: BlockEditorProps<GotoBlock>) {
         <span className="text-muted-foreground">/</span>
         <input
           value={b.command}
-          placeholder="имя_команды"
+          placeholder={t.blocks.goto.commandPlaceholder}
           maxLength={32}
           className="w-full bg-transparent px-1 py-2 text-sm outline-none"
           onChange={(e) =>
@@ -242,9 +227,7 @@ export function GotoEditor({ b, upd, cid }: BlockEditorProps<GotoBlock>) {
           }
         />
       </div>
-      <p className="text-xs text-muted-foreground">
-        Продолжит выполнение блоков указанной команды.
-      </p>
+      <p className="text-xs text-muted-foreground">{t.blocks.goto.hint}</p>
     </div>
   );
 }
@@ -253,7 +236,7 @@ export function DelayEditor({ b, upd, cid }: BlockEditorProps<DelayBlock>) {
   const { t } = useTranslation();
   return (
     <label className="flex items-center gap-2 text-sm">
-      Подождать
+      {t.blocks.delay.wait}
       <input
         type="number"
         min={1}
@@ -266,7 +249,7 @@ export function DelayEditor({ b, upd, cid }: BlockEditorProps<DelayBlock>) {
           })
         }
       />
-      сек.
+      {t.blocks.delay.unit}
     </label>
   );
 }

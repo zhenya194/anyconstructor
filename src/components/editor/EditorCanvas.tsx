@@ -391,7 +391,7 @@ export function EditorCanvas({
                     </span>
                     <div className="ml-auto flex gap-1">
                       <IconBtn
-                        label="Удалить"
+                        label={t.editor.deleteCommand}
                         onClick={() =>
                           update((f) => {
                             f.commands = f.commands.filter((x) => x.id !== c.id);
@@ -427,7 +427,7 @@ export function EditorCanvas({
                     </div>
                     <input
                       value={c.description}
-                      placeholder="Описание (необязательно)"
+                      placeholder={t.editor.descriptionPlaceholder}
                       className="w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
                       onChange={(e) =>
                         updateCmd(

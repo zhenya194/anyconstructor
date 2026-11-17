@@ -17,7 +17,7 @@ export function PollEditor({ b, upd, cid }: BlockEditorProps<PollBlock>) {
     <div className="space-y-2">
       <input
         value={b.question}
-        placeholder="Вопрос опроса"
+        placeholder={t.blocks.poll.questionPlaceholder}
         className={field}
         onChange={(e) =>
           upd((x) => {
@@ -33,7 +33,7 @@ export function PollEditor({ b, upd, cid }: BlockEditorProps<PollBlock>) {
           >
             <input
               value={opt}
-              placeholder={`Вариант ${i + 1}`}
+              placeholder={t.blocks.poll.optionPlaceholder(i + 1)}
               className="w-full bg-transparent px-3 py-1.5 text-sm outline-none"
               onChange={(e) =>
                 upd((x) => {
@@ -43,7 +43,7 @@ export function PollEditor({ b, upd, cid }: BlockEditorProps<PollBlock>) {
             />
             {b.options.length > MIN_POLL_OPTIONS && (
               <IconBtn
-                label="Убрать вариант"
+                label={t.blocks.poll.removeOption}
                 onClick={() =>
                   upd((x) => {
                     if (x.type === "poll") x.options.splice(i, 1);
@@ -61,17 +61,19 @@ export function PollEditor({ b, upd, cid }: BlockEditorProps<PollBlock>) {
             onClick={() =>
               upd((x) => {
                 if (x.type === "poll")
-                  x.options.push(`Вариант ${clampPollOptionCount(x.options.length + 1)}`);
+                  x.options.push(
+                    t.blocks.poll.optionPlaceholder(clampPollOptionCount(x.options.length + 1)),
+                  );
               })
             }
             className="rounded-lg border border-dashed px-3 py-1.5 text-sm text-primary"
           >
-            + Вариант
+            {t.blocks.poll.addOption}
           </button>
         )}
       </div>
       <p className="text-xs text-muted-foreground">
-        Telegram: от {MIN_POLL_OPTIONS} до {MAX_POLL_OPTIONS} вариантов ответа.
+        {t.blocks.poll.hint(MIN_POLL_OPTIONS, MAX_POLL_OPTIONS)}
       </p>
     </div>
   );
@@ -83,7 +85,7 @@ export function QuizEditor({ b, upd, cid }: BlockEditorProps<QuizBlock>) {
     <div className="space-y-2">
       <input
         value={b.question}
-        placeholder="Вопрос викторины"
+        placeholder={t.blocks.quiz.questionPlaceholder}
         className={field}
         onChange={(e) =>
           upd((x) => {
@@ -102,7 +104,7 @@ export function QuizEditor({ b, upd, cid }: BlockEditorProps<QuizBlock>) {
               name={`quiz-correct-${b.id}`}
               checked={b.correct === i}
               className="ml-2 accent-primary"
-              title="Верный ответ"
+              title={t.blocks.quiz.correctAnswer}
               onChange={() =>
                 upd((x) => {
                   if (x.type === "quiz") x.correct = i;
@@ -111,7 +113,7 @@ export function QuizEditor({ b, upd, cid }: BlockEditorProps<QuizBlock>) {
             />
             <input
               value={opt}
-              placeholder={`Вариант ${i + 1}`}
+              placeholder={t.blocks.poll.optionPlaceholder(i + 1)}
               className="w-full bg-transparent px-2 py-1.5 text-sm outline-none"
               onChange={(e) =>
                 upd((x) => {
@@ -121,7 +123,7 @@ export function QuizEditor({ b, upd, cid }: BlockEditorProps<QuizBlock>) {
             />
             {b.options.length > MIN_POLL_OPTIONS && (
               <IconBtn
-                label="Убрать вариант"
+                label={t.blocks.poll.removeOption}
                 onClick={() =>
                   upd((x) => {
                     if (x.type === "quiz") {
@@ -142,18 +144,20 @@ export function QuizEditor({ b, upd, cid }: BlockEditorProps<QuizBlock>) {
             onClick={() =>
               upd((x) => {
                 if (x.type === "quiz")
-                  x.options.push(`Вариант ${clampPollOptionCount(x.options.length + 1)}`);
+                  x.options.push(
+                    t.blocks.poll.optionPlaceholder(clampPollOptionCount(x.options.length + 1)),
+                  );
               })
             }
             className="rounded-lg border border-dashed px-3 py-1.5 text-sm text-primary"
           >
-            + Вариант
+            {t.blocks.poll.addOption}
           </button>
         )}
       </div>
       <input
         value={b.explanation}
-        placeholder="Пояснение после ответа (необязательно)"
+        placeholder={t.blocks.quiz.explanationPlaceholder}
         className={field}
         onChange={(e) =>
           upd((x) => {
@@ -161,9 +165,7 @@ export function QuizEditor({ b, upd, cid }: BlockEditorProps<QuizBlock>) {
           })
         }
       />
-      <p className="text-xs text-muted-foreground">
-        Викторина Telegram: один верный вариант, отмечен точкой слева.
-      </p>
+      <p className="text-xs text-muted-foreground">{t.blocks.quiz.hint}</p>
     </div>
   );
 }

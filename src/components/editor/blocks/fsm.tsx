@@ -17,7 +17,7 @@ export function FsmSetEditor({ b, upd, cid }: BlockEditorProps<FsmSetBlock>) {
     <div className="space-y-2">
       <input
         value={b.step}
-        placeholder="напр. contact_phone"
+        placeholder={t.blocks.fsm.stepPlaceholder}
         maxLength={MAX_STEP_NAME}
         className={field}
         onChange={(e) =>
@@ -26,21 +26,14 @@ export function FsmSetEditor({ b, upd, cid }: BlockEditorProps<FsmSetBlock>) {
           })
         }
       />
-      <p className="text-xs text-muted-foreground">
-        Запоминает, на каком шаге диалога остановился пользователь.
-      </p>
+      <p className="text-xs text-muted-foreground">{t.blocks.fsm.setHint}</p>
     </div>
   );
 }
 
 export function FsmResetEditor({ b, upd, cid }: BlockEditorProps<FsmResetBlock>) {
   const { t } = useTranslation();
-  return (
-    <p className="text-xs text-muted-foreground">
-      Стирает текущий шаг пользователя — следующие сообщения больше не будут обрабатываться как
-      часть этого диалога.
-    </p>
-  );
+  return <p className="text-xs text-muted-foreground">{t.blocks.fsm.resetHint}</p>;
 }
 
 export function FsmIfEditor({ b, upd, cid }: BlockEditorProps<FsmIfBlock>) {
@@ -49,7 +42,7 @@ export function FsmIfEditor({ b, upd, cid }: BlockEditorProps<FsmIfBlock>) {
     <div className="space-y-2">
       <input
         value={b.step}
-        placeholder="напр. contact_phone"
+        placeholder={t.blocks.fsm.stepPlaceholder}
         maxLength={MAX_STEP_NAME}
         className={field}
         onChange={(e) =>
@@ -64,8 +57,8 @@ export function FsmIfEditor({ b, upd, cid }: BlockEditorProps<FsmIfBlock>) {
         upd={upd}
         opts={{
           accent: "green",
-          emptyText: "Перетащите сюда блоки для этого шага",
-          footerNote: "Выполняется, только если пользователь на этом шаге",
+          emptyText: t.blocks.fsm.ifEmptyText,
+          footerNote: t.blocks.fsm.ifFooterNote,
         }}
       />
     </div>
@@ -78,7 +71,7 @@ export function FsmListenEditor({ b, upd, cid }: BlockEditorProps<FsmListenBlock
     <div className="space-y-2">
       <input
         value={b.step}
-        placeholder="напр. contact_phone"
+        placeholder={t.blocks.fsm.stepPlaceholder}
         maxLength={MAX_STEP_NAME}
         className={field}
         onChange={(e) =>
@@ -89,11 +82,11 @@ export function FsmListenEditor({ b, upd, cid }: BlockEditorProps<FsmListenBlock
       />
       <label className="block space-y-1">
         <span className="text-xs font-medium text-muted-foreground">
-          Переменная для текста сообщения
+          {t.blocks.fsm.variableLabel}
         </span>
         <input
           value={b.variable}
-          placeholder="необязательно, напр. answer"
+          placeholder={t.blocks.fsm.variablePlaceholder}
           maxLength={32}
           className={field}
           onChange={(e) =>
@@ -109,8 +102,8 @@ export function FsmListenEditor({ b, upd, cid }: BlockEditorProps<FsmListenBlock
         upd={upd}
         opts={{
           accent: "green",
-          emptyText: "Перетащите сюда блоки — они выполнятся на любое сообщение пользователя",
-          footerNote: "Срабатывает на любое сообщение на этом шаге",
+          emptyText: t.blocks.fsm.listenEmptyText,
+          footerNote: t.blocks.fsm.listenFooterNote,
         }}
       />
     </div>

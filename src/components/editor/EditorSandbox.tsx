@@ -41,17 +41,20 @@ export function EditorSandbox({
   platform: Platform;
   botId: string;
 }) {
-  const { t } = useTranslation();
-  const engineRef = useRef<{ engine: FlowSimulator; botId: string } | null>(null);
+  const { t, locale } = useTranslation();
+  const engineRef = useRef<{ engine: FlowSimulator; botId: string; locale: string } | null>(null);
   if (
     !engineRef.current ||
     engineRef.current.engine.platform !== platform ||
-    engineRef.current.botId !== botId
+    engineRef.current.botId !== botId ||
+    engineRef.current.locale !== locale
   ) {
     engineRef.current = {
       botId,
+      locale,
       engine: new FlowSimulator(platform, {
         onEvent: (event) => recordJournalEvent(botId, event),
+        messages: t.simulator,
       }),
     };
   }
@@ -344,6 +347,8 @@ function InlineButton({ btn, onPress }: { btn: SimButton; onPress: () => void })
 }
 
 function SelectCard({ select, onPick }: { select: SimSelect; onPick: (index: number) => void }) {
+  const { t } = useTranslation();
+  const placeholder = select.placeholder || t.blocks.selectMenu.placeholderPlaceholder;
   return (
     <div className="w-fit min-w-48 max-w-full rounded-2xl rounded-tl-sm bg-bubble p-2">
       <div className="relative">
@@ -353,10 +358,10 @@ function SelectCard({ select, onPick }: { select: SimSelect; onPick: (index: num
             const v = e.target.value;
             if (v !== "") onPick(Number(v));
           }}
-          aria-label={select.placeholder || "Выберите вариант"}
+          aria-label={placeholder}
           className="w-full appearance-none truncate rounded-lg border bg-card px-2 py-2 pr-8 text-xs text-foreground outline-none focus:border-primary"
         >
-          <option value="">{select.placeholder || "Выберите вариант"}</option>
+          <option value="">{placeholder}</option>
           {select.options.map((o, i) => (
             <option key={i} value={String(i)}>
               {o}
@@ -366,7 +371,9 @@ function SelectCard({ select, onPick }: { select: SimSelect; onPick: (index: num
         <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
       </div>
       {select.variable && (
-        <p className="mt-1 px-1 text-[10px] text-muted-foreground">Выбор → «{select.variable}»</p>
+        <p className="mt-1 px-1 text-[10px] text-muted-foreground">
+          {t.preview.selectVariableNote(select.variable)}
+        </p>
       )}
     </div>
   );

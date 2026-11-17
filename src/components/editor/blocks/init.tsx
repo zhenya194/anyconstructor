@@ -42,7 +42,7 @@ export function CommandsMenuEditor({ b, upd, cid }: BlockEditorProps<CommandsMen
           }
           className={chip(b.all)}
         >
-          Все команды
+          {t.blocks.commandsMenu.allCommands}
         </button>
         {slash.map((c) => (
           <button
@@ -64,15 +64,11 @@ export function CommandsMenuEditor({ b, upd, cid }: BlockEditorProps<CommandsMen
         ))}
       </div>
       {slash.length === 0 && (
-        <p className="text-xs text-muted-foreground">
-          Сначала добавьте команды — они появятся в этом списке.
-        </p>
+        <p className="text-xs text-muted-foreground">{t.blocks.commandsMenu.emptyHint}</p>
       )}
       <p className="text-xs text-muted-foreground">
-        {b.all
-          ? "В меню Telegram будут показаны все команды."
-          : "В меню Telegram будут показаны только выбранные команды."}{" "}
-        Описание команды берётся из её поля «Описание».
+        {b.all ? t.blocks.commandsMenu.allShown : t.blocks.commandsMenu.selectedShown}{" "}
+        {t.blocks.commandsMenu.descHint}
       </p>
     </div>
   );
@@ -82,15 +78,15 @@ export function DbInitEditor({ b, upd, cid }: BlockEditorProps<DbInitBlock>) {
   const { t } = useTranslation();
   return (
     <div className="space-y-2">
-      {b.tables.map((t, ti) => (
+      {b.tables.map((tbl, ti) => (
         <div
           key={ti}
           className="space-y-2 rounded-lg border border-orange-500/40 bg-orange-500/[0.06] p-2"
         >
           <div className="flex items-center gap-1">
             <input
-              value={t.name}
-              placeholder="Имя таблицы, напр. users"
+              value={tbl.name}
+              placeholder={t.blocks.dbInit.tableNamePlaceholder}
               className="min-w-0 flex-1 rounded-md border bg-background px-2 py-1.5 text-sm outline-none focus:border-orange-500"
               onChange={(e) =>
                 upd((x) => {
@@ -99,7 +95,7 @@ export function DbInitEditor({ b, upd, cid }: BlockEditorProps<DbInitBlock>) {
               }
             />
             <IconBtn
-              label="Убрать таблицу"
+              label={t.blocks.dbInit.removeTable}
               onClick={() =>
                 upd((x) => {
                   if (x.type === "db_init") x.tables.splice(ti, 1);
@@ -109,11 +105,11 @@ export function DbInitEditor({ b, upd, cid }: BlockEditorProps<DbInitBlock>) {
               <X className="h-3.5 w-3.5" />
             </IconBtn>
           </div>
-          {t.columns.map((c, ci) => (
+          {tbl.columns.map((c, ci) => (
             <div key={ci} className="flex items-center gap-1">
               <input
                 value={c.name}
-                placeholder="Столбец"
+                placeholder={t.blocks.dbInit.columnPlaceholder}
                 className="min-w-0 flex-1 rounded-md border bg-background px-2 py-1.5 text-sm outline-none focus:border-orange-500"
                 onChange={(e) =>
                   upd((x) => {
@@ -135,13 +131,13 @@ export function DbInitEditor({ b, upd, cid }: BlockEditorProps<DbInitBlock>) {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="text">Текст</SelectItem>
-                  <SelectItem value="integer">Число</SelectItem>
-                  <SelectItem value="real">Дробное</SelectItem>
+                  <SelectItem value="text">{t.blocks.dbInit.typeText}</SelectItem>
+                  <SelectItem value="integer">{t.blocks.dbInit.typeInteger}</SelectItem>
+                  <SelectItem value="real">{t.blocks.dbInit.typeReal}</SelectItem>
                 </SelectContent>
               </Select>
               <IconBtn
-                label="Убрать столбец"
+                label={t.blocks.dbInit.removeColumn}
                 onClick={() =>
                   upd((x) => {
                     if (x.type === "db_init") x.tables[ti]!.columns.splice(ci, 1);
@@ -152,7 +148,7 @@ export function DbInitEditor({ b, upd, cid }: BlockEditorProps<DbInitBlock>) {
               </IconBtn>
             </div>
           ))}
-          {t.columns.length < MAX_DB_COLUMNS && (
+          {tbl.columns.length < MAX_DB_COLUMNS && (
             <button
               type="button"
               onClick={() =>
@@ -162,7 +158,7 @@ export function DbInitEditor({ b, upd, cid }: BlockEditorProps<DbInitBlock>) {
               }
               className="rounded-lg border border-dashed border-orange-500/50 px-3 py-1 text-xs text-orange-600 dark:text-orange-400"
             >
-              + Столбец
+              {t.blocks.dbInit.addColumn}
             </button>
           )}
         </div>
@@ -178,13 +174,10 @@ export function DbInitEditor({ b, upd, cid }: BlockEditorProps<DbInitBlock>) {
           }
           className="rounded-lg border border-dashed border-orange-500/50 px-3 py-1.5 text-sm text-orange-600 dark:text-orange-400"
         >
-          + Таблица
+          {t.blocks.dbInit.addTable}
         </button>
       )}
-      <p className="text-xs text-muted-foreground">
-        Таблицы создаются при запуске бота (SQLite, CREATE TABLE). Столбец — текст, число или
-        дробное; у каждой таблицы есть столбец id (авто), если не задан свой.
-      </p>
+      <p className="text-xs text-muted-foreground">{t.blocks.dbInit.hint}</p>
     </div>
   );
 }

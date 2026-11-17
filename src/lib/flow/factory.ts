@@ -3,21 +3,43 @@ import { MIN_POLL_OPTIONS, MAX_POLL_OPTIONS, REACTION_EMOJIS } from "./constants
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
 
-export function newBlock(type: BlockType): Block {
+/**
+ * Labels for the placeholder content of new blocks. The editor passes the
+ * user's locale; everything else (tests, fixtures) falls back to Russian.
+ */
+export type NewBlockLabels = {
+  button: (n: number) => string;
+  option: (n: number) => string;
+};
+
+export const DEFAULT_NEW_BLOCK_LABELS: NewBlockLabels = {
+  button: (n) => `Кнопка ${n}`,
+  option: (n) => `Вариант ${n}`,
+};
+
+export function newBlock(
+  type: BlockType,
+  labels: NewBlockLabels = DEFAULT_NEW_BLOCK_LABELS,
+): Block {
   const id = uid();
   switch (type) {
     case "message":
       return { id, type, text: "" };
     case "buttons":
-      return { id, type, text: "", buttons: [{ label: "Кнопка 1", kind: "callback", value: "" }] };
+      return {
+        id,
+        type,
+        text: "",
+        buttons: [{ label: labels.button(1), kind: "callback", value: "" }],
+      };
     case "poll":
-      return { id, type, question: "", options: ["Вариант 1", "Вариант 2"] };
+      return { id, type, question: "", options: [labels.option(1), labels.option(2)] };
     case "quiz":
       return {
         id,
         type,
         question: "",
-        options: ["Вариант 1", "Вариант 2"],
+        options: [labels.option(1), labels.option(2)],
         correct: 0,
         explanation: "",
       };
@@ -50,7 +72,7 @@ export function newBlock(type: BlockType): Block {
         id,
         type,
         text: "",
-        rows: [["Кнопка 1"]],
+        rows: [[labels.button(1)]],
         resize: true,
         oneTime: false,
         placeholder: "",
@@ -63,7 +85,7 @@ export function newBlock(type: BlockType): Block {
         type,
         text: "",
         placeholder: "",
-        options: ["Вариант 1", "Вариант 2"],
+        options: [labels.option(1), labels.option(2)],
         variable: "",
       };
     case "admin_if":

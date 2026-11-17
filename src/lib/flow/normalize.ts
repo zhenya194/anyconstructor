@@ -18,7 +18,7 @@ import type {
   Platform,
 } from "./types";
 import {
-  ADMIN_PERMISSIONS,
+  ADMIN_PERMISSION_KEYS,
   DB_COLUMN_TYPES,
   MAX_ADMINS,
   MAX_DB_COLUMNS,
@@ -43,9 +43,15 @@ import {
   nestedBlocks,
   syncFlowOrder,
 } from "./grid";
-import { clampDelay, normalizeCommand, uid } from "./factory";
+import {
+  clampDelay,
+  DEFAULT_NEW_BLOCK_LABELS,
+  normalizeCommand,
+  uid,
+  type NewBlockLabels,
+} from "./factory";
 
-const ADMIN_PERMISSION_SET: ReadonlySet<string> = new Set(ADMIN_PERMISSIONS.map((p) => p.key));
+const ADMIN_PERMISSION_SET: ReadonlySet<string> = new Set<string>(ADMIN_PERMISSION_KEYS);
 
 const INIT_BLOCK_TYPES: ReadonlySet<string> = new Set<InitBlockType>([
   "admin",
@@ -184,8 +190,8 @@ export function normalizeDbName(name: string): string {
   return normalizeVariableName(name).replace(/^(\d)/, "_$1");
 }
 
-function toInlineButtons(raw: unknown): InlineButton[] {
-  if (!Array.isArray(raw)) return [{ label: "Кнопка 1", kind: "callback", value: "" }];
+function toInlineButtons(raw: unknown, labels: NewBlockLabels): InlineButton[] {
+  if (!Array.isArray(raw)) return [{ label: labels.button(1), kind: "callback", value: "" }];
   return raw.map((b) => {
     if (typeof b === "string") return { label: b, kind: "callback" as const, value: "" };
     const o = b as Record<string, unknown>;
@@ -197,26 +203,26 @@ function toInlineButtons(raw: unknown): InlineButton[] {
   });
 }
 
-function toKeyboardRows(raw: unknown): string[][] {
-  if (!Array.isArray(raw) || raw.length === 0) return [["Кнопка 1"]];
+function toKeyboardRows(raw: unknown, labels: NewBlockLabels): string[][] {
+  if (!Array.isArray(raw) || raw.length === 0) return [[labels.button(1)]];
   const rows = raw
     .map((r) => (Array.isArray(r) ? r.filter((c): c is string => typeof c === "string") : []))
     .filter((r) => r.length > 0);
-  return rows.length > 0 ? rows : [["Кнопка 1"]];
+  return rows.length > 0 ? rows : [[labels.button(1)]];
 }
 
-function toPollOptions(raw: unknown): string[] {
+function toPollOptions(raw: unknown, labels: NewBlockLabels): string[] {
   const opts = Array.isArray(raw) ? raw.filter((o): o is string => typeof o === "string") : [];
   const clamped = opts.slice(0, MAX_POLL_OPTIONS);
-  while (clamped.length < MIN_POLL_OPTIONS) clamped.push(`Вариант ${clamped.length + 1}`);
+  while (clamped.length < MIN_POLL_OPTIONS) clamped.push(labels.option(clamped.length + 1));
   return clamped;
 }
 
 /** Select-menu options: 1–25 entries (the Discord limit). */
-function toSelectOptions(raw: unknown): string[] {
+function toSelectOptions(raw: unknown, labels: NewBlockLabels): string[] {
   const opts = Array.isArray(raw) ? raw.filter((o): o is string => typeof o === "string") : [];
   const clamped = opts.slice(0, MAX_SELECT_OPTIONS);
-  while (clamped.length < MIN_SELECT_OPTIONS) clamped.push(`Вариант ${clamped.length + 1}`);
+  while (clamped.length < MIN_SELECT_OPTIONS) clamped.push(labels.option(clamped.length + 1));
   return clamped;
 }
 
@@ -289,14 +295,17 @@ function toCommandNames(raw: unknown): string[] {
 }
 
 /** Nested block lists keep command blocks only; stray init blocks are dropped. */
-function normalizeBlockList(raw: unknown): Block[] {
+function normalizeBlockList(raw: unknown, labels: NewBlockLabels): Block[] {
   if (!Array.isArray(raw)) return [];
   return raw
-    .map((b) => normalizeBlock(b as Record<string, unknown>))
+    .map((b) => normalizeBlock(b as Record<string, unknown>, labels))
     .filter((b): b is Block => b !== null && !isInitBlock(b));
 }
 
-function normalizeBlock(raw: Record<string, unknown>): Block | InitBlock | null {
+function normalizeBlock(
+  raw: Record<string, unknown>,
+  labels: NewBlockLabels,
+): Block | InitBlock | null {
   const id = typeof raw["id"] === "string" ? raw["id"] : uid();
   switch (raw["type"]) {
     case "message":
@@ -307,14 +316,14 @@ function normalizeBlock(raw: Record<string, unknown>): Block | InitBlock | null 
         id,
         type: "buttons",
         text: typeof raw["text"] === "string" ? raw["text"] : "",
-        buttons: toInlineButtons(raw["buttons"]),
+        buttons: toInlineButtons(raw["buttons"], labels),
       };
     case "reply_keyboard":
       return {
         id,
         type: "reply_keyboard",
         text: typeof raw["text"] === "string" ? raw["text"] : "",
-        rows: toKeyboardRows(raw["rows"]),
+        rows: toKeyboardRows(raw["rows"], labels),
         resize: raw["resize"] !== false,
         oneTime: raw["oneTime"] === true,
         placeholder: typeof raw["placeholder"] === "string" ? raw["placeholder"] : "",
@@ -331,7 +340,7 @@ function normalizeBlock(raw: Record<string, unknown>): Block | InitBlock | null 
         type: "select_menu",
         text: typeof raw["text"] === "string" ? raw["text"] : "",
         placeholder: typeof raw["placeholder"] === "string" ? raw["placeholder"] : "",
-        options: toSelectOptions(raw["options"]),
+        options: toSelectOptions(raw["options"], labels),
         variable: normalizeVariableName(typeof raw["variable"] === "string" ? raw["variable"] : ""),
       };
     case "poll":
@@ -339,10 +348,10 @@ function normalizeBlock(raw: Record<string, unknown>): Block | InitBlock | null 
         id,
         type: "poll",
         question: typeof raw["question"] === "string" ? raw["question"] : "",
-        options: toPollOptions(raw["options"]),
+        options: toPollOptions(raw["options"], labels),
       };
     case "quiz": {
-      const options = toPollOptions(raw["options"]);
+      const options = toPollOptions(raw["options"], labels);
       return {
         id,
         type: "quiz",
@@ -412,7 +421,7 @@ function normalizeBlock(raw: Record<string, unknown>): Block | InitBlock | null 
         id,
         type: "fsm_if",
         step: normalizeStepName(typeof raw["step"] === "string" ? raw["step"] : ""),
-        blocks: normalizeBlockList(raw["blocks"]),
+        blocks: normalizeBlockList(raw["blocks"], labels),
       };
     case "fsm_listen":
       return {
@@ -420,7 +429,7 @@ function normalizeBlock(raw: Record<string, unknown>): Block | InitBlock | null 
         type: "fsm_listen",
         step: normalizeStepName(typeof raw["step"] === "string" ? raw["step"] : ""),
         variable: normalizeVariableName(typeof raw["variable"] === "string" ? raw["variable"] : ""),
-        blocks: normalizeBlockList(raw["blocks"]),
+        blocks: normalizeBlockList(raw["blocks"], labels),
       };
     case "admin":
       return {
@@ -432,7 +441,7 @@ function normalizeBlock(raw: Record<string, unknown>): Block | InitBlock | null 
       return {
         id,
         type: "admin_if",
-        blocks: normalizeBlockList(raw["blocks"]),
+        blocks: normalizeBlockList(raw["blocks"], labels),
       };
     case "commands_menu":
       return {
@@ -557,7 +566,7 @@ function normalizeLayout(f: Flow): void {
   syncFlowOrder(f);
 }
 
-export function parseFlow(raw: unknown): Flow {
+export function parseFlow(raw: unknown, labels: NewBlockLabels = DEFAULT_NEW_BLOCK_LABELS): Flow {
   const f = raw as {
     init?: unknown;
     layout?: unknown;
@@ -573,7 +582,7 @@ export function parseFlow(raw: unknown): Flow {
   const init: InitBlock[] = [];
   if (f && Array.isArray(f.init)) {
     for (const b of f.init) {
-      const n = normalizeBlock(b as Record<string, unknown>);
+      const n = normalizeBlock(b as Record<string, unknown>, labels);
       if (n && isInitBlock(n)) init.push(n);
     }
   }
@@ -582,7 +591,7 @@ export function parseFlow(raw: unknown): Flow {
       ? f.commands.map((c) => {
           const blocks: Block[] = [];
           for (const b of Array.isArray(c.blocks) ? c.blocks : []) {
-            const n = normalizeBlock(b as Record<string, unknown>);
+            const n = normalizeBlock(b as Record<string, unknown>, labels);
             if (!n) continue;
             // Flows saved before standalone init: admin blocks lived inside commands.
             if (isInitBlock(n)) {

@@ -99,7 +99,8 @@ export function NestedBlocks({
               type="button"
               className={`flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm ${accentBtn}`}
             >
-              <Plus className="h-4 w-4" /> Блок <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+              <Plus className="h-4 w-4" /> {t.editor.addBlock}{" "}
+              <ChevronDown className="h-3.5 w-3.5 opacity-60" />
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="max-h-96 w-60 overflow-y-auto">

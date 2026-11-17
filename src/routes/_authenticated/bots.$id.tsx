@@ -15,7 +15,7 @@ import { flowFileName, parseFlowFile, serializeFlowFile } from "@/lib/flow-io";
 import { saveBotAsTemplate } from "@/lib/user-templates";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { MailButton } from "@/components/MailButton";
-import { useTranslation } from "@/lib/i18n";
+import { localizeServerError, useTranslation } from "@/lib/i18n";
 import {
   Dialog,
   DialogContent,
@@ -385,7 +385,7 @@ function Editor() {
     const items = snapshotBlocks(flowRef.current, selRef.current);
     if (items.length === 0) return;
     clipboardRef.current = items;
-    toast.success(`Скопировано блоков: ${items.length}`);
+    toast.success(t.editor.blocksCopied(items.length));
   }
 
   /** Inserts `items` into the holder of `anchorId` (or the last command). Returns the new ids. */
@@ -847,7 +847,10 @@ function Editor() {
     update((f) => {
       const { list, taken } = blockItems(f, target, opts?.parentId ?? null);
       if (!list) return;
-      const block = newBlock(type);
+      const block = newBlock(type, {
+        button: t.blocks.message.newButtonLabel,
+        option: t.blocks.poll.optionPlaceholder,
+      });
       if (opts?.parentId) {
         // Child blocks are auto-stacked; they get no cell.
         list.push(block);
@@ -1026,7 +1029,7 @@ function Editor() {
         qc.invalidateQueries({ queryKey: ["bot", id] });
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
+      const msg = localizeServerError(err, t);
       // Avoid spamming the same error toast every 15 seconds.
       if (!auto || lastAutoErrorRef.current !== msg) toast.error(msg);
       lastAutoErrorRef.current = msg;
@@ -1065,7 +1068,7 @@ function Editor() {
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : String(err));
+      toast.error(localizeServerError(err, t));
     } finally {
       setDownloading(false);
     }
@@ -1087,7 +1090,7 @@ function Editor() {
       qc.invalidateQueries({ queryKey: ["bot", id] });
       qc.invalidateQueries({ queryKey: ["bots"] });
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : String(err));
+      toast.error(localizeServerError(err, t));
     } finally {
       setRenamePending(false);
     }
@@ -1120,7 +1123,10 @@ function Editor() {
       toast.error(t.editor.importErrors.tooLarge);
       return;
     }
-    const result = parseFlowFile(await file.text());
+    const result = parseFlowFile(await file.text(), {
+      button: t.blocks.message.newButtonLabel,
+      option: t.blocks.poll.optionPlaceholder,
+    });
     if (!result.ok) {
       toast.error(t.editor.importErrors[result.error]);
       return;
@@ -1154,7 +1160,7 @@ function Editor() {
       setTemplateName("");
       qc.invalidateQueries({ queryKey: ["user-templates"] });
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : String(err));
+      toast.error(localizeServerError(err, t));
     } finally {
       setSavingTemplate(false);
     }
@@ -1165,13 +1171,13 @@ function Editor() {
     setTemplateOpen(true);
   }
 
-  if (bot.isLoading) return <p className="p-10 text-muted-foreground">Загрузка…</p>;
+  if (bot.isLoading) return <p className="p-10 text-muted-foreground">{t.editor.loading}</p>;
   if (bot.error || !bot.data)
     return (
       <div className="p-10">
-        <p>Бот не найден.</p>
+        <p>{t.editor.botNotFound}</p>
         <Link to="/dashboard" className="text-primary">
-          ← К списку ботов
+          {t.editor.backToBotsList}
         </Link>
       </div>
     );
@@ -1386,30 +1392,32 @@ function Editor() {
 
         {selectedIds.size > 0 && (
           <div className="pointer-events-none fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-full border bg-background px-4 py-2 text-sm shadow-lg">
-            <span className="text-muted-foreground">Выделено: {selectedIds.size}</span>
+            <span className="text-muted-foreground">
+              {t.editor.selectedCount(selectedIds.size)}
+            </span>
             <button
               type="button"
               className="pointer-events-auto flex items-center gap-1.5 rounded-full px-2 py-1 text-primary hover:bg-secondary"
-              title="Копировать (Ctrl+C)"
+              title={t.editor.selectionCopyTitle}
               onClick={copySelection}
             >
-              <Copy className="h-4 w-4" /> Копировать
+              <Copy className="h-4 w-4" /> {t.editor.selectionCopy}
             </button>
             <button
               type="button"
               className="pointer-events-auto flex items-center gap-1.5 rounded-full px-2 py-1 text-primary hover:bg-secondary"
-              title="Дублировать (Ctrl+D)"
+              title={t.editor.selectionDuplicateTitle}
               onClick={() => duplicateBlocks()}
             >
-              <CopyPlus className="h-4 w-4" /> Дублировать
+              <CopyPlus className="h-4 w-4" /> {t.editor.selectionDuplicate}
             </button>
             <button
               type="button"
               className="pointer-events-auto flex items-center gap-1.5 rounded-full px-2 py-1 text-destructive hover:bg-destructive/10"
-              title="Удалить (Delete)"
+              title={t.editor.selectionDeleteTitle}
               onClick={deleteSelection}
             >
-              <Trash2 className="h-4 w-4" /> Удалить
+              <Trash2 className="h-4 w-4" /> {t.editor.selectionDelete}
             </button>
           </div>
         )}

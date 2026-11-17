@@ -1,14 +1,14 @@
 import type { AdminPermission, DbColumnType } from "./types";
 
-/** Capability toggle buttons for the admin block editor. */
-export const ADMIN_PERMISSIONS: readonly { key: AdminPermission; label: string }[] = [
-  { key: "broadcast", label: "Рассылка" },
-  { key: "manage_users", label: "Пользователи" },
-  { key: "moderation", label: "Модерация" },
-  { key: "stats", label: "Статистика" },
-  { key: "settings", label: "Настройки" },
-  { key: "content", label: "Контент" },
-];
+/** Capability toggles of the admin block (labels live in t.editor.adminPermissions). */
+export const ADMIN_PERMISSION_KEYS = [
+  "broadcast",
+  "manage_users",
+  "moderation",
+  "stats",
+  "settings",
+  "content",
+] as const satisfies readonly AdminPermission[];
 
 export const DB_COLUMN_TYPES: readonly DbColumnType[] = ["text", "integer", "real"];
 
