@@ -38,4 +38,5 @@ data/
 *.sw?
 
 # Other
+__pycache__/
 ideas.md
