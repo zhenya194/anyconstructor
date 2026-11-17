@@ -2,6 +2,7 @@ import { collectBlocksDeep, type Flow } from "./flow";
 
 /** Actions recorded in the per-bot audit trail (see the «Журнал» sidebar tab). */
 export type BotAuditAction =
+  | "bot_renamed"
   | "flow_updated"
   | "collaborator_invited"
   | "invite_cancelled"
