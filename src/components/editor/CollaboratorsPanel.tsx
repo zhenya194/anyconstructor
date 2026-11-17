@@ -62,6 +62,7 @@ export function CollaboratorsPanel({ botId, role }: Props) {
 
   function submit(e: FormEvent) {
     e.preventDefault();
+    if (invite.isPending) return;
     const value = email.trim().toLowerCase();
     if (value) invite.mutate(value);
   }

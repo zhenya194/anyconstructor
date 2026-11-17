@@ -6,6 +6,7 @@ import {
   normalizeUserId,
   type AdminBlock,
   type AdminIfBlock,
+  type AdminPermission,
 } from "@/lib/flow";
 import { field, type BlockEditorProps } from "./common";
 import { IconBtn } from "../IconBtn";
@@ -93,15 +94,35 @@ export function AdminEditor({ b, upd, cid }: BlockEditorProps<AdminBlock>) {
 export function AdminIfEditor({ b, upd, cid }: BlockEditorProps<AdminIfBlock>) {
   const { t } = useTranslation();
   return (
-    <NestedBlocks
-      cid={cid}
-      b={b}
-      upd={upd}
-      opts={{
-        accent: "orange",
-        emptyText: t.blocks.admin.emptyText,
-        footerNote: t.blocks.admin.footerNote,
-      }}
-    />
+    <div className="space-y-2">
+      <label className="flex items-center gap-2 text-xs text-muted-foreground">
+        {t.blocks.admin.requiresPerm}
+        <select
+          value={b.permission}
+          onChange={(e) =>
+            upd((x) => {
+              if (x.type === "admin_if") x.permission = e.target.value as AdminPermission;
+            })
+          }
+          className="rounded-md border bg-background px-2 py-1 text-sm outline-none focus:border-orange-500"
+        >
+          {ADMIN_PERMISSION_KEYS.map((key) => (
+            <option key={key} value={key}>
+              {t.editor.adminPermissions[key]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <NestedBlocks
+        cid={cid}
+        b={b}
+        upd={upd}
+        opts={{
+          accent: "orange",
+          emptyText: t.blocks.admin.emptyText,
+          footerNote: t.blocks.admin.footerNote,
+        }}
+      />
+    </div>
   );
 }

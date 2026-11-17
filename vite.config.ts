@@ -21,16 +21,19 @@ export default defineConfig(async ({ command }) => {
     }),
   ];
   if (command === "build") {
-    // Build-only: bundle the server with nitro. Default preset is Cloudflare
-    // Workers, which cannot host the SQLite data layer — for a Node host with a
-    // real filesystem set NITRO_PRESET=node-server (see README deploy section).
+    // Build-only: bundle the server with nitro. Default preset is node-server,
+    // the only preset that can host the SQLite (node:sqlite) data layer.
+    // Cloudflare Workers cannot provide node:sqlite, so NITRO_PRESET=cloudflare-module
+    // is explicitly unsupported and yields a non-functional bundle.
     const { nitro } = await import("nitro/vite");
-    plugins.push(nitro({ defaultPreset: process.env.NITRO_PRESET ?? "cloudflare-module" }));
+    plugins.push(nitro({ defaultPreset: process.env.NITRO_PRESET ?? "node-server" }));
   }
   plugins.push(viteReact());
 
   return {
-    server: { host: "::", port: 8080 },
+    // Loopback by default, so the dev server is not exposed to the LAN.
+    // Set VITE_DEV_HOST=:: (or 0.0.0.0) to expose it on the network deliberately.
+    server: { host: process.env.VITE_DEV_HOST ?? "127.0.0.1", port: 8080 },
     resolve: {
       // Vite 8 resolves tsconfig `paths` natively via resolve.tsconfigPaths.
       tsconfigPaths: true,

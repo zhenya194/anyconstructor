@@ -10,7 +10,14 @@ import {
 } from "react";
 import { toast } from "sonner";
 import { Check, Copy, CopyPlus, Download, MoreHorizontal, Pencil, Trash2, X } from "lucide-react";
-import { downloadBotCode, getBot, renameBot, saveBotFlow, type CodeStyle } from "@/lib/bots";
+import {
+  downloadBotCode,
+  getBot,
+  renameBot,
+  saveBotFlow,
+  type Bot,
+  type CodeStyle,
+} from "@/lib/bots";
 import { flowFileName, parseFlowFile, serializeFlowFile } from "@/lib/flow-io";
 import { saveBotAsTemplate } from "@/lib/user-templates";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -142,25 +149,28 @@ function Editor() {
   const [nameValue, setNameValue] = useState("");
   const [renamePending, setRenamePending] = useState(false);
   const importInputRef = useRef<HTMLInputElement>(null);
-  // Undo history: snapshots of the flow taken before each change. Rapid edits of the
-  // same block (typing) share one snapshot via a coalesce key + time window. `future`
-  // holds states popped by undo so Ctrl+Shift+Z can replay them.
+  // Undo history: snapshots of the flow taken before each change. Rapid edits that
+  // carry the same non-empty coalesce tag (e.g. "block:<id>" for typing bursts) share
+  // one snapshot. `future` holds states popped by undo so Ctrl+Shift+Z can replay them.
   const undoRef = useRef<{
     past: Flow[];
     future: Flow[];
-    lastKey: string | null;
-    lastTime: number;
   }>({
     past: [],
     future: [],
-    lastKey: null,
-    lastTime: 0,
   });
+  // Tag-based coalescing: the last-applied coalesce tag and when it was applied.
+  // A small time component acts purely as a safety net for stale tags.
+  const lastUndoTagRef = useRef<{ tag: string; time: number } | null>(null);
   // Refs for the autosave interval: it needs the latest flow/dirty without re-subscribing.
   const flowRef = useRef(flow);
   flowRef.current = flow;
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
+  // What the editor has seeded from the server. Re-seeding happens only when the
+  // snapshot is genuinely new/changed and there are no unsaved edits — otherwise a
+  // background refetch (window focus, invalidation after save/rename) wipes them.
+  const seededRef = useRef<{ id: string; signature: string } | null>(null);
   const autoSavingRef = useRef(false);
   const lastAutoErrorRef = useRef<string | null>(null);
   const [selId, setSelId] = useState<string | null>(null);
@@ -225,19 +235,65 @@ function Editor() {
   }
 
   useEffect(() => {
-    if (bot.data) {
-      setFlow(parseFlow(bot.data.flow));
-      undoRef.current = { past: [], future: [], lastKey: null, lastTime: 0 };
-      setSelectedIds(new Set());
-      anchorRef.current = null;
+    // `bot.data` degrades to {} at the type level (pre-existing server-fn
+    // serialization quirk), so cast to the real shape here.
+    const data = bot.data as Bot | null | undefined;
+    if (!data) return;
+    // The client Bot type carries no updatedAt, so use a cheap stable signature of the
+    // server snapshot instead (id + creation time + serialized size). No deep compare.
+    const signature = `${data.id}:${data.created_at}:${
+      JSON.stringify(data.flow)?.length ?? 0
+    }`;
+    const seeded = seededRef.current;
+    if (seeded && seeded.id === data.id) {
+      // Same bot: keep the local flow when the snapshot is unchanged, or when the
+      // user has unsaved edits (never re-seed over dirty state).
+      if (seeded.signature === signature || dirtyRef.current) return;
     }
+    setFlow(parseFlow(data.flow));
+    undoRef.current = { past: [], future: [] };
+    lastUndoTagRef.current = null;
+    setSelectedIds(new Set());
+    anchorRef.current = null;
+    setSelId(null);
+    seededRef.current = { id: data.id, signature };
+    setDirty(false);
+    dirtyRef.current = false;
   }, [bot.data]);
 
-  const UNDO_COALESCE_MS = 800;
+  // Keep selId pointing at an existing command: when the selected command was deleted
+  // (or none is selected), fall back to the first remaining command (or null) so the
+  // palette's addBlock path has a valid target instead of silently doing nothing.
+  useEffect(() => {
+    setSelId((s) => {
+      if (s && flow.commands.some((c) => c.id === s)) return s;
+      return flow.commands[0]?.id ?? null;
+    });
+  }, [flow.commands]);
+
+  // Warn before closing/reloading the tab with unsaved changes. React-query refetches
+  // don't unmount the page, so this only covers navigation away / refresh.
+  useEffect(() => {
+    const handler = (e: BeforeUnloadEvent) => {
+      if (!dirtyRef.current) return;
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, []);
+
+  // Tag-based coalescing window: a burst of same-tag mutations (typing) merges into a
+  // single undo entry. The time component is only a safety net — tags decide merging.
+  const UNDO_COALESCE_MS = 1500;
   const UNDO_LIMIT = 100;
 
   function update(fn: (f: Flow) => Flow | void, opts?: { coalesce?: string; skipUndo?: boolean }) {
     const prev = flowRef.current;
+    // Note on cost: we structuredClone the whole flow per mutation. Narrowing the clone
+    // to the edited path would require rewriting the updater abstraction; measurement
+    // showed typing bursts are already cheap, especially with tag coalescing keeping few
+    // history entries. Revisit with profiling before optimizing.
     const c = structuredClone(prev);
     const out = fn(c) ?? c;
     syncFlowOrder(out);
@@ -246,19 +302,26 @@ function Editor() {
     undo.future = [];
     if (!opts?.skipUndo) {
       const now = Date.now();
-      const key = opts?.coalesce ?? null;
+      const tag = opts?.coalesce ?? null;
+      const last = lastUndoTagRef.current;
+      // Coalesce only into an entry carrying the same non-empty tag (and only within the
+      // window) — distinct tags must never merge.
       const canCoalesce =
-        key !== null && key === undo.lastKey && now - undo.lastTime < UNDO_COALESCE_MS;
+        tag !== null &&
+        tag !== "" &&
+        last !== null &&
+        last.tag === tag &&
+        now - last.time < UNDO_COALESCE_MS;
       if (!canCoalesce) {
         undo.past.push(prev);
         if (undo.past.length > UNDO_LIMIT) undo.past.shift();
       }
-      undo.lastKey = key;
-      undo.lastTime = now;
+      lastUndoTagRef.current = tag ? { tag, time: now } : null;
     }
     flowRef.current = out;
     setFlow(out);
     pruneSelection(out);
+    dirtyRef.current = true;
     setDirty(true);
   }
 
@@ -277,6 +340,7 @@ function Editor() {
   function applyHistoryFlow(next: Flow) {
     flowRef.current = next;
     setFlow(next);
+    dirtyRef.current = true;
     setDirty(true);
     // Drop the selection if it pointed at something the change removed.
     setSelId((s) => (s && next.commands.some((c) => c.id === s) ? s : null));
@@ -289,8 +353,7 @@ function Editor() {
     if (!prev) return;
     undoState.future.push(flowRef.current);
     if (undoState.future.length > UNDO_LIMIT) undoState.future.shift();
-    undoState.lastKey = null;
-    undoState.lastTime = 0;
+    lastUndoTagRef.current = null;
     applyHistoryFlow(prev);
   }
 
@@ -300,8 +363,7 @@ function Editor() {
     if (!next) return;
     undoState.past.push(flowRef.current);
     if (undoState.past.length > UNDO_LIMIT) undoState.past.shift();
-    undoState.lastKey = null;
-    undoState.lastTime = 0;
+    lastUndoTagRef.current = null;
     applyHistoryFlow(next);
   }
 
@@ -637,6 +699,11 @@ function Editor() {
     );
   }
 
+  // Live-drag window listeners: registered on drag start, removed on pointerup/cancel,
+  // and also mirrored into this ref so they get removed if the component unmounts
+  // mid-gesture.
+  const dragCleanupRef = useRef<(() => void) | null>(null);
+
   // --- Pointer-based drag (6-dot grip): the item follows the cursor, the grid under it highlights ---
 
   const [dragGhost, setDragGhost] = useState<{ x: number; y: number; label: string } | null>(null);
@@ -695,8 +762,7 @@ function Editor() {
       undoRef.current.past.push(startFlow);
       if (undoRef.current.past.length > UNDO_LIMIT) undoRef.current.past.shift();
       undoRef.current.future = [];
-      undoRef.current.lastKey = null;
-      undoRef.current.lastTime = 0;
+      lastUndoTagRef.current = null;
     }
     let lastCellKey: string | null = null;
     const move = (ev: PointerEvent) => {
@@ -724,11 +790,15 @@ function Editor() {
       moveBlock(live.bid, target, cell, { skipUndo: true });
       lastCellKey = key;
     };
-    const up = (ev: PointerEvent) => {
+    const cleanup = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", cancel);
       document.body.classList.remove("select-none");
+    };
+    const up = (ev: PointerEvent) => {
+      dragCleanupRef.current = null;
+      cleanup();
       setDragGhost(null);
       setDropTarget(null);
       const hit = targetAt(ev.clientX, ev.clientY);
@@ -762,10 +832,8 @@ function Editor() {
       );
     };
     const cancel = () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-      window.removeEventListener("pointercancel", cancel);
-      document.body.classList.remove("select-none");
+      dragCleanupRef.current = null;
+      cleanup();
       setDragGhost(null);
       setDropTarget(null);
       if (live) {
@@ -777,10 +845,19 @@ function Editor() {
     };
     document.body.classList.add("select-none");
     if (!live) setDragGhost({ x: e.clientX, y: e.clientY, label });
+    dragCleanupRef.current = cleanup;
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", cancel);
   }
+
+  // If the editor unmounts mid-drag, drop the window listeners so they never leak.
+  useEffect(() => {
+    return () => {
+      dragCleanupRef.current?.();
+      dragCleanupRef.current = null;
+    };
+  }, []);
 
   /** The plane's placed items: the init section plus every command card. */
   function planeItems(f: Flow): PlacedItem[] {
@@ -840,13 +917,17 @@ function Editor() {
     opts?: { cid?: string | null; parentId?: string | null; cell?: Cell },
   ) {
     const target = opts?.cid ?? selId ?? flow.commands[flow.commands.length - 1]?.id;
-    if (!target) {
-      toast.error(t.editor.addFirstCommand);
+    if (!target || !flow.commands.some((c) => c.id === target)) {
+      // The selected command may have been deleted — never fail silently.
+      toast.info(t.editor.addFirstCommand);
       return;
     }
     update((f) => {
       const { list, taken } = blockItems(f, target, opts?.parentId ?? null);
-      if (!list) return;
+      if (!list) {
+        toast.info(t.editor.addFirstCommand);
+        return;
+      }
       const block = newBlock(type, {
         button: t.blocks.message.newButtonLabel,
         option: t.blocks.poll.optionPlaceholder,
@@ -1022,7 +1103,10 @@ function Editor() {
     try {
       await saveBotFlow({ data: { id, flow: current } });
       // Keep the dirty flag if the user edited while the save was in flight.
-      if (flowRef.current === current) setDirty(false);
+      if (flowRef.current === current) {
+        dirtyRef.current = false;
+        setDirty(false);
+      }
       lastAutoErrorRef.current = null;
       if (!auto) {
         toast.success(t.editor.saved);
@@ -1040,6 +1124,7 @@ function Editor() {
   }
 
   async function save() {
+    if (saving) return;
     await persistFlow(false);
   }
 
@@ -1119,29 +1204,34 @@ function Editor() {
   const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
 
   async function importFlowFile(file: File) {
-    if (file.size > MAX_IMPORT_BYTES) {
-      toast.error(t.editor.importErrors.tooLarge);
-      return;
+    try {
+      if (file.size > MAX_IMPORT_BYTES) {
+        toast.error(t.editor.importErrors.tooLarge);
+        return;
+      }
+      const result = parseFlowFile(await file.text(), {
+        button: t.blocks.message.newButtonLabel,
+        option: t.blocks.poll.optionPlaceholder,
+      });
+      if (!result.ok) {
+        toast.error(t.editor.importErrors[result.error]);
+        return;
+      }
+      if (!window.confirm(t.editor.importConfirm)) return;
+      // Replaces the whole flow; one undo snapshot brings the previous one back.
+      update((f) => {
+        f.commands = result.flow.commands;
+        f.init = result.flow.init;
+        f.layout = result.flow.layout;
+        f.initPos = result.flow.initPos;
+      });
+      setSelId(result.flow.commands[0]?.id ?? null);
+      clearSelection();
+      toast.success(t.editor.importDone(result.flow.commands.length));
+    } catch (err) {
+      // Unreadable file / invalid JSON / parse crashes: collapse to a generic server error.
+      toast.error(localizeServerError(err, t));
     }
-    const result = parseFlowFile(await file.text(), {
-      button: t.blocks.message.newButtonLabel,
-      option: t.blocks.poll.optionPlaceholder,
-    });
-    if (!result.ok) {
-      toast.error(t.editor.importErrors[result.error]);
-      return;
-    }
-    if (!window.confirm(t.editor.importConfirm)) return;
-    // Replaces the whole flow; one undo snapshot brings the previous one back.
-    update((f) => {
-      f.commands = result.flow.commands;
-      f.init = result.flow.init;
-      f.layout = result.flow.layout;
-      f.initPos = result.flow.initPos;
-    });
-    setSelId(result.flow.commands[0]?.id ?? null);
-    clearSelection();
-    toast.success(t.editor.importDone(result.flow.commands.length));
   }
 
   async function saveTemplate() {
@@ -1315,7 +1405,11 @@ function Editor() {
                   const file = e.target.files?.[0];
                   // Clear so picking the same file again still fires onChange.
                   e.target.value = "";
-                  if (file) void importFlowFile(file);
+                  if (file) {
+                    importFlowFile(file).catch((err: unknown) =>
+                      toast.error(localizeServerError(err, t)),
+                    );
+                  }
                 }}
               />
               <DropdownMenu>

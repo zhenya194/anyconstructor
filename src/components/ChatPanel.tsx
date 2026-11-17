@@ -74,6 +74,7 @@ export function ChatPanel({ botId, active }: Props) {
 
   function submit(e: FormEvent) {
     e.preventDefault();
+    if (send.isPending) return;
     const value = body.trim();
     if (value) send.mutate(value);
   }

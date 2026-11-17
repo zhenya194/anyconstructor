@@ -328,15 +328,49 @@ function FeedRow({
   );
 }
 
+/**
+ * Allows only external links with a http/https/tg scheme. Flow data is untrusted
+ * (shared .botforge.json imports, co-author edits), so `javascript:` and friends must
+ * never reach an anchor's href — render them as a plain button instead.
+ */
+function safeExternalUrl(value: string): string | null {
+  const trimmed = value.trim();
+  let url: URL;
+  try {
+    url = new URL(trimmed, "https://placeholder.invalid");
+  } catch {
+    return null;
+  }
+  if (url.protocol === "http:" || url.protocol === "https:") {
+    // Reject protocol-relative/relative values (they resolve against the placeholder).
+    if (!/^https?:\/\//i.test(trimmed)) return null;
+    return url.href;
+  }
+  if (url.protocol === "tg:") {
+    if (!/^tg:\/\//i.test(trimmed)) return null;
+    return url.href;
+  }
+  return null;
+}
+
 function InlineButton({ btn, onPress }: { btn: SimButton; onPress: () => void }) {
   const cls =
     "flex items-center justify-center gap-1 truncate rounded-lg bg-secondary px-2 py-1.5 text-center text-xs text-primary hover:bg-secondary/70";
   if (btn.kind === "url") {
+    const href = safeExternalUrl(btn.value);
+    if (href) {
+      return (
+        <a href={href} target="_blank" rel="noreferrer noopener" className={cls}>
+          <Link2 className="h-3 w-3 shrink-0" />
+          {btn.label}
+        </a>
+      );
+    }
+    // Disallowed/invalid URL: behave like a callback button (no navigation).
     return (
-      <a href={btn.value} target="_blank" rel="noreferrer" className={cls}>
-        <Link2 className="h-3 w-3 shrink-0" />
+      <button type="button" onClick={onPress} className={cls}>
         {btn.label}
-      </a>
+      </button>
     );
   }
   return (

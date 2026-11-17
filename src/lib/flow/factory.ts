@@ -89,7 +89,7 @@ export function newBlock(
         variable: "",
       };
     case "admin_if":
-      return { id, type, blocks: [] };
+      return { id, type, permission: "settings", blocks: [] };
     case "db_insert":
       return { id, type, table: "", values: [{ column: "", value: "" }] };
     case "db_get":

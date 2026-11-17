@@ -1,8 +1,8 @@
 import { useTranslation } from "@/lib/i18n";
 import { X } from "lucide-react";
+import { toast } from "sonner";
 import {
   clampPollOptionCount,
-  clampQuizCorrect,
   MAX_POLL_OPTIONS,
   MIN_POLL_OPTIONS,
   type PollBlock,
@@ -124,14 +124,25 @@ export function QuizEditor({ b, upd, cid }: BlockEditorProps<QuizBlock>) {
             {b.options.length > MIN_POLL_OPTIONS && (
               <IconBtn
                 label={t.blocks.poll.removeOption}
-                onClick={() =>
+                onClick={() => {
+                  if (b.options.length <= MIN_POLL_OPTIONS) {
+                    // Defensive: never drop below the minimum number of options.
+                    toast.error(t.blocks.poll.hint(MIN_POLL_OPTIONS, MAX_POLL_OPTIONS));
+                    return;
+                  }
                   upd((x) => {
                     if (x.type === "quiz") {
+                      // Fix the answer index before the splice shifts the options:
+                      // the option sliding into the removed slot becomes the answer.
+                      if (x.correct === i) {
+                        x.correct = Math.max(0, Math.min(x.options.length - 2, i));
+                      } else if (x.correct > i) {
+                        x.correct -= 1;
+                      }
                       x.options.splice(i, 1);
-                      x.correct = clampQuizCorrect(x.correct, x.options.length);
                     }
-                  })
-                }
+                  });
+                }}
               >
                 <X className="h-3.5 w-3.5" />
               </IconBtn>

@@ -72,7 +72,10 @@ export function JournalPanel({ botId, active }: { botId: string; active: boolean
   const rows = useMemo(() => {
     const list: Row[] = [];
     for (const record of auditList) {
-      list.push({ key: `a:${record.id}`, ts: Date.parse(record.created_at), audit: record });
+      const ts = Date.parse(record.created_at);
+      // Skip records with unparseable timestamps: NaN would poison the ordering below.
+      if (Number.isNaN(ts)) continue;
+      list.push({ key: `a:${record.id}`, ts, audit: record });
     }
     for (const event of simEvents) {
       list.push({ key: `s:${event.id}`, ts: event.ts, sim: event });

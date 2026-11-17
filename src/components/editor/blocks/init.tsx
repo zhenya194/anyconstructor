@@ -52,12 +52,13 @@ export function CommandsMenuEditor({ b, upd, cid }: BlockEditorProps<CommandsMen
               upd((x) => {
                 if (x.type !== "commands_menu") return;
                 x.all = false;
-                x.commands = x.commands.includes(c.name)
-                  ? x.commands.filter((n) => n !== c.name)
-                  : [...x.commands, c.name];
+                // The menu stores command ids, so picks survive renames.
+                x.commands = x.commands.includes(c.id)
+                  ? x.commands.filter((n) => n !== c.id)
+                  : [...x.commands, c.id];
               })
             }
-            className={chip(!b.all && b.commands.includes(c.name))}
+            className={chip(!b.all && b.commands.includes(c.id))}
           >
             /{c.name || "…"}
           </button>

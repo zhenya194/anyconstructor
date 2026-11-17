@@ -74,6 +74,7 @@ function Dashboard() {
       toast.success(t.dashboard.botDeleted);
       qc.invalidateQueries({ queryKey: ["bots"] });
     },
+    onError: (e) => toast.error(localizeServerError(e, t)),
   });
 
   const rename = useMutation({
@@ -124,6 +125,7 @@ function Dashboard() {
 
   function submit(e: FormEvent) {
     e.preventDefault();
+    if (create.isPending) return;
     if (name.trim()) create.mutate();
   }
 
@@ -519,7 +521,9 @@ function Dashboard() {
                 </Link>
                 {b.role !== "editor" && (
                   <button
-                    onClick={() => remove.mutate(b.id)}
+                    onClick={() => {
+                      if (window.confirm(t.dashboard.deleteBotConfirm)) remove.mutate(b.id);
+                    }}
                     className="rounded-full px-3 py-1.5 text-sm text-destructive hover:bg-secondary"
                   >
                     {t.dashboard.delete}

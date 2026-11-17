@@ -262,6 +262,7 @@ describe("FlowSimulator", () => {
           {
             id: bid(),
             type: "admin_if",
+            permission: "settings",
             blocks: [{ id: bid(), type: "message", text: "секрет" }],
           },
         ]),
@@ -270,7 +271,7 @@ describe("FlowSimulator", () => {
         {
           id: bid(),
           type: "admin",
-          admins: [{ userId: "777", permissions: ["broadcast"] }],
+          admins: [{ userId: "777", permissions: ["broadcast", "settings"] }],
         },
       ],
     );
@@ -280,5 +281,31 @@ describe("FlowSimulator", () => {
     engine.testerId = "777";
     await engine.sendText(flow, "/secret");
     expect(botTexts(engine.getSnapshot())).toContain("секрет");
+  });
+
+  it("admin_if with a permission the admin lacks stays closed", async () => {
+    const flow = makeFlow(
+      [
+        cmd("secret", "command", [
+          {
+            id: bid(),
+            type: "admin_if",
+            permission: "broadcast",
+            blocks: [{ id: bid(), type: "message", text: "секрет" }],
+          },
+        ]),
+      ],
+      [
+        {
+          id: bid(),
+          type: "admin",
+          admins: [{ userId: "777", permissions: ["settings"] }],
+        },
+      ],
+    );
+    const engine = freshEngine(flow);
+    engine.testerId = "777";
+    await engine.sendText(flow, "/secret");
+    expect(botTexts(engine.getSnapshot())).not.toContain("секрет");
   });
 });

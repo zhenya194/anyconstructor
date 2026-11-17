@@ -1,4 +1,5 @@
 import type { Block, CommandBlock, Flow, InlineButton } from "../flow";
+import { nestedBlocks } from "../flow/grid";
 import {
   API_BODY,
   DB_HELPERS_BODY,
@@ -9,6 +10,7 @@ import {
   commandIdents,
   docText,
   emitText,
+  escapeIdent,
   gotoLines,
   hasVarRef,
   initDbDef,
@@ -294,9 +296,14 @@ function renderDiscordBlock(b: Block, level: number, ctx: Ctx, track: boolean): 
     case "buttons": {
       if (b.buttons.length === 0)
         return [`${i}${lead}await message.channel.send(${emitText(b.text)})`];
-      const tuples = b.buttons.map(
-        (btn) => `(${emitText(btn.label)}, ${pyStr(btn.kind)}, ${pyStr(btn.value)})`,
-      );
+      const tuples = b.buttons.map((btn) => {
+        const tuple = `(${emitText(btn.label)}, ${pyStr(btn.kind)}, ${
+          btn.kind === "url" ? emitText(btn.value) : pyStr(btn.value)
+        })`;
+        // url values go through fmt() so {variable} refs work; callback custom_ids stay
+        // plain literals (the view answers every press, and discord.py caps custom_id at 100).
+        return btn.kind === "callback" ? `${tuple}  # нужен ручной обработчик` : tuple;
+      });
       return [
         `${i}${lead}await message.channel.send(`,
         `${i}${INDENT}${emitText(b.text)},`,
@@ -432,14 +439,14 @@ function renderDiscordBlock(b: Block, level: number, ctx: Ctx, track: boolean): 
       const vals = b.values.filter((v) => v.column.length > 0);
       if (b.table.length === 0 || vals.length === 0)
         return [`${i}pass  # укажите таблицу и столбцы`];
-      const sql = `INSERT INTO "${b.table}" (${vals.map((v) => `"${v.column}"`).join(", ")}) VALUES (${vals.map(() => "?").join(", ")})`;
+      const sql = `INSERT INTO ${escapeIdent(b.table)} (${vals.map((v) => `${escapeIdent(v.column)}`).join(", ")}) VALUES (${vals.map(() => "?").join(", ")})`;
       return [`${i}db_exec(${pyStr(sql)}, ${pyTuple(vals.map((v) => emitText(v.value)))})`];
     }
     case "db_get": {
       if (b.table.length === 0 || b.variable.length === 0)
         return [`${i}pass  # укажите таблицу и переменную`];
       const conds = b.conditions.filter((c) => c.column.length > 0);
-      const sql = `SELECT ${b.column.length > 0 ? `"${b.column}"` : "*"} FROM "${b.table}"${whereSql(conds)}`;
+      const sql = `SELECT ${b.column.length > 0 ? escapeIdent(b.column) : "*"} FROM ${escapeIdent(b.table)}${whereSql(conds)}`;
       return [
         `${i}_db_row = db_fetch_one(${pyStr(sql)}, ${pyTuple(conds.map((c) => emitText(c.value)))})`,
         `${i}uvars[${pyStr(b.variable)}] = str(_db_row[0]) if _db_row is not None and _db_row[0] is not None else ""`,
@@ -450,7 +457,7 @@ function renderDiscordBlock(b: Block, level: number, ctx: Ctx, track: boolean): 
       const conds = b.conditions.filter((c) => c.column.length > 0);
       if (b.table.length === 0 || sets.length === 0)
         return [`${i}pass  # укажите таблицу и столбцы`];
-      const sql = `UPDATE "${b.table}" SET ${sets.map((v) => `"${v.column}" = ?`).join(", ")}${whereSql(conds)}`;
+      const sql = `UPDATE ${escapeIdent(b.table)} SET ${sets.map((v) => `${escapeIdent(v.column)} = ?`).join(", ")}${whereSql(conds)}`;
       const params = [
         ...sets.map((v) => emitText(v.value)),
         ...conds.map((c) => emitText(c.value)),
@@ -460,7 +467,7 @@ function renderDiscordBlock(b: Block, level: number, ctx: Ctx, track: boolean): 
     case "db_delete": {
       if (b.table.length === 0) return [`${i}pass  # укажите таблицу`];
       const conds = b.conditions.filter((c) => c.column.length > 0);
-      const sql = `DELETE FROM "${b.table}"${whereSql(conds)}`;
+      const sql = `DELETE FROM ${escapeIdent(b.table)}${whereSql(conds)}`;
       return [`${i}db_exec(${pyStr(sql)}, ${pyTuple(conds.map((c) => emitText(c.value)))})`];
     }
   }
@@ -478,7 +485,40 @@ function renderDiscordRunnerBody(blocks: Block[], level: number, ctx: Ctx): stri
   ];
 }
 
-function singleFileDiscord(flow: Flow, allNeeds: DiscordNeeds, ctx: Ctx, botName: string): string {
+/**
+ * Labels of every callback-kind inline button in the flow (nested blocks included).
+ * The generated bot answers them but has no per-button handlers yet.
+ */
+function callbackButtonLabels(flow: Flow): string[] {
+  const out: string[] = [];
+  const walk = (blocks: Block[]): void => {
+    for (const b of blocks) {
+      if (b.type === "buttons") {
+        for (const btn of b.buttons) {
+          if (btn.kind === "callback" && btn.label.trim().length > 0 && !out.includes(btn.label))
+            out.push(btn.label);
+        }
+      }
+      const nested = nestedBlocks(b);
+      if (nested) walk(nested);
+    }
+  };
+  for (const c of flow.commands) walk(c.blocks);
+  return out;
+}
+
+/** Startup print that warns about callback buttons needing a manual handler. */
+function callbackWarningPrint(labels: string[], indent: string): string {
+  return `${indent}print(${pyStr(`⚠️ Кнопки-колбэки без обработчика: ${labels.map((l) => `«${docText(l)}»`).join(", ")} — добавьте обработчик вручную`)}`;
+}
+
+function singleFileDiscord(
+  flow: Flow,
+  allNeeds: DiscordNeeds,
+  ctx: Ctx,
+  botName: string,
+  cbLabels: string[],
+): string {
   const hasDbInit = flow.init.some((b) => b.type === "db_init");
   const needsDb = allNeeds.db || hasDbInit;
   const cmdIdx = flow.commands
@@ -585,7 +625,7 @@ function singleFileDiscord(flow: Flow, allNeeds: DiscordNeeds, ctx: Ctx, botName
     lines.push("");
     lines.push("");
     lines.push(
-      `# ${cmd.trigger === "command" ? `Команда /${cmd.name}` : `Реакция на «${docText(cmd.name)}»`}`,
+      `# ${cmd.trigger === "command" ? `Команда /${docText(cmd.name)}` : `Реакция на «${docText(cmd.name)}»`}`,
     );
     lines.push(`async def run_${ctx.idents[i]}(message: discord.Message) -> None:`);
     lines.push(...renderDiscordRunnerBody(cmd.blocks, 1, ctx));
@@ -646,6 +686,7 @@ function singleFileDiscord(flow: Flow, allNeeds: DiscordNeeds, ctx: Ctx, botName
     lines.push(`${INDENT}${INDENT}_TREE_SYNCED = True`);
   }
   lines.push(`${INDENT}print(f"Бот {bot.user} успешно запущен!")`);
+  if (cbLabels.length > 0) lines.push(callbackWarningPrint(cbLabels, INDENT));
 
   lines.push("");
   lines.push("");
@@ -664,7 +705,7 @@ function discordModuleFile(cmd: CommandBlock, ctx: Ctx): string {
   const n = newDiscordNeeds();
   scanDiscordNeeds(cmd.blocks, n);
   const isCmd = cmd.trigger === "command";
-  const doc = isCmd ? `Команда /${cmd.name}.` : `Реакция на сообщение «${docText(cmd.name)}».`;
+  const doc = isCmd ? `Команда /${docText(cmd.name)}.` : `Реакция на сообщение «${docText(cmd.name)}».`;
 
   const lines: string[] = [];
   if (n.delay) lines.push("import asyncio");
@@ -716,8 +757,10 @@ export function generateDiscordFiles(
     "README.md": discordReadme(style === "single" ? "bot.py" : "main.py", needsDb),
   };
 
+  const cbLabels = callbackButtonLabels(flow);
+
   if (style === "single") {
-    files["bot.py"] = singleFileDiscord(flow, allNeeds, ctx, botName);
+    files["bot.py"] = singleFileDiscord(flow, allNeeds, ctx, botName, cbLabels);
     return files;
   }
 
@@ -856,6 +899,7 @@ def is_admin(user_id: int) -> bool:
         ]
       : []),
     `${INDENT}print(f"Бот {bot.user} успешно запущен!")`,
+    ...(cbLabels.length > 0 ? [callbackWarningPrint(cbLabels, INDENT)] : []),
     "",
     "",
     "setup_handlers(bot)",

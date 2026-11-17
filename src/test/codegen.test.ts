@@ -113,6 +113,7 @@ describe("generateBotFiles: single style", () => {
           {
             id: "ai",
             type: "admin_if",
+            permission: "settings",
             blocks: [{ id: "m", type: "message", text: "секрет" }],
           },
         ]),
@@ -126,13 +127,15 @@ describe("generateBotFiles: single style", () => {
     expect(py).toMatch(/if is_admin\(uid\):\n {8}await message\.answer\("секрет"\)/);
   });
 
-  it("marks a missing goto target instead of crashing", () => {
+  it("raises loudly on a missing goto target instead of failing silently", () => {
     const files = generateBotFiles(
       "demo",
       flow([cmd("start", [{ id: "g", type: "goto", command: "nope" }])]),
       "single",
     );
-    expect(files["bot.py"]).toContain("pass  # переход к «nope»: команда не найдена");
+    const py = files["bot.py"]!;
+    expect(py).toContain("raise RuntimeError(\"goto: unknown command 'nope'\")");
+    expect(py).toContain("# переход к «nope»: команда не найдена");
   });
 
   it("fills the Telegram command menu from the commands_menu block", () => {
@@ -140,13 +143,98 @@ describe("generateBotFiles: single style", () => {
       "demo",
       flow(
         [cmd("start", [msg("hi")], "command"), cmd("help", [msg("h")], "command")],
-        [{ id: "menu", type: "commands_menu", all: false, commands: ["help"] }],
+        [{ id: "menu", type: "commands_menu", all: false, commands: ["id-help"] }],
       ),
       "single",
     );
     const py = files["bot.py"]!;
     expect(py).toContain('BotCommand(command="help"');
     expect(py).not.toContain('BotCommand(command="start"');
+  });
+
+  it("skips dead commands_menu ids with a comment in the generated code", () => {
+    const files = generateBotFiles(
+      "demo",
+      flow(
+        [cmd("start", [msg("hi")])],
+        [{ id: "menu", type: "commands_menu", all: false, commands: ["id-start", "gone"] }],
+      ),
+      "single",
+    );
+    const py = files["bot.py"]!;
+    expect(py).toContain('BotCommand(command="start"');
+    expect(py).toContain("Меню ссылается на удалённые команды: «gone»");
+  });
+
+  it("substitutes {variable} refs in url button values", () => {
+    const files = generateBotFiles(
+      "demo",
+      flow([
+        cmd("start", [
+          {
+            id: "b",
+            type: "buttons",
+            text: "Ссылка",
+            buttons: [{ label: "Открыть", kind: "url", value: "https://x.com/{chat}" }],
+          },
+        ]),
+      ]),
+      "single",
+    );
+    expect(files["bot.py"]).toContain('url=fmt("https://x.com/{chat}", uvars)');
+  });
+
+  it("warns at startup about Discord callback buttons without a handler", () => {
+    const files = generateBotFiles(
+      "demo",
+      flow([
+        cmd("menu", [
+          {
+            id: "btn1",
+            type: "buttons",
+            text: "Действие",
+            buttons: [{ label: "Клик", kind: "callback", value: "act_click" }],
+          },
+        ]),
+      ]),
+      "single",
+      "discord",
+    );
+    const py = files["bot.py"]!;
+    expect(py).toContain('("Клик", "callback", "act_click")  # нужен ручной обработчик');
+    expect(py).toContain(
+      'print("⚠️ Кнопки-колбэки без обработчика: «Клик» — добавьте обработчик вручную")',
+    );
+  });
+
+  it("dedupes db_init tables/columns and quotes SQL identifiers safely", () => {
+    const files = generateBotFiles(
+      "demo",
+      flow([cmd("start", [msg("hi")])], [
+        {
+          id: "dbi",
+          type: "db_init",
+          tables: [
+            {
+              name: "users",
+              columns: [
+                { name: "name", type: "text" },
+                { name: "NAME", type: "text" },
+                { name: "", type: "text" },
+              ],
+            },
+            { name: "users", columns: [{ name: "x", type: "text" }] },
+          ],
+        },
+      ]),
+      "single",
+    );
+    const py = files["bot.py"]!;
+    expect(py).toContain(
+      'db_exec("CREATE TABLE IF NOT EXISTS \\"users\\" (\\"id\\" INTEGER PRIMARY KEY AUTOINCREMENT, \\"name\\" TEXT)")',
+    );
+    expect(py).not.toContain('"NAME"');
+    expect(py.match(/CREATE TABLE/g)).toHaveLength(1);
   });
 
   it("collects admins from the admin init block", () => {
@@ -401,6 +489,7 @@ describe("generateBotFiles: FSM dialog steps", () => {
         {
           id: "ai",
           type: "admin_if",
+          permission: "settings",
           blocks: [
             {
               id: "l",

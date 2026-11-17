@@ -14,21 +14,88 @@ import appCss from "../styles.css?url";
 import { Toaster } from "@/components/ui/sonner";
 import { LocaleProvider } from "@/lib/i18n";
 
+// ---------------------------------------------------------------------------
+// Error-page strings. This module renders outside the router/i18n context, so
+// the persisted locale is read straight from localStorage (the same key the
+// LocaleProvider uses) with an English fallback.
+// ---------------------------------------------------------------------------
+
+type ErrorStrings = {
+  notFoundTitle: string;
+  notFoundBody: string;
+  notFoundAction: string;
+  errorTitle: string;
+  errorBody: string;
+  errorAction: string;
+};
+
+const ERROR_STRINGS: Record<string, ErrorStrings> = {
+  en: {
+    notFoundTitle: "Page not found",
+    notFoundBody: "This page does not exist or you do not have access.",
+    notFoundAction: "Go home",
+    errorTitle: "Something went wrong",
+    errorBody: "An unexpected error occurred. Try reloading.",
+    errorAction: "Try again",
+  },
+  ru: {
+    notFoundTitle: "Страница не найдена",
+    notFoundBody: "Такой страницы нет или у вас нет доступа.",
+    notFoundAction: "На главную",
+    errorTitle: "Что-то пошло не так",
+    errorBody: "Произошла непредвиденная ошибка. Попробуйте перезагрузить.",
+    errorAction: "Повторить",
+  },
+  de: {
+    notFoundTitle: "Seite nicht gefunden",
+    notFoundBody: "Diese Seite existiert nicht oder Sie haben keinen Zugriff.",
+    notFoundAction: "Zur Startseite",
+    errorTitle: "Etwas ist schiefgelaufen",
+    errorBody: "Ein unerwarteter Fehler ist aufgetreten. Bitte laden Sie die Seite neu.",
+    errorAction: "Erneut versuchen",
+  },
+  es: {
+    notFoundTitle: "Página no encontrada",
+    notFoundBody: "Esta página no existe o no tienes acceso.",
+    notFoundAction: "Ir al inicio",
+    errorTitle: "Algo salió mal",
+    errorBody: "Ocurrió un error inesperado. Intenta recargar.",
+    errorAction: "Intentar de nuevo",
+  },
+  uk: {
+    notFoundTitle: "Сторінку не знайдено",
+    notFoundBody: "Такої сторінки немає або в вас немає доступу.",
+    notFoundAction: "На головну",
+    errorTitle: "Щось пішло не так",
+    errorBody: "Сталася непередбачена помилка. Спробуйте перезавантажити.",
+    errorAction: "Спробувати знову",
+  },
+};
+
+function errorStrings(): ErrorStrings {
+  try {
+    const stored = typeof localStorage === "undefined" ? null : localStorage.getItem("locale");
+    return (stored && ERROR_STRINGS[stored]) || ERROR_STRINGS.en;
+  } catch {
+    // localStorage unavailable (SSR, privacy mode) — fall back to English.
+    return ERROR_STRINGS.en;
+  }
+}
+
 function NotFoundComponent() {
+  const t = errorStrings();
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
         <h1 className="text-7xl font-bold text-foreground">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-foreground">Page not found</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          The page you're looking for doesn't exist or has been moved.
-        </p>
+        <h2 className="mt-4 text-xl font-semibold text-foreground">{t.notFoundTitle}</h2>
+        <p className="mt-2 text-sm text-muted-foreground">{t.notFoundBody}</p>
         <div className="mt-6">
           <Link
             to="/"
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
-            Go home
+            {t.notFoundAction}
           </Link>
         </div>
       </div>
@@ -39,16 +106,13 @@ function NotFoundComponent() {
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
+  const t = errorStrings();
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
-        <h1 className="text-xl font-semibold tracking-tight text-foreground">
-          This page didn't load
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          Something went wrong on our end. You can try refreshing or head back home.
-        </p>
+        <h1 className="text-xl font-semibold tracking-tight text-foreground">{t.errorTitle}</h1>
+        <p className="mt-2 text-sm text-muted-foreground">{t.errorBody}</p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
             onClick={() => {
@@ -57,13 +121,13 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
             }}
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
           >
-            Try again
+            {t.errorAction}
           </button>
           <a
             href="/"
             className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
           >
-            Go home
+            {t.notFoundAction}
           </a>
         </div>
       </div>

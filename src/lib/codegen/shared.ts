@@ -42,10 +42,15 @@ export function pyTuple(items: string[]): string {
   return `(${items.join(", ")})`;
 }
 
+/** Double-quoted SQL identifier with internal quotes doubled (injection hardening). */
+export function escapeIdent(name: string): string {
+  return `"${name.replace(/"/g, '""')}"`;
+}
+
 /** ` WHERE a = ? AND b = ?` for the given conditions (empty when there are none). */
 export function whereSql(conds: { column: string }[]): string {
   if (conds.length === 0) return "";
-  return ` WHERE ${conds.map((c) => `"${c.column}" = ?`).join(" AND ")}`;
+  return ` WHERE ${conds.map((c) => `${escapeIdent(c.column)} = ?`).join(" AND ")}`;
 }
 
 export function suite(lines: string[], level: number): string[] {
@@ -101,7 +106,7 @@ export function blockTexts(b: Block): string[] {
     case "message":
       return [b.text];
     case "buttons":
-      return [b.text, ...b.buttons.map((x) => x.label)];
+      return [b.text, ...b.buttons.map((x) => x.label), ...b.buttons.map((x) => x.value)];
     case "reply_keyboard":
       return [b.text, b.placeholder, ...b.rows.flat()];
     case "remove_keyboard":
@@ -142,7 +147,10 @@ export type Ctx = {
 export function gotoLines(target: string, level: number, ctx: Ctx): string[] {
   const i = INDENT.repeat(level);
   const idx = ctx.names.indexOf(target);
-  if (idx < 0) return [`${i}pass  # переход к «${target}»: команда не найдена`];
+  if (idx < 0)
+    return [
+      `${i}raise RuntimeError(${pyStr(`goto: unknown command '${target}'`)})  # переход к «${docText(target)}»: команда не найдена`,
+    ];
   if (ctx.modules.length > 0) {
     return [`${i}from .${ctx.modules[idx]} import run as _goto`, `${i}await _goto(message)`];
   }
@@ -152,7 +160,7 @@ export function gotoLines(target: string, level: number, ctx: Ctx): string[] {
 /** One hoisted «message on step» handler: its step, the optional variable and the inner blocks. */
 
 export function docText(s: string): string {
-  return s.replace(/"/g, "'").replace(/\s+/g, " ").trim().slice(0, 60);
+  return s.replace(/\\/g, "").replace(/"/g, "'").replace(/\s+/g, " ").trim().slice(0, 60);
 }
 
 export function pythonFile(doc: string, body: string): string {
@@ -227,18 +235,32 @@ def db_fetch_one(sql: str, params: tuple = ()) -> sqlite3.Row | None:
 export function initDbDef(flow: Flow): string[] {
   const lines: string[] = ["def init_db() -> None:"];
   const body: string[] = [];
+  const seenTables = new Set<string>();
   for (const b of flow.init) {
     if (b.type !== "db_init") continue;
     for (const t of b.tables) {
       if (t.name.length === 0) continue;
-      const cols = t.columns.filter((c) => c.name.length > 0);
+      const tableKey = t.name.toLowerCase();
+      if (seenTables.has(tableKey)) continue;
+      seenTables.add(tableKey);
+      // Dedupe columns by name (case-insensitive, first wins): a repeated column
+      // would make the generated CREATE TABLE crash the bot at import.
+      const cols: { name: string; type: string }[] = [];
+      const seenCols = new Set<string>();
+      for (const c of t.columns) {
+        if (c.name.length === 0) continue;
+        const colKey = c.name.toLowerCase();
+        if (seenCols.has(colKey)) continue;
+        seenCols.add(colKey);
+        cols.push(c);
+      }
       if (cols.length === 0) continue;
       // Every table gets an auto id unless the user declared their own `id` column.
       const decls = [
         ...(cols.some((c) => c.name === "id") ? [] : ['"id" INTEGER PRIMARY KEY AUTOINCREMENT']),
-        ...cols.map((c) => `"${c.name}" ${c.type.toUpperCase()}`),
+        ...cols.map((c) => `${escapeIdent(c.name)} ${c.type.toUpperCase()}`),
       ];
-      const sql = `CREATE TABLE IF NOT EXISTS "${t.name}" (${decls.join(", ")})`;
+      const sql = `CREATE TABLE IF NOT EXISTS ${escapeIdent(t.name)} (${decls.join(", ")})`;
       body.push(`${INDENT}db_exec(${pyStr(sql)})`);
     }
   }

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { Block, CommandBlock, Flow, InlineButton } from "../flow";
 import {
   API_BODY,
@@ -10,6 +11,7 @@ import {
   commandIdents,
   docText,
   emitText,
+  escapeIdent,
   gotoLines,
   hasVarRef,
   initDbDef,
@@ -22,18 +24,25 @@ import {
   type Ctx,
   type GeneratedFiles,
 } from "./shared";
+
+/**
+ * Telegram caps callback_data at 64 bytes. Long values keep their first 55 UTF-8
+ * bytes plus a short sha256 of the full value, so distinct long values never
+ * collide after truncation.
+ */
 function callbackData(btn: InlineButton): string {
   const s = btn.value.length > 0 ? btn.value : btn.label;
   if (utf8.encode(s).length <= 64) return s;
-  let out = "";
+  let head = "";
   let used = 0;
   for (const ch of s) {
     const n = utf8.encode(ch).length;
-    if (used + n > 64) break;
-    out += ch;
+    if (used + n > 55) break;
+    head += ch;
     used += n;
   }
-  return out;
+  const hash = createHash("sha256").update(s).digest("hex").slice(0, 8);
+  return `${head}-${hash}`;
 }
 
 function chunk<T>(arr: T[], size: number): T[][] {
@@ -42,12 +51,25 @@ function chunk<T>(arr: T[], size: number): T[][] {
   return out;
 }
 
-function menuCommands(flow: Flow): CommandBlock[] {
+/** Menu picks resolved to live commands; dead menu entries are reported separately. */
+type MenuSelection = { commands: CommandBlock[]; dead: string[] };
+
+function menuCommands(flow: Flow): MenuSelection {
   const menu = flow.init.find((b) => b.type === "commands_menu");
-  if (!menu || menu.type !== "commands_menu") return [];
+  if (!menu || menu.type !== "commands_menu") return { commands: [], dead: [] };
   const commands = flow.commands.filter((c) => c.trigger === "command" && c.name.length > 0);
-  if (menu.all) return commands;
-  return commands.filter((c) => menu.commands.includes(c.name));
+  if (menu.all) return { commands, dead: [] };
+  // The menu stores command ids (stable across renames); ids that no longer exist
+  // are skipped loudly in the generated code instead of silently shrinking the menu.
+  const byId = new Map(commands.map((c) => [c.id, c]));
+  const out: CommandBlock[] = [];
+  const dead: string[] = [];
+  for (const entry of menu.commands) {
+    const hit = byId.get(entry);
+    if (hit) out.push(hit);
+    else dead.push(entry);
+  }
+  return { commands: out, dead };
 }
 
 function hasMenuBlock(flow: Flow): boolean {
@@ -263,9 +285,12 @@ function renderBlock(b: Block, level: number, ctx: Ctx, track: boolean): string[
       ];
       for (const row of chunk(b.buttons, 2)) {
         const btns = row.map((btn) => {
+          // url values go through fmt() so {variable} refs work; callback_data stays a
+          // plain literal because the generated dispatcher answers every callback and
+          // Telegram's 64-byte callback_data limit is enforced by callbackData() above.
           const kw =
             btn.kind === "url"
-              ? `url=${pyStr(btn.value)}`
+              ? `url=${emitText(btn.value)}`
               : `callback_data=${pyStr(callbackData(btn))}`;
           return `InlineKeyboardButton(text=${emitText(btn.label)}, ${kw})`;
         });
@@ -371,14 +396,14 @@ function renderBlock(b: Block, level: number, ctx: Ctx, track: boolean): string[
       const vals = b.values.filter((v) => v.column.length > 0);
       if (b.table.length === 0 || vals.length === 0)
         return [`${i}pass  # укажите таблицу и столбцы`];
-      const sql = `INSERT INTO "${b.table}" (${vals.map((v) => `"${v.column}"`).join(", ")}) VALUES (${vals.map(() => "?").join(", ")})`;
+      const sql = `INSERT INTO ${escapeIdent(b.table)} (${vals.map((v) => `${escapeIdent(v.column)}`).join(", ")}) VALUES (${vals.map(() => "?").join(", ")})`;
       return [`${i}db_exec(${pyStr(sql)}, ${pyTuple(vals.map((v) => emitText(v.value)))})`];
     }
     case "db_get": {
       if (b.table.length === 0 || b.variable.length === 0)
         return [`${i}pass  # укажите таблицу и переменную`];
       const conds = b.conditions.filter((c) => c.column.length > 0);
-      const sql = `SELECT ${b.column.length > 0 ? `"${b.column}"` : "*"} FROM "${b.table}"${whereSql(conds)}`;
+      const sql = `SELECT ${b.column.length > 0 ? escapeIdent(b.column) : "*"} FROM ${escapeIdent(b.table)}${whereSql(conds)}`;
       return [
         `${i}_db_row = db_fetch_one(${pyStr(sql)}, ${pyTuple(conds.map((c) => emitText(c.value)))})`,
         `${i}uvars[${pyStr(b.variable)}] = str(_db_row[0]) if _db_row is not None and _db_row[0] is not None else ""`,
@@ -389,7 +414,7 @@ function renderBlock(b: Block, level: number, ctx: Ctx, track: boolean): string[
       const conds = b.conditions.filter((c) => c.column.length > 0);
       if (b.table.length === 0 || sets.length === 0)
         return [`${i}pass  # укажите таблицу и столбцы`];
-      const sql = `UPDATE "${b.table}" SET ${sets.map((v) => `"${v.column}" = ?`).join(", ")}${whereSql(conds)}`;
+      const sql = `UPDATE ${escapeIdent(b.table)} SET ${sets.map((v) => `${escapeIdent(v.column)} = ?`).join(", ")}${whereSql(conds)}`;
       const params = [
         ...sets.map((v) => emitText(v.value)),
         ...conds.map((c) => emitText(c.value)),
@@ -399,7 +424,7 @@ function renderBlock(b: Block, level: number, ctx: Ctx, track: boolean): string[
     case "db_delete": {
       if (b.table.length === 0) return [`${i}pass  # укажите таблицу`];
       const conds = b.conditions.filter((c) => c.column.length > 0);
-      const sql = `DELETE FROM "${b.table}"${whereSql(conds)}`;
+      const sql = `DELETE FROM ${escapeIdent(b.table)}${whereSql(conds)}`;
       return [`${i}db_exec(${pyStr(sql)}, ${pyTuple(conds.map((c) => emitText(c.value)))})`];
     }
     case "embed":
@@ -424,10 +449,18 @@ function renderRunnerBody(blocks: Block[], level: number, ctx: Ctx): string[] {
 
 /** One-line docstring text, safe to embed between triple quotes. */
 
-function menuSetup(menu: CommandBlock[]): string[] {
-  if (menu.length === 0) return [`${INDENT}await bot.set_my_commands([])`];
-  const lines = [`${INDENT}await bot.set_my_commands(`, `${INDENT}${INDENT}[`];
-  for (const c of menu) {
+function menuSetup(menu: MenuSelection): string[] {
+  const lines: string[] = [];
+  if (menu.dead.length > 0)
+    lines.push(
+      `${INDENT}# Меню ссылается на удалённые команды: ${menu.dead.map((d) => `«${docText(d)}»`).join(", ")}`,
+    );
+  if (menu.commands.length === 0) {
+    lines.push(`${INDENT}await bot.set_my_commands([])`);
+    return lines;
+  }
+  lines.push(`${INDENT}await bot.set_my_commands(`, `${INDENT}${INDENT}[`);
+  for (const c of menu.commands) {
     const desc = c.description.trim() || c.name;
     lines.push(
       `${INDENT}${INDENT}${INDENT}BotCommand(command=${pyStr(c.name)}, description=${pyStr(desc)}),`,
@@ -614,7 +647,7 @@ function moduleFile(cmd: CommandBlock, ctx: Ctx): string {
   const n = newNeeds();
   scanNeeds(cmd.blocks, n);
   const isCmd = cmd.trigger === "command";
-  const doc = isCmd ? `Команда /${cmd.name}.` : `Реакция на сообщение «${docText(cmd.name)}».`;
+  const doc = isCmd ? `Команда /${docText(cmd.name)}.` : `Реакция на сообщение «${docText(cmd.name)}».`;
 
   const lines: string[] = [];
   if (n.delay) lines.push("import asyncio");
@@ -824,7 +857,7 @@ function singleFile(flow: Flow, allNeeds: Needs, ctx: Ctx, botName: string): str
     lines.push("");
     lines.push("");
     lines.push(
-      `# ${cmd.trigger === "command" ? `Команда /${cmd.name}` : `Реакция на «${docText(cmd.name)}»`}`,
+      `# ${cmd.trigger === "command" ? `Команда /${docText(cmd.name)}` : `Реакция на «${docText(cmd.name)}»`}`,
     );
     lines.push(`async def run_${ctx.idents[i]}(message: Message) -> None:`);
     lines.push(...renderRunnerBody(cmd.blocks, 1, ctx));
