@@ -139,9 +139,16 @@ function Editor() {
   const [templateName, setTemplateName] = useState("");
   const importInputRef = useRef<HTMLInputElement>(null);
   // Undo history: snapshots of the flow taken before each change. Rapid edits of the
-  // same block (typing) share one snapshot via a coalesce key + time window.
-  const undoRef = useRef<{ past: Flow[]; lastKey: string | null; lastTime: number }>({
+  // same block (typing) share one snapshot via a coalesce key + time window. `future`
+  // holds states popped by undo so Ctrl+Shift+Z can replay them.
+  const undoRef = useRef<{
+    past: Flow[];
+    future: Flow[];
+    lastKey: string | null;
+    lastTime: number;
+  }>({
     past: [],
+    future: [],
     lastKey: null,
     lastTime: 0,
   });
@@ -216,7 +223,7 @@ function Editor() {
   useEffect(() => {
     if (bot.data) {
       setFlow(parseFlow(bot.data.flow));
-      undoRef.current = { past: [], lastKey: null, lastTime: 0 };
+      undoRef.current = { past: [], future: [], lastKey: null, lastTime: 0 };
       setSelectedIds(new Set());
       anchorRef.current = null;
     }
@@ -231,6 +238,8 @@ function Editor() {
     const out = fn(c) ?? c;
     syncFlowOrder(out);
     const undo = undoRef.current;
+    // A fresh change invalidates anything that was undone earlier.
+    undo.future = [];
     if (!opts?.skipUndo) {
       const now = Date.now();
       const key = opts?.coalesce ?? null;
@@ -260,32 +269,53 @@ function Editor() {
     if (anchorRef.current && !alive.has(anchorRef.current)) anchorRef.current = null;
   }
 
+  /** Applies a flow restored from history and keeps the selection consistent with it. */
+  function applyHistoryFlow(next: Flow) {
+    flowRef.current = next;
+    setFlow(next);
+    setDirty(true);
+    // Drop the selection if it pointed at something the change removed.
+    setSelId((s) => (s && next.commands.some((c) => c.id === s) ? s : null));
+    pruneSelection(next);
+  }
+
   function undo() {
     const undoState = undoRef.current;
     const prev = undoState.past.pop();
     if (!prev) return;
+    undoState.future.push(flowRef.current);
+    if (undoState.future.length > UNDO_LIMIT) undoState.future.shift();
     undoState.lastKey = null;
     undoState.lastTime = 0;
-    flowRef.current = prev;
-    setFlow(prev);
-    setDirty(true);
-    // Drop the selection if it pointed at something the undo removed.
-    setSelId((s) => (s && prev.commands.some((c) => c.id === s) ? s : null));
-    pruneSelection(prev);
+    applyHistoryFlow(prev);
   }
 
-  // Ctrl/Cmd+Z undoes the last change. Inside text fields the native undo wins.
-  // Keep a stable ref to the latest `undo` for the keydown listener.
+  function redo() {
+    const undoState = undoRef.current;
+    const next = undoState.future.pop();
+    if (!next) return;
+    undoState.past.push(flowRef.current);
+    if (undoState.past.length > UNDO_LIMIT) undoState.past.shift();
+    undoState.lastKey = null;
+    undoState.lastTime = 0;
+    applyHistoryFlow(next);
+  }
+
+  // Ctrl/Cmd+Z undoes, Ctrl/Cmd+Shift+Z redoes the last change. Inside text fields the
+  // native undo wins. Keep stable refs to the latest handlers for the keydown listener.
   const undoFnRef = useRef(undo);
   undoFnRef.current = undo;
+  const redoFnRef = useRef(redo);
+  redoFnRef.current = redo;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
-      if (e.key.toLowerCase() !== "z" || e.shiftKey) return;
+      if (e.key.toLowerCase() !== "z") return;
       const target = e.target as HTMLElement | null;
       if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
       e.preventDefault();
-      undoFnRef.current();
+      if (e.shiftKey) redoFnRef.current();
+      else undoFnRef.current();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -654,9 +684,13 @@ function Editor() {
     // and the pre-drag flow is restored.
     const live = liveContainerDrag(payload);
     const startFlow = flowRef.current;
+    // A live drag counts as one new change, so any redo history is dropped. If the drag is
+    // aborted the previous future stack is restored together with the flow.
+    const startFuture = undoRef.current.future;
     if (live) {
       undoRef.current.past.push(startFlow);
       if (undoRef.current.past.length > UNDO_LIMIT) undoRef.current.past.shift();
+      undoRef.current.future = [];
       undoRef.current.lastKey = null;
       undoRef.current.lastTime = 0;
     }
@@ -705,6 +739,7 @@ function Editor() {
           flowRef.current = startFlow;
           setFlow(startFlow);
           undoRef.current.past.pop();
+          undoRef.current.future = startFuture;
           if (hit && hit.target.kind !== "cmd") {
             toast.error(t.editor.dropErrors.dragBlockIntoCommand);
           }
@@ -733,6 +768,7 @@ function Editor() {
         flowRef.current = startFlow;
         setFlow(startFlow);
         undoRef.current.past.pop();
+        undoRef.current.future = startFuture;
       }
     };
     document.body.classList.add("select-none");
