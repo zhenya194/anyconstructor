@@ -4,14 +4,9 @@ import { useState, useMemo, useRef, useLayoutEffect, type FormEvent } from "reac
 import { Search, Trash2, X, Pencil, Check } from "lucide-react";
 import { toast } from "sonner";
 import { signOut } from "@/lib/auth";
-import {
-  createBot,
-  deleteBot,
-  listBots,
-  renameBot,
-  filterBots,
-  type BotPlatformFilter,
-} from "@/lib/bots";
+import { createBot, deleteBot, listBots, renameBot } from "@/lib/bots";
+import { createScore, deleteScore, listScores, renameScore } from "@/lib/scores";
+import { countProjects, filterProjects, type Project, type ProjectFilter } from "@/lib/projects";
 import { deleteUserTemplate, listUserTemplates } from "@/lib/user-templates";
 import { TEMPLATE_IDS, type TemplateChoice } from "@/lib/templates";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -36,30 +31,48 @@ function Dashboard() {
   const qc = useQueryClient();
   const { t } = useTranslation();
   const [name, setName] = useState("");
-  const [platform, setPlatform] = useState<"telegram" | "discord">("telegram");
+  const [kind, setKind] = useState<"telegram" | "discord" | "score">("telegram");
+  const [instrument, setInstrument] = useState<"piano" | "guitar">("piano");
   const [template, setTemplate] = useState<TemplateChoice>("base");
   const [searchQuery, setSearchQuery] = useState("");
-  const [platformFilter, setPlatformFilter] = useState<BotPlatformFilter>("all");
+  const [filter, setFilter] = useState<ProjectFilter>("all");
   const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renamingKind, setRenamingKind] = useState<Project["kind"]>("telegram");
   const [renameValue, setRenameValue] = useState("");
 
-  const filterRefs = useRef<Partial<Record<BotPlatformFilter, HTMLButtonElement | null>>>({});
+  const filterRefs = useRef<Partial<Record<ProjectFilter, HTMLButtonElement | null>>>({});
   const [filterPill, setFilterPill] = useState({ left: 0, width: 0 });
 
-  const platformRefs = useRef<Partial<Record<typeof platform, HTMLButtonElement | null>>>({});
-  const [platformPill, setPlatformPill] = useState({ left: 0, width: 0 });
+  const kindRefs = useRef<Partial<Record<typeof kind, HTMLButtonElement | null>>>({});
+  const [kindPill, setKindPill] = useState({ left: 0, width: 0 });
 
   const bots = useQuery({
     queryKey: ["bots"],
     queryFn: () => listBots(),
   });
 
+  const scores = useQuery({
+    queryKey: ["scores"],
+    queryFn: () => listScores(),
+  });
+
   const create = useMutation({
     mutationFn: async () => {
-      await createBot({ data: { name: name.trim(), platform, template } });
+      if (kind === "score") {
+        const score = await createScore({ data: { name: name.trim(), instrument } });
+        return { kind: "score" as const, score };
+      }
+      await createBot({ data: { name: name.trim(), platform: kind, template } });
+      return { kind: "bot" as const };
     },
-    onSuccess: () => {
+    onSuccess: (result) => {
       setName("");
+      if (result.kind === "score") {
+        toast.success(t.scores.created);
+        qc.invalidateQueries({ queryKey: ["scores"] });
+        navigate({ to: "/scores/$id", params: { id: result.score.id } });
+        return;
+      }
       toast.success(t.dashboard.botCreated);
       qc.invalidateQueries({ queryKey: ["bots"] });
     },
@@ -67,37 +80,47 @@ function Dashboard() {
   });
 
   const remove = useMutation({
-    mutationFn: async (id: string) => {
-      await deleteBot({ data: { id } });
+    mutationFn: async (project: Project) => {
+      if (project.kind === "score") {
+        await deleteScore({ data: { id: project.id } });
+        return project;
+      }
+      await deleteBot({ data: { id: project.id } });
+      return project;
     },
-    onSuccess: () => {
-      toast.success(t.dashboard.botDeleted);
-      qc.invalidateQueries({ queryKey: ["bots"] });
+    onSuccess: (project) => {
+      toast.success(project.kind === "score" ? t.scores.deleted : t.dashboard.botDeleted);
+      if (project.kind === "score") qc.invalidateQueries({ queryKey: ["scores"] });
+      else qc.invalidateQueries({ queryKey: ["bots"] });
     },
     onError: (e) => toast.error(localizeServerError(e, t)),
   });
 
   const rename = useMutation({
-    mutationFn: async ({ id, name }: { id: string; name: string }) => {
-      await renameBot({ data: { id, name } });
+    mutationFn: async ({ id, name, kind }: { id: string; name: string; kind: Project["kind"] }) => {
+      if (kind === "score") await renameScore({ data: { id, name } });
+      else await renameBot({ data: { id, name } });
+      return kind;
     },
-    onSuccess: () => {
-      toast.success(t.dashboard.botRenamed);
+    onSuccess: (kind) => {
+      toast.success(kind === "score" ? t.scores.renamed : t.dashboard.botRenamed);
       setRenamingId(null);
-      qc.invalidateQueries({ queryKey: ["bots"] });
+      if (kind === "score") qc.invalidateQueries({ queryKey: ["scores"] });
+      else qc.invalidateQueries({ queryKey: ["bots"] });
     },
     onError: (e) => toast.error(localizeServerError(e, t)),
   });
 
-  function startRename(id: string, currentName: string) {
-    setRenamingId(id);
-    setRenameValue(currentName);
+  function startRename(project: Project) {
+    setRenamingId(project.id);
+    setRenamingKind(project.kind);
+    setRenameValue(project.name);
   }
 
   function submitRename(e: FormEvent) {
     e.preventDefault();
     if (!renamingId || !renameValue.trim()) return;
-    rename.mutate({ id: renamingId, name: renameValue.trim() });
+    rename.mutate({ id: renamingId, name: renameValue.trim(), kind: renamingKind });
   }
 
   const savedTemplates = useQuery({
@@ -129,39 +152,65 @@ function Dashboard() {
     if (name.trim()) create.mutate();
   }
 
-  const list = useMemo(() => bots.data ?? [], [bots.data]);
-  const tg = list.filter((b) => b.platform === "telegram").length;
-  const dc = list.length - tg;
+  const botList = useMemo(() => bots.data ?? [], [bots.data]);
+  const scoreList = useMemo(() => scores.data ?? [], [scores.data]);
+  const projects = useMemo<Project[]>(() => {
+    const botProjects: Project[] = botList.map((bot) => ({
+      id: bot.id,
+      name: bot.name,
+      created_at: bot.created_at,
+      kind: bot.platform === "discord" ? "discord" : "telegram",
+      role: bot.role ?? "owner",
+    }));
+    const scoreProjects: Project[] = scoreList.map((score) => ({
+      id: score.id,
+      name: score.name,
+      created_at: score.created_at,
+      kind: "score",
+      instrument: score.instrument,
+      measureCount: score.measureCount,
+      role: "owner",
+    }));
+    return [...botProjects, ...scoreProjects].sort((a, b) =>
+      b.created_at.localeCompare(a.created_at),
+    );
+  }, [botList, scoreList]);
+
+  const counts = useMemo(() => countProjects(projects), [projects]);
   const displayName = user.display_name || user.email;
 
   const filteredList = useMemo(() => {
-    return filterBots(list, {
+    return filterProjects(projects, {
       search: searchQuery,
-      platform: platformFilter,
+      filter,
     });
-  }, [list, searchQuery, platformFilter]);
+  }, [projects, searchQuery, filter]);
 
-  const isFiltered = searchQuery.trim() !== "" || platformFilter !== "all";
+  const isFiltered = searchQuery.trim() !== "" || filter !== "all";
   const myTemplates = savedTemplates.data ?? [];
+  const isLoading = bots.isLoading || scores.isLoading;
 
   // Measure the active filter button so the blue pill can slide to it.
   useLayoutEffect(() => {
-    const el = filterRefs.current[platformFilter];
+    const el = filterRefs.current[filter];
     if (el) setFilterPill({ left: el.offsetLeft, width: el.offsetWidth });
   }, [
-    platformFilter,
-    tg,
-    dc,
+    filter,
+    counts.all,
+    counts.telegram,
+    counts.discord,
+    counts.score,
     t.dashboard.filterAll,
     t.dashboard.filterTelegram,
     t.dashboard.filterDiscord,
+    t.scores.filterScores,
   ]);
 
-  // Same sliding pill for the platform toggle in the create-bot form.
+  // Same sliding pill for the project-type toggle in the create form.
   useLayoutEffect(() => {
-    const el = platformRefs.current[platform];
-    if (el) setPlatformPill({ left: el.offsetLeft, width: el.offsetWidth });
-  }, [platform]);
+    const el = kindRefs.current[kind];
+    if (el) setKindPill({ left: el.offsetLeft, width: el.offsetWidth });
+  }, [kind, t.scores.toggle]);
 
   return (
     <div className="min-h-screen">
@@ -194,11 +243,12 @@ function Dashboard() {
         <h1 className="text-3xl font-bold">{t.dashboard.greeting(displayName)}</h1>
         <p className="mt-2 text-muted-foreground">{t.dashboard.subtitle}</p>
 
-        <div className="mt-8 grid gap-4 sm:grid-cols-3">
+        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {[
-            { id: "all", label: t.dashboard.totalBots, count: list.length },
-            { id: "telegram", label: "Telegram", count: tg },
-            { id: "discord", label: "Discord", count: dc },
+            { id: "all", label: t.scores.totalProjects, count: counts.all },
+            { id: "telegram", label: "Telegram", count: counts.telegram },
+            { id: "discord", label: "Discord", count: counts.discord },
+            { id: "score", label: t.scores.filterScores, count: counts.score },
           ].map((item) => (
             <div key={item.id} className="rounded-2xl border bg-card p-6 text-left shadow-xs">
               <p className="text-sm text-muted-foreground">{item.label}</p>
@@ -212,7 +262,9 @@ function Dashboard() {
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder={t.dashboard.botNamePlaceholder}
+              placeholder={
+                kind === "score" ? t.scores.namePlaceholder : t.dashboard.botNamePlaceholder
+              }
               required
               className="flex-1 rounded-xl border bg-background px-4 py-3 text-sm outline-none focus:border-primary"
             />
@@ -220,108 +272,141 @@ function Dashboard() {
               <span
                 aria-hidden
                 className="pointer-events-none absolute bottom-1 top-1 z-0 rounded-lg bg-primary shadow-xs transition-all duration-300 ease-out"
-                style={{ left: platformPill.left, width: platformPill.width }}
+                style={{ left: kindPill.left, width: kindPill.width }}
               />
-              {(["telegram", "discord"] as const).map((p) => (
+              {(
+                [
+                  { id: "telegram", label: "Telegram" },
+                  { id: "discord", label: "Discord" },
+                  { id: "score", label: t.scores.toggle },
+                ] as const
+              ).map((option) => (
                 <button
                   type="button"
-                  key={p}
+                  key={option.id}
                   ref={(el) => {
-                    platformRefs.current[p] = el;
+                    kindRefs.current[option.id] = el;
                   }}
-                  onClick={() => setPlatform(p)}
+                  onClick={() => setKind(option.id)}
                   className={`relative z-10 rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
-                    platform === p
+                    kind === option.id
                       ? "text-primary-foreground"
                       : "text-muted-foreground hover:text-foreground"
                   }`}
                 >
-                  {p === "telegram" ? "Telegram" : "Discord"}
+                  {option.label}
                 </button>
               ))}
             </div>
             <button
-              disabled={create.isPending}
+              disabled={create.isPending || !name.trim()}
               className="rounded-xl bg-primary px-6 py-3 font-semibold text-primary-foreground disabled:opacity-50"
             >
-              {t.dashboard.createBot}
+              {kind === "score" ? t.scores.create : t.dashboard.createBot}
             </button>
           </div>
 
-          <div className="mt-5">
-            <p className="text-sm font-semibold">{t.dashboard.templateLabel}</p>
-            <div className="mt-2 grid gap-2 sm:grid-cols-3">
-              {TEMPLATE_IDS.map((id) => {
-                const active = template === id;
-                const info = t.dashboard.templates[id];
-                return (
-                  <button
-                    type="button"
-                    key={id}
-                    onClick={() => setTemplate(id)}
-                    aria-pressed={active}
-                    className={`rounded-xl border p-3 text-left transition-colors ${
-                      active ? "border-primary bg-primary/5" : "bg-background hover:bg-secondary"
-                    }`}
-                  >
-                    <span className="block text-sm font-semibold">{info.name}</span>
-                    <span className="mt-1 block text-xs text-muted-foreground">{info.desc}</span>
-                  </button>
-                );
-              })}
-            </div>
-            {myTemplates.length > 0 && (
-              <div className="mt-5">
-                <p className="text-sm font-semibold">{t.dashboard.myTemplates}</p>
-                <div className="mt-2 grid gap-2 sm:grid-cols-3">
-                  {myTemplates.map((tpl) => {
-                    const choice = `custom:${tpl.id}` as const;
-                    const active = template === choice;
-                    return (
-                      <div
-                        key={tpl.id}
-                        className={`flex items-start gap-1 rounded-xl border p-3 ${
-                          active
-                            ? "border-primary bg-primary/5"
-                            : "bg-background hover:bg-secondary"
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => setTemplate(choice)}
-                          aria-pressed={active}
-                          className="min-w-0 flex-1 text-left"
-                        >
-                          <span className="block truncate text-sm font-semibold">{tpl.name}</span>
-                          <span className="mt-1 block text-xs text-muted-foreground">
-                            {tpl.platform === "discord" ? "Discord" : "Telegram"} ·{" "}
-                            {t.dashboard.templateCommands(tpl.commandCount)}
-                          </span>
-                        </button>
-                        <button
-                          type="button"
-                          title={t.dashboard.deleteTemplate}
-                          aria-label={t.dashboard.deleteTemplate}
-                          disabled={removeTemplate.isPending}
-                          onClick={() => {
-                            if (window.confirm(t.dashboard.deleteTemplateConfirm)) {
-                              removeTemplate.mutate(tpl.id);
-                            }
-                          }}
-                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-destructive hover:bg-secondary disabled:opacity-40"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
+          {kind === "score" ? (
+            <div className="mt-5">
+              <p className="text-sm font-semibold">{t.scores.instrumentLabel}</p>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                {(["piano", "guitar"] as const).map((option) => {
+                  const active = instrument === option;
+                  return (
+                    <button
+                      type="button"
+                      key={option}
+                      onClick={() => setInstrument(option)}
+                      aria-pressed={active}
+                      className={`rounded-xl border p-3 text-left transition-colors ${
+                        active ? "border-primary bg-primary/5" : "bg-background hover:bg-secondary"
+                      }`}
+                    >
+                      <span className="block text-sm font-semibold">
+                        {option === "piano" ? t.scores.piano : t.scores.guitar}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
-            )}
-          </div>
+              <p className="mt-2 text-xs text-muted-foreground">{t.scores.instrumentHint}</p>
+            </div>
+          ) : (
+            <div className="mt-5">
+              <p className="text-sm font-semibold">{t.dashboard.templateLabel}</p>
+              <div className="mt-2 grid gap-2 sm:grid-cols-3">
+                {TEMPLATE_IDS.map((id) => {
+                  const active = template === id;
+                  const info = t.dashboard.templates[id];
+                  return (
+                    <button
+                      type="button"
+                      key={id}
+                      onClick={() => setTemplate(id)}
+                      aria-pressed={active}
+                      className={`rounded-xl border p-3 text-left transition-colors ${
+                        active ? "border-primary bg-primary/5" : "bg-background hover:bg-secondary"
+                      }`}
+                    >
+                      <span className="block text-sm font-semibold">{info.name}</span>
+                      <span className="mt-1 block text-xs text-muted-foreground">{info.desc}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {myTemplates.length > 0 && (
+                <div className="mt-5">
+                  <p className="text-sm font-semibold">{t.dashboard.myTemplates}</p>
+                  <div className="mt-2 grid gap-2 sm:grid-cols-3">
+                    {myTemplates.map((tpl) => {
+                      const choice = `custom:${tpl.id}` as const;
+                      const active = template === choice;
+                      return (
+                        <div
+                          key={tpl.id}
+                          className={`flex items-start gap-1 rounded-xl border p-3 ${
+                            active
+                              ? "border-primary bg-primary/5"
+                              : "bg-background hover:bg-secondary"
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => setTemplate(choice)}
+                            aria-pressed={active}
+                            className="min-w-0 flex-1 text-left"
+                          >
+                            <span className="block truncate text-sm font-semibold">{tpl.name}</span>
+                            <span className="mt-1 block text-xs text-muted-foreground">
+                              {tpl.platform === "discord" ? "Discord" : "Telegram"} ·{" "}
+                              {t.dashboard.templateCommands(tpl.commandCount)}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            title={t.dashboard.deleteTemplate}
+                            aria-label={t.dashboard.deleteTemplate}
+                            disabled={removeTemplate.isPending}
+                            onClick={() => {
+                              if (window.confirm(t.dashboard.deleteTemplateConfirm)) {
+                                removeTemplate.mutate(tpl.id);
+                              }
+                            }}
+                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-destructive hover:bg-secondary disabled:opacity-40"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </form>
 
-        {list.length > 0 && (
+        {projects.length > 0 && (
           <div className="mt-8 space-y-3">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="relative flex-1">
@@ -353,12 +438,13 @@ function Dashboard() {
                 />
                 {(
                   [
-                    { id: "all", label: t.dashboard.filterAll, count: list.length },
-                    { id: "telegram", label: t.dashboard.filterTelegram, count: tg },
-                    { id: "discord", label: t.dashboard.filterDiscord, count: dc },
+                    { id: "all", label: t.dashboard.filterAll, count: counts.all },
+                    { id: "telegram", label: t.dashboard.filterTelegram, count: counts.telegram },
+                    { id: "discord", label: t.dashboard.filterDiscord, count: counts.discord },
+                    { id: "score", label: t.scores.filterScores, count: counts.score },
                   ] as const
                 ).map((f) => {
-                  const active = platformFilter === f.id;
+                  const active = filter === f.id;
                   return (
                     <button
                       type="button"
@@ -366,7 +452,7 @@ function Dashboard() {
                       ref={(el) => {
                         filterRefs.current[f.id] = el;
                       }}
-                      onClick={() => setPlatformFilter(f.id)}
+                      onClick={() => setFilter(f.id)}
                       className={`relative z-10 flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors ${
                         active
                           ? "text-primary-foreground"
@@ -391,12 +477,12 @@ function Dashboard() {
 
             {isFiltered && (
               <div className="flex items-center justify-between px-1 text-xs text-muted-foreground">
-                <span>{t.dashboard.showingBots(filteredList.length, list.length)}</span>
+                <span>{t.dashboard.showingBots(filteredList.length, projects.length)}</span>
                 <button
                   type="button"
                   onClick={() => {
                     setSearchQuery("");
-                    setPlatformFilter("all");
+                    setFilter("all");
                   }}
                   className="font-medium text-primary hover:underline"
                 >
@@ -408,13 +494,13 @@ function Dashboard() {
         )}
 
         <div className="mt-6 space-y-3">
-          {bots.isLoading && <p className="text-muted-foreground">{t.dashboard.loading}</p>}
-          {!bots.isLoading && list.length === 0 && (
+          {isLoading && <p className="text-muted-foreground">{t.dashboard.loading}</p>}
+          {!isLoading && projects.length === 0 && (
             <div className="rounded-2xl border border-dashed p-10 text-center text-muted-foreground">
-              {t.dashboard.noBots}
+              {t.scores.noProjects}
             </div>
           )}
-          {!bots.isLoading && list.length > 0 && filteredList.length === 0 && (
+          {!isLoading && projects.length > 0 && filteredList.length === 0 && (
             <div className="rounded-2xl border border-dashed p-10 text-center">
               <Search className="mx-auto mb-3 h-8 w-8 text-muted-foreground/60" />
               <p className="text-muted-foreground">{t.dashboard.noResults}</p>
@@ -422,7 +508,7 @@ function Dashboard() {
                 type="button"
                 onClick={() => {
                   setSearchQuery("");
-                  setPlatformFilter("all");
+                  setFilter("all");
                 }}
                 className="mt-4 rounded-xl bg-secondary px-4 py-2 text-sm font-semibold hover:bg-muted"
               >
@@ -430,17 +516,17 @@ function Dashboard() {
               </button>
             </div>
           )}
-          {filteredList.map((b) => (
+          {filteredList.map((project) => (
             <div
-              key={b.id}
+              key={project.id}
               className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-card p-5"
             >
               <div className="flex items-center gap-4">
                 <div className="flex h-11 w-11 items-center justify-center rounded-full bg-primary font-bold text-primary-foreground">
-                  {b.name[0]?.toUpperCase()}
+                  {project.name[0]?.toUpperCase()}
                 </div>
                 <div>
-                  {renamingId === b.id ? (
+                  {renamingId === project.id ? (
                     <form onSubmit={submitRename} className="flex items-center gap-1.5">
                       <input
                         autoFocus
@@ -474,16 +560,26 @@ function Dashboard() {
                     </form>
                   ) : (
                     <div className="flex items-center gap-1.5">
-                      <Link
-                        to="/bots/$id"
-                        params={{ id: b.id }}
-                        className="font-semibold hover:text-primary"
-                      >
-                        {b.name}
-                      </Link>
+                      {project.kind === "score" ? (
+                        <Link
+                          to="/scores/$id"
+                          params={{ id: project.id }}
+                          className="font-semibold hover:text-primary"
+                        >
+                          {project.name}
+                        </Link>
+                      ) : (
+                        <Link
+                          to="/bots/$id"
+                          params={{ id: project.id }}
+                          className="font-semibold hover:text-primary"
+                        >
+                          {project.name}
+                        </Link>
+                      )}
                       <button
                         type="button"
-                        onClick={() => startRename(b.id, b.name)}
+                        onClick={() => startRename(project)}
                         title={t.dashboard.rename}
                         aria-label={t.dashboard.rename}
                         className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
@@ -492,37 +588,64 @@ function Dashboard() {
                       </button>
                     </div>
                   )}
-                  <div className="mt-0.5 flex items-center gap-2">
+                  <div className="mt-0.5 flex flex-wrap items-center gap-2">
                     <span
                       className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-xs font-medium ${
-                        b.platform === "discord"
+                        project.kind === "discord"
                           ? "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400"
-                          : "bg-sky-500/10 text-sky-600 dark:text-sky-400"
+                          : project.kind === "score"
+                            ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                            : "bg-sky-500/10 text-sky-600 dark:text-sky-400"
                       }`}
                     >
-                      {b.platform === "discord" ? "Discord" : "Telegram"}
+                      {project.kind === "score"
+                        ? project.instrument === "guitar"
+                          ? t.scores.guitar
+                          : t.scores.piano
+                        : project.kind === "discord"
+                          ? "Discord"
+                          : "Telegram"}
                     </span>
-                    {b.role === "editor" && (
+                    {project.role === "editor" && (
                       <span className="inline-flex items-center rounded-md bg-violet-500/10 px-1.5 py-0.5 text-xs font-medium text-violet-600 dark:text-violet-400">
                         {t.collab.sharedBadge}
                       </span>
                     )}
-                    <span className="text-xs text-muted-foreground">· {t.dashboard.draft}</span>
+                    <span className="text-xs text-muted-foreground">
+                      ·{" "}
+                      {project.kind === "score"
+                        ? t.scores.measures(project.measureCount ?? 0)
+                        : t.dashboard.draft}
+                    </span>
                   </div>
                 </div>
               </div>
               <div className="flex items-center gap-3">
-                <Link
-                  to="/bots/$id"
-                  params={{ id: b.id }}
-                  className="rounded-full border px-4 py-1.5 text-sm hover:bg-secondary"
-                >
-                  {t.dashboard.editor}
-                </Link>
-                {b.role !== "editor" && (
+                {project.kind === "score" ? (
+                  <Link
+                    to="/scores/$id"
+                    params={{ id: project.id }}
+                    className="rounded-full border px-4 py-1.5 text-sm hover:bg-secondary"
+                  >
+                    {t.scores.open}
+                  </Link>
+                ) : (
+                  <Link
+                    to="/bots/$id"
+                    params={{ id: project.id }}
+                    className="rounded-full border px-4 py-1.5 text-sm hover:bg-secondary"
+                  >
+                    {t.dashboard.editor}
+                  </Link>
+                )}
+                {project.role !== "editor" && (
                   <button
                     onClick={() => {
-                      if (window.confirm(t.dashboard.deleteBotConfirm)) remove.mutate(b.id);
+                      const message =
+                        project.kind === "score"
+                          ? t.scores.deleteConfirm
+                          : t.dashboard.deleteBotConfirm;
+                      if (window.confirm(message)) remove.mutate(project);
                     }}
                     className="rounded-full px-3 py-1.5 text-sm text-destructive hover:bg-secondary"
                   >

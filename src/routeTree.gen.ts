@@ -18,6 +18,7 @@ import { Route as AuthenticatedSessionsRouteImport } from './routes/_authenticat
 import { Route as ResetPasswordTokenRouteImport } from './routes/reset-password.$token'
 import { Route as AuthenticatedBotsIdRouteImport } from './routes/_authenticated/bots.$id'
 import { Route as AuthenticatedInviteTokenRouteImport } from './routes/_authenticated/invite.$token'
+import { Route as AuthenticatedScoresIdRouteImport } from './routes/_authenticated/scores.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -64,6 +65,11 @@ const AuthenticatedInviteTokenRoute =
     path: '/invite/$token',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedScoresIdRoute = AuthenticatedScoresIdRouteImport.update({
+  id: '/scores/$id',
+  path: '/scores/$id',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -74,6 +80,7 @@ export interface FileRoutesByFullPath {
   '/reset-password/$token': typeof ResetPasswordTokenRoute
   '/bots/$id': typeof AuthenticatedBotsIdRoute
   '/invite/$token': typeof AuthenticatedInviteTokenRoute
+  '/scores/$id': typeof AuthenticatedScoresIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -84,6 +91,7 @@ export interface FileRoutesByTo {
   '/reset-password/$token': typeof ResetPasswordTokenRoute
   '/bots/$id': typeof AuthenticatedBotsIdRoute
   '/invite/$token': typeof AuthenticatedInviteTokenRoute
+  '/scores/$id': typeof AuthenticatedScoresIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -96,6 +104,7 @@ export interface FileRoutesById {
   '/reset-password/$token': typeof ResetPasswordTokenRoute
   '/_authenticated/bots/$id': typeof AuthenticatedBotsIdRoute
   '/_authenticated/invite/$token': typeof AuthenticatedInviteTokenRoute
+  '/_authenticated/scores/$id': typeof AuthenticatedScoresIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -108,6 +117,7 @@ export interface FileRouteTypes {
     | '/reset-password/$token'
     | '/bots/$id'
     | '/invite/$token'
+    | '/scores/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -118,6 +128,7 @@ export interface FileRouteTypes {
     | '/reset-password/$token'
     | '/bots/$id'
     | '/invite/$token'
+    | '/scores/$id'
   id:
     | '__root__'
     | '/'
@@ -129,6 +140,7 @@ export interface FileRouteTypes {
     | '/reset-password/$token'
     | '/_authenticated/bots/$id'
     | '/_authenticated/invite/$token'
+    | '/_authenticated/scores/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -203,6 +215,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedInviteTokenRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/scores/$id': {
+      id: '/_authenticated/scores/$id'
+      path: '/scores/$id'
+      fullPath: '/scores/$id'
+      preLoaderRoute: typeof AuthenticatedScoresIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
   }
 }
 
@@ -212,6 +231,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedSessionsRoute: typeof AuthenticatedSessionsRoute
   AuthenticatedBotsIdRoute: typeof AuthenticatedBotsIdRoute
   AuthenticatedInviteTokenRoute: typeof AuthenticatedInviteTokenRoute
+  AuthenticatedScoresIdRoute: typeof AuthenticatedScoresIdRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -220,6 +240,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedSessionsRoute: AuthenticatedSessionsRoute,
   AuthenticatedBotsIdRoute: AuthenticatedBotsIdRoute,
   AuthenticatedInviteTokenRoute: AuthenticatedInviteTokenRoute,
+  AuthenticatedScoresIdRoute: AuthenticatedScoresIdRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
