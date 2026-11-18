@@ -89,6 +89,140 @@ html.dark {
   --gradient-glow: radial-gradient(44% 36% at 67% 30%, oklch(0.68 0.15 235 / 35%), transparent 70%);
 }
 
+/* Theme colors. Blue is the default palette defined above; the other options
+   only override the tinted roles, keeping the same layout and contrast. */
+:root[data-theme-color="green"]:not(.dark) {
+  --background: oklch(0.985 0.012 155);
+  --foreground: oklch(0.2 0.035 160);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.2 0.035 160);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.2 0.035 160);
+  --primary: oklch(0.6 0.12 155);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.94 0.025 155);
+  --secondary-foreground: oklch(0.2 0.035 160);
+  --muted: oklch(0.95 0.02 155);
+  --muted-foreground: oklch(0.48 0.035 160);
+  --accent: oklch(0.78 0.13 150);
+  --accent-foreground: oklch(0.18 0.03 160);
+  --border: oklch(0.2 0.035 160 / 12%);
+  --input: oklch(0.2 0.035 160 / 16%);
+  --ring: oklch(0.6 0.12 155);
+  --bubble: oklch(0.93 0.03 155);
+  --gradient-glow: radial-gradient(44% 36% at 67% 30%, oklch(0.6 0.12 155 / 18%), transparent 70%);
+}
+
+.dark[data-theme-color="green"] {
+  --background: oklch(0.16 0.025 160);
+  --foreground: oklch(0.97 0.015 155);
+  --card: oklch(0.21 0.03 160);
+  --card-foreground: oklch(0.97 0.015 155);
+  --popover: oklch(0.21 0.03 160);
+  --popover-foreground: oklch(0.97 0.015 155);
+  --primary: oklch(0.8 0.12 155);
+  --primary-foreground: oklch(0.16 0.03 160);
+  --secondary: oklch(0.26 0.03 160);
+  --secondary-foreground: oklch(0.97 0.015 155);
+  --muted: oklch(0.24 0.03 160);
+  --muted-foreground: oklch(0.72 0.03 155);
+  --accent: oklch(0.86 0.14 150);
+  --accent-foreground: oklch(0.18 0.03 160);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 14%);
+  --ring: oklch(0.8 0.12 155);
+  --bubble: oklch(0.3 0.04 155);
+  --gradient-glow: radial-gradient(44% 36% at 67% 30%, oklch(0.8 0.12 155 / 30%), transparent 70%);
+}
+
+:root[data-theme-color="pink"]:not(.dark) {
+  --background: oklch(0.985 0.008 350);
+  --foreground: oklch(0.22 0.03 350);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.22 0.03 350);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.22 0.03 350);
+  --primary: oklch(0.62 0.14 350);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.95 0.02 350);
+  --secondary-foreground: oklch(0.22 0.03 350);
+  --muted: oklch(0.96 0.015 350);
+  --muted-foreground: oklch(0.5 0.03 350);
+  --accent: oklch(0.92 0.045 350);
+  --accent-foreground: oklch(0.2 0.03 350);
+  --border: oklch(0.22 0.03 350 / 12%);
+  --input: oklch(0.22 0.03 350 / 16%);
+  --ring: oklch(0.62 0.14 350);
+  --bubble: oklch(0.94 0.03 350);
+  --gradient-glow: radial-gradient(44% 36% at 67% 30%, oklch(0.62 0.14 350 / 18%), transparent 70%);
+}
+
+.dark[data-theme-color="pink"] {
+  --background: oklch(0.16 0.02 350);
+  --foreground: oklch(0.97 0.01 350);
+  --card: oklch(0.21 0.025 350);
+  --card-foreground: oklch(0.97 0.01 350);
+  --popover: oklch(0.21 0.025 350);
+  --popover-foreground: oklch(0.97 0.01 350);
+  --primary: oklch(0.8 0.11 350);
+  --primary-foreground: oklch(0.16 0.02 350);
+  --secondary: oklch(0.26 0.03 350);
+  --secondary-foreground: oklch(0.97 0.01 350);
+  --muted: oklch(0.24 0.025 350);
+  --muted-foreground: oklch(0.72 0.025 350);
+  --accent: oklch(0.88 0.07 350);
+  --accent-foreground: oklch(0.2 0.03 350);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 14%);
+  --ring: oklch(0.8 0.11 350);
+  --bubble: oklch(0.3 0.03 350);
+  --gradient-glow: radial-gradient(44% 36% at 67% 30%, oklch(0.8 0.11 350 / 28%), transparent 70%);
+}
+
+:root[data-theme-color="none"]:not(.dark) {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.2 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.2 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.2 0 0);
+  --primary: oklch(0.22 0 0);
+  --primary-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.95 0 0);
+  --secondary-foreground: oklch(0.2 0 0);
+  --muted: oklch(0.96 0 0);
+  --muted-foreground: oklch(0.5 0 0);
+  --accent: oklch(0.94 0 0);
+  --accent-foreground: oklch(0.2 0 0);
+  --border: oklch(0 0 0 / 12%);
+  --input: oklch(0 0 0 / 16%);
+  --ring: oklch(0.22 0 0);
+  --bubble: oklch(0.94 0 0);
+  --gradient-glow: radial-gradient(44% 36% at 67% 30%, oklch(0 0 0 / 6%), transparent 70%);
+}
+
+.dark[data-theme-color="none"] {
+  --background: oklch(0 0 0);
+  --foreground: oklch(0.98 0 0);
+  --card: oklch(0.14 0 0);
+  --card-foreground: oklch(0.98 0 0);
+  --popover: oklch(0.14 0 0);
+  --popover-foreground: oklch(0.98 0 0);
+  --primary: oklch(0.98 0 0);
+  --primary-foreground: oklch(0.12 0 0);
+  --secondary: oklch(0.18 0 0);
+  --secondary-foreground: oklch(0.98 0 0);
+  --muted: oklch(0.18 0 0);
+  --muted-foreground: oklch(0.7 0 0);
+  --accent: oklch(0.22 0 0);
+  --accent-foreground: oklch(0.98 0 0);
+  --border: oklch(1 0 0 / 12%);
+  --input: oklch(1 0 0 / 16%);
+  --ring: oklch(0.9 0 0);
+  --bubble: oklch(0.22 0 0);
+  --gradient-glow: radial-gradient(44% 36% at 67% 30%, oklch(1 0 0 / 10%), transparent 70%);
+}
+
 @layer base {
   * {
     border-color: var(--color-border);

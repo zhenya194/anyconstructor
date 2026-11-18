@@ -600,6 +600,13 @@ export const de: Translation = {
     languageHint: "Sprache der Anwendungsoberfläche.",
     saveLanguage: "Sprache speichern",
     languageSaved: "Sprache gespeichert",
+    themeColor: "Themenfarbe",
+    themeColorHint:
+      "Akzentfarbe der Oberfläche. Hell-/Dunkelmodus wird weiterhin über die Schaltfläche oben umgeschaltet.",
+    themeColorBlue: "Blau",
+    themeColorGreen: "Hellgrün",
+    themeColorPink: "Hellrosa",
+    themeColorNone: "Ohne Farbe",
     dangerZone: "Gefahrenzone",
     dangerHint:
       "Das Löschen des Kontos ist endgültig: Bots, Vorlagen, Nachrichten und Sitzungen verschwinden für immer.",
