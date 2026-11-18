@@ -81,7 +81,14 @@ function MiniScoreCard({ title, subtitle }: { title: string; subtitle: string })
           >
             4
           </text>
-          <line x1={10} x2={10} y1={staffTop - 8} y2={staffTop + 4 * lineGap + 8} stroke="#1f2937" strokeWidth={1.2} />
+          <line
+            x1={10}
+            x2={10}
+            y1={staffTop - 8}
+            y2={staffTop + 4 * lineGap + 8}
+            stroke="#1f2937"
+            strokeWidth={1.2}
+          />
           {DEMO_NOTES.map((y, i) => {
             const x = 96 + i * 26;
             return (
@@ -106,7 +113,14 @@ function MiniScoreCard({ title, subtitle }: { title: string; subtitle: string })
               </g>
             );
           })}
-          <line x1={306} x2={306} y1={staffTop - 8} y2={staffTop + 4 * lineGap + 8} stroke="#1f2937" strokeWidth={2.4} />
+          <line
+            x1={306}
+            x2={306}
+            y1={staffTop - 8}
+            y2={staffTop + 4 * lineGap + 8}
+            stroke="#1f2937"
+            strokeWidth={2.4}
+          />
         </svg>
       </div>
     </div>
