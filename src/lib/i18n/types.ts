@@ -344,6 +344,8 @@ export interface Translation {
     actionCollaboratorRemoved: string;
     actionInviteAccepted: string;
     actionRenamed: string;
+    actionSecretSaved: string;
+    actionSecretDeleted: string;
     summaryCommands: string;
     summaryBlocks: string;
     added: string;
@@ -432,6 +434,14 @@ export interface Translation {
     inviteExpired: string;
     /** Command name must be a safe Telegram/Discord identifier. */
     invalidCommandName: string;
+    /** Secret name must be an env-var style identifier. */
+    invalidSecretName: string;
+    /** Secret value must be non-empty and bounded. */
+    invalidSecretValue: string;
+    /** Bot reached the per-bot secret cap; receives the cap. */
+    tooManySecrets: (max: number) => string;
+    httpUrlTooLong: string;
+    httpBodyTooLong: string;
   };
   theme: {
     light: string;
@@ -659,6 +669,10 @@ export interface Translation {
     deleteNothing: string;
     httpNoUrl: string;
     httpError: (method: string, url: string, msg: string) => string;
+    /** The sandbox needs the server proxy for secret-bearing requests, but it is unavailable. */
+    secretProxyUnavailable: string;
+    /** The requested host is not allowed through the server proxy (non-public/unparseable URL). */
+    httpBlockedHost: string;
     gotoTargetMissing: (command: string) => string;
     delayNote: (seconds: number) => string;
     fsmSetDiscordSkipped: string;
@@ -708,6 +722,34 @@ export interface Translation {
     saveTemplate: string;
     templateSaved: string;
     cancel: string;
+    /** Download-code dialog. */
+    downloadTitle: string;
+    /** Checkbox: embed the bot's real secret values in the generated .env. */
+    includeSecrets: string;
+    includeSecretsHint: string;
+    /** Shown when the current flow references no secrets. */
+    noSecretsInFlow: string;
+    secrets: {
+      /** Sidebar tab label. */
+      title: string;
+      hint: string;
+      nameLabel: string;
+      namePlaceholder: string;
+      valueLabel: string;
+      valuePlaceholder: string;
+      add: string;
+      /** Save button while replacing the value of an existing secret. */
+      save: string;
+      /** Label for a stored secret (values are write-only, this is shown instead of the value). */
+      stored: string;
+      delete: string;
+      deleteConfirm: string;
+      empty: string;
+      /** Editors (not owners) see the list but cannot change anything. */
+      ownerOnly: string;
+      saved: string;
+      deleted: string;
+    };
     blocksSidebar: string;
     dragHint: string;
     preview: string;

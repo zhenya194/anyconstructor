@@ -5,6 +5,7 @@ import {
   Boxes,
   History,
   Info,
+  KeyRound,
   MessageSquare,
   Pencil,
   Play,
@@ -345,6 +346,20 @@ function auditView(record: BotAuditRecord, t: Translation) {
         ...base,
         icon: <UserCheck className="h-3.5 w-3.5" />,
         title: t.journal.actionInviteAccepted,
+        detail: record.subject,
+      };
+    case "secret_saved":
+      return {
+        ...base,
+        icon: <KeyRound className="h-3.5 w-3.5" />,
+        title: t.journal.actionSecretSaved,
+        detail: record.subject,
+      };
+    case "secret_deleted":
+      return {
+        ...base,
+        icon: <KeyRound className="h-3.5 w-3.5" />,
+        title: t.journal.actionSecretDeleted,
         detail: record.subject,
       };
     default:

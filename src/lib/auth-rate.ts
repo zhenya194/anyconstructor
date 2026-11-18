@@ -40,6 +40,9 @@ export const RESET_IP_LIMIT: RateLimitRule = { max: 5, windowMs: 60 * 60_000 };
 /** Password-reset requests for one account. */
 export const RESET_EMAIL_LIMIT: RateLimitRule = { max: 3, windowMs: 60 * 60_000 };
 
+/** Server-side http_request proxy calls per user (the sandbox routes secret-bearing requests here). */
+export const HTTP_PROXY_USER_LIMIT: RateLimitRule = { max: 60, windowMs: 60_000 };
+
 /**
  * Advance the counter for one attempt.
  * - Expired/missing window → start a fresh window at 1.

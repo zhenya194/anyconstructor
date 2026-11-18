@@ -11,7 +11,7 @@
  *   in-memory SQLite-like store seeded from the flow's `db_init` block.
  */
 import type { AdminPermission, Block, Flow, Platform, TriggerKind } from "../flow";
-import { callbackPayload } from "../flow";
+import { callbackPayload, hasSecretRef } from "../flow";
 import type { SimJournalEvent, SimJournalInput } from "./journal";
 import { ru } from "../i18n/locales/ru";
 import type { Translation } from "../i18n/types";
@@ -93,6 +93,17 @@ export function fmtVars(text: string, uvars: Record<string, string>): string {
   return text.replace(/\{([a-zA-Z_][a-zA-Z0-9_]*)\}/g, (m, name: string) => uvars[name] ?? m);
 }
 
+/**
+ * Server-side executor for http_request blocks whose text contains
+ * `{secret:NAME}` references. The engine itself never sees secret values —
+ * the proxy substitutes them server-side and returns the response.
+ */
+export type HttpProxy = (req: {
+  method: "GET" | "POST";
+  url: string;
+  body: string;
+}) => Promise<{ status: number; ok: boolean; body: string; error?: string }>;
+
 type FeedInput =
   | Omit<Extract<FeedItem, { kind: "bot" }>, "id" | "ts">
   | Omit<Extract<FeedItem, { kind: "user" }>, "id" | "ts">
@@ -136,6 +147,8 @@ export class FlowSimulator {
   /** Command whose blocks are currently executing; attached to block events. */
   private currentCommand: StepListener["command"] | null = null;
   private msg: SimulatorMessages;
+  /** Secret-aware http executor; absent in tests and non-editor contexts. */
+  private httpProxy: HttpProxy | undefined;
 
   constructor(
     platform: Platform,
@@ -143,12 +156,14 @@ export class FlowSimulator {
       delayScale?: number;
       onEvent?: (event: SimJournalEvent) => void;
       messages?: SimulatorMessages;
+      httpProxy?: HttpProxy;
     } = {},
   ) {
     this.platform = platform;
     this.delayScale = opts.delayScale ?? 1;
     this.onEvent = opts.onEvent;
     this.msg = opts.messages ?? ru.simulator;
+    this.httpProxy = opts.httpProxy;
   }
 
   subscribe = (listener: () => void) => {
@@ -701,8 +716,42 @@ export class FlowSimulator {
 
       case "http_request": {
         const url = this.fmt(b.url);
+        const body = b.method === "POST" ? this.fmt(b.body) : "";
         if (!url.trim()) {
           this.note(this.msg.httpNoUrl, "warn");
+          return;
+        }
+        const needsProxy = hasSecretRef(url) || hasSecretRef(body);
+        if (needsProxy) {
+          // Secret values must never reach the browser: the request goes through
+          // the server, which substitutes {secret:NAME} against the stored secrets.
+          if (!this.httpProxy) {
+            this.note(this.msg.secretProxyUnavailable, "error");
+            if (b.variable.trim()) this.setVar(b.variable.trim(), "");
+            return;
+          }
+          this.emit({ typing: true });
+          try {
+            const resp = await this.httpProxy({ method: b.method, url, body });
+            if (resp.error) {
+              const msg = resp.error === "httpBlockedHost" ? this.msg.httpBlockedHost : resp.error;
+              this.note(this.msg.httpError(b.method, url, msg), "error");
+              if (b.variable.trim()) this.setVar(b.variable.trim(), "");
+              return;
+            }
+            const preview = resp.body.length > 120 ? `${resp.body.slice(0, 120)}…` : resp.body;
+            this.note(
+              `HTTP ${b.method} ${url} → ${resp.status}${preview ? ` · ${preview}` : ""}`,
+              resp.ok ? "info" : "warn",
+            );
+            if (b.variable.trim()) this.setVar(b.variable.trim(), resp.body);
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            this.note(this.msg.httpError(b.method, url, msg), "error");
+            if (b.variable.trim()) this.setVar(b.variable.trim(), "");
+          } finally {
+            this.emit({ typing: false });
+          }
           return;
         }
         this.emit({ typing: true });
@@ -712,17 +761,18 @@ export class FlowSimulator {
             signal: AbortSignal.timeout(30_000),
           };
           if (b.method === "POST") {
-            init.body = this.fmt(b.body);
+            init.body = body;
             init.headers = { "Content-Type": "application/json" };
           }
           const resp = await fetch(url, init);
-          const body = await resp.text();
-          const preview = body.length > 120 ? `${body.slice(0, 120)}…` : body;
+          const responseBody = await resp.text();
+          const preview =
+            responseBody.length > 120 ? `${responseBody.slice(0, 120)}…` : responseBody;
           this.note(
             `HTTP ${b.method} ${url} → ${resp.status}${preview ? ` · ${preview}` : ""}`,
             resp.ok ? "info" : "warn",
           );
-          if (b.variable.trim()) this.setVar(b.variable.trim(), body);
+          if (b.variable.trim()) this.setVar(b.variable.trim(), responseBody);
         } catch (err) {
           const msg = err instanceof Error ? err.message : String(err);
           this.note(this.msg.httpError(b.method, url, msg), "error");

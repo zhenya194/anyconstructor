@@ -177,15 +177,23 @@ export const deleteBot = createServerFn({ method: "POST" })
   });
 
 export const downloadBotCode = createServerFn({ method: "POST" })
-  .validator((input: unknown): { id: string; style: CodeStyle; flow: unknown } => {
-    const i = input as { id?: unknown; style?: unknown; flow?: unknown } | null;
-    checkFlowSize(i?.flow);
-    return {
-      ...parseId(i),
-      style: i?.style === "multi" ? "multi" : "single",
-      flow: i?.flow,
-    };
-  })
+  .validator(
+    (input: unknown): { id: string; style: CodeStyle; flow: unknown; includeSecrets: boolean } => {
+      const i = input as {
+        id?: unknown;
+        style?: unknown;
+        flow?: unknown;
+        includeSecrets?: unknown;
+      } | null;
+      checkFlowSize(i?.flow);
+      return {
+        ...parseId(i),
+        style: i?.style === "multi" ? "multi" : "single",
+        flow: i?.flow,
+        includeSecrets: i?.includeSecrets === true,
+      };
+    },
+  )
   .handler(async ({ data }): Promise<{ filename: string; content: string }> => {
     const db = await import("./db.server");
     const user = db.currentSessionUser();
@@ -193,9 +201,25 @@ export const downloadBotCode = createServerFn({ method: "POST" })
     const bot = db.getBot(user.id, data.id);
     if (!bot) throw appError("botNotFound");
     const platform = bot.platform === "discord" ? "discord" : "telegram";
+    const flow = parseFlow(data.flow);
     const { generateBotFiles } = await import("./codegen");
     const { zipFilesBase64 } = await import("./zip.server");
-    const files = generateBotFiles(bot.name, parseFlow(data.flow), data.style, platform);
+    const { flowSecretRefs } = await import("./flow");
+    let secretValues: Record<string, string> | undefined;
+    if (data.includeSecrets) {
+      // Embedding real secret values in the archive is owner-only — collaborators
+      // must never exfiltrate them.
+      db.requireBotOwner(user.id, data.id);
+      const refs = flowSecretRefs(flow);
+      secretValues = db.getBotSecretValues(data.id, refs);
+    }
+    const files = generateBotFiles(
+      bot.name,
+      flow,
+      data.style,
+      platform,
+      secretValues ? { secretValues } : {},
+    );
     return {
       filename: `${botSlug(bot.name)}-code.zip`,
       content: zipFilesBase64(files),

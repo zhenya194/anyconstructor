@@ -16,6 +16,7 @@ import {
 import { summarizeFlowChange, type BotAuditAction, type BotAuditRecord } from "./audit";
 import { nextRateDecision, type RateLimitRule, type RateState } from "./auth-rate";
 import { appError } from "./errors";
+import { decryptSecret, encryptSecret } from "./secrets-crypto.server";
 import type { SessionInfo, SessionUser } from "./auth";
 import type { Bot, BotSummary } from "./bots";
 import type { Instrument, Score, ScoreDocument, ScoreSummary } from "./music/types";
@@ -179,6 +180,19 @@ const MIGRATIONS: string[] = [
 
   CREATE INDEX IF NOT EXISTS idx_scores_user
     ON scores(user_id, created_at);
+  `,
+  `
+  CREATE TABLE IF NOT EXISTS bot_secrets (
+    id TEXT PRIMARY KEY,
+    bot_id TEXT NOT NULL REFERENCES bots(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    value_enc TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE(bot_id, name)
+  );
+  CREATE INDEX IF NOT EXISTS idx_bot_secrets_bot
+    ON bot_secrets(bot_id);
   `,
 ];
 
@@ -1427,4 +1441,92 @@ export function enforceRateLimit(bucket: string, rule: RateLimitRule): void {
     const seconds = Math.ceil(result.retryAfterMs / 1000);
     throw appError("rateLimited", seconds);
   }
+}
+
+// ---------------------------------------------------------------------------
+// Bot secrets (API keys, tokens) — encrypted at rest, values never leave the server
+// ---------------------------------------------------------------------------
+
+export type BotSecretMeta = {
+  id: string;
+  name: string;
+  created_at: string;
+  updated_at: string;
+};
+
+/** Lists secret metadata for a bot; the encrypted value is deliberately not part of the row. */
+export function listBotSecrets(botId: string): BotSecretMeta[] {
+  return db
+    .prepare(
+      "SELECT id, name, created_at, updated_at FROM bot_secrets WHERE bot_id = ? ORDER BY name ASC",
+    )
+    .all(botId) as BotSecretMeta[];
+}
+
+export function countBotSecrets(botId: string): number {
+  const row = db
+    .prepare("SELECT COUNT(*) AS count FROM bot_secrets WHERE bot_id = ?")
+    .get(botId) as {
+    count: number;
+  };
+  return row.count;
+}
+
+/** Creates or replaces one secret; the change is recorded in the journal. */
+export function upsertBotSecret(botId: string, name: string, value: string): { created: boolean } {
+  const exists = db
+    .prepare("SELECT 1 AS ok FROM bot_secrets WHERE bot_id = ? AND name = ?")
+    .get(botId, name) as { ok: number } | undefined;
+  const now = new Date().toISOString();
+  const valueEnc = encryptSecret(value);
+  if (exists) {
+    db.prepare(
+      "UPDATE bot_secrets SET value_enc = ?, updated_at = ? WHERE bot_id = ? AND name = ?",
+    ).run(valueEnc, now, botId, name);
+  } else {
+    db.prepare(
+      "INSERT INTO bot_secrets (id, bot_id, name, value_enc, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+    ).run(randomUUID(), botId, name, valueEnc, now, now);
+  }
+  const actor = currentSessionUser();
+  logBotAudit(botId, actor?.id ?? null, "secret_saved", name);
+  return { created: !exists };
+}
+
+/** Deletes one secret; returns false when no such secret existed. */
+export function deleteBotSecret(botId: string, name: string): boolean {
+  const result = db
+    .prepare("DELETE FROM bot_secrets WHERE bot_id = ? AND name = ?")
+    .run(botId, name);
+  const deleted = Number(result.changes) > 0;
+  if (deleted) {
+    const actor = currentSessionUser();
+    logBotAudit(botId, actor?.id ?? null, "secret_deleted", name);
+  }
+  return deleted;
+}
+
+/**
+ * Decrypts the requested secret values of one bot. Rows that fail to decrypt
+ * (corrupt data or a rotated key) are skipped rather than aborting the caller —
+ * the caller decides how to treat a missing name.
+ */
+export function getBotSecretValues(botId: string, names: string[]): Record<string, string> {
+  const values: Record<string, string> = {};
+  if (names.length === 0) return values;
+  const unique = [...new Set(names)];
+  const placeholders = unique.map(() => "?").join(", ");
+  const rows = db
+    .prepare(
+      `SELECT name, value_enc FROM bot_secrets WHERE bot_id = ? AND name IN (${placeholders})`,
+    )
+    .all(botId, ...unique) as { name: string; value_enc: string }[];
+  for (const row of rows) {
+    try {
+      values[row.name] = decryptSecret(row.value_enc);
+    } catch {
+      // Skip undecryptable rows; see the doc comment above.
+    }
+  }
+  return values;
 }

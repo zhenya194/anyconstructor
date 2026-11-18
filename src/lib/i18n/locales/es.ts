@@ -155,6 +155,13 @@ export const es: Translation = {
     inviteExpired: "Esta invitación ha caducado",
     invalidCommandName:
       "Los nombres de comando deben tener 1-32 caracteres: minúsculas, dígitos y guiones bajos",
+    invalidSecretName:
+      "Los nombres de secretos: letras, dígitos y guiones bajos; empiezan por letra o guion bajo (máx. 64)",
+    invalidSecretValue:
+      "Los valores de secreto no pueden estar vacíos y admiten hasta 4096 caracteres",
+    tooManySecrets: (max) => `Este bot ya tiene el máximo de secretos (${max})`,
+    httpUrlTooLong: "La URL de la solicitud es demasiado larga",
+    httpBodyTooLong: "El cuerpo de la solicitud es demasiado largo",
     invalidScoreId: "ID de partitura no válido",
     scoreNotFound: "Partitura no encontrada",
     scoreNameRequired: "Introduce un nombre para la partitura",
@@ -192,7 +199,7 @@ export const es: Translation = {
     httpRequest: {
       bodyPlaceholder: "Cuerpo de la petición (JSON, opcional)",
       variablePlaceholder: "Guardar la respuesta en una variable (opcional)",
-      hint: "Llama a una API externa; el cuerpo de la respuesta se puede guardar en una variable.",
+      hint: "Llama a una API externa; el cuerpo de la respuesta se puede guardar en una variable. La URL y el cuerpo pueden referenciar un secreto: {secret:NAME} — el valor se guarda aparte del flujo (pestaña «Secretos»).",
     },
     goto: {
       commandPlaceholder: "nombre_comando",
@@ -397,6 +404,9 @@ export const es: Translation = {
     deleteNothing: "Nada que eliminar",
     httpNoUrl: "HTTP: falta la URL — bloque omitido",
     httpError: (method, url, msg) => `HTTP ${method} ${url} — error: ${msg}`,
+    secretProxyUnavailable:
+      "Este bloque oculta un valor secreto y necesita el servidor, pero no está disponible",
+    httpBlockedHost: "solicitud rechazada: el host no es público o la URL no es válida",
     gotoTargetMissing: (command) => `Saltar a «${command}»: comando no encontrado — omitido`,
     delayNote: (seconds) => `⏱ Pausa ${seconds} s`,
     fsmSetDiscordSkipped: "«Paso de diálogo» no es compatible con Discord — bloque omitido",
@@ -743,6 +753,8 @@ export const es: Translation = {
     actionCollaboratorRemoved: "Coautor eliminado",
     actionInviteAccepted: "Invitación aceptada",
     actionRenamed: "Bot renombrado",
+    actionSecretSaved: "Secreto guardado",
+    actionSecretDeleted: "Secreto eliminado",
     summaryCommands: "Comandos",
     summaryBlocks: "Bloques",
     added: "Añadido",
@@ -806,6 +818,29 @@ export const es: Translation = {
     saveTemplate: "Guardar",
     templateSaved: "Plantilla guardada",
     cancel: "Cancelar",
+    downloadTitle: "Descargar el código del bot",
+    includeSecrets: "Escribir los valores reales de los secretos en .env",
+    includeSecretsHint:
+      "Si se desactiva, .env contendrá claves vacías para rellenar después. Actívalo solo si el archivo se queda contigo: contendrá los valores de los secretos en texto plano.",
+    noSecretsInFlow: "El flujo no referencia ningún {secret:…} — no hay nada que incluir",
+    secrets: {
+      title: "Secretos",
+      hint: "Tokens y claves API de este bot. Se guardan cifrados en el servidor y nunca se incrustan en el flujo. Úsalos en el bloque «Petición HTTP»: {secret:NAME} en la URL o en el cuerpo.",
+      nameLabel: "Nombre",
+      namePlaceholder: "MY_API_KEY",
+      valueLabel: "Valor",
+      valuePlaceholder: "Pega el token…",
+      add: "Añadir",
+      save: "Guardar",
+      stored: "Valor guardado",
+      delete: "Eliminar",
+      deleteConfirm:
+        "¿Eliminar este secreto? Los bloques que lo referencian dejarán de recibir el valor.",
+      empty: "Aún no hay secretos",
+      ownerOnly: "Solo el dueño del bot puede cambiar los secretos",
+      saved: "Secreto guardado",
+      deleted: "Secreto eliminado",
+    },
     blocksSidebar: "Bloques",
     dragHint: "Arrastra un bloque a un comando o haz clic en él.",
     preview: "Vista previa",

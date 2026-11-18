@@ -27,6 +27,8 @@ import {
   type SimSelect,
 } from "@/lib/simulator/engine";
 import { recordJournalEvent } from "@/lib/simulator/journal";
+import { testBotHttpRequest } from "@/lib/secrets";
+import { localizeServerError } from "@/lib/i18n";
 
 /**
  * «Песочница»: actually runs the flow in the browser — commands, variables, FSM steps,
@@ -55,6 +57,13 @@ export function EditorSandbox({
       engine: new FlowSimulator(platform, {
         onEvent: (event) => recordJournalEvent(botId, event),
         messages: t.simulator,
+        httpProxy: (req) =>
+          testBotHttpRequest({ data: { botId, ...req } }).catch((err: unknown) => ({
+            status: 0,
+            ok: false,
+            body: "",
+            error: localizeServerError(err, t),
+          })),
       }),
     };
   }

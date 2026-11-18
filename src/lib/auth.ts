@@ -71,12 +71,7 @@ export const signUp = createServerFn({ method: "POST" })
         const { userContentLocale } = await import("./server-locale.server");
         const { mailStrings } = await import("./i18n/server-mail");
         const mails = mailStrings(userContentLocale(db.getUserLocale(existing.id)));
-        db.createMail(
-          existing.id,
-          mails.signupAttemptSubject,
-          mails.signupAttemptBody,
-          "security",
-        );
+        db.createMail(existing.id, mails.signupAttemptSubject, mails.signupAttemptBody, "security");
       } catch (err) {
         console.error("Failed to notify owner about signup attempt", err);
       }
@@ -122,8 +117,7 @@ export const signIn = createServerFn({ method: "POST" })
       db.verifyPasswordDummy(data.password);
       throw appError("invalidCredentials");
     }
-    if (!db.verifyPassword(data.password, user.password_hash))
-      throw appError("invalidCredentials");
+    if (!db.verifyPassword(data.password, user.password_hash)) throw appError("invalidCredentials");
     // Successful login resets the account (and IP) counters.
     db.clearRateLimit(`login:email:${data.email}`);
     db.clearRateLimit(`login:ip:${ip}`);
