@@ -179,7 +179,7 @@ function RootShell({ children }: { children: ReactNode }) {
         <HeadContent />
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{if(localStorage.getItem("theme")==="light")document.documentElement.classList.remove("dark");var c=localStorage.getItem("theme-color");document.documentElement.dataset.themeColor=(c==="green"||c==="pink"||c==="none"||c==="blue")?c:"blue";var l=localStorage.getItem("locale");if(l)document.documentElement.lang=l;}catch(e){}`,
+            __html: `try{if(localStorage.getItem("theme")==="light")document.documentElement.classList.remove("dark");var l=localStorage.getItem("locale");if(l)document.documentElement.lang=l;}catch(e){}`,
           }}
         />
       </head>

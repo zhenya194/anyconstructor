@@ -629,13 +629,6 @@ export const es: Translation = {
     languageHint: "Idioma de la interfaz de la aplicación.",
     saveLanguage: "Guardar idioma",
     languageSaved: "Idioma guardado",
-    themeColor: "Color del tema",
-    themeColorHint:
-      "Color de acento de la interfaz. El modo claro/oscuro sigue cambiando con el botón de arriba.",
-    themeColorBlue: "Azul",
-    themeColorGreen: "Verde claro",
-    themeColorPink: "Rosa claro",
-    themeColorNone: "Sin color",
     dangerZone: "Zona de peligro",
     dangerHint:
       "Eliminar la cuenta es permanente: bots, plantillas, correo y sesiones desaparecerán para siempre.",

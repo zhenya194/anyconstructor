@@ -631,13 +631,6 @@ export const ru: Translation = {
     languageHint: "Язык интерфейса приложения.",
     saveLanguage: "Сохранить язык",
     languageSaved: "Язык сохранён",
-    themeColor: "Цвет темы",
-    themeColorHint:
-      "Акцентный цвет интерфейса. Светлая/тёмная тема по-прежнему переключается кнопкой сверху.",
-    themeColorBlue: "Синий",
-    themeColorGreen: "Светло-зелёный",
-    themeColorPink: "Светло-розовый",
-    themeColorNone: "Без цвета",
     dangerZone: "Опасная зона",
     dangerHint: "Удаление аккаунта необратимо: боты, шаблоны, письма и сессии исчезнут навсегда.",
     deleteAccount: "Удалить аккаунт",

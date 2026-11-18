@@ -238,12 +238,6 @@ export interface Translation {
     languageHint: string;
     saveLanguage: string;
     languageSaved: string;
-    themeColor: string;
-    themeColorHint: string;
-    themeColorBlue: string;
-    themeColorGreen: string;
-    themeColorPink: string;
-    themeColorNone: string;
     dangerZone: string;
     dangerHint: string;
     deleteAccount: string;
