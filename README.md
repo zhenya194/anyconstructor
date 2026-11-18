@@ -1,7 +1,7 @@
 # anyconstructor
 
 Tech stack: TanStack Start (React) + Vite + Tailwind CSS, with SQLite
-(`node:sqlite`) as the only datastore. No external services are required.
+(`node:sqlite`) as the only datastore.
 
 ## Quick start
 
