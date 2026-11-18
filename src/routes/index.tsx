@@ -8,6 +8,10 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "BotForge" },
+      {
+        name: "description",
+        content: "Visual constructor for Telegram/Discord bots and piano/guitar sheet music",
+      },
       { property: "og:title", content: "BotForge" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -16,7 +20,98 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
-const BOT_ROTATE_MS = 8000;
+const DEMO_ROTATE_MS = 8000;
+
+const DEMO_NOTES = [86, 82, 78, 74, 70, 66, 62, 58]; // E4 → E5 on the staff below
+
+function MiniScoreCard({ title, subtitle }: { title: string; subtitle: string }) {
+  const staffTop = 54;
+  const lineGap = 8;
+  const staffLines = [0, 1, 2, 3, 4].map((i) => staffTop + i * lineGap);
+  return (
+    <div className="rounded-3xl border bg-card p-5 shadow-2xl animate-in fade-in-0 slide-in-from-bottom-4 duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]">
+      <div className="flex items-center gap-3 border-b pb-4">
+        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-600 text-xl text-white">
+          <span style={{ fontFamily: "'Noto Music', serif" }}>𝄞</span>
+        </div>
+        <div>
+          <p className="font-semibold">{title}</p>
+          <p className="text-xs text-muted-foreground">{subtitle}</p>
+        </div>
+      </div>
+      <div className="py-5">
+        <svg
+          viewBox="0 0 320 132"
+          className="block w-full select-none rounded-2xl bg-white ring-1 ring-black/5"
+          role="img"
+          aria-label={title}
+        >
+          <rect x={0} y={0} width={320} height={132} fill="#ffffff" rx={16} />
+          {staffLines.map((y) => (
+            <line key={y} x1={10} x2={310} y1={y} y2={y} stroke="#1f2937" strokeWidth={1} />
+          ))}
+          <text
+            x={18}
+            y={86}
+            fontSize={46}
+            fill="#1f2937"
+            fontFamily="'Noto Music', 'Segoe UI Symbol', serif"
+          >
+            𝄞
+          </text>
+          <text
+            x={62}
+            y={68}
+            fontSize={15}
+            fontWeight={600}
+            fill="#1f2937"
+            textAnchor="middle"
+            fontFamily="Manrope, sans-serif"
+          >
+            4
+          </text>
+          <text
+            x={62}
+            y={84}
+            fontSize={15}
+            fontWeight={600}
+            fill="#1f2937"
+            textAnchor="middle"
+            fontFamily="Manrope, sans-serif"
+          >
+            4
+          </text>
+          <line x1={10} x2={10} y1={staffTop - 8} y2={staffTop + 4 * lineGap + 8} stroke="#1f2937" strokeWidth={1.2} />
+          {DEMO_NOTES.map((y, i) => {
+            const x = 96 + i * 26;
+            return (
+              <g key={i}>
+                <ellipse
+                  cx={x}
+                  cy={y}
+                  rx={5.6}
+                  ry={4}
+                  transform={`rotate(-20 ${x} ${y})`}
+                  fill="#1f2937"
+                />
+                <line
+                  x1={x + 5}
+                  x2={x + 5}
+                  y1={y}
+                  y2={y - 26}
+                  stroke="#1f2937"
+                  strokeWidth={1.5}
+                  strokeLinecap="round"
+                />
+              </g>
+            );
+          })}
+          <line x1={306} x2={306} y1={staffTop - 8} y2={staffTop + 4 * lineGap + 8} stroke="#1f2937" strokeWidth={2.4} />
+        </svg>
+      </div>
+    </div>
+  );
+}
 
 function MiniBotCard({ bot, subtitle }: { bot: DemoBot; subtitle: string }) {
   return (
@@ -66,18 +161,19 @@ function MiniBotCard({ bot, subtitle }: { bot: DemoBot; subtitle: string }) {
 
 function Index() {
   const [signedIn, setSignedIn] = useState(false);
-  const [botIndex, setBotIndex] = useState(0);
+  const [demoIndex, setDemoIndex] = useState(0);
   const { t } = useTranslation();
   useEffect(() => {
     getSessionUser().then((user) => setSignedIn(!!user));
   }, []);
   const demos = t.landing.demoBots;
+  const demoCount = demos.length + 1; // the trailing slot is the sheet-music demo
   useEffect(() => {
-    // Start at a random bot and rotate through them every 8 seconds.
-    setBotIndex(Math.floor(Math.random() * demos.length));
-    const id = setInterval(() => setBotIndex((i) => (i + 1) % demos.length), BOT_ROTATE_MS);
+    // Start at a random demo and rotate through bots and the score card.
+    setDemoIndex(Math.floor(Math.random() * demoCount));
+    const id = setInterval(() => setDemoIndex((i) => (i + 1) % demoCount), DEMO_ROTATE_MS);
     return () => clearInterval(id);
-  }, [demos.length]);
+  }, [demoCount]);
   return (
     <div className="min-h-screen">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
@@ -123,11 +219,19 @@ function Index() {
             </div>
           </div>
 
-          <MiniBotCard
-            key={botIndex}
-            bot={demos[botIndex % demos.length]!}
-            subtitle={t.landing.demoSubtitle}
-          />
+          {demoIndex % demoCount === demos.length ? (
+            <MiniScoreCard
+              key="score"
+              title={t.landing.demoScoreTitle}
+              subtitle={t.landing.demoScoreSubtitle}
+            />
+          ) : (
+            <MiniBotCard
+              key={demoIndex}
+              bot={demos[demoIndex % demos.length]!}
+              subtitle={t.landing.demoSubtitle}
+            />
+          )}
         </div>
       </section>
 

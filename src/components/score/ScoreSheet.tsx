@@ -10,6 +10,7 @@ import {
   transposePitch,
 } from "@/lib/music/theory";
 import { isOverfull, notesWithTab } from "@/lib/music/score";
+import { measureUsed, type ScoreCursor } from "@/lib/music/cursor";
 import type {
   Clef,
   Instrument,
@@ -138,6 +139,10 @@ type ScoreSheetProps = {
   instrument: Instrument;
   selectedEventId: string | null;
   activeEventId: string | null;
+  /** Insertion caret of the editor; drawn when it falls inside this system. */
+  cursor?: ScoreCursor | null;
+  /** Translucent note drawn at the cursor position (keyboard hover preview). */
+  previewPitch?: string | null;
   onSelect: (eventId: string) => void;
   onStaffClick: (measureIndex: number, pitch: string, atBeat: number) => void;
   onTabClick: (measureIndex: number, guitarString: number, atBeat: number) => void;
@@ -148,6 +153,8 @@ export function ScoreSheet({
   instrument,
   selectedEventId,
   activeEventId,
+  cursor = null,
+  previewPitch = null,
   onSelect,
   onStaffClick,
   onTabClick,
@@ -214,6 +221,22 @@ export function ScoreSheet({
             onClick={(e) => handleClick(e, systemStart(systemIndex))}
           >
             <rect x={0} y={0} width={VIEW_W} height={geometry.height} fill={PAPER} />
+            {cursor &&
+              systems[systemIndex]?.map(({ index }, position) => {
+                if (index !== cursor.measureIndex) return null;
+                const x0 = HEADER_W + position * MEASURE_W;
+                return (
+                  <rect
+                    key={`cursor-measure-${index}`}
+                    x={x0 + 1}
+                    y={8}
+                    width={MEASURE_W - 2}
+                    height={geometry.height - 16}
+                    fill="#f0f9ff"
+                    opacity={0.65}
+                  />
+                );
+              })}
             <StaffHeader
               instrument={instrument}
               geometry={geometry}
@@ -237,7 +260,6 @@ export function ScoreSheet({
                   </text>
                   <MeasureNotes
                     measure={measure}
-                    measureIndex={index}
                     instrument={instrument}
                     geometry={geometry}
                     keySignature={doc.key}
@@ -249,6 +271,41 @@ export function ScoreSheet({
                 </g>
               );
             })}
+            {cursor &&
+              system.map(({ measure, index }, position) => {
+                if (index !== cursor.measureIndex) return null;
+                const used = measureUsed(measure);
+                const innerLeft = HEADER_W + position * MEASURE_W + 16;
+                const innerWidth = MEASURE_W - 32;
+                const ratio = used > 0 ? Math.min(1, Math.max(0, cursor.beat / used)) : 0;
+                const cx = innerLeft + ratio * innerWidth;
+                return (
+                  <g key={`cursor-${index}`} pointerEvents="none">
+                    <line
+                      x1={cx}
+                      x2={cx}
+                      y1={8}
+                      y2={geometry.height - 8}
+                      stroke="#0284c7"
+                      strokeWidth={2.2}
+                      strokeDasharray="5 4"
+                      strokeLinecap="round"
+                      opacity={0.9}
+                    />
+                    <path d={`M ${cx - 6} 2.5 L ${cx + 6} 2.5 L ${cx} 12 Z`} fill="#0284c7" />
+                  </g>
+                );
+              })}
+            {previewPitch && cursor && (
+              <PreviewNote
+                pitch={previewPitch}
+                systemStarts={systemStart(systemIndex)}
+                instrument={instrument}
+                geometry={geometry}
+                doc={doc}
+                cursor={cursor}
+              />
+            )}
             <SystemLines instrument={instrument} geometry={geometry} measureCount={system.length} />
           </svg>
         </div>
@@ -469,7 +526,6 @@ function SystemLines({
 
 function MeasureNotes({
   measure,
-  measureIndex,
   instrument,
   geometry,
   keySignature,
@@ -479,7 +535,6 @@ function MeasureNotes({
   onSelect,
 }: {
   measure: ScoreDocument["measures"][number];
-  measureIndex: number;
   instrument: Instrument;
   geometry: StaffGeometry;
   keySignature: KeyName;
@@ -549,7 +604,10 @@ function MeasureNotes({
                 onSelect(event.id);
               }}
             />
-            <title>{`Measure ${measureIndex + 1} · ${event.value}${event.dotted ? " (dotted)" : ""}`}</title>
+            <title>
+              {event.notes.length > 0 ? event.notes.map((note) => note.pitch).join(" ") : "rest"}
+              {` · ${event.value}${event.dotted ? " (dotted)" : ""}`}
+            </title>
           </g>
         );
       })}
@@ -731,6 +789,55 @@ function AccidentalGlyph({
     >
       {accidentalGlyph(needed)}
     </text>
+  );
+}
+
+function PreviewNote({
+  pitch,
+  systemStarts,
+  instrument,
+  geometry,
+  doc,
+  cursor,
+}: {
+  pitch: string;
+  systemStarts: number;
+  instrument: Instrument;
+  geometry: StaffGeometry;
+  doc: ScoreDocument;
+  cursor: ScoreCursor;
+}) {
+  const within = cursor.measureIndex - systemStarts;
+  const systemLength = Math.min(MEASURES_PER_SYSTEM, doc.measures.length - systemStarts);
+  if (within < 0 || within >= systemLength) return null;
+  const measure = doc.measures[cursor.measureIndex];
+  const used = measureUsed(measure);
+  const innerLeft = HEADER_W + within * MEASURE_W + 16;
+  const innerWidth = MEASURE_W - 32;
+  const ratio = used > 0 ? Math.min(1, Math.max(0, cursor.beat / used)) : 0;
+  const x = innerLeft + ratio * innerWidth;
+  const clef: Clef = instrument === "piano" ? clefForPitch(pitch) : "treble";
+  const staff = geometry.staves.find((candidate) => candidate.clef === clef);
+  if (!staff) return null;
+  const written = writtenPitch(pitch, instrument);
+  const step = staffStep(written, clef);
+  if (step === null) return null;
+  const y = yForStep(staff.bottom, step);
+  return (
+    <g pointerEvents="none" opacity={0.5}>
+      {ledgerLines(staff.bottom, step).map((lineY) => (
+        <line
+          key={lineY}
+          x1={x - 9}
+          x2={x + 9}
+          y1={lineY}
+          y2={lineY}
+          stroke="#0284c7"
+          strokeWidth={1}
+        />
+      ))}
+      <ellipse cx={x} cy={y} rx={6.4} ry={4.6} transform={`rotate(-20 ${x} ${y})`} fill="#0284c7" />
+    </g>
   );
 }
 
