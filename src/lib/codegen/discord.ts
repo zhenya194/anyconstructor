@@ -1,7 +1,9 @@
 import type { Block, CommandBlock, Flow, InlineButton } from "../flow";
+import { flowSecretRefs, hasSecretRef } from "../flow";
 import { nestedBlocks } from "../flow/grid";
 import {
   API_BODY,
+  API_DEFS,
   DB_HELPERS_BODY,
   INDENT,
   STORAGE_BODY,
@@ -9,6 +11,7 @@ import {
   blockTexts,
   commandIdents,
   docText,
+  emitHttpText,
   emitText,
   escapeIdent,
   gotoLines,
@@ -17,6 +20,7 @@ import {
   pyStr,
   pyTuple,
   pythonFile,
+  secretEnvLines,
   suite,
   whereSql,
   type CodeStyle,
@@ -25,11 +29,11 @@ import {
 } from "./shared";
 const DISCORD_POLL_EMOJIS = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣", "🔟"];
 
-const DISCORD_ENV_FILE = [
-  "# Токен Discord-бота из Discord Developer Portal",
-  "DISCORD_TOKEN=",
-  "",
-].join("\n");
+function envFile(flow: Flow, secretValues?: Record<string, string>): string {
+  const lines = ["# Токен Discord-бота из Discord Developer Portal", "DISCORD_TOKEN="];
+  lines.push(...secretEnvLines(flowSecretRefs(flow), secretValues), "");
+  return lines.join("\n");
+}
 
 function discordRequirements(withHttp: boolean): string {
   const lines = ["discord.py>=2.3.0,<3.0.0", "python-dotenv>=1.0.0"];
@@ -37,8 +41,13 @@ function discordRequirements(withHttp: boolean): string {
   return [...lines, ""].join("\n");
 }
 
-function discordReadme(entry: string, withDb: boolean): string {
-  return [
+function discordReadme(
+  entry: string,
+  withDb: boolean,
+  secretNames: string[],
+  secretsIncluded: boolean,
+): string {
+  const lines = [
     "# Discord-бот из BotForge",
     "",
     "Код на Python 3.12+ + discord.py + python-dotenv.",
@@ -57,10 +66,20 @@ function discordReadme(entry: string, withDb: boolean): string {
     "3. Установите зависимости: `pip install -r requirements.txt`.",
     "4. Впишите токен бота в файл `.env`:",
     "   `DISCORD_TOKEN=ваш_токен`",
-    `5. Запустите бота: \`python ${entry}\`.`,
-    ...(withDb ? ["   Файл базы данных `bot.db` создастся рядом с кодом при первом запуске."] : []),
-    "",
-  ].join("\n");
+  ];
+  if (secretNames.length > 0) {
+    lines.push(
+      secretsIncluded
+        ? `   Значения секретов ${secretNames.join(", ")} уже вписаны — никому не показывайте этот архив.`
+        : `   Также заполните секреты: ${secretNames.join(", ")} (используются в «HTTP-запросе»).`,
+    );
+  }
+  lines.push(`5. Запустите бота: \`python ${entry}\`.`);
+  if (withDb) {
+    lines.push("   Файл базы данных `bot.db` создастся рядом с кодом при первом запуске.");
+  }
+  lines.push("");
+  return lines.join("\n");
 }
 
 /** Discord app-command descriptions are 1–100 chars; fall back to the command name. */
@@ -180,6 +199,8 @@ async def wait_for_reply(message: discord.Message) -> str:
 
 type DiscordNeeds = {
   http: boolean;
+  /** True when any block text references {secret:NAME}. */
+  secrets: boolean;
   delay: boolean;
   adminIf: boolean;
   fmt: boolean;
@@ -197,6 +218,7 @@ type DiscordNeeds = {
 function newDiscordNeeds(): DiscordNeeds {
   return {
     http: false,
+    secrets: false,
     delay: false,
     adminIf: false,
     fmt: false,
@@ -215,6 +237,7 @@ function newDiscordNeeds(): DiscordNeeds {
 function scanDiscordNeeds(blocks: Block[], n: DiscordNeeds): void {
   for (const b of blocks) {
     if (blockTexts(b).some(hasVarRef)) n.fmt = true;
+    if (blockTexts(b).some(hasSecretRef)) n.secrets = true;
     switch (b.type) {
       case "buttons":
         if (b.buttons.length > 0) n.buttons = true;
@@ -266,6 +289,7 @@ function scanDiscordNeeds(blocks: Block[], n: DiscordNeeds): void {
 function mergeDiscordNeeds(a: DiscordNeeds, b: DiscordNeeds): DiscordNeeds {
   return {
     http: a.http || b.http,
+    secrets: a.secrets || b.secrets,
     delay: a.delay || b.delay,
     adminIf: a.adminIf || b.adminIf,
     fmt: a.fmt || b.fmt,
@@ -416,8 +440,8 @@ function renderDiscordBlock(b: Block, level: number, ctx: Ctx, track: boolean): 
             `${i}${INDENT}pass`,
           ];
     case "http_request": {
-      const args = [pyStr(b.method), emitText(b.url)];
-      if (b.body.length > 0) args.push(emitText(b.body));
+      const args = [pyStr(b.method), emitHttpText(b.url)];
+      if (b.body.length > 0) args.push(emitHttpText(b.body));
       const call = `await http_request(${args.join(", ")})`;
       return [b.variable.length > 0 ? `${i}uvars[${pyStr(b.variable)}] = ${call}` : `${i}${call}`];
     }
@@ -591,7 +615,8 @@ function singleFileDiscord(
   if (allNeeds.http) {
     lines.push("");
     lines.push("");
-    for (const l of API_BODY.split("\n").slice(3)) lines.push(l);
+    // Defs only — os/re/aiohttp are already imported at the top of the file.
+    for (const l of API_DEFS.split("\n")) lines.push(l);
   }
 
   if (needsDb) {
@@ -705,7 +730,9 @@ function discordModuleFile(cmd: CommandBlock, ctx: Ctx): string {
   const n = newDiscordNeeds();
   scanDiscordNeeds(cmd.blocks, n);
   const isCmd = cmd.trigger === "command";
-  const doc = isCmd ? `Команда /${docText(cmd.name)}.` : `Реакция на сообщение «${docText(cmd.name)}».`;
+  const doc = isCmd
+    ? `Команда /${docText(cmd.name)}.`
+    : `Реакция на сообщение «${docText(cmd.name)}».`;
 
   const lines: string[] = [];
   if (n.delay) lines.push("import asyncio");
@@ -713,7 +740,10 @@ function discordModuleFile(cmd: CommandBlock, ctx: Ctx): string {
   lines.push("");
   const local: string[] = [];
   if (n.adminIf) local.push("from config import is_admin");
-  if (n.http) local.push("from api import http_request");
+  if (n.http)
+    local.push(
+      n.secrets ? "from api import fmt_secrets, http_request" : "from api import http_request",
+    );
   if (n.db) local.push("from db import db_exec, db_fetch_one");
   const fromStorage = ["user_vars_of"];
   if (n.ask) fromStorage.push("wait_for_reply");
@@ -734,6 +764,7 @@ export function generateDiscordFiles(
   botName: string,
   flow: Flow,
   style: CodeStyle,
+  opts: { secretValues?: Record<string, string> } = {},
 ): GeneratedFiles {
   const idents = commandIdents(flow);
   const names = flow.commands.map((c) => c.name);
@@ -752,9 +783,14 @@ export function generateDiscordFiles(
   const needsDb = allNeeds.db || hasDbInit;
 
   const files: GeneratedFiles = {
-    ".env": DISCORD_ENV_FILE,
+    ".env": envFile(flow, opts.secretValues),
     "requirements.txt": discordRequirements(allNeeds.http),
-    "README.md": discordReadme(style === "single" ? "bot.py" : "main.py", needsDb),
+    "README.md": discordReadme(
+      style === "single" ? "bot.py" : "main.py",
+      needsDb,
+      flowSecretRefs(flow),
+      opts.secretValues !== undefined,
+    ),
   };
 
   const cbLabels = callbackButtonLabels(flow);

@@ -11,9 +11,10 @@ export function generateBotFiles(
   flow: Flow,
   style: CodeStyle,
   platform: Platform = "telegram",
+  opts: { secretValues?: Record<string, string> } = {},
 ): GeneratedFiles {
   if (platform === "discord") {
-    return generateDiscordFiles(botName, flow, style);
+    return generateDiscordFiles(botName, flow, style, opts);
   }
-  return generateTelegramFiles(botName, flow, style);
+  return generateTelegramFiles(botName, flow, style, opts);
 }

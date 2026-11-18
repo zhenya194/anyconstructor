@@ -7,7 +7,9 @@ export type BotAuditAction =
   | "collaborator_invited"
   | "invite_cancelled"
   | "collaborator_removed"
-  | "invite_accepted";
+  | "invite_accepted"
+  | "secret_saved"
+  | "secret_deleted";
 
 /** A compact, human-readable description of what changed between two flows. */
 export type FlowChangeSummary = {

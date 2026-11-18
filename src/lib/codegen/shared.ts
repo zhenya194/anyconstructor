@@ -1,4 +1,4 @@
-import type { Block, CommandBlock, Flow } from "../flow";
+import { hasSecretRef, type Block, type CommandBlock, type Flow } from "../flow";
 
 /** Code layout style: one bot.py, or a small package of modules. */
 export type CodeStyle = "single" | "multi";
@@ -26,6 +26,41 @@ export function hasVarRef(s: string): boolean {
 /** Python expression for user-facing text: a plain literal, or fmt() when it references variables. */
 export function emitText(s: string): string {
   return hasVarRef(s) ? `fmt(${pyText(s)}, uvars)` : pyText(s);
+}
+
+/**
+ * Python expression for http_request args: resolves `{var}` like emitText, plus
+ * `{secret:NAME}` against the process environment (generated bots read .env).
+ * Secrets never flow through `fmt()` — only this dedicated path sees them.
+ */
+export function emitHttpText(s: string): string {
+  const vars = hasVarRef(s);
+  const secrets = hasSecretRef(s);
+  const literal = pyText(s);
+  if (vars && secrets) return `fmt(fmt_secrets(${literal}), uvars)`;
+  if (secrets) return `fmt_secrets(${literal})`;
+  return emitText(s);
+}
+
+/** Escapes one .env value (python-dotenv double-quoted style). */
+export function envValue(value: string): string {
+  if (value.length === 0) return "";
+  if (!/[^A-Za-z0-9_./+=-]/.test(value)) return value;
+  return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\r?\n/g, "\\n")}"`;
+}
+
+/**
+ * .env lines for the secrets referenced by the flow's http_request blocks.
+ * Empty when the flow references no secrets. With `values` the real secret
+ * values are embedded (download dialog opt-in); otherwise empty keys.
+ */
+export function secretEnvLines(names: string[], values?: Record<string, string>): string[] {
+  if (names.length === 0) return [];
+  const lines = ["", "# Секреты (в http_request — {secret:ИМЯ})"];
+  for (const name of names) {
+    lines.push(`${name}=${values ? envValue(values[name] ?? "") : ""}`);
+  }
+  return lines;
 }
 
 /** Python identifier from arbitrary trigger text, with a fallback. */
@@ -197,7 +232,22 @@ async def wait_for_reply(user_id: int) -> str:
     PENDING_REPLIES[user_id] = fut
     return await fut`;
 
-export const API_BODY = `import aiohttp
+/** Imports for api.py / the multi-file layout. */
+const API_IMPORTS = `import os
+import re
+
+import aiohttp`;
+
+/**
+ * fmt_secrets resolves `{secret:NAME}` against the process environment (the
+ * generated bot reads .env). Deliberately NOT folded into fmt(): secrets must
+ * never reach user-visible message text.
+ */
+export const API_DEFS = `_SECRET_RE = re.compile(r"\\{secret:([A-Za-z_][A-Za-z0-9_]*)\\}")
+
+
+def fmt_secrets(text: str) -> str:
+    return _SECRET_RE.sub(lambda m: os.environ.get(m.group(1), ""), text)
 
 
 async def http_request(method: str, url: str, body: str = "") -> str:
@@ -212,6 +262,12 @@ async def http_request(method: str, url: str, body: str = "") -> str:
                 return await resp.text()
         async with session.get(url) as resp:
             return await resp.text()`;
+
+/** Imports + defs, written to api.py in the multi-file layout. */
+export const API_BODY = `${API_IMPORTS}
+
+
+${API_DEFS}`;
 
 /** SQLite helpers shared by the multi-style db.py and the single-file bot.py. */
 export const DB_HELPERS_BODY = `DB_PATH = Path(__file__).with_name("bot.db")

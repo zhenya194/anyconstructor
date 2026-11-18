@@ -74,6 +74,7 @@ import {
   newInitBlock,
   normalizeCommand,
   parseFlow,
+  flowSecretRefs,
   placedItems,
   syncFlowOrder,
   uid,
@@ -144,6 +145,9 @@ function Editor() {
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [downloadOpen, setDownloadOpen] = useState(false);
+  const [downloadStyle, setDownloadStyle] = useState<CodeStyle>("single");
+  const [includeSecrets, setIncludeSecrets] = useState(false);
   const [savingTemplate, setSavingTemplate] = useState(false);
   const [templateOpen, setTemplateOpen] = useState(false);
   const [templateName, setTemplateName] = useState("");
@@ -1173,7 +1177,7 @@ function Editor() {
     return () => clearInterval(interval);
   }, []);
 
-  async function downloadCode(style: CodeStyle) {
+  async function downloadCode() {
     const problem = flowProblem(flow, t);
     if (problem) {
       toast.error(problem);
@@ -1181,7 +1185,9 @@ function Editor() {
     }
     setDownloading(true);
     try {
-      const { filename, content } = await downloadBotCode({ data: { id, flow, style } });
+      const { filename, content } = await downloadBotCode({
+        data: { id, flow, style: downloadStyle, includeSecrets },
+      });
       const bytes = Uint8Array.from(atob(content), (c) => c.charCodeAt(0));
       const url = URL.createObjectURL(new Blob([bytes], { type: "application/zip" }));
       const a = document.createElement("a");
@@ -1189,6 +1195,7 @@ function Editor() {
       a.download = filename;
       a.click();
       URL.revokeObjectURL(url);
+      setDownloadOpen(false);
     } catch (err) {
       toast.error(localizeServerError(err, t));
     } finally {
@@ -1317,6 +1324,8 @@ function Editor() {
     role: botData.role ?? "owner",
   };
   const isDiscord = botView.platform === "discord";
+  const isOwner = botView.role === "owner";
+  const flowSecretCount = flowSecretRefs(flow).length;
 
   // Grid geometry of the plane and of the init card, straight from the flow (no DOM measuring).
   const initSize = initSectionPixelSize(flow.init, flow.layout);
@@ -1449,27 +1458,15 @@ function Editor() {
                   }
                 }}
               />
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    disabled={downloading}
-                    className="flex items-center gap-2 rounded-full border px-5 py-2 text-sm font-semibold hover:bg-secondary disabled:opacity-50"
-                  >
-                    <Download className="h-4 w-4" />
-                    {downloading ? t.editor.downloading : t.editor.downloadCode}
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuLabel>{t.editor.codeStyle}</DropdownMenuLabel>
-                  <DropdownMenuItem onClick={() => downloadCode("single")}>
-                    {t.editor.singleFile}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => downloadCode("multi")}>
-                    {t.editor.multiFile}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <button
+                type="button"
+                onClick={() => setDownloadOpen(true)}
+                disabled={downloading}
+                className="flex items-center gap-2 rounded-full border px-5 py-2 text-sm font-semibold hover:bg-secondary disabled:opacity-50"
+              >
+                <Download className="h-4 w-4" />
+                {downloading ? t.editor.downloading : t.editor.downloadCode}
+              </button>
               <button
                 onClick={save}
                 disabled={saving || !dirty}
@@ -1599,6 +1596,71 @@ function Editor() {
                 className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
               >
                 {savingTemplate ? t.editor.saving : t.editor.saveTemplate}
+              </button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={downloadOpen} onOpenChange={setDownloadOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{t.editor.downloadTitle}</DialogTitle>
+            </DialogHeader>
+            <p className="text-sm font-semibold">{t.editor.codeStyle}</p>
+            <div className="flex flex-wrap gap-2">
+              {(["single", "multi"] as const).map((style) => (
+                <button
+                  key={style}
+                  type="button"
+                  onClick={() => setDownloadStyle(style)}
+                  className={
+                    downloadStyle === style
+                      ? "rounded-full border border-primary bg-primary/10 px-4 py-2 text-sm font-semibold text-primary"
+                      : "rounded-full border px-4 py-2 text-sm font-semibold hover:bg-secondary"
+                  }
+                >
+                  {style === "single" ? t.editor.singleFile : t.editor.multiFile}
+                </button>
+              ))}
+            </div>
+            {flowSecretCount > 0 ? (
+              isOwner ? (
+                <label className="flex cursor-pointer items-start gap-2 rounded-xl border p-3 text-xs">
+                  <input
+                    type="checkbox"
+                    className="accent-primary mt-0.5"
+                    checked={includeSecrets}
+                    onChange={(e) => setIncludeSecrets(e.target.checked)}
+                  />
+                  <span>
+                    <span className="font-semibold">{t.editor.includeSecrets}</span>
+                    <span className="mt-0.5 block leading-snug text-muted-foreground">
+                      {t.editor.includeSecretsHint}
+                    </span>
+                  </span>
+                </label>
+              ) : (
+                <p className="text-xs text-muted-foreground">{t.editor.secrets.ownerOnly}</p>
+              )
+            ) : (
+              <p className="text-xs text-muted-foreground">{t.editor.noSecretsInFlow}</p>
+            )}
+            <DialogFooter className="gap-2">
+              <button
+                type="button"
+                onClick={() => setDownloadOpen(false)}
+                className="rounded-full border px-4 py-2 text-sm font-semibold hover:bg-secondary"
+              >
+                {t.editor.cancel}
+              </button>
+              <button
+                type="button"
+                onClick={() => void downloadCode()}
+                disabled={downloading}
+                className="flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+              >
+                <Download className="h-4 w-4" />
+                {downloading ? t.editor.downloading : t.editor.downloadCode}
               </button>
             </DialogFooter>
           </DialogContent>

@@ -1,6 +1,7 @@
 import type { Block, CommandBlock, Flow, InlineButton } from "../flow";
-import { callbackPayload } from "../flow";
+import { callbackPayload, flowSecretRefs, hasSecretRef } from "../flow";
 import {
+  API_DEFS,
   API_BODY,
   DB_HELPERS_BODY,
   INDENT,
@@ -9,6 +10,7 @@ import {
   blockTexts,
   commandIdents,
   docText,
+  emitHttpText,
   emitText,
   escapeIdent,
   gotoLines,
@@ -17,6 +19,7 @@ import {
   pyStr,
   pyTuple,
   pythonFile,
+  secretEnvLines,
   suite,
   whereSql,
   type CodeStyle,
@@ -68,6 +71,8 @@ type Needs = {
   reaction: boolean;
   ask: boolean;
   http: boolean;
+  /** True when any block text references {secret:NAME} (drives the fmt_secrets import). */
+  secrets: boolean;
   delay: boolean;
   adminIf: boolean;
   fmt: boolean;
@@ -84,6 +89,7 @@ function newNeeds(): Needs {
     reaction: false,
     ask: false,
     http: false,
+    secrets: false,
     delay: false,
     adminIf: false,
     fmt: false,
@@ -98,6 +104,7 @@ function newNeeds(): Needs {
 function scanNeeds(blocks: Block[], n: Needs): void {
   for (const b of blocks) {
     if (blockTexts(b).some(hasVarRef)) n.fmt = true;
+    if (blockTexts(b).some(hasSecretRef)) n.secrets = true;
     switch (b.type) {
       case "buttons":
         if (b.buttons.length > 0) n.inline = true;
@@ -157,6 +164,7 @@ function mergeNeeds(a: Needs, b: Needs): Needs {
     reaction: a.reaction || b.reaction,
     ask: a.ask || b.ask,
     http: a.http || b.http,
+    secrets: a.secrets || b.secrets,
     delay: a.delay || b.delay,
     adminIf: a.adminIf || b.adminIf,
     fmt: a.fmt || b.fmt,
@@ -341,8 +349,8 @@ function renderBlock(b: Block, level: number, ctx: Ctx, track: boolean): string[
         ? [`${i}await message.delete()`]
         : [`${i}if sent_msg is not None:`, `${i}${INDENT}await sent_msg.delete()`];
     case "http_request": {
-      const args = [pyStr(b.method), emitText(b.url)];
-      if (b.body.length > 0) args.push(emitText(b.body));
+      const args = [pyStr(b.method), emitHttpText(b.url)];
+      if (b.body.length > 0) args.push(emitHttpText(b.body));
       const call = `await http_request(${args.join(", ")})`;
       return [b.variable.length > 0 ? `${i}uvars[${pyStr(b.variable)}] = ${call}` : `${i}${call}`];
     }
@@ -464,8 +472,13 @@ function menuSetup(menu: MenuSelection): string[] {
   return lines;
 }
 
-function readme(entry: string, withDb: boolean): string {
-  return [
+function readme(
+  entry: string,
+  withDb: boolean,
+  secretNames: string[],
+  secretsIncluded: boolean,
+): string {
+  const lines = [
     "# Бот из BotForge",
     "",
     "Код на Python 3.14 + Aiogram 3 + python-dotenv.",
@@ -477,13 +490,27 @@ function readme(entry: string, withDb: boolean): string {
     "3. Установите зависимости: `pip install -r requirements.txt`.",
     "4. Впишите токен бота (от [@BotFather](https://t.me/BotFather)) в файл `.env`:",
     "   `BOT_TOKEN=`",
-    `5. Запустите бота: \`python ${entry}\`.`,
-    ...(withDb ? ["   Файл базы данных `bot.db` создастся рядом с кодом при первом запуске."] : []),
-    "",
-  ].join("\n");
+  ];
+  if (secretNames.length > 0) {
+    lines.push(
+      secretsIncluded
+        ? `   Значения секретов ${secretNames.join(", ")} уже вписаны — никому не показывайте этот архив.`
+        : `   Также заполните секреты: ${secretNames.join(", ")} (используются в «HTTP-запросе»).`,
+    );
+  }
+  lines.push(`5. Запустите бота: \`python ${entry}\`.`);
+  if (withDb) {
+    lines.push("   Файл базы данных `bot.db` создастся рядом с кодом при первом запуске.");
+  }
+  lines.push("");
+  return lines.join("\n");
 }
 
-const ENV_FILE = ["# Токен бота от @BotFather", "BOT_TOKEN=", ""].join("\n");
+function envFile(flow: Flow, secretValues?: Record<string, string>): string {
+  const lines = ["# Токен бота от @BotFather", "BOT_TOKEN="];
+  lines.push(...secretEnvLines(flowSecretRefs(flow), secretValues), "");
+  return lines.join("\n");
+}
 
 function requirements(withHttp: boolean): string {
   const lines = ["aiogram>=3.31,<4", "python-dotenv>=1.0"];
@@ -529,6 +556,7 @@ export function generateTelegramFiles(
   botName: string,
   flow: Flow,
   style: CodeStyle,
+  opts: { secretValues?: Record<string, string> } = {},
 ): GeneratedFiles {
   const idents = commandIdents(flow);
   const names = flow.commands.map((c) => c.name);
@@ -546,10 +574,16 @@ export function generateTelegramFiles(
   const hasDbInit = flow.init.some((b) => b.type === "db_init");
   const needsDb = allNeeds.db || hasDbInit;
 
+  const secretNames = flowSecretRefs(flow);
   const files: GeneratedFiles = {
-    ".env": ENV_FILE,
+    ".env": envFile(flow, opts.secretValues),
     "requirements.txt": requirements(allNeeds.http),
-    "README.md": readme(style === "single" ? "bot.py" : "main.py", needsDb),
+    "README.md": readme(
+      style === "single" ? "bot.py" : "main.py",
+      needsDb,
+      secretNames,
+      opts.secretValues !== undefined,
+    ),
   };
 
   if (style === "single") {
@@ -665,7 +699,10 @@ function moduleFile(cmd: CommandBlock, ctx: Ctx): string {
   lines.push("");
   const local: string[] = [];
   if (n.adminIf) local.push("from config import is_admin");
-  if (n.http) local.push("from api import http_request");
+  if (n.http)
+    local.push(
+      n.secrets ? "from api import fmt_secrets, http_request" : "from api import http_request",
+    );
   if (n.db) local.push("from db import db_exec, db_fetch_one");
   const fromStorage = ["user_vars_of"];
   if (n.ask) fromStorage.push("wait_for_reply");
@@ -725,7 +762,10 @@ function stepsModuleFile(listeners: StepListener[], ctx: Ctx): string {
   lines.push("");
   const local: string[] = [];
   if (viaAdmin || n.adminIf) local.push("from config import is_admin");
-  if (n.http) local.push("from api import http_request");
+  if (n.http)
+    local.push(
+      n.secrets ? "from api import fmt_secrets, http_request" : "from api import http_request",
+    );
   if (n.db) local.push("from db import db_exec, db_fetch_one");
   const fromStorage = ["user_vars_of", "user_step_of", "set_user_step", "clear_user_step"];
   if (n.ask) fromStorage.push("wait_for_reply");
@@ -859,8 +899,8 @@ function singleFile(flow: Flow, allNeeds: Needs, ctx: Ctx, botName: string): str
   if (allNeeds.http) {
     lines.push("");
     lines.push("");
-    // API_BODY minus its `import aiohttp` header: the def and its body.
-    for (const l of API_BODY.split("\n").slice(3)) lines.push(l);
+    // Defs only — os/re/aiohttp are already imported at the top of the file.
+    for (const l of API_DEFS.split("\n")) lines.push(l);
   }
   if (needsDb) {
     lines.push("");
