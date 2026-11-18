@@ -2,22 +2,17 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
-import {
-  ArrowLeft,
-  Check,
-  Minus,
-  Pencil,
-  Play,
-  Plus,
-  Redo2,
-  Save,
-  Square,
-  Trash2,
-  Undo2,
-  X,
-} from "lucide-react";
+import { ArrowLeft, Check, Download, FileDown, Pencil, Play, Save, Square, X } from "lucide-react";
 import { getScore, renameScore, saveScoreDocument } from "@/lib/scores";
-import { MAX_FRET, parsePitch, tabToPitch, withAccidental } from "@/lib/music/theory";
+import {
+  durationBeats,
+  midiToPitch,
+  parsePitch,
+  tabToPitch,
+  transposePitch,
+  pitchToTab,
+  withAccidental,
+} from "@/lib/music/theory";
 import {
   MAX_MEASURES,
   addMeasure,
@@ -30,8 +25,17 @@ import {
   patchEvent,
   removeEvent,
   removeLastMeasure,
+  removePitchFromEvent,
   scoreDurationSeconds,
 } from "@/lib/music/score";
+import {
+  advanceCursor,
+  clampCursor,
+  cursorForEvent,
+  eventStartBeat,
+  retreatCursor,
+  type ScoreCursor,
+} from "@/lib/music/cursor";
 import type {
   Accidental,
   Instrument,
@@ -40,7 +44,12 @@ import type {
   ScoreEvent,
 } from "@/lib/music/types";
 import { isPlaybackSupported, playScore, type PlaybackHandle } from "@/lib/music/playback";
+import { scoreToMidi } from "@/lib/music/midi";
+import { exportScorePdf } from "@/lib/music/pdf";
+import { downloadBlob, downloadFileName } from "@/lib/download";
 import { ScoreSheet } from "@/components/score/ScoreSheet";
+import { EditorToolbar, type EditorMode } from "@/components/score/EditorToolbar";
+import { PianoKeyboard } from "@/components/score/PianoKeyboard";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { MailButton } from "@/components/MailButton";
 import { localizeServerError, useTranslation } from "@/lib/i18n";
@@ -57,18 +66,35 @@ export const Route = createFileRoute("/_authenticated/scores/$id")({
   component: ScoreEditor,
 });
 
-const MUSIC_FONT = "'Noto Music', 'Segoe UI Symbol', serif";
-const VALUE_SYMBOLS: Record<NoteValue, string> = {
-  whole: "𝅝",
-  half: "𝅗𝅥",
-  quarter: "♩",
-  eighth: "♪",
-  sixteenth: "𝅘𝅥𝅯",
+/** Computer-keyboard keys mapped to semitone offsets from the keyboard's C. */
+const NOTE_KEY_OFFSETS: Record<string, number> = {
+  a: 0,
+  w: 1,
+  s: 2,
+  e: 3,
+  d: 4,
+  f: 5,
+  t: 6,
+  g: 7,
+  y: 8,
+  h: 9,
+  u: 10,
+  j: 11,
+  k: 12,
+  o: 13,
+  l: 14,
+  p: 15,
 };
-const TIME_OPTIONS = ["2/4", "3/4", "4/4", "6/8"] as const;
-const KEY_OPTIONS = ["C", "G", "D", "A", "E", "B", "F", "Bb", "Eb", "Ab", "Db"] as const;
 
-type Mode = "note" | "rest";
+const DURATION_KEYS: Record<string, NoteValue> = {
+  "1": "whole",
+  "2": "half",
+  "3": "quarter",
+  "4": "eighth",
+  "5": "sixteenth",
+};
+
+const FLAT_KEYS = new Set(["F", "Bb", "Eb", "Ab", "Db"]);
 
 function ScoreEditor() {
   const { id } = Route.useParams();
@@ -87,18 +113,25 @@ function ScoreEditor() {
   const [loaded, setLoaded] = useState(false);
   const loadedIdRef = useRef<string | null>(null);
 
-  const [mode, setMode] = useState<Mode>("note");
+  const [mode, setMode] = useState<EditorMode>("note");
   const [value, setValue] = useState<NoteValue>("quarter");
   const [dotted, setDotted] = useState(false);
   const [accidental, setAccidental] = useState<Accidental>("natural");
   const [chordMode, setChordMode] = useState(false);
   const [fret, setFret] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [cursor, setCursor] = useState<ScoreCursor>({ measureIndex: 0, beat: 0 });
+  const cursorRef = useRef(cursor);
+  cursorRef.current = cursor;
+  const [previewPitch, setPreviewPitch] = useState<string | null>(null);
+  const [keyboardOctave, setKeyboardOctave] = useState(2);
+  const [helpOpen, setHelpOpen] = useState(false);
 
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedOnce, setSavedOnce] = useState(false);
   const [tempoDraft, setTempoDraft] = useState("100");
+  const [exportingPdf, setExportingPdf] = useState(false);
 
   const [renaming, setRenaming] = useState(false);
   const [nameValue, setNameValue] = useState("");
@@ -116,6 +149,7 @@ function ScoreEditor() {
   docRef.current = doc;
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
+  const printRef = useRef<HTMLDivElement | null>(null);
 
   // Seed the editor once per score id; background refetches must not wipe edits.
   useEffect(() => {
@@ -126,6 +160,7 @@ function ScoreEditor() {
     setName(score.name);
     setInstrument(score.instrument);
     setTempoDraft(String(score.document.tempo));
+    setCursor({ measureIndex: 0, beat: 0 });
     setDirty(false);
     setSavedOnce(false);
     pastRef.current = [];
@@ -163,6 +198,7 @@ function ScoreEditor() {
     futureRef.current.push(docRef.current);
     docRef.current = previous;
     setDoc(previous);
+    setCursor((current) => clampCursor(previous, current));
     setDirty(true);
     setSavedOnce(false);
     refreshHistory();
@@ -174,6 +210,7 @@ function ScoreEditor() {
     pastRef.current.push(docRef.current);
     docRef.current = next;
     setDoc(next);
+    setCursor((current) => clampCursor(next, current));
     setDirty(true);
     setSavedOnce(false);
     refreshHistory();
@@ -269,13 +306,31 @@ function ScoreEditor() {
         parsed && parsed.alter > 0 ? "sharp" : parsed && parsed.alter < 0 ? "flat" : "natural",
       );
     }
+    const nextCursor = cursorForEvent(docRef.current, eventId);
+    if (nextCursor) setCursor(nextCursor);
+  }
+
+  /** Moves the cursor behind the event that was just inserted. */
+  function placeCursorAfter(next: ScoreDocument, eventId: string) {
+    const found = findEvent(next, eventId);
+    if (!found) return;
+    const measure = next.measures[found.measureIndex];
+    const eventIndex = measure?.events.findIndex((event) => event.id === eventId) ?? -1;
+    if (!measure || eventIndex === -1) return;
+    const start = eventStartBeat(measure, eventIndex);
+    setCursor({
+      measureIndex: found.measureIndex,
+      beat: start + durationBeats(found.event.value, found.event.dotted),
+    });
   }
 
   function insertRest(measureIndex: number, atBeat: number) {
     const event = emptyEvent(value);
     event.dotted = dotted;
-    commit(insertEvent(docRef.current, measureIndex, event, atBeat));
+    const next = insertEvent(docRef.current, measureIndex, event, atBeat);
+    commit(next);
     setSelectedId(event.id);
+    placeCursorAfter(next, event.id);
   }
 
   function addStaffNote(measureIndex: number, pitch: string, atBeat: number) {
@@ -294,8 +349,10 @@ function ScoreEditor() {
       value,
       dotted,
     };
-    commit(insertEvent(docRef.current, measureIndex, event, atBeat));
+    const next = insertEvent(docRef.current, measureIndex, event, atBeat);
+    commit(next);
     setSelectedId(event.id);
+    placeCursorAfter(next, event.id);
   }
 
   function addTabNote(measureIndex: number, guitarString: number, atBeat: number) {
@@ -315,8 +372,17 @@ function ScoreEditor() {
       value,
       dotted,
     };
-    commit(insertEvent(docRef.current, measureIndex, event, atBeat));
+    const next = insertEvent(docRef.current, measureIndex, event, atBeat);
+    commit(next);
     setSelectedId(event.id);
+    placeCursorAfter(next, event.id);
+  }
+
+  /** Piano key press: insert at the cursor (or join the selected chord). */
+  function addKeyboardNote(pitch: string) {
+    if (mode === "rest") return;
+    const current = cursorRef.current;
+    addStaffNote(current.measureIndex, pitch, current.beat);
   }
 
   function changeValue(next: NoteValue) {
@@ -336,15 +402,59 @@ function ScoreEditor() {
     const found = findEvent(docRef.current, selectedId);
     if (!found || found.event.notes.length === 0) return;
     const notes = found.event.notes.map((note) => ({
+      ...note,
       pitch: withAccidental(note.pitch, next),
     }));
     commit(patchEvent(docRef.current, selectedId, { notes }));
   }
 
+  function applyAccidentalToSelected(next: Accidental) {
+    changeAccidental(next);
+  }
+
+  function transposeSelected(steps: number) {
+    if (!selectedId) return;
+    const found = findEvent(docRef.current, selectedId);
+    if (!found) return;
+    const notes = found.event.notes.map((note) => {
+      const moved = transposePitch(note.pitch, steps);
+      if (!moved) return note;
+      if (instrument === "guitar") {
+        const tab = pitchToTab(moved);
+        return tab ? { pitch: moved, tab } : { pitch: moved };
+      }
+      return { pitch: moved };
+    });
+    commit(patchEvent(docRef.current, selectedId, { notes }));
+  }
+
+  function removePitch(pitch: string) {
+    if (!selectedId) return;
+    commit(removePitchFromEvent(docRef.current, selectedId, pitch));
+  }
+
   function deleteSelected() {
     if (!selectedId) return;
-    commit(removeEvent(docRef.current, selectedId));
+    const next = removeEvent(docRef.current, selectedId);
+    commit(next);
     setSelectedId(null);
+    setCursor((current) => clampCursor(next, current));
+  }
+
+  function clearMeasure() {
+    const current = docRef.current;
+    const measureIndex = cursorRef.current.measureIndex;
+    const measure = current.measures[measureIndex];
+    if (!measure || measure.events.length === 0) return;
+    const next: ScoreDocument = {
+      ...current,
+      measures: current.measures.map((item, index) =>
+        index === measureIndex ? { ...item, events: [] } : item,
+      ),
+    };
+    commit(next);
+    setSelectedId(null);
+    setCursor((cursorNow) => clampCursor(next, { ...cursorNow, beat: 0 }));
   }
 
   function addNewMeasure() {
@@ -360,7 +470,9 @@ function ScoreEditor() {
       toast.error(s.lastMeasureNotEmpty);
       return;
     }
-    commit(removeLastMeasure(current));
+    const next = removeLastMeasure(current);
+    commit(next);
+    setCursor((currentCursor) => clampCursor(next, currentCursor));
   }
 
   function changeTempo() {
@@ -372,6 +484,10 @@ function ScoreEditor() {
     const tempo = Math.min(300, Math.max(20, Math.round(parsed)));
     setTempoDraft(String(tempo));
     if (tempo !== docRef.current.tempo) commit({ ...docRef.current, tempo });
+  }
+
+  function shiftKeyboardOctave(delta: number) {
+    setKeyboardOctave((current) => Math.min(6, Math.max(-1, current + delta)));
   }
 
   function stopPlayback() {
@@ -406,7 +522,25 @@ function ScoreEditor() {
     playStopTimerRef.current = window.setTimeout(() => stopPlayback(), total * 1000 + 700);
   }
 
-  // Keyboard shortcuts: save, undo/redo, delete the selected note.
+  function downloadMidi() {
+    const bytes = scoreToMidi(docRef.current, instrument);
+    downloadBlob(bytes, downloadFileName(name || "score", "mid"), "audio/midi");
+  }
+
+  async function downloadPdf() {
+    if (!printRef.current || exportingPdf) return;
+    setExportingPdf(true);
+    try {
+      const blob = await exportScorePdf(printRef.current, { title: name || "Score" });
+      downloadBlob(blob, downloadFileName(name || "score", "pdf"), "application/pdf");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : String(error));
+    } finally {
+      setExportingPdf(false);
+    }
+  }
+
+  // Keyboard shortcuts: save, undo/redo, delete, cursor, piano keys, note length.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
@@ -416,30 +550,94 @@ function ScoreEditor() {
           target.tagName === "TEXTAREA" ||
           target.tagName === "SELECT" ||
           target.isContentEditable);
+      if (typing) return;
       const modifier = event.ctrlKey || event.metaKey;
-      if (modifier && event.key.toLowerCase() === "s") {
+      const key = event.key.toLowerCase();
+      if (modifier && key === "s") {
         event.preventDefault();
         if (dirtyRef.current) void save(docRef.current);
         return;
       }
-      if (modifier && event.key.toLowerCase() === "z") {
+      if (modifier && key === "z") {
         event.preventDefault();
         if (event.shiftKey) redo();
         else undo();
         return;
       }
-      if (modifier && event.key.toLowerCase() === "y") {
+      if (modifier && key === "y") {
         event.preventDefault();
         redo();
         return;
       }
-      if (!typing && (event.key === "Delete" || event.key === "Backspace") && selectedId) {
+      if (modifier) return;
+
+      if (event.key === "Delete" || event.key === "Backspace") {
+        if (selectedId) {
+          event.preventDefault();
+          deleteSelected();
+        }
+        return;
+      }
+      if (event.key === "Escape") {
+        setSelectedId(null);
+        setHelpOpen(false);
+        return;
+      }
+      if (event.key === " " && target?.tagName !== "BUTTON") {
         event.preventDefault();
-        deleteSelected();
+        togglePlayback();
+        return;
+      }
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        setCursor((current) => retreatCursor(docRef.current, current));
+        return;
+      }
+      if (event.key === "ArrowRight") {
+        event.preventDefault();
+        setCursor((current) => advanceCursor(docRef.current, current));
+        return;
+      }
+      if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+        if (!selectedId) return;
+        event.preventDefault();
+        const direction = event.key === "ArrowUp" ? 1 : -1;
+        transposeSelected(direction * (event.shiftKey ? 7 : 1));
+        return;
+      }
+      if (DURATION_KEYS[key]) {
+        event.preventDefault();
+        changeValue(DURATION_KEYS[key]!);
+        return;
+      }
+      if (key === ".") {
+        event.preventDefault();
+        toggleDotted();
+        return;
+      }
+      if (key === "n") {
+        setMode("note");
+        return;
+      }
+      if (key === "r") {
+        setMode("rest");
+        return;
+      }
+      if (instrument === "piano" && (key === "z" || key === "x")) {
+        event.preventDefault();
+        shiftKeyboardOctave(key === "z" ? -1 : 1);
+        return;
+      }
+      if (instrument === "piano" && mode === "note" && NOTE_KEY_OFFSETS[key] !== undefined) {
+        event.preventDefault();
+        const semitone = NOTE_KEY_OFFSETS[key]!;
+        const midi = (keyboardOctave + 1) * 12 + semitone;
+        addKeyboardNote(midiToPitch(midi, FLAT_KEYS.has(docRef.current.key) ? "flat" : "sharp"));
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
+    // The handler intentionally re-registers on every change so closures stay fresh.
   });
 
   const hasEvents = useMemo(
@@ -449,6 +647,10 @@ function ScoreEditor() {
   const overfull = useMemo(
     () => doc.measures.some((_measure, index) => isOverfull(doc, index)),
     [doc],
+  );
+  const selectedEvent = useMemo(
+    () => (selectedId ? (findEvent(doc, selectedId)?.event ?? null) : null),
+    [doc, selectedId],
   );
 
   if (query.isLoading) {
@@ -467,6 +669,10 @@ function ScoreEditor() {
     );
   }
   if (!loaded) return <ScoreMessage title={s.loading} />;
+
+  const preferFlat = FLAT_KEYS.has(doc.key);
+  const rangeFrom = `C${keyboardOctave}`;
+  const rangeTo = `C${keyboardOctave + 4}`;
 
   return (
     <div className="min-h-screen">
@@ -562,6 +768,26 @@ function ScoreEditor() {
               {playing ? <Square className="h-4 w-4" /> : <Play className="h-4 w-4" />}
               {playing ? s.stop : s.play}
             </button>
+            <button
+              type="button"
+              onClick={downloadMidi}
+              disabled={!hasEvents}
+              title={s.downloadMidi}
+              aria-label={s.downloadMidi}
+              className="flex h-9 w-9 items-center justify-center rounded-full border hover:bg-secondary disabled:opacity-40"
+            >
+              <Download className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => void downloadPdf()}
+              disabled={!hasEvents || exportingPdf}
+              title={s.downloadPdf}
+              aria-label={s.downloadPdf}
+              className="flex h-9 w-9 items-center justify-center rounded-full border hover:bg-secondary disabled:opacity-40"
+            >
+              <FileDown className="h-4 w-4" />
+            </button>
             <ThemeToggle />
             <MailButton />
           </div>
@@ -569,169 +795,43 @@ function ScoreEditor() {
       </header>
 
       <main className="mx-auto max-w-7xl space-y-4 px-4 py-5 sm:px-6">
-        <div className="rounded-2xl border bg-card p-3">
-          <div className="flex flex-wrap items-end gap-x-5 gap-y-3">
-            <ToolGroup label={s.mode}>
-              <ToolButton active={mode === "note"} onClick={() => setMode("note")}>
-                {s.noteMode}
-              </ToolButton>
-              <ToolButton active={mode === "rest"} onClick={() => setMode("rest")}>
-                {s.restMode}
-              </ToolButton>
-            </ToolGroup>
-
-            <ToolGroup label={s.duration}>
-              {(["whole", "half", "quarter", "eighth", "sixteenth"] as const).map((option) => (
-                <ToolButton
-                  key={option}
-                  active={value === option}
-                  title={s.durations[option]}
-                  onClick={() => changeValue(option)}
-                  mono
-                >
-                  {VALUE_SYMBOLS[option]}
-                </ToolButton>
-              ))}
-              <ToolButton active={dotted} title={s.dot} onClick={toggleDotted}>
-                ·
-              </ToolButton>
-            </ToolGroup>
-
-            <ToolGroup label={s.accidental}>
-              {(
-                [
-                  { id: "natural", glyph: "♮" },
-                  { id: "sharp", glyph: "♯" },
-                  { id: "flat", glyph: "♭" },
-                ] as const
-              ).map((option) => (
-                <ToolButton
-                  key={option.id}
-                  active={accidental === option.id}
-                  title={s.accidentals[option.id]}
-                  onClick={() => changeAccidental(option.id)}
-                  mono
-                  disabled={mode === "rest"}
-                >
-                  {option.glyph}
-                </ToolButton>
-              ))}
-            </ToolGroup>
-
-            <ToolGroup label={s.chordMode}>
-              <ToolButton
-                active={chordMode}
-                title={s.chordModeHint}
-                onClick={() => setChordMode((current) => !current)}
-                disabled={mode === "rest"}
-              >
-                +
-              </ToolButton>
-              <ToolButton title={s.deleteEvent} onClick={deleteSelected} disabled={!selectedId}>
-                <Trash2 className="h-4 w-4" />
-              </ToolButton>
-              <ToolButton title={s.undo} onClick={undo} disabled={!historyState.canUndo}>
-                <Undo2 className="h-4 w-4" />
-              </ToolButton>
-              <ToolButton title={s.redo} onClick={redo} disabled={!historyState.canRedo}>
-                <Redo2 className="h-4 w-4" />
-              </ToolButton>
-            </ToolGroup>
-
-            <ToolGroup label={s.key}>
-              <select
-                value={doc.key}
-                onChange={(e) =>
-                  commit({ ...docRef.current, key: e.target.value as ScoreDocument["key"] })
-                }
-                className="rounded-lg border bg-background px-2 py-1.5 text-sm outline-none focus:border-primary"
-              >
-                {KEY_OPTIONS.map((key) => (
-                  <option key={key} value={key}>
-                    {key}
-                  </option>
-                ))}
-              </select>
-            </ToolGroup>
-
-            <ToolGroup label={s.time}>
-              <select
-                value={`${doc.time.beats}/${doc.time.unit}`}
-                onChange={(e) => {
-                  const [beats, unit] = e.target.value.split("/").map(Number);
-                  commit({
-                    ...docRef.current,
-                    time: { beats: beats ?? 4, unit: unit ?? 4 },
-                  });
-                }}
-                className="rounded-lg border bg-background px-2 py-1.5 text-sm outline-none focus:border-primary"
-              >
-                {TIME_OPTIONS.map((option) => (
-                  <option key={option} value={option}>
-                    {option}
-                  </option>
-                ))}
-              </select>
-            </ToolGroup>
-
-            <ToolGroup label={s.tempo}>
-              <input
-                type="number"
-                min={20}
-                max={300}
-                value={tempoDraft}
-                onChange={(e) => setTempoDraft(e.target.value)}
-                onBlur={changeTempo}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.currentTarget.blur();
-                  }
-                }}
-                className="w-20 rounded-lg border bg-background px-2 py-1.5 text-sm outline-none focus:border-primary"
-              />
-            </ToolGroup>
-
-            {instrument === "guitar" && (
-              <ToolGroup label={s.fret}>
-                <ToolButton
-                  title={s.fret}
-                  onClick={() => setFret((current) => Math.max(0, current - 1))}
-                  disabled={fret <= 0}
-                >
-                  <Minus className="h-4 w-4" />
-                </ToolButton>
-                <span className="flex h-9 min-w-9 items-center justify-center rounded-lg border bg-background px-2 text-sm font-semibold">
-                  {fret}
-                </span>
-                <ToolButton
-                  title={s.fret}
-                  onClick={() => setFret((current) => Math.min(MAX_FRET, current + 1))}
-                  disabled={fret >= MAX_FRET}
-                >
-                  <Plus className="h-4 w-4" />
-                </ToolButton>
-              </ToolGroup>
-            )}
-
-            <ToolGroup label={s.measureCount(doc.measures.length)}>
-              <ToolButton
-                title={s.addMeasure}
-                onClick={addNewMeasure}
-                disabled={doc.measures.length >= MAX_MEASURES}
-              >
-                <Plus className="h-4 w-4" />
-              </ToolButton>
-              <ToolButton
-                title={s.removeMeasure}
-                onClick={removeFinalMeasure}
-                disabled={doc.measures.length <= 1}
-              >
-                <Minus className="h-4 w-4" />
-              </ToolButton>
-              <span className="text-xs text-muted-foreground">{s.measureLimit(MAX_MEASURES)}</span>
-            </ToolGroup>
-          </div>
-        </div>
+        <EditorToolbar
+          labels={s}
+          doc={doc}
+          instrument={instrument}
+          mode={mode}
+          value={value}
+          dotted={dotted}
+          accidental={accidental}
+          chordMode={chordMode}
+          fret={fret}
+          tempoDraft={tempoDraft}
+          selected={selectedEvent}
+          cursor={cursor}
+          canUndo={historyState.canUndo}
+          canRedo={historyState.canRedo}
+          helpOpen={helpOpen}
+          onModeChange={setMode}
+          onValueChange={changeValue}
+          onToggleDot={toggleDotted}
+          onAccidentalChange={changeAccidental}
+          onToggleChord={() => setChordMode((current) => !current)}
+          onFretChange={setFret}
+          onUndo={undo}
+          onRedo={redo}
+          onDelete={deleteSelected}
+          onClearMeasure={clearMeasure}
+          onKeyChange={(key) => commit({ ...docRef.current, key })}
+          onTimeChange={(time) => commit({ ...docRef.current, time })}
+          onTempoDraft={setTempoDraft}
+          onTempoCommit={changeTempo}
+          onAddMeasure={addNewMeasure}
+          onRemoveMeasure={removeFinalMeasure}
+          onRemovePitch={removePitch}
+          onTranspose={transposeSelected}
+          onApplyAccidental={applyAccidentalToSelected}
+          onToggleHelp={() => setHelpOpen((current) => !current)}
+        />
 
         {!hasEvents && (
           <p className="rounded-xl border border-dashed bg-secondary/40 px-4 py-3 text-sm text-muted-foreground">
@@ -739,15 +839,40 @@ function ScoreEditor() {
           </p>
         )}
 
-        <ScoreSheet
-          document={doc}
-          instrument={instrument}
-          selectedEventId={selectedId}
-          activeEventId={activeId}
-          onSelect={selectEvent}
-          onStaffClick={addStaffNote}
-          onTabClick={addTabNote}
-        />
+        <div ref={printRef}>
+          <ScoreSheet
+            document={doc}
+            instrument={instrument}
+            selectedEventId={selectedId}
+            activeEventId={activeId}
+            cursor={cursor}
+            previewPitch={previewPitch}
+            onSelect={selectEvent}
+            onStaffClick={addStaffNote}
+            onTabClick={addTabNote}
+          />
+        </div>
+
+        {instrument === "piano" && (
+          <PianoKeyboard
+            startOctave={keyboardOctave}
+            octaves={4}
+            activePitches={selectedEvent?.notes.map((note) => note.pitch) ?? []}
+            previewPitch={previewPitch}
+            preferFlat={preferFlat}
+            disabled={mode === "rest"}
+            label={s.keyboard.label}
+            hint={s.keyboard.hint}
+            rangeLabel={s.keyboard.range(rangeFrom, rangeTo)}
+            octaveDownLabel={s.keyboard.octaveDown}
+            octaveUpLabel={s.keyboard.octaveUp}
+            canShiftDown={keyboardOctave > -1}
+            canShiftUp={keyboardOctave < 6}
+            onPitch={addKeyboardNote}
+            onHover={setPreviewPitch}
+            onShiftOctave={shiftKeyboardOctave}
+          />
+        )}
 
         <div className="space-y-1 px-1 text-xs text-muted-foreground">
           <p>{instrument === "guitar" ? s.guitarHint : s.hint}</p>
@@ -757,52 +882,6 @@ function ScoreEditor() {
         </div>
       </main>
     </div>
-  );
-}
-
-function ToolGroup({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1">
-      <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-        {label}
-      </span>
-      <div className="flex items-center gap-1">{children}</div>
-    </div>
-  );
-}
-
-function ToolButton({
-  active = false,
-  title,
-  onClick,
-  disabled = false,
-  mono = false,
-  children,
-}: {
-  active?: boolean;
-  title?: string;
-  onClick: () => void;
-  disabled?: boolean;
-  mono?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      title={title}
-      aria-label={title}
-      aria-pressed={active}
-      onClick={onClick}
-      disabled={disabled}
-      style={mono ? { fontFamily: MUSIC_FONT } : undefined}
-      className={`flex h-9 min-w-9 items-center justify-center rounded-lg border px-2 text-sm font-semibold transition-colors disabled:opacity-35 ${
-        active
-          ? "border-primary bg-primary text-primary-foreground"
-          : "bg-background text-foreground hover:bg-secondary"
-      }`}
-    >
-      {children}
-    </button>
   );
 }
 

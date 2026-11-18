@@ -33,9 +33,11 @@ export interface Translation {
     ctaTitle: string;
     ctaSubtitle: string;
     start: string;
-    /** Hero demo mini-bots (shown rotating next to the headline). */
+    /** Hero demo cards: rotating mini-bots plus a mini sheet-music card. */
     demoSubtitle: string;
     demoBots: DemoBot[];
+    demoScoreTitle: string;
+    demoScoreSubtitle: string;
   };
   auth: {
     pageTitle: string;
@@ -171,6 +173,47 @@ export interface Translation {
       measureCount: (count: number) => string;
       measureLimit: (max: number) => string;
       lastMeasureNotEmpty: string;
+      history: string;
+      measure: string;
+      clearMeasure: string;
+      clearShort: string;
+      cursorPosition: (measure: number, total: number) => string;
+      selectedNote: string;
+      noSelection: string;
+      removePitch: (pitch: string) => string;
+      transposeDown: string;
+      transposeUp: string;
+      octaveDown: string;
+      octaveUp: string;
+      sharpen: string;
+      flatten: string;
+      downloadMidi: string;
+      downloadPdf: string;
+      keyboard: {
+        label: string;
+        hint: string;
+        range: (from: string, to: string) => string;
+        octaveDown: string;
+        octaveUp: string;
+      };
+      shortcuts: {
+        title: string;
+        close: string;
+        noteKeys: string;
+        noteKeysHint: string;
+        durations: string;
+        dot: string;
+        modes: string;
+        transpose: string;
+        transposeOctave: string;
+        moveCursor: string;
+        octaveShift: string;
+        delete: string;
+        deselect: string;
+        play: string;
+        save: string;
+        undo: string;
+      };
     };
   };
   account: {

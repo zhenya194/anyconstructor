@@ -141,9 +141,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "BotForge" },
-      { name: "description", content: "Bot builder for Telegram and Discord" },
+      {
+        name: "description",
+        content: "Visual constructor for Telegram/Discord bots and piano/guitar sheet music",
+      },
       { property: "og:title", content: "BotForge" },
-      { property: "og:description", content: "Bot builder for Telegram and Discord" },
+      {
+        property: "og:description",
+        content: "Visual constructor for Telegram/Discord bots and piano/guitar sheet music",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
