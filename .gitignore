@@ -40,3 +40,10 @@ data/
 # Other
 __pycache__/
 ideas.md
+
+# Local tool/typecheck/test dumps
+tsc-head.txt
+tsc-now.txt
+tsc-without-mine.txt
+vitest-out.txt
+
