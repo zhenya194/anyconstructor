@@ -579,6 +579,13 @@ export const en: Translation = {
     languageHint: "Application interface language.",
     saveLanguage: "Save language",
     languageSaved: "Language saved",
+    themeColor: "Theme color",
+    themeColorHint:
+      "Accent color used by the interface. Light/dark mode still switches with the button on top.",
+    themeColorBlue: "Blue",
+    themeColorGreen: "Light green",
+    themeColorPink: "Light pink",
+    themeColorNone: "No color",
     dangerZone: "Danger zone",
     dangerHint:
       "Deleting your account is permanent: bots, templates, mail and sessions will be gone forever.",
