@@ -163,11 +163,35 @@ describe("FlowSimulator", () => {
     const msg = engine.getSnapshot().feed.find((f) => f.kind === "bot" && f.buttons);
     expect(msg).toBeDefined();
     const id = msg!.id;
-    engine.pressInline(id, 1); // url — no-op
-    engine.pressInline(id, 0); // callback — note explains nothing is wired
+    await engine.pressInline(flow, id, 1); // url — no-op
+    await engine.pressInline(flow, id, 0); // callback — no handler in the flow, so a note explains nothing is wired
     const notes = engine.getSnapshot().feed.filter((f) => f.kind === "note");
     expect(notes.length).toBe(1);
     expect(notes[0]!.kind === "note" && notes[0]!.text).toContain("Жми");
+  });
+
+  it("callback buttons dispatch to a callback trigger matching the callback_data", async () => {
+    const flow = makeFlow([
+      cmd("kb", "command", [
+        {
+          id: bid(),
+          type: "buttons",
+          text: "Выбери",
+          buttons: [{ label: "Оплатить", kind: "callback", value: "pay" }],
+        },
+      ]),
+      cmd("pay", "callback", [{ id: bid(), type: "message", text: "Принято" }]),
+    ]);
+    const engine = freshEngine(flow);
+    await engine.sendText(flow, "/kb");
+    const msg = engine.getSnapshot().feed.find((f) => f.kind === "bot" && f.buttons);
+    expect(msg).toBeDefined();
+    await engine.pressInline(flow, msg!.id, 0);
+    const texts = engine
+      .getSnapshot()
+      .feed.filter((f) => f.kind === "bot")
+      .map((f) => f.text);
+    expect(texts).toContain("Принято");
   });
 
   it("a select menu stores the picked option in a variable (Discord)", async () => {

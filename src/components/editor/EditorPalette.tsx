@@ -2,6 +2,7 @@ import { useTranslation } from "@/lib/i18n";
 import {
   blockSupportedOn,
   initBlockSupportedOn,
+  triggerSupportedOn,
   type BlockType,
   type InitBlockType,
   type Platform,
@@ -34,10 +35,16 @@ export function EditorPalette({
       </p>
       <p className="mt-1 text-xs text-muted-foreground">{t.editor.dragHint}</p>
       <div className="mt-3 space-y-2">
-        {TRIGGER_META.map((t) => (
+        {TRIGGER_META.filter((t) => triggerSupportedOn(t.trigger, platform)).map((t) => (
           <PaletteItem
             key={t.trigger}
-            payload={t.trigger === "command" ? "new:command" : "new:message_trigger"}
+            payload={
+              t.trigger === "command"
+                ? "new:command"
+                : t.trigger === "callback"
+                  ? "new:callback_trigger"
+                  : "new:message_trigger"
+            }
             icon={t.icon}
             label={t.label}
             primary

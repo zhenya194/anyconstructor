@@ -151,8 +151,7 @@ export const uk: Translation = {
     passwordTooLong: "Занадто довгий пароль",
     flowTooLarge: "Цей сценарій занадто великий для збереження",
     inviteExpired: "Термін дії запрошення минув",
-    invalidCommandName:
-      "Назва команди: 1–32 символи — малі літери, цифри та підкреслення",
+    invalidCommandName: "Назва команди: 1–32 символи — малі літери, цифри та підкреслення",
   },
   theme: {
     light: "Світла тема",
@@ -695,7 +694,9 @@ export const uk: Translation = {
     initSubtitle: "Загальні налаштування бота — працюють без прив'язки до команди.",
     dragInitHint:
       "Перетягніть сюди «Адміністратора», «Команди в меню» або «Базу даних» зі списку ліворуч.",
-    dragCmdHint: "Перетягніть сюди «Команду» або «Реакцію на повідомлення» зі списку ліворуч.",
+    dragCmdHint:
+      "Перетягніть сюди «Команду», «Реакцію на повідомлення» або «Кнопку (callback)» зі списку ліворуч.",
+    callbackTelegramOnly: "Кнопки (callback) працюють лише в Telegram",
     dragBlocksHint: "Перетягніть сюди блоки",
     noCommands: "Немає команд",
     botLabel: "бот",
@@ -736,8 +737,9 @@ export const uk: Translation = {
     },
     messageQuickAdd: "Повідомлення",
     flowErrors: {
-      commandNeedsName: "Команда повинна мати назву, реакція — текст повідомлення",
-      duplicateNames: "Назви команд та тексти реакцій повторюються",
+      commandNeedsName:
+        "Команда повинна мати назву, реакція — текст повідомлення, кнопка — callback_data",
+      duplicateNames: "Назви команд, тексти реакцій і callback_data повторюються",
     },
     dropErrors: {
       blockGoesIntoCommand: "Цей блок додається до команди",
@@ -787,6 +789,8 @@ export const uk: Translation = {
     triggers: {
       command: "Команда",
       message: "Реакція на повідомлення",
+      callback: "Кнопка (callback)",
+      callbackHint: "callback_data",
     },
   },
 };

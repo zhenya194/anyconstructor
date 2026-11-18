@@ -364,11 +364,15 @@ describe("parseFlow", () => {
       }),
     ).toThrow(/appError:invalidCommandName/);
     expect(() =>
-      parseFlow({ commands: [{ id: "c1", trigger: "command", name: "", description: "", blocks: [] }] }),
+      parseFlow({
+        commands: [{ id: "c1", trigger: "command", name: "", description: "", blocks: [] }],
+      }),
     ).toThrow(/appError:invalidCommandName/);
     expect(() =>
       parseFlow({
-        commands: [{ id: "c1", trigger: "command", name: "a".repeat(33), description: "", blocks: [] }],
+        commands: [
+          { id: "c1", trigger: "command", name: "a".repeat(33), description: "", blocks: [] },
+        ],
       }),
     ).toThrow(/appError:invalidCommandName/);
     // A leading slash and upper case are accepted and canonicalized.
@@ -378,9 +382,18 @@ describe("parseFlow", () => {
     expect(ok.commands[0]!.name).toBe("start");
     // Message triggers stay free-form; line breaks are collapsed onto one line.
     const msgFlow = parseFlow({
-      commands: [{ id: "c1", trigger: "message", name: "Привет\nмир", description: "", blocks: [] }],
+      commands: [
+        { id: "c1", trigger: "message", name: "Привет\nмир", description: "", blocks: [] },
+      ],
     });
     expect(msgFlow.commands[0]!.name).toBe("Привет мир");
+    // Callback triggers behave like message triggers (free-form, one line).
+    const cbFlow = parseFlow({
+      commands: [
+        { id: "c1", trigger: "callback", name: "  pay\nnow  ", description: "", blocks: [] },
+      ],
+    });
+    expect(cbFlow.commands[0]).toMatchObject({ trigger: "callback", name: "pay now" });
   });
 
   it("resolves commands_menu entries to command ids and keeps dead ones", () => {
@@ -390,7 +403,12 @@ describe("parseFlow", () => {
         { id: "c-help", trigger: "command", name: "help", description: "", blocks: [] },
       ],
       init: [
-        { id: "menu", type: "commands_menu", all: false, commands: ["start", "/HELP", "c-start", "gone"] },
+        {
+          id: "menu",
+          type: "commands_menu",
+          all: false,
+          commands: ["start", "/HELP", "c-start", "gone"],
+        },
       ],
     });
     const menu = flow.init.find((b) => b.type === "commands_menu");
@@ -405,8 +423,20 @@ describe("parseFlow", () => {
           name: "start",
           description: "",
           blocks: [
-            { id: "p", type: "poll", question: "Я".repeat(400), options: ["", "  ", "a".repeat(150), "ok1", "ok2", "ok3"] },
-            { id: "q", type: "quiz", question: "Q", options: ["a", "", "c"], correct: 2, explanation: "E".repeat(300) },
+            {
+              id: "p",
+              type: "poll",
+              question: "Я".repeat(400),
+              options: ["", "  ", "a".repeat(150), "ok1", "ok2", "ok3"],
+            },
+            {
+              id: "q",
+              type: "quiz",
+              question: "Q",
+              options: ["a", "", "c"],
+              correct: 2,
+              explanation: "E".repeat(300),
+            },
             {
               id: "b",
               type: "buttons",
@@ -418,7 +448,14 @@ describe("parseFlow", () => {
                 { label: "Cb", kind: "callback", value: "v" },
               ],
             },
-            { id: "s", type: "select_menu", text: "", placeholder: "P".repeat(200), options: ["a", "b"], variable: "1bad" },
+            {
+              id: "s",
+              type: "select_menu",
+              text: "",
+              placeholder: "P".repeat(200),
+              options: ["a", "b"],
+              variable: "1bad",
+            },
           ],
         },
       ],

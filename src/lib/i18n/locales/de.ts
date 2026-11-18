@@ -162,8 +162,7 @@ export const de: Translation = {
     passwordTooLong: "Das Passwort ist zu lang",
     flowTooLarge: "Dieser Flow ist zu groß zum Speichern",
     inviteExpired: "Diese Einladung ist abgelaufen",
-    invalidCommandName:
-      "Befehlsnamen: 1–32 Zeichen — Kleinbuchstaben, Ziffern und Unterstriche",
+    invalidCommandName: "Befehlsnamen: 1–32 Zeichen — Kleinbuchstaben, Ziffern und Unterstriche",
   },
   theme: {
     light: "Helles Design",
@@ -711,7 +710,9 @@ export const de: Translation = {
     initSubtitle: "Allgemeine Bot-Einstellungen — funktionieren ohne Befehlsbindung.",
     dragInitHint:
       "Ziehen Sie «Admin», «Menübefehle» oder «Datenbank» hierher aus der linken Liste.",
-    dragCmdHint: "Ziehen Sie «Befehl» oder «Nachrichtenreaktion» hierher aus der linken Liste.",
+    dragCmdHint:
+      "Ziehen Sie «Befehl», «Nachrichtenreaktion» oder «Callback-Taste» hierher aus der linken Liste.",
+    callbackTelegramOnly: "Callback-Tasten funktionieren nur in Telegram",
     dragBlocksHint: "Blöcke hier hineinziehen",
     noCommands: "Keine Befehle",
     botLabel: "Bot",
@@ -753,8 +754,8 @@ export const de: Translation = {
     messageQuickAdd: "Nachricht",
     flowErrors: {
       commandNeedsName:
-        "Ein Befehl muss einen Namen haben, eine Reaktion muss einen Nachrichtentext haben",
-      duplicateNames: "Befehlsnamen und Reaktionstexte sind doppelt vorhanden",
+        "Ein Befehl muss einen Namen haben, eine Reaktion einen Nachrichtentext und ein Callback ein callback_data",
+      duplicateNames: "Befehlsnamen, Reaktionstexte und callback_data sind doppelt vorhanden",
     },
     dropErrors: {
       blockGoesIntoCommand: "Dieser Block wird einem Befehl hinzugefügt",
@@ -804,6 +805,8 @@ export const de: Translation = {
     triggers: {
       command: "Befehl",
       message: "Nachrichtenreaktion",
+      callback: "Callback-Taste",
+      callbackHint: "callback_data",
     },
   },
 };

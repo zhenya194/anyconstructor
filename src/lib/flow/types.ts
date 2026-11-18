@@ -230,12 +230,15 @@ export type BlockType = Block["type"];
 export type InitBlock = AdminBlock | CommandsMenuBlock | DbInitBlock;
 export type InitBlockType = InitBlock["type"];
 
-/** What starts a handler: a /slash command or a specific incoming message. */
-export type TriggerKind = "command" | "message";
+/**
+ * What starts a handler: a /slash command, a specific incoming message or an
+ * inline-button callback (Telegram only; the button's callback_data is matched).
+ */
+export type TriggerKind = "command" | "message" | "callback";
 export type CommandBlock = {
   id: string;
   trigger: TriggerKind;
-  /** Command name without a slash for "command"; the matched message text for "message". */
+  /** Command name without a slash for "command"; the matched message text / callback_data otherwise. */
   name: string;
   description: string;
   blocks: Block[];

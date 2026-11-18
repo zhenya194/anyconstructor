@@ -604,6 +604,7 @@ export interface Translation {
     initSubtitle: string;
     dragInitHint: string;
     dragCmdHint: string;
+    callbackTelegramOnly: string;
     dragBlocksHint: string;
     noCommands: string;
     botLabel: string;
@@ -696,6 +697,8 @@ export interface Translation {
     triggers: {
       command: string;
       message: string;
+      callback: string;
+      callbackHint: string;
     };
   };
 }

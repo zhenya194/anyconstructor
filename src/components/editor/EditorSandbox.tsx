@@ -104,7 +104,7 @@ export function EditorSandbox({
     .filter((a) => a.userId.trim().length > 0);
 
   const triggers = flow.commands
-    .filter((c) => c.name.trim().length > 0)
+    .filter((c) => c.trigger !== "callback" && c.name.trim().length > 0)
     .map((c) => ({
       id: c.id,
       label: c.trigger === "command" ? `/${c.name.trim()}` : c.name.trim(),
@@ -148,7 +148,7 @@ export function EditorSandbox({
           <FeedRow
             key={item.id}
             item={item}
-            onPressButton={(i) => engine.pressInline(item.id, i)}
+            onPressButton={(i) => void engine.pressInline(flowRef.current, item.id, i)}
             onVote={(i) => engine.votePoll(item.id, i)}
             onPickSelect={(i) => engine.pressSelect(item.id, i)}
           />

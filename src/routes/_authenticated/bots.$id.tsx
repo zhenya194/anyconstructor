@@ -67,6 +67,7 @@ import {
   initSectionFootprint,
   initSectionPixelSize,
   isInitBlockType,
+  triggerSupportedOn,
   MAX_TRIGGER_TEXT,
   nestedBlocks,
   newBlock,
@@ -268,9 +269,7 @@ function Editor() {
     if (!data) return;
     // The client Bot type carries no updatedAt, so use a cheap stable signature of the
     // server snapshot instead (id + creation time + serialized size). No deep compare.
-    const signature = `${data.id}:${data.created_at}:${
-      JSON.stringify(data.flow)?.length ?? 0
-    }`;
+    const signature = `${data.id}:${data.created_at}:${JSON.stringify(data.flow)?.length ?? 0}`;
     const seeded = seededRef.current;
     if (seeded && seeded.id === data.id) {
       // Same bot: keep the local flow when the snapshot is unchanged, or when the
@@ -920,6 +919,14 @@ function Editor() {
   }
 
   function addTrigger(trigger: TriggerKind, cell?: Cell) {
+    const platform =
+      (bot.data as { platform?: string } | undefined)?.platform === "discord"
+        ? "discord"
+        : "telegram";
+    if (!triggerSupportedOn(trigger, platform)) {
+      toast.info(t.editor.callbackTelegramOnly);
+      return;
+    }
     const c: CommandBlock = {
       id: uid(),
       trigger,
@@ -1037,8 +1044,11 @@ function Editor() {
     const parts = data.split(":");
     if (parts[0] === "new") {
       const type = parts[1]!;
-      if (type === "command" || type === "message_trigger") {
-        addTrigger(type === "command" ? "command" : "message", planeCell);
+      if (type === "command" || type === "message_trigger" || type === "callback_trigger") {
+        addTrigger(
+          type === "command" ? "command" : type === "callback_trigger" ? "callback" : "message",
+          planeCell,
+        );
         return;
       }
       if (isInitBlockType(type)) {

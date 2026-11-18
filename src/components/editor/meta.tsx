@@ -30,6 +30,7 @@ import {
   RotateCcw,
   Slash,
   MessageCircle,
+  MousePointerClick,
   ListChecks,
 } from "lucide-react";
 import {
@@ -246,6 +247,12 @@ export function getTriggerMeta(
       label: t.editor.triggers.message,
       icon: <MessageCircle className="h-4 w-4" />,
       hint: t.editor.triggers.message,
+    },
+    {
+      trigger: "callback",
+      label: t.editor.triggers.callback,
+      icon: <MousePointerClick className="h-4 w-4" />,
+      hint: t.editor.triggers.callbackHint,
     },
   ];
 }

@@ -375,7 +375,7 @@ export function EditorCanvas({
                   label={
                     c.trigger === "command"
                       ? `/${c.name || "…"}`
-                      : c.name || triggerMeta("message").label
+                      : c.name || triggerMeta(c.trigger).label
                   }
                 />
                 <div className="flex flex-col gap-2" style={{ height: CARD_HEADER_H }}>

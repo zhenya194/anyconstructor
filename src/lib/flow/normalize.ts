@@ -17,6 +17,7 @@ import type {
   Layout,
   PlacedItem,
   Platform,
+  TriggerKind,
 } from "./types";
 import {
   ADMIN_PERMISSION_KEYS,
@@ -44,12 +45,7 @@ import {
   nestedBlocks,
   syncFlowOrder,
 } from "./grid";
-import {
-  clampDelay,
-  DEFAULT_NEW_BLOCK_LABELS,
-  uid,
-  type NewBlockLabels,
-} from "./factory";
+import { clampDelay, DEFAULT_NEW_BLOCK_LABELS, uid, type NewBlockLabels } from "./factory";
 
 const ADMIN_PERMISSION_SET: ReadonlySet<string> = new Set<string>(ADMIN_PERMISSION_KEYS);
 
@@ -156,6 +152,11 @@ const FSM_BLOCK_TYPES: ReadonlySet<string> = new Set([
   "fsm_listen",
 ]);
 
+/** Trigger kinds the palette offers on the given platform (callback_data has no Discord counterpart). */
+export function triggerSupportedOn(trigger: TriggerKind, platform: Platform): boolean {
+  return platform === "telegram" || trigger !== "callback";
+}
+
 /** Blocks the palette offers on the given platform (codegen skips the rest). */
 export function blockSupportedOn(type: BlockType, platform: Platform): boolean {
   if (platform === "telegram") {
@@ -192,6 +193,11 @@ export function filterFlowForPlatform(flow: Flow, platform: Platform): Flow {
       });
 
   const clone = structuredClone(flow);
+  // Callback triggers are Telegram-only; loading the flow on Discord drops them
+  // (their blocks vanish with the card, like FSM blocks do).
+  if (platform === "discord") {
+    clone.commands = clone.commands.filter((c) => c.trigger !== "callback");
+  }
   for (const c of clone.commands) c.blocks = keep(c.blocks);
   clone.init = clone.init.filter((b) => initBlockSupportedOn(b.type, platform));
   return parseFlow(clone);
@@ -256,7 +262,10 @@ function toKeyboardRows(raw: unknown, labels: NewBlockLabels): string[][] {
  * Poll/quiz options: blank entries dropped, each clamped to 100 chars, at most 10
  * (the Telegram limit), padded to the minimum. `kept` maps surviving old indices.
  */
-function toPollOptions(raw: unknown, labels: NewBlockLabels): { options: string[]; kept: number[] } {
+function toPollOptions(
+  raw: unknown,
+  labels: NewBlockLabels,
+): { options: string[]; kept: number[] } {
   const opts = Array.isArray(raw) ? raw.filter((o): o is string => typeof o === "string") : [];
   const kept: number[] = [];
   const out: string[] = [];
@@ -411,7 +420,10 @@ function normalizeBlock(
       return {
         id,
         type: "poll",
-        question: clampText(typeof raw["question"] === "string" ? raw["question"] : "", MAX_POLL_QUESTION),
+        question: clampText(
+          typeof raw["question"] === "string" ? raw["question"] : "",
+          MAX_POLL_QUESTION,
+        ),
         options: toPollOptions(raw["options"], labels).options,
       };
     case "quiz": {
@@ -423,7 +435,10 @@ function normalizeBlock(
       return {
         id,
         type: "quiz",
-        question: clampText(typeof raw["question"] === "string" ? raw["question"] : "", MAX_POLL_QUESTION),
+        question: clampText(
+          typeof raw["question"] === "string" ? raw["question"] : "",
+          MAX_POLL_QUESTION,
+        ),
         options,
         correct: clampQuizCorrect(reindexed >= 0 ? reindexed : rawCorrect, options.length),
         explanation: clampText(
@@ -676,7 +691,8 @@ export function parseFlow(raw: unknown, labels: NewBlockLabels = DEFAULT_NEW_BLO
             }
             blocks.push(n);
           }
-          const trigger = c.trigger === "message" ? ("message" as const) : ("command" as const);
+          const trigger: TriggerKind =
+            c.trigger === "message" || c.trigger === "callback" ? c.trigger : "command";
           const rawName = typeof c.name === "string" ? c.name : "";
           let name: string;
           if (trigger === "command") {
@@ -685,8 +701,8 @@ export function parseFlow(raw: unknown, labels: NewBlockLabels = DEFAULT_NEW_BLO
             name = canonicalCommandName(rawName);
             if (!/^[a-z0-9_]{1,32}$/.test(name)) throw appError("invalidCommandName");
           } else {
-            // Message triggers are free-form text; line breaks would break the
-            // generated F.text == comparison, so collapse them to one space.
+            // Message/callback triggers are free-form text; line breaks would break the
+            // generated F.text == / F.data == comparisons, so collapse them to one space.
             name = rawName.trim().replace(/[\r\n]+/g, " ");
           }
           return {

@@ -1,10 +1,9 @@
-import { createHash } from "node:crypto";
 import type { Block, CommandBlock, Flow, InlineButton } from "../flow";
+import { callbackPayload } from "../flow";
 import {
   API_BODY,
   DB_HELPERS_BODY,
   INDENT,
-  utf8,
   STORAGE_BODY,
   adminDict,
   blockTexts,
@@ -25,24 +24,9 @@ import {
   type GeneratedFiles,
 } from "./shared";
 
-/**
- * Telegram caps callback_data at 64 bytes. Long values keep their first 55 UTF-8
- * bytes plus a short sha256 of the full value, so distinct long values never
- * collide after truncation.
- */
+/** Callback payload for a value, honoring Telegram's 64-byte callback_data limit. */
 function callbackData(btn: InlineButton): string {
-  const s = btn.value.length > 0 ? btn.value : btn.label;
-  if (utf8.encode(s).length <= 64) return s;
-  let head = "";
-  let used = 0;
-  for (const ch of s) {
-    const n = utf8.encode(ch).length;
-    if (used + n > 55) break;
-    head += ch;
-    used += n;
-  }
-  const hash = createHash("sha256").update(s).digest("hex").slice(0, 8);
-  return `${head}-${hash}`;
+  return callbackPayload(btn.value.length > 0 ? btn.value : btn.label);
 }
 
 function chunk<T>(arr: T[], size: number): T[][] {
@@ -346,7 +330,7 @@ function renderBlock(b: Block, level: number, ctx: Ctx, track: boolean): string[
     case "ask":
       return [
         `${i}${lead}await message.answer(${emitText(b.text)})`,
-        `${i}uvars[${pyStr(b.variable)}] = await wait_for_reply(message)`,
+        `${i}uvars[${pyStr(b.variable)}] = await wait_for_reply(uid)`,
       ];
     case "set_variable":
       return [`${i}uvars[${pyStr(b.variable)}] = ${emitText(b.value)}`];
@@ -363,7 +347,7 @@ function renderBlock(b: Block, level: number, ctx: Ctx, track: boolean): string[
       return [b.variable.length > 0 ? `${i}uvars[${pyStr(b.variable)}] = ${call}` : `${i}${call}`];
     }
     case "goto":
-      return gotoLines(b.command, level, ctx);
+      return gotoLines(b.command, level, ctx, "uid");
     case "delay":
       return [`${i}await asyncio.sleep(${b.seconds})`];
     case "fsm_set":
@@ -435,12 +419,22 @@ function renderBlock(b: Block, level: number, ctx: Ctx, track: boolean): string[
   }
 }
 
-function renderRunnerBody(blocks: Block[], level: number, ctx: Ctx): string[] {
+/**
+ * Body of a handler run: resolves the presser's uid (for callbacks the presser
+ * is callback.from_user, not the message author, which is the bot itself), the
+ * variables dict and the optional sent-message tracker, then renders the blocks.
+ */
+function renderRunnerBody(
+  blocks: Block[],
+  level: number,
+  ctx: Ctx,
+  uidExpr = "message.from_user.id if message.from_user else 0",
+): string[] {
   const i = INDENT.repeat(level);
   const n = newNeeds();
   scanNeeds(blocks, n);
   return [
-    `${i}uid = message.from_user.id if message.from_user else 0`,
+    `${i}uid = ${uidExpr}`,
     `${i}uvars = user_vars_of(uid)`,
     ...(n.sent ? [`${i}sent_msg = None`] : []),
     ...renderBlocks(blocks, level, ctx, n.sent),
@@ -611,17 +605,23 @@ def is_admin(user_id: int) -> bool:
   const msgIdx = flow.commands
     .map((c, i) => i)
     .filter((i) => flow.commands[i]!.trigger === "message");
+  const cbIdx = flow.commands
+    .map((c, i) => i)
+    .filter((i) => flow.commands[i]!.trigger === "callback");
 
-  const modNames = [...cmdIdx, ...msgIdx].map((i) => modules[i]!);
+  const modNames = [...cmdIdx, ...cbIdx, ...msgIdx].map((i) => modules[i]!);
   const listeners = stepListenersOf(flow);
   const imports = [
     "from aiogram import Router",
     `from . import ${[...modNames, ...(listeners.length > 0 ? ["steps"] : []), "common"].sort().join(", ")}`,
   ];
 
-  // Handler precedence: commands, then reply capture (common), then step listeners, then triggers.
+  // Handler precedence (different update types never shadow each other): commands and
+  // callback handlers first, then the reply capture + catch-all answer (common),
+  // then step listeners, then plain message triggers.
   const initLines = ["router = Router()"];
   for (const i of cmdIdx) initLines.push(`router.include_router(${modules[i]}.router)`);
+  for (const i of cbIdx) initLines.push(`router.include_router(${modules[i]}.router)`);
   initLines.push("router.include_router(common.router)");
   if (listeners.length > 0) initLines.push("router.include_router(steps.router)");
   for (const i of msgIdx) initLines.push(`router.include_router(${modules[i]}.router)`);
@@ -630,7 +630,7 @@ def is_admin(user_id: int) -> bool:
     [...imports, "", ...initLines].join("\n"),
   );
 
-  for (const i of [...cmdIdx, ...msgIdx]) {
+  for (const i of [...cmdIdx, ...cbIdx, ...msgIdx]) {
     const cmd = flow.commands[i]!;
     files[`handlers/${modules[i]}.py`] = moduleFile(cmd, ctx);
   }
@@ -647,7 +647,12 @@ function moduleFile(cmd: CommandBlock, ctx: Ctx): string {
   const n = newNeeds();
   scanNeeds(cmd.blocks, n);
   const isCmd = cmd.trigger === "command";
-  const doc = isCmd ? `Команда /${docText(cmd.name)}.` : `Реакция на сообщение «${docText(cmd.name)}».`;
+  const isCb = cmd.trigger === "callback";
+  const doc = isCmd
+    ? `Команда /${docText(cmd.name)}.`
+    : isCb
+      ? `Отвечает на нажатие inline-кнопки «${docText(cmd.name)}».`
+      : `Реакция на сообщение «${docText(cmd.name)}».`;
 
   const lines: string[] = [];
   if (n.delay) lines.push("import asyncio");
@@ -655,7 +660,7 @@ function moduleFile(cmd: CommandBlock, ctx: Ctx): string {
   lines.push(`from aiogram import ${aiogram.sort().join(", ")}`);
   if (isCmd) lines.push("from aiogram.filters import Command");
   lines.push(
-    `from aiogram.types import ${typeImports(n, { menu: false, callbacks: false }).join(", ")}`,
+    `from aiogram.types import ${typeImports(n, { menu: false, callbacks: isCb }).join(", ")}`,
   );
   lines.push("");
   const local: string[] = [];
@@ -672,18 +677,37 @@ function moduleFile(cmd: CommandBlock, ctx: Ctx): string {
   lines.push("router = Router()");
   lines.push("");
   lines.push("");
-  lines.push("async def run(message: Message) -> None:");
-  lines.push(...renderRunnerBody(cmd.blocks, 1, ctx));
+  // Callback handlers need the presser's uid (message.from_user is the bot itself);
+  // uid is also threaded through `goto`, so every run() accepts it.
+  lines.push("async def run(message: Message, uid: int | None = None) -> None:");
+  lines.push(
+    ...renderRunnerBody(
+      cmd.blocks,
+      1,
+      ctx,
+      "uid if uid is not None else (message.from_user.id if message.from_user else 0)",
+    ),
+  );
   lines.push("");
   lines.push("");
   if (isCmd) {
     lines.push(`@router.message(Command(${pyStr(cmd.name)}))`);
     lines.push("async def handle(message: Message) -> None:");
+    lines.push(`${INDENT}await run(message)`);
+  } else if (isCb) {
+    lines.push(`@router.callback_query(F.data == ${pyStr(callbackPayload(cmd.name))})`);
+    lines.push("async def handle(callback: CallbackQuery) -> None:");
+    lines.push(`${INDENT}message = callback.message`);
+    lines.push(`${INDENT}if message is None:`);
+    lines.push(`${INDENT}${INDENT}await callback.answer()`);
+    lines.push(`${INDENT}${INDENT}return`);
+    lines.push(`${INDENT}await run(message, callback.from_user.id if callback.from_user else 0)`);
+    lines.push(`${INDENT}await callback.answer()`);
   } else {
     lines.push(`@router.message(F.text == ${pyStr(cmd.name)})`);
     lines.push("async def handle(message: Message) -> None:");
+    lines.push(`${INDENT}await run(message)`);
   }
-  lines.push(`${INDENT}await run(message)`);
 
   return pythonFile(doc, lines.join("\n"));
 }
@@ -758,12 +782,15 @@ function singleFile(flow: Flow, allNeeds: Needs, ctx: Ctx, botName: string): str
   const msgIdx = flow.commands
     .map((c, i) => i)
     .filter((i) => flow.commands[i]!.trigger === "message");
+  const cbIdx = flow.commands
+    .map((c, i) => i)
+    .filter((i) => flow.commands[i]!.trigger === "callback");
   const hasDbInit = flow.init.some((b) => b.type === "db_init");
   const needsDb = allNeeds.db || hasDbInit;
 
   const types = typeImports(allNeeds, { menu: hasMenuBlock(flow), callbacks: true });
   const aiogram = ["Bot", "Dispatcher", "Router"];
-  if (msgIdx.length > 0) aiogram.push("F");
+  if (msgIdx.length > 0 || cbIdx.length > 0) aiogram.push("F");
 
   const lines: string[] = [];
   lines.push("import asyncio");
@@ -815,13 +842,12 @@ function singleFile(flow: Flow, allNeeds: Needs, ctx: Ctx, botName: string): str
   }
   lines.push("");
   lines.push("");
-  lines.push("async def wait_for_reply(message: Message) -> str:");
-  lines.push(`${INDENT}uid = message.from_user.id if message.from_user else 0`);
+  lines.push("async def wait_for_reply(user_id: int) -> str:");
   lines.push(`${INDENT}fut: asyncio.Future[str] = asyncio.get_running_loop().create_future()`);
-  lines.push(`${INDENT}old = PENDING_REPLIES.pop(uid, None)`);
+  lines.push(`${INDENT}old = PENDING_REPLIES.pop(user_id, None)`);
   lines.push(`${INDENT}if old is not None and not old.done():`);
   lines.push(`${INDENT}${INDENT}old.set_result("")`);
-  lines.push(`${INDENT}PENDING_REPLIES[uid] = fut`);
+  lines.push(`${INDENT}PENDING_REPLIES[user_id] = fut`);
   lines.push(`${INDENT}return await fut`);
   lines.push("");
   lines.push("");
@@ -851,28 +877,53 @@ function singleFile(flow: Flow, allNeeds: Needs, ctx: Ctx, botName: string): str
   lines.push("dp = Dispatcher()");
   lines.push("router = Router()");
 
-  // Handler precedence: commands, then reply capture, then message triggers.
+  // Handler precedence (the update types never shadow each other): commands and
+  // callback handlers first, then the reply capture, then message triggers. The
+  // callback handlers must come before the catch-all callback answer.
   const emitPair = (i: number) => {
     const cmd = flow.commands[i]!;
+    const isCmd = cmd.trigger === "command";
+    const isCb = cmd.trigger === "callback";
     lines.push("");
     lines.push("");
     lines.push(
-      `# ${cmd.trigger === "command" ? `Команда /${docText(cmd.name)}` : `Реакция на «${docText(cmd.name)}»`}`,
+      `# ${isCmd ? `Команда /${docText(cmd.name)}` : isCb ? `Нажатие кнопки «${docText(cmd.name)}»` : `Реакция на «${docText(cmd.name)}»`}`,
     );
-    lines.push(`async def run_${ctx.idents[i]}(message: Message) -> None:`);
-    lines.push(...renderRunnerBody(cmd.blocks, 1, ctx));
+    lines.push(`async def run_${ctx.idents[i]}(message: Message, uid: int | None = None) -> None:`);
+    lines.push(
+      ...renderRunnerBody(
+        cmd.blocks,
+        1,
+        ctx,
+        "uid if uid is not None else (message.from_user.id if message.from_user else 0)",
+      ),
+    );
     lines.push("");
     lines.push("");
-    if (cmd.trigger === "command") {
+    if (isCmd) {
       lines.push(`@router.message(Command(${pyStr(cmd.name)}))`);
+      lines.push(`async def on_${ctx.idents[i]}(message: Message) -> None:`);
+      lines.push(`${INDENT}await run_${ctx.idents[i]}(message)`);
+    } else if (isCb) {
+      lines.push(`@router.callback_query(F.data == ${pyStr(callbackPayload(cmd.name))})`);
+      lines.push(`async def on_${ctx.idents[i]}(callback: CallbackQuery) -> None:`);
+      lines.push(`${INDENT}message = callback.message`);
+      lines.push(`${INDENT}if message is None:`);
+      lines.push(`${INDENT}${INDENT}await callback.answer()`);
+      lines.push(`${INDENT}${INDENT}return`);
+      lines.push(
+        `${INDENT}await run_${ctx.idents[i]}(message, callback.from_user.id if callback.from_user else 0)`,
+      );
+      lines.push(`${INDENT}await callback.answer()`);
     } else {
       lines.push(`@router.message(F.text == ${pyStr(cmd.name)})`);
+      lines.push(`async def on_${ctx.idents[i]}(message: Message) -> None:`);
+      lines.push(`${INDENT}await run_${ctx.idents[i]}(message)`);
     }
-    lines.push(`async def on_${ctx.idents[i]}(message: Message) -> None:`);
-    lines.push(`${INDENT}await run_${ctx.idents[i]}(message)`);
   };
 
   for (const i of cmdIdx) emitPair(i);
+  for (const i of cbIdx) emitPair(i);
 
   lines.push("");
   lines.push("");

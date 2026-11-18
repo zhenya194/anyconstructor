@@ -25,6 +25,7 @@ import {
   type SimJournalEvent,
   type SimJournalTone,
 } from "@/lib/simulator/journal";
+import type { TriggerKind } from "@/lib/flow";
 import { cn } from "@/lib/utils";
 import { getBlockMeta, getInitMeta } from "./meta";
 
@@ -427,10 +428,12 @@ function simView(event: SimJournalEvent, t: Translation) {
   }
 }
 
-/** "/start" for slash commands, the plain matched text for message triggers. */
-function commandLabel(command: { name: string; trigger: "command" | "message" }): string {
-  const name = command.name.trim() || "—";
-  return command.trigger === "command" ? `/${name}` : name;
+/** "/start" for slash commands, "⚡pay" for callbacks, the plain matched text otherwise. */
+function commandLabel(command: { name: string; trigger: TriggerKind }): string {
+  const name = command.name.trim() || "-";
+  if (command.trigger === "command") return `/${name}`;
+  if (command.trigger === "callback") return `⚡${name}`;
+  return name;
 }
 
 function blockLabel(type: SimJournalEvent["blockType"], t: Translation): string {

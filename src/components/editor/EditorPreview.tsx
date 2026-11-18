@@ -47,7 +47,11 @@ export function EditorPreview({
           {preview && (
             <>
               <p className="ml-auto w-fit max-w-[80%] rounded-2xl rounded-tr-sm bg-primary px-3 py-2 text-primary-foreground">
-                {preview.trigger === "command" ? `/${preview.name || "…"}` : preview.name || "…"}
+                {preview.trigger === "command"
+                  ? `/${preview.name || "…"}`
+                  : preview.trigger === "callback"
+                    ? `⚡${preview.name || "…"}`
+                    : preview.name || "…"}
               </p>
               {preview.blocks.map((b) => (
                 <PreviewBlock key={b.id} b={b} />
@@ -64,7 +68,11 @@ export function EditorPreview({
               onClick={() => onSelect(c.id)}
               className={`rounded-full border px-3 py-1 text-xs ${preview?.id === c.id ? "border-primary text-primary" : "text-muted-foreground"}`}
             >
-              {c.trigger === "command" ? `/${c.name || "…"}` : `«${c.name || "…"}»`}
+              {c.trigger === "command"
+                ? `/${c.name || "…"}`
+                : c.trigger === "callback"
+                  ? `⚡${c.name || "…"}`
+                  : `«${c.name || "…"}»`}
             </button>
           ))}
         </div>
