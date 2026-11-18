@@ -1,3 +1,5 @@
+import type { NoteValue } from "../music/types";
+
 export type Locale = "ru" | "en" | "de" | "es" | "uk";
 
 type GreetingFn = (name: string) => string;
@@ -108,6 +110,68 @@ export interface Translation {
     noResults: string;
     clearFilters: string;
     showingBots: (count: number, total: number) => string;
+  };
+  /** Sheet-music constructor: creation form, project list and the score editor. */
+  scores: {
+    toggle: string;
+    instrumentLabel: string;
+    instrumentHint: string;
+    piano: string;
+    guitar: string;
+    namePlaceholder: string;
+    create: string;
+    created: string;
+    deleted: string;
+    renamed: string;
+    totalProjects: string;
+    filterScores: string;
+    measures: (count: number) => string;
+    noProjects: string;
+    deleteConfirm: string;
+    open: string;
+    editor: {
+      back: string;
+      loading: string;
+      notFound: string;
+      notFoundHint: string;
+      backToProjects: string;
+      save: string;
+      saving: string;
+      saved: string;
+      unsaved: string;
+      play: string;
+      stop: string;
+      playbackUnavailable: string;
+      duration: string;
+      durations: Record<NoteValue, string>;
+      dot: string;
+      mode: string;
+      noteMode: string;
+      restMode: string;
+      chordMode: string;
+      chordModeHint: string;
+      accidental: string;
+      accidentals: { natural: string; sharp: string; flat: string };
+      key: string;
+      time: string;
+      tempo: string;
+      fret: string;
+      addMeasure: string;
+      removeMeasure: string;
+      undo: string;
+      redo: string;
+      deleteEvent: string;
+      rename: string;
+      renameSave: string;
+      renameCancel: string;
+      hint: string;
+      guitarHint: string;
+      emptyHint: string;
+      overfull: string;
+      measureCount: (count: number) => string;
+      measureLimit: (max: number) => string;
+      lastMeasureNotEmpty: string;
+    };
   };
   account: {
     pageTitle: string;
@@ -289,6 +353,12 @@ export interface Translation {
     botNotFound: string;
     botNameRequired: string;
     botNameTooLong: (max: number) => string;
+    invalidScoreId: string;
+    scoreNotFound: string;
+    scoreNameRequired: string;
+    scoreNameTooLong: (max: number) => string;
+    invalidInstrument: string;
+    scoreTooLarge: string;
     templateNotFound: string;
     templateNameRequired: string;
     templateLimitReached: (max: number) => string;

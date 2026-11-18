@@ -18,6 +18,8 @@ import { nextRateDecision, type RateLimitRule, type RateState } from "./auth-rat
 import { appError } from "./errors";
 import type { SessionInfo, SessionUser } from "./auth";
 import type { Bot, BotSummary } from "./bots";
+import type { Instrument, Score, ScoreDocument, ScoreSummary } from "./music/types";
+import { emptyScoreDocument, normalizeScoreDocument } from "./music/score";
 import { parseFlow } from "./flow";
 import { isResetTokenActive, PASSWORD_RESET_TTL_MS } from "./password-reset";
 
@@ -163,6 +165,20 @@ const MIGRATIONS: string[] = [
   ALTER TABLE sessions ADD COLUMN public_id TEXT;
   UPDATE sessions SET public_id = lower(hex(randomblob(16))) WHERE public_id IS NULL;
   CREATE UNIQUE INDEX IF NOT EXISTS idx_sessions_public_id ON sessions(public_id);
+  `,
+  `
+  CREATE TABLE IF NOT EXISTS scores (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    instrument TEXT NOT NULL CHECK(instrument IN ('piano', 'guitar')),
+    document TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_scores_user
+    ON scores(user_id, created_at);
   `,
 ];
 
@@ -606,10 +622,7 @@ function toBot(row: BotRow, role: "owner" | "editor" = "owner"): Bot {
 /** List rows without the flow column — the dashboard never reads it. */
 type BotSummaryRow = Omit<BotRow, "flow">;
 
-function toBotSummary(
-  row: BotSummaryRow,
-  role: "owner" | "editor" = "owner",
-): BotSummary {
+function toBotSummary(row: BotSummaryRow, role: "owner" | "editor" = "owner"): BotSummary {
   return {
     id: row.id,
     user_id: row.user_id,
@@ -637,9 +650,10 @@ export function listBots(userId: string): BotSummary[] {
        ORDER BY b.created_at DESC`,
     )
     .all(userId) as BotSummaryRow[];
-  return [...owned.map((r) => toBotSummary(r, "owner")), ...shared.map((r) => toBotSummary(r, "editor"))].sort(
-    (a, b) => b.created_at.localeCompare(a.created_at),
-  );
+  return [
+    ...owned.map((r) => toBotSummary(r, "owner")),
+    ...shared.map((r) => toBotSummary(r, "editor")),
+  ].sort((a, b) => b.created_at.localeCompare(a.created_at));
 }
 
 function fetchBotRow(id: string): BotRow | undefined {
@@ -885,6 +899,103 @@ export function deleteUserTemplate(userId: string, id: string): boolean {
 }
 
 // ---------------------------------------------------------------------------
+// Sheet-music scores
+// ---------------------------------------------------------------------------
+
+type ScoreRow = {
+  id: string;
+  user_id: string;
+  name: string;
+  instrument: string;
+  document: string;
+  created_at: string;
+  updated_at: string;
+};
+
+function readScoreDocument(raw: string): ScoreDocument {
+  try {
+    return normalizeScoreDocument(JSON.parse(raw) as unknown);
+  } catch {
+    return emptyScoreDocument();
+  }
+}
+
+function toScoreSummary(row: ScoreRow): ScoreSummary {
+  return {
+    id: row.id,
+    name: row.name,
+    instrument: row.instrument === "guitar" ? "guitar" : "piano",
+    measureCount: readScoreDocument(row.document).measures.length,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  };
+}
+
+export function listScores(userId: string): ScoreSummary[] {
+  const rows = db
+    .prepare("SELECT * FROM scores WHERE user_id = ? ORDER BY created_at DESC")
+    .all(userId) as ScoreRow[];
+  return rows.map(toScoreSummary);
+}
+
+export function getScore(userId: string, id: string): Score | null {
+  const row = db.prepare("SELECT * FROM scores WHERE id = ? AND user_id = ?").get(id, userId) as
+    ScoreRow | undefined;
+  if (!row) return null;
+  return {
+    ...toScoreSummary(row),
+    user_id: row.user_id,
+    document: readScoreDocument(row.document),
+  };
+}
+
+export function createScore(
+  userId: string,
+  name: string,
+  instrument: Instrument,
+  document: ScoreDocument,
+): Score {
+  const id = randomUUID();
+  const now = new Date().toISOString();
+  const normalized = normalizeScoreDocument(document);
+  db.prepare(
+    `INSERT INTO scores (id, user_id, name, instrument, document, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+  ).run(id, userId, name, instrument, JSON.stringify(normalized), now, now);
+  return {
+    id,
+    user_id: userId,
+    name,
+    instrument,
+    measureCount: normalized.measures.length,
+    document: normalized,
+    created_at: now,
+    updated_at: now,
+  };
+}
+
+export function updateScoreName(userId: string, id: string, name: string): void {
+  const result = db
+    .prepare("UPDATE scores SET name = ?, updated_at = ? WHERE id = ? AND user_id = ?")
+    .run(name, new Date().toISOString(), id, userId);
+  if (Number(result.changes) === 0) throw appError("scoreNotFound");
+}
+
+export function updateScoreDocument(userId: string, id: string, document: unknown): ScoreDocument {
+  const normalized = normalizeScoreDocument(document);
+  const result = db
+    .prepare("UPDATE scores SET document = ?, updated_at = ? WHERE id = ? AND user_id = ?")
+    .run(JSON.stringify(normalized), new Date().toISOString(), id, userId);
+  if (Number(result.changes) === 0) throw appError("scoreNotFound");
+  return normalized;
+}
+
+export function deleteScore(userId: string, id: string): void {
+  const result = db.prepare("DELETE FROM scores WHERE id = ? AND user_id = ?").run(id, userId);
+  if (Number(result.changes) === 0) throw appError("scoreNotFound");
+}
+
+// ---------------------------------------------------------------------------
 // Co-authors (bot collaborators) and invites
 // ---------------------------------------------------------------------------
 
@@ -1014,9 +1125,9 @@ export function isInviteExpiredByToken(token: string): boolean {
 
 /** Drops invites that were never accepted and outlived the TTL (shared by list/create). */
 function deleteExpiredInvites(): void {
-  db.prepare(
-    "DELETE FROM bot_invites WHERE accepted_at IS NULL AND created_at < ?",
-  ).run(new Date(Date.now() - INVITE_TTL_MS).toISOString());
+  db.prepare("DELETE FROM bot_invites WHERE accepted_at IS NULL AND created_at < ?").run(
+    new Date(Date.now() - INVITE_TTL_MS).toISOString(),
+  );
 }
 
 export type InvitePreview = {
