@@ -640,13 +640,6 @@ export const uk: Translation = {
     languageHint: "Мова інтерфейсу застосунку.",
     saveLanguage: "Зберегти мову",
     languageSaved: "Мову збережено",
-    themeColor: "Колір теми",
-    themeColorHint:
-      "Акцентний колір інтерфейсу. Світла/темна тема й надалі перемикається кнопкою зверху.",
-    themeColorBlue: "Синій",
-    themeColorGreen: "Світло-зелений",
-    themeColorPink: "Світло-рожевий",
-    themeColorNone: "Без кольору",
     dangerZone: "Небезпечна зона",
     dangerHint: "Видалення акаунту незворотне: боти, шаблони, листи та сесії зникнуть назавжди.",
     deleteAccount: "Видалити акаунт",

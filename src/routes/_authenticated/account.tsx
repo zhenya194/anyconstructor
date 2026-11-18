@@ -11,7 +11,6 @@ import {
   updatePassword,
 } from "@/lib/auth";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { ThemeColorPicker } from "@/components/ThemeColorPicker";
 import { MailButton } from "@/components/MailButton";
 import {
   Dialog,
@@ -159,13 +158,7 @@ function AccountPage() {
         <h1 className="text-3xl font-bold">{t.account.accountSettings}</h1>
         <p className="mt-2 text-muted-foreground">{user.email}</p>
 
-        <section className="mt-6 space-y-3 rounded-2xl border bg-card p-6">
-          <h2 className="font-semibold">{t.account.themeColor}</h2>
-          <p className="text-sm text-muted-foreground">{t.account.themeColorHint}</p>
-          <ThemeColorPicker />
-        </section>
-
-        <form onSubmit={submitLocale} className="mt-6 space-y-3 rounded-2xl border bg-card p-6">
+        <form onSubmit={submitLocale} className="mt-8 space-y-3 rounded-2xl border bg-card p-6">
           <h2 className="font-semibold">{t.account.language}</h2>
           <p className="text-sm text-muted-foreground">{t.account.languageHint}</p>
           <select
