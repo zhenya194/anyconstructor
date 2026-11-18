@@ -7,7 +7,6 @@ export type CodeStyle = "single" | "multi";
 export type GeneratedFiles = Record<string, string>;
 
 export const INDENT = "    ";
-export const utf8 = new TextEncoder();
 
 /** Python string literal for arbitrary text (JSON escaping is valid Python). */
 export function pyStr(s: string): string {
@@ -64,10 +63,11 @@ export function suite(lines: string[], level: number): string[] {
 /** Unique python-safe identifier per command, in flow order. */
 export function commandIdents(flow: Flow): string[] {
   const used = new Set<string>();
-  const counters: { command: number; message: number } = { command: 0, message: 0 };
+  const counters: Record<string, number> = { command: 0, message: 0, callback: 0 };
   return flow.commands.map((c, i) => {
-    const n = counters[c.trigger]++;
-    const fallback = `${c.trigger === "command" ? "cmd" : "msg"}${n}`;
+    const n = counters[c.trigger] ?? 0;
+    counters[c.trigger] = n + 1;
+    const fallback = `${c.trigger === "command" ? "cmd" : c.trigger === "callback" ? "cb" : "msg"}${n}`;
     let ident = pyIdent(c.name, fallback);
     if (used.has(ident)) ident = `${ident}_${i}`;
     used.add(ident);
@@ -144,17 +144,23 @@ export type Ctx = {
   names: string[];
 };
 
-export function gotoLines(target: string, level: number, ctx: Ctx): string[] {
+/**
+ * `uidExpr` (optional) is forwarded to the callee's run() when the target bot's
+ * run accepts it — the Telegram codegen passes the current uid so a callback-
+ * triggered handler does not resolve the author as the bot itself. Discord omits it.
+ */
+export function gotoLines(target: string, level: number, ctx: Ctx, uidExpr?: string): string[] {
   const i = INDENT.repeat(level);
   const idx = ctx.names.indexOf(target);
   if (idx < 0)
     return [
       `${i}raise RuntimeError(${pyStr(`goto: unknown command '${target}'`)})  # переход к «${docText(target)}»: команда не найдена`,
     ];
+  const args = uidExpr ? `message, ${uidExpr}` : "message";
   if (ctx.modules.length > 0) {
-    return [`${i}from .${ctx.modules[idx]} import run as _goto`, `${i}await _goto(message)`];
+    return [`${i}from .${ctx.modules[idx]} import run as _goto`, `${i}await _goto(${args})`];
   }
-  return [`${i}await run_${ctx.idents[idx]}(message)`];
+  return [`${i}await run_${ctx.idents[idx]}(${args})`];
 }
 
 /** One hoisted «message on step» handler: its step, the optional variable and the inner blocks. */
@@ -170,8 +176,6 @@ export function pythonFile(doc: string, body: string): string {
 export const STORAGE_BODY = `import asyncio
 import re
 
-from aiogram.types import Message
-
 USER_VARS: dict[int, dict[str, str]] = {}
 PENDING_REPLIES: dict[int, asyncio.Future[str]] = {}
 _VAR_RE = re.compile(r"\\{([a-zA-Z_][a-zA-Z0-9_]*)\\}")
@@ -185,13 +189,12 @@ def fmt(text: str, uvars: dict[str, str]) -> str:
     return _VAR_RE.sub(lambda m: uvars.get(m.group(1), m.group(0)), text)
 
 
-async def wait_for_reply(message: Message) -> str:
-    uid = message.from_user.id if message.from_user else 0
+async def wait_for_reply(user_id: int) -> str:
     fut: asyncio.Future[str] = asyncio.get_running_loop().create_future()
-    old = PENDING_REPLIES.pop(uid, None)
+    old = PENDING_REPLIES.pop(user_id, None)
     if old is not None and not old.done():
         old.set_result("")
-    PENDING_REPLIES[uid] = fut
+    PENDING_REPLIES[user_id] = fut
     return await fut`;
 
 export const API_BODY = `import aiohttp

@@ -10,7 +10,8 @@
  * - The app's own database is never touched: `db_*` blocks operate on a throwaway
  *   in-memory SQLite-like store seeded from the flow's `db_init` block.
  */
-import type { AdminPermission, Block, Flow, Platform } from "../flow";
+import type { AdminPermission, Block, Flow, Platform, TriggerKind } from "../flow";
+import { callbackPayload } from "../flow";
 import type { SimJournalEvent, SimJournalInput } from "./journal";
 import { ru } from "../i18n/locales/ru";
 import type { Translation } from "../i18n/types";
@@ -113,7 +114,7 @@ type StepListener = {
   variable: string;
   blocks: Block[];
   guards: Guard[];
-  command: { id: string; name: string; trigger: "command" | "message" };
+  command: { id: string; name: string; trigger: TriggerKind };
 };
 
 const cloneRows = (rows: string[][]) => rows.map((r) => r.map((c) => c));
@@ -306,14 +307,39 @@ export class FlowSimulator {
   }
 
   /** A user presses an inline (callback/url) button on a bot message. */
-  pressInline(messageId: string, index: number) {
+  async pressInline(flow: Flow, messageId: string, index: number) {
     const item = this.snap.feed.find((x) => x.id === messageId);
     if (!item || item.kind !== "bot" || !item.buttons) return;
     const btn = item.buttons[index];
     if (!btn) return;
     if (btn.kind === "url") return; // rendered as an <a href> in the UI
+    const g = this.generation;
     const data = btn.value || btn.label;
-    this.note(this.msg.inlineButtonPressed(btn.label, data), "warn");
+    // The generated bot matches F.data against the (truncated) callback payload.
+    const payload = callbackPayload(data);
+    this.journal({ kind: "user", text: data });
+    const cmd = flow.commands.find(
+      (c) => c.trigger === "callback" && callbackPayload(c.name) === payload,
+    );
+    if (!cmd) {
+      this.note(this.msg.inlineButtonPressed(btn.label, data), "warn");
+      return;
+    }
+    const suspend = new Promise<void>((resolve) => {
+      this.suspendResolver = resolve;
+    });
+    const dispatchPromise = this.runCommand(
+      flow,
+      { id: cmd.id, name: cmd.name, trigger: cmd.trigger },
+      cmd.blocks,
+      0,
+      g,
+    ).then(() => true);
+    const handled = await Promise.race([dispatchPromise, suspend.then(() => true)]);
+    this.suspendResolver = null;
+    if (!handled && this.generation === g) {
+      this.note(this.msg.silentNoHandler, "warn");
+    }
   }
 
   /** A user picks an option in a select menu; the choice is stored like `interaction.data.values`. */
@@ -370,10 +396,12 @@ export class FlowSimulator {
           break;
         }
         case "admin_if":
-          this.collectListeners(command, b.blocks, [
-            ...guards,
-            { kind: "admin", permission: b.permission ?? "settings" },
-          ], out);
+          this.collectListeners(
+            command,
+            b.blocks,
+            [...guards, { kind: "admin", permission: b.permission ?? "settings" }],
+            out,
+          );
           break;
         case "fsm_if": {
           const step = b.step.trim();

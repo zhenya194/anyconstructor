@@ -8,7 +8,7 @@ import { zipFilesBase64 } from "@/lib/zip.server";
 const cmd = (
   name: string,
   blocks: Block[],
-  trigger: "command" | "message" = "command",
+  trigger: "command" | "message" | "callback" = "command",
 ): CommandBlock => ({
   id: `id-${name}`,
   trigger,
@@ -43,11 +43,38 @@ describe("generateBotFiles: single style", () => {
     const py = files["bot.py"]!;
     expect(py).toContain('Command("start")');
     expect(py).toContain('F.text == "Привет"');
-    expect(py).toContain("async def run_start(message: Message) -> None:");
+    expect(py).toContain("async def run_start(message: Message, uid: int | None = None) -> None:");
     expect(py).toContain("async def capture_reply(message: Message) -> None:");
     // Commands are handled before the capture; message triggers after it.
     expect(py.indexOf("Command(")).toBeLessThan(py.indexOf("capture_reply"));
     expect(py.indexOf("capture_reply")).toBeLessThan(py.indexOf("F.text =="));
+  });
+
+  it("generates callback triggers as F.data handlers before the catch-all answer", () => {
+    const files = generateBotFiles(
+      "demo",
+      flow([
+        cmd("start", [
+          {
+            id: "b",
+            type: "buttons",
+            text: "choose",
+            buttons: [{ label: "Pay", kind: "callback", value: "pay" }],
+          },
+        ]),
+        cmd("pay", [msg("paid")], "callback"),
+      ]),
+      "single",
+    );
+    const py = files["bot.py"]!;
+    expect(py).toContain('@router.callback_query(F.data == "pay")');
+    expect(py).toContain("async def on_pay(callback: CallbackQuery) -> None:");
+    expect(py).toContain(
+      "await run_pay(message, callback.from_user.id if callback.from_user else 0)",
+    );
+    expect(py).toContain("await callback.answer()");
+    // The specific handler is registered before the catch-all callback answer.
+    expect(py.indexOf('F.data == "pay"')).toBeLessThan(py.indexOf("async def on_callback"));
   });
 
   it("escapes quotes and newlines as valid Python string literals", () => {
@@ -94,7 +121,7 @@ describe("generateBotFiles: single style", () => {
       'await message.answer_poll("Столица?", ["Москва", "Париж"], type="quiz", correct_option_ids=[1], explanation="Это Париж")',
     );
     expect(py).toContain('await message.react([ReactionTypeEmoji(emoji="👍")], is_big=True)');
-    expect(py).toContain('uvars["user_name"] = await wait_for_reply(message)');
+    expect(py).toContain('uvars["user_name"] = await wait_for_reply(uid)');
     expect(py).toContain("await asyncio.sleep(3)");
     expect(py).toContain('InlineKeyboardButton(text="Один", callback_data="one")');
     expect(py).toContain('InlineKeyboardButton(text="Два", url="https://example.com")');
@@ -122,7 +149,7 @@ describe("generateBotFiles: single style", () => {
       "single",
     );
     const py = files["bot.py"]!;
-    expect(py).toContain("await run_help(message)");
+    expect(py).toContain("await run_help(message, uid)");
     expect(py).toContain("if is_admin(uid):");
     expect(py).toMatch(/if is_admin\(uid\):\n {8}await message\.answer\("секрет"\)/);
   });
@@ -210,23 +237,26 @@ describe("generateBotFiles: single style", () => {
   it("dedupes db_init tables/columns and quotes SQL identifiers safely", () => {
     const files = generateBotFiles(
       "demo",
-      flow([cmd("start", [msg("hi")])], [
-        {
-          id: "dbi",
-          type: "db_init",
-          tables: [
-            {
-              name: "users",
-              columns: [
-                { name: "name", type: "text" },
-                { name: "NAME", type: "text" },
-                { name: "", type: "text" },
-              ],
-            },
-            { name: "users", columns: [{ name: "x", type: "text" }] },
-          ],
-        },
-      ]),
+      flow(
+        [cmd("start", [msg("hi")])],
+        [
+          {
+            id: "dbi",
+            type: "db_init",
+            tables: [
+              {
+                name: "users",
+                columns: [
+                  { name: "name", type: "text" },
+                  { name: "NAME", type: "text" },
+                  { name: "", type: "text" },
+                ],
+              },
+              { name: "users", columns: [{ name: "x", type: "text" }] },
+            ],
+          },
+        ],
+      ),
       "single",
     );
     const py = files["bot.py"]!;
@@ -620,11 +650,29 @@ describe("generateBotFiles: multi style", () => {
       "storage.py",
     ]);
     expect(files["handlers/h_start.py"]).toContain('Command("start")');
-    expect(files["handlers/h_start.py"]).toContain("async def run(message: Message) -> None:");
+    expect(files["handlers/h_start.py"]).toContain(
+      "async def run(message: Message, uid: int | None = None) -> None:",
+    );
     expect(files["handlers/h_msg0.py"]).toContain('F.text == "Привет"');
     expect(files["config.py"]).toContain("BOT_TOKEN");
     expect(files["storage.py"]).toContain("PENDING_REPLIES");
     expect(files["main.py"]).toContain("await dp.start_polling(bot)");
+  });
+
+  it("writes callback triggers to their own module, included before common", () => {
+    const files = generateBotFiles(
+      "demo",
+      flow([cmd("start", [msg("hi")]), cmd("pay", [msg("paid")], "callback")]),
+      "multi",
+    );
+    const mod = files["handlers/h_pay.py"]!;
+    expect(mod).toContain('@router.callback_query(F.data == "pay")');
+    expect(mod).toContain("async def handle(callback: CallbackQuery) -> None:");
+    expect(mod).toContain("await run(message, callback.from_user.id if callback.from_user else 0)");
+    expect(mod).toContain("await callback.answer()");
+    const init = files["handlers/__init__.py"]!;
+    expect(init.indexOf("h_pay.router")).toBeLessThan(init.indexOf("common.router"));
+    expect(init).toContain("h_pay");
   });
 
   it("includes routers in handler precedence order", () => {
@@ -645,7 +693,7 @@ describe("generateBotFiles: multi style", () => {
       "multi",
     );
     expect(files["handlers/h_start.py"]).toContain("from .h_help import run as _goto");
-    expect(files["handlers/h_start.py"]).toContain("await _goto(message)");
+    expect(files["handlers/h_start.py"]).toContain("await _goto(message, uid)");
   });
 
   it("keeps .env next to the code in both styles", () => {

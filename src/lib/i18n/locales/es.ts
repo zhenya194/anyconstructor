@@ -696,7 +696,9 @@ export const es: Translation = {
     initSubtitle: "Configuración general del bot — funciona sin estar vinculado a un comando.",
     dragInitHint:
       "Arrastra «Admin», «Comandos de menú» o «Base de datos» aquí desde la lista izquierda.",
-    dragCmdHint: "Arrastra «Comando» o «Reacción a mensaje» aquí desde la lista izquierda.",
+    dragCmdHint:
+      "Arrastra «Comando», «Reacción a mensaje» o «Botón callback» aquí desde la lista izquierda.",
+    callbackTelegramOnly: "Los botones callback solo funcionan en Telegram",
     dragBlocksHint: "Arrastra bloques aquí",
     noCommands: "Sin comandos",
     botLabel: "bot",
@@ -738,8 +740,9 @@ export const es: Translation = {
     messageQuickAdd: "Mensaje",
     flowErrors: {
       commandNeedsName:
-        "Un comando debe tener un nombre, una reacción debe tener un texto de mensaje",
-      duplicateNames: "Los nombres de los comandos y los textos de reacción están duplicados",
+        "Un comando debe tener un nombre, una reacción un texto de mensaje y un callback un callback_data",
+      duplicateNames:
+        "Los nombres de comandos, textos de reacción y callback_data están duplicados",
     },
     dropErrors: {
       blockGoesIntoCommand: "Este bloque se añade a un comando",
@@ -789,6 +792,8 @@ export const es: Translation = {
     triggers: {
       command: "Comando",
       message: "Reacción a mensaje",
+      callback: "Botón callback",
+      callbackHint: "callback_data",
     },
   },
 };

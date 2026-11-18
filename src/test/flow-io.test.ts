@@ -98,6 +98,13 @@ describe("filterFlowForPlatform", () => {
           },
         ],
       } satisfies CommandBlock,
+      {
+        id: "cb",
+        trigger: "callback",
+        name: "pay",
+        description: "",
+        blocks: [{ id: "paid", type: "message", text: "Paid" }],
+      } satisfies CommandBlock,
     ],
     init: [{ id: "menu", type: "commands_menu", all: true, commands: [] }],
     layout: {},
@@ -119,5 +126,12 @@ describe("filterFlowForPlatform", () => {
     const admin = blocks.find((b) => b.type === "admin_if");
     expect(admin?.type === "admin_if" ? types(admin.blocks) : []).toEqual(["embed"]);
     expect(filtered.init.some((b) => b.type === "commands_menu")).toBe(false);
+    // Callback triggers are Telegram-only and disappear with their card.
+    expect(filtered.commands.some((c) => c.trigger === "callback")).toBe(false);
+  });
+
+  it("keeps callback triggers when moving a flow to Telegram", () => {
+    const filtered = filterFlowForPlatform(flow, "telegram");
+    expect(filtered.commands.some((c) => c.trigger === "callback")).toBe(true);
   });
 });
