@@ -172,6 +172,10 @@ export const de: Translation = {
     tooManySecrets: (max) => `Dieser Bot hat bereits die maximale Anzahl an Secrets (${max})`,
     httpUrlTooLong: "Die Anfrage-URL ist zu lang",
     httpBodyTooLong: "Der Anfrage-Body ist zu lang",
+    aiNotConfigured: "KI ist nicht konfiguriert (OPENROUTER_API_KEY fehlt)",
+    aiUnavailable: "KI ist gerade nicht erreichbar. Bitte versuchen Sie es später erneut.",
+    aiStructuredOutput:
+      "KI konnte zweimal keine gültige Antwort liefern. Bitte versuchen Sie es erneut.",
     invalidScoreId: "Ungültige Partitur-ID",
     scoreNotFound: "Partitur nicht gefunden",
     scoreNameRequired: "Geben Sie einen Partiturnamen ein",
@@ -787,6 +791,17 @@ export const de: Translation = {
     note: "Notiz",
     error: "Fehler",
     noEvents: "Keine Ereignisse für diesen Filter",
+  },
+  ai: {
+    title: "KI",
+    hint: "Fragen Sie die KI zum Projekt oder sagen Sie, was geändert werden soll",
+    empty: "Fragen Sie etwas, z. B. «Füge einen /start-Befehl mit Begrüßung hinzu»",
+    placeholder: "KI fragen...",
+    send: "Senden",
+    thinking: "KI denkt nach...",
+    appliedOps: (count: number) => `KI hat ${count} Änderung${count === 1 ? "" : "en"} übernommen`,
+    skippedOps: (count: number) =>
+      `KI hat ${count} Operation(en) übersprungen, die nicht angewendet werden konnten`,
   },
   chat: {
     title: "Chat",

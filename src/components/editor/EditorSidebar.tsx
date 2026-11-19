@@ -1,5 +1,13 @@
 import { useState, type PointerEvent as ReactPointerEvent } from "react";
-import { Eye, FlaskConical, KeyRound, MessageCircle, ScrollText, Users } from "lucide-react";
+import {
+  Eye,
+  FlaskConical,
+  KeyRound,
+  MessageCircle,
+  ScrollText,
+  Sparkles,
+  Users,
+} from "lucide-react";
 import { useTranslation } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { Flow, Platform } from "@/lib/flow";
@@ -9,15 +17,17 @@ import { CollaboratorsPanel } from "./CollaboratorsPanel";
 import { SecretsPanel } from "./SecretsPanel";
 import { JournalPanel } from "./JournalPanel";
 import { ChatPanel } from "@/components/ChatPanel";
+import { AiPanel } from "./AiPanel";
 
 /**
- * Right sidebar with six tabs:
+ * Right sidebar with seven tabs:
  * - «Предпросмотр» — static per-block rendering of the selected command;
  * - «Песочница» — a real in-browser run of the flow (the bot itself never starts);
  * - «Соавторы» — the bot's co-authors: list, pending invites, invite form;
  * - «Секреты» — the bot's API keys/tokens (encrypted on the server);
  * - «Журнал» — audit trail plus sandbox execution log and statistics;
- * - «Чат» — team channel, private notes and direct messages.
+ * - «Чат» — team channel, private notes and direct messages;
+ * - «ИИ» — the AI assistant: answers questions and edits the project for you.
  * All stay mounted so sandbox and tab state survive tab switches.
  */
 export function EditorSidebar({
@@ -29,6 +39,8 @@ export function EditorSidebar({
   botId,
   role,
   onResizeStart,
+  onAiFlowApplied,
+  flushPendingChanges,
 }: {
   flow: Flow;
   previewId: string | undefined;
@@ -39,11 +51,15 @@ export function EditorSidebar({
   role: "owner" | "editor";
   /** Pointer-down on the left-edge grip; the parent drives the grid column width. */
   onResizeStart: (e: ReactPointerEvent<HTMLDivElement>) => void;
+  /** Applies an AI-persisted flow to the editor state (one undo step). */
+  onAiFlowApplied: (flow: Flow) => void;
+  /** Saves pending editor edits so the AI starts from the latest state. */
+  flushPendingChanges: () => Promise<void>;
 }) {
   const { t } = useTranslation();
-  const [tab, setTab] = useState<"preview" | "sandbox" | "collab" | "secrets" | "journal" | "chat">(
-    "preview",
-  );
+  const [tab, setTab] = useState<
+    "preview" | "sandbox" | "collab" | "secrets" | "journal" | "chat" | "ai"
+  >("preview");
 
   return (
     <aside className="relative flex min-h-0 flex-col border-t lg:border-t-0 lg:border-l">
@@ -72,6 +88,7 @@ export function EditorSidebar({
               { id: "secrets", label: t.editor.secrets.title, icon: KeyRound },
               { id: "journal", label: t.journal.title, icon: ScrollText },
               { id: "chat", label: t.chat.title, icon: MessageCircle },
+              { id: "ai", label: t.ai.title, icon: Sparkles },
             ] as const
           ).map(({ id, label, icon: Icon }) => (
             <button
@@ -112,6 +129,14 @@ export function EditorSidebar({
       </div>
       <div className={cn("flex min-h-0 flex-1 flex-col", tab !== "chat" && "hidden")}>
         <ChatPanel botId={botId} active={tab === "chat"} />
+      </div>
+      <div className={cn("flex min-h-0 flex-1 flex-col", tab !== "ai" && "hidden")}>
+        <AiPanel
+          botId={botId}
+          active={tab === "ai"}
+          onApplyFlow={onAiFlowApplied}
+          flushPendingChanges={flushPendingChanges}
+        />
       </div>
     </aside>
   );

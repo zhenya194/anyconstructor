@@ -158,6 +158,10 @@ export const en: Translation = {
     tooManySecrets: (max) => `This bot already has the maximum of ${max} secrets`,
     httpUrlTooLong: "The request URL is too long",
     httpBodyTooLong: "The request body is too long",
+    aiNotConfigured: "AI is not configured (missing OPENROUTER_API_KEY)",
+    aiUnavailable: "The AI is unavailable right now. Please try again later.",
+    aiStructuredOutput:
+      "The AI failed to produce a valid structured answer twice. Please try again.",
     invalidScoreId: "Invalid score id",
     scoreNotFound: "Score not found",
     scoreNameRequired: "Enter a score name",
@@ -766,6 +770,16 @@ export const en: Translation = {
     note: "Note",
     error: "Error",
     noEvents: "No events match this filter",
+  },
+  ai: {
+    title: "AI",
+    hint: "Ask AI about the project or tell it what to change",
+    empty: 'Ask something, e.g. "Add a /start command that greets the user"',
+    placeholder: "Ask AI...",
+    send: "Send",
+    thinking: "AI is thinking...",
+    appliedOps: (count: number) => `AI applied ${count} change${count === 1 ? "" : "s"}`,
+    skippedOps: (count: number) => `AI skipped ${count} operation(s) it could not apply`,
   },
   chat: {
     title: "Chat",
