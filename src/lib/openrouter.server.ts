@@ -6,7 +6,12 @@ import path from "node:path";
 import { z } from "zod";
 import { appError } from "./errors";
 
-export const AI_MODEL = "thinkingmachines/inkling-2-small:free";
+/**
+ * Free model that supports strict structured outputs. Free slugs are withdrawn
+ * by OpenRouter without notice, so the actual model is configurable via
+ * OPENROUTER_MODEL and this constant only acts as the fallback.
+ */
+export const DEFAULT_AI_MODEL = "inclusionai/ling-3.2-flash:free";
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 
 export const AI_OPERATIONS = [
@@ -114,10 +119,28 @@ function openRouterKey(): string | null {
   return readEnvVarFromFile("OPENROUTER_API_KEY");
 }
 
-/** One raw completion call. Throws a coded appError on any failure. */
+/** Model slug from OPENROUTER_MODEL, falling back to the bundled free default. */
+function aiModel(): string {
+  const fromEnv = process.env["OPENROUTER_MODEL"];
+  if (fromEnv && fromEnv.trim()) return fromEnv.trim();
+  return readEnvVarFromFile("OPENROUTER_MODEL")?.trim() || DEFAULT_AI_MODEL;
+}
+
+/** Non-2xx answer from OpenRouter; 4xx is permanent (bad slug, auth, quota). */
+class OpenRouterHttpError extends Error {
+  constructor(readonly status: number) {
+    super(`OpenRouter HTTP ${status}`);
+  }
+}
+
+/**
+ * One raw completion call. Throws a coded appError for missing config and
+ * transport/parse failures, OpenRouterHttpError for non-2xx answers.
+ */
 async function callOpenRouter(messages: ChatMessage[]): Promise<string> {
   const apiKey = openRouterKey();
   if (!apiKey) throw appError("aiNotConfigured");
+  const model = aiModel();
   let res: Response;
   try {
     res = await fetch(OPENROUTER_URL, {
@@ -128,7 +151,7 @@ async function callOpenRouter(messages: ChatMessage[]): Promise<string> {
         "X-Title": "BotForge",
       },
       body: JSON.stringify({
-        model: AI_MODEL,
+        model,
         messages,
         temperature: 0.2,
         response_format: {
@@ -143,8 +166,8 @@ async function callOpenRouter(messages: ChatMessage[]): Promise<string> {
   }
   if (!res.ok) {
     const detail = await res.text().catch(() => "");
-    console.error(`OpenRouter responded ${res.status}: ${detail.slice(0, 500)}`);
-    throw appError("aiUnavailable");
+    console.error(`OpenRouter responded ${res.status} for ${model}: ${detail.slice(0, 500)}`);
+    throw new OpenRouterHttpError(res.status);
   }
   let data: unknown;
   try {
@@ -175,9 +198,11 @@ function parseModelResponse(content: string): AiModelResponse {
 }
 
 /**
- * Asks the model for the structured answer. One retry: the first attempt is the
- * honest request; on any failure (HTTP, JSON parse, schema validation) the same
- * conversation is sent once more, and if that fails too, aiStructuredOutput is thrown.
+ * Asks the model for the structured answer. One retry for transient failures
+ * (network, 5xx, unparseable output): the first attempt is the honest request;
+ * on failure the same conversation is sent once more. Permanent failures are
+ * not retried - a 4xx answer (unknown/unpaid model slug, bad key, exhausted
+ * quota, rate limit) cannot succeed on an immediate repeat.
  */
 export async function generateAiResponse(messages: ChatMessage[]): Promise<AiModelResponse> {
   let lastError: unknown = null;
@@ -185,13 +210,18 @@ export async function generateAiResponse(messages: ChatMessage[]): Promise<AiMod
     try {
       return parseModelResponse(await callOpenRouter(messages));
     } catch (err) {
-      // A missing key will never succeed on retry.
+      // A missing key or a 4xx answer will never succeed on retry.
       if (err instanceof Error && err.message === "appError:aiNotConfigured") throw err;
+      if (err instanceof OpenRouterHttpError && err.status < 500) {
+        console.error("AI request failed without retry", err);
+        throw appError("aiUnavailable");
+      }
       lastError = err;
     }
   }
   console.error("AI failed after retry", lastError);
   // Surface structured-output failures distinctly from transport failures when we know.
+  if (lastError instanceof OpenRouterHttpError) throw appError("aiUnavailable");
   const known =
     lastError instanceof Error && lastError.message.startsWith("appError:")
       ? lastError
