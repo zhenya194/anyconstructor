@@ -194,6 +194,18 @@ const MIGRATIONS: string[] = [
   CREATE INDEX IF NOT EXISTS idx_bot_secrets_bot
     ON bot_secrets(bot_id);
   `,
+  `
+  CREATE TABLE IF NOT EXISTS bot_ai_messages (
+    id TEXT PRIMARY KEY,
+    bot_id TEXT NOT NULL REFERENCES bots(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    role TEXT NOT NULL CHECK(role IN ('user', 'assistant')),
+    content TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_bot_ai_messages_bot_user
+    ON bot_ai_messages(bot_id, user_id, created_at);
+  `,
 ];
 
 function migrate(database: DatabaseSync): void {
@@ -1529,4 +1541,51 @@ export function getBotSecretValues(botId: string, names: string[]): Record<strin
     }
   }
   return values;
+}
+
+// ---------------------------------------------------------------------------
+// AI assistant chat (per bot, per user)
+// ---------------------------------------------------------------------------
+
+export type AiMessageRole = "user" | "assistant";
+
+export type AiMessage = {
+  id: string;
+  role: AiMessageRole;
+  content: string;
+  created_at: string;
+};
+
+const AI_HISTORY_LIMIT = 100;
+
+/** The AI conversation of one user with one bot, oldest first (capped). */
+export function listAiMessages(
+  botId: string,
+  userId: string,
+  limit = AI_HISTORY_LIMIT,
+): AiMessage[] {
+  const rows = db
+    .prepare(
+      `SELECT id, role, content, created_at FROM bot_ai_messages
+       WHERE bot_id = ? AND user_id = ?
+       ORDER BY created_at DESC, id DESC
+       LIMIT ?`,
+    )
+    .all(botId, userId, Math.max(1, Math.min(500, Math.floor(limit)))) as AiMessage[];
+  return rows.reverse();
+}
+
+export function addAiMessage(
+  botId: string,
+  userId: string,
+  role: AiMessageRole,
+  content: string,
+): AiMessage {
+  const id = randomUUID();
+  const createdAt = new Date().toISOString();
+  db.prepare(
+    `INSERT INTO bot_ai_messages (id, bot_id, user_id, role, content, created_at)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+  ).run(id, botId, userId, role, content, createdAt);
+  return { id, role, content, created_at: createdAt };
 }

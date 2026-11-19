@@ -1169,9 +1169,37 @@ function Editor() {
     await persistFlow(false);
   }
 
+  /**
+   * Applies the flow the AI assistant persisted server-side. Replaces the whole
+   * flow as a single undoable step and marks the editor clean (the server already
+   * has this exact state), updating the re-seed signature so the query refetch
+   * does not wipe the undo entry.
+   */
+  function applyAiFlow(serverFlow: Flow) {
+    const parsed = parseFlow(serverFlow);
+    update((f) => {
+      f.commands = parsed.commands;
+      f.init = parsed.init;
+      f.layout = parsed.layout;
+      f.initPos = parsed.initPos;
+    });
+    dirtyRef.current = false;
+    setDirty(false);
+    const botData = bot.data as Bot | undefined;
+    seededRef.current = {
+      id,
+      signature: `${id}:${botData?.created_at ?? ""}:${JSON.stringify(parsed).length}`,
+    };
+    setSelId((s) =>
+      s && parsed.commands.some((c) => c.id === s) ? s : (parsed.commands[0]?.id ?? null),
+    );
+  }
+
   // Autosave every 15 seconds while there are unsaved changes.
   const persistFlowRef = useRef(persistFlow);
   persistFlowRef.current = persistFlow;
+  // Saves pending editor changes so the AI assistant starts from what is on screen.
+  const flushPendingChanges = () => persistFlowRef.current(true);
   useEffect(() => {
     const interval = setInterval(() => void persistFlowRef.current(true), 15_000);
     return () => clearInterval(interval);
@@ -1519,6 +1547,8 @@ function Editor() {
             botId={id}
             role={botView.role}
             onResizeStart={startSideResize}
+            onAiFlowApplied={applyAiFlow}
+            flushPendingChanges={flushPendingChanges}
           />
         </div>
 

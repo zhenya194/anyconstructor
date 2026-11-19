@@ -365,6 +365,17 @@ export interface Translation {
     error: string;
     noEvents: string;
   };
+  ai: {
+    /** Sidebar tab label. */
+    title: string;
+    hint: string;
+    empty: string;
+    placeholder: string;
+    send: string;
+    thinking: string;
+    appliedOps: (count: number) => string;
+    skippedOps: (count: number) => string;
+  };
   chat: {
     title: string;
     teamTab: string;
@@ -440,6 +451,12 @@ export interface Translation {
     invalidSecretValue: string;
     /** Bot reached the per-bot secret cap; receives the cap. */
     tooManySecrets: (max: number) => string;
+    /** Shown when the AI integration has no API key configured. */
+    aiNotConfigured: string;
+    /** OpenRouter transport/HTTP failure. */
+    aiUnavailable: string;
+    /** AI answered twice without a valid structured output. */
+    aiStructuredOutput: string;
     httpUrlTooLong: string;
     httpBodyTooLong: string;
   };

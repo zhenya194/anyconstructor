@@ -157,6 +157,10 @@ export const ru: Translation = {
     tooManySecrets: (max) => `У бота уже максимум секретов (${max})`,
     httpUrlTooLong: "URL запроса слишком длинный",
     httpBodyTooLong: "Тело запроса слишком длинное",
+    aiNotConfigured: "ИИ не настроен (нет OPENROUTER_API_KEY)",
+    aiUnavailable: "ИИ сейчас недоступен. Попробуйте позже.",
+    aiStructuredOutput:
+      "ИИ дважды не смог дать корректный структурированный ответ. Попробуйте ещё раз.",
     invalidScoreId: "Некорректный id партитуры",
     scoreNotFound: "Партитура не найдена",
     scoreNameRequired: "Введите название партитуры",
@@ -772,6 +776,16 @@ export const ru: Translation = {
     note: "Заметка",
     error: "Ошибка",
     noEvents: "Событий по фильтру нет",
+  },
+  ai: {
+    title: "ИИ",
+    hint: "Спросите ИИ о проекте или попросите что-то изменить",
+    empty: "Спросите что-нибудь, напр. «Добавь команду /start с приветствием»",
+    placeholder: "Спросить ИИ…",
+    send: "Отправить",
+    thinking: "ИИ думает…",
+    appliedOps: (count: number) => `ИИ применил изменений: ${count}`,
+    skippedOps: (count: number) => `ИИ пропустил операций: ${count}`,
   },
   chat: {
     title: "Чат",

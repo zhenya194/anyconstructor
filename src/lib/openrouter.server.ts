@@ -1,0 +1,200 @@
+// Server-only OpenRouter client for the AI assistant. Reached via dynamic
+// import inside server-fn handlers - a top-level import would drag node:fs
+// (and the API key) into the client bundle.
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { z } from "zod";
+import { appError } from "./errors";
+
+export const AI_MODEL = "thinkingmachines/inkling-2-small:free";
+const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
+
+export const AI_OPERATIONS = [
+  "add_command",
+  "update_command",
+  "delete_command",
+  "add_block",
+  "update_block",
+  "delete_block",
+  "add_init",
+  "update_init",
+  "delete_init",
+] as const;
+
+const nullable = (schema: z.ZodString) => schema.nullable().default(null);
+
+const opSchema = z.object({
+  op: z.enum(AI_OPERATIONS),
+  trigger: z.enum(["command", "message", "callback"]).nullable().default(null),
+  name: nullable(z.string()),
+  description: nullable(z.string()),
+  commandId: nullable(z.string()),
+  blockId: nullable(z.string()),
+  parentBlockId: nullable(z.string()),
+  initId: nullable(z.string()),
+  blockJson: nullable(z.string()),
+  patchJson: nullable(z.string()),
+});
+
+const aiResponseSchema = z.object({
+  reply: z.string().min(1),
+  operations: z.array(opSchema).default([]),
+});
+
+export type AiOperation = z.infer<typeof opSchema>;
+export type AiModelResponse = z.infer<typeof aiResponseSchema>;
+
+export type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
+
+const RESPONSE_SCHEMA = {
+  type: "object",
+  properties: {
+    reply: { type: "string" },
+    operations: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          op: { type: "string", enum: [...AI_OPERATIONS] },
+          trigger: { type: ["string", "null"], enum: ["command", "message", "callback", null] },
+          name: { type: ["string", "null"] },
+          description: { type: ["string", "null"] },
+          commandId: { type: ["string", "null"] },
+          blockId: { type: ["string", "null"] },
+          parentBlockId: { type: ["string", "null"] },
+          initId: { type: ["string", "null"] },
+          blockJson: { type: ["string", "null"] },
+          patchJson: { type: ["string", "null"] },
+        },
+        required: [
+          "op",
+          "trigger",
+          "name",
+          "description",
+          "commandId",
+          "blockId",
+          "parentBlockId",
+          "initId",
+          "blockJson",
+          "patchJson",
+        ],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ["reply", "operations"],
+  additionalProperties: false,
+} as const;
+
+/** Reads one variable from the .env file; used only when it is absent from the environment. */
+function readEnvVarFromFile(name: string): string | null {
+  try {
+    const raw = readFileSync(path.resolve(process.cwd(), ".env"), "utf8");
+    for (const line of raw.split(/\r?\n/)) {
+      const m = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/.exec(line);
+      if (!m || m[1] !== name) continue;
+      let value = m[2] ?? "";
+      if (
+        (value.startsWith('"') && value.endsWith('"')) ||
+        (value.startsWith("'") && value.endsWith("'"))
+      ) {
+        value = value.slice(1, -1);
+      }
+      return value || null;
+    }
+  } catch {
+    // No readable .env - fall through to "not configured".
+  }
+  return null;
+}
+
+function openRouterKey(): string | null {
+  const fromEnv = process.env["OPENROUTER_API_KEY"];
+  if (fromEnv && fromEnv.trim()) return fromEnv.trim();
+  return readEnvVarFromFile("OPENROUTER_API_KEY");
+}
+
+/** One raw completion call. Throws a coded appError on any failure. */
+async function callOpenRouter(messages: ChatMessage[]): Promise<string> {
+  const apiKey = openRouterKey();
+  if (!apiKey) throw appError("aiNotConfigured");
+  let res: Response;
+  try {
+    res = await fetch(OPENROUTER_URL, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+        "X-Title": "BotForge",
+      },
+      body: JSON.stringify({
+        model: AI_MODEL,
+        messages,
+        temperature: 0.2,
+        response_format: {
+          type: "json_schema",
+          json_schema: { name: "ai_response", strict: true, schema: RESPONSE_SCHEMA },
+        },
+      }),
+    });
+  } catch (err) {
+    console.error("OpenRouter request failed", err);
+    throw appError("aiUnavailable");
+  }
+  if (!res.ok) {
+    const detail = await res.text().catch(() => "");
+    console.error(`OpenRouter responded ${res.status}: ${detail.slice(0, 500)}`);
+    throw appError("aiUnavailable");
+  }
+  let data: unknown;
+  try {
+    data = await res.json();
+  } catch {
+    throw appError("aiStructuredOutput");
+  }
+  const content = (data as { choices?: { message?: { content?: unknown } }[] | null } | null)
+    ?.choices?.[0]?.message?.content;
+  if (typeof content !== "string" || !content.trim()) throw appError("aiStructuredOutput");
+  return content;
+}
+
+/** Parses and validates the model output; throws aiStructuredOutput on any mismatch. */
+function parseModelResponse(content: string): AiModelResponse {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(content);
+  } catch {
+    throw appError("aiStructuredOutput");
+  }
+  const result = aiResponseSchema.safeParse(raw);
+  if (!result.success) {
+    console.error("AI structured output failed validation", result.error.issues.slice(0, 5));
+    throw appError("aiStructuredOutput");
+  }
+  return result.data;
+}
+
+/**
+ * Asks the model for the structured answer. One retry: the first attempt is the
+ * honest request; on any failure (HTTP, JSON parse, schema validation) the same
+ * conversation is sent once more, and if that fails too, aiStructuredOutput is thrown.
+ */
+export async function generateAiResponse(messages: ChatMessage[]): Promise<AiModelResponse> {
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      return parseModelResponse(await callOpenRouter(messages));
+    } catch (err) {
+      // A missing key will never succeed on retry.
+      if (err instanceof Error && err.message === "appError:aiNotConfigured") throw err;
+      lastError = err;
+    }
+  }
+  console.error("AI failed after retry", lastError);
+  // Surface structured-output failures distinctly from transport failures when we know.
+  const known =
+    lastError instanceof Error && lastError.message.startsWith("appError:")
+      ? lastError
+      : appError("aiStructuredOutput");
+  throw known;
+}
