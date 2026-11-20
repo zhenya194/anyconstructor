@@ -62,6 +62,7 @@ export function NestedBlocks({
         items={b.blocks}
         layout={flow.layout}
         stack
+        connectors
         target={cid ? { kind: "cmd", cid, parentId: b.id } : { kind: "init" }}
         onDropCell={(e, el) => drop(e, el, b.id)}
         renderTile={(inner, bi) => {

@@ -18,6 +18,7 @@ import {
   CELL_H,
   CELL_W,
   INIT_HEADER_H,
+  NODE_GAP,
   TILE_GAP,
   TILE_H,
   TILE_W,
@@ -182,14 +183,17 @@ export function nestedBlocks(b: Block | InitBlock): Block[] | null {
   return isContainerBlock(b) ? b.blocks : null;
 }
 
-/** Rendered size of a block tile: a leaf is one cell, containers wrap their inner stack. */
+/**
+ * Rendered size of a block tile: a leaf is one cell; a container is its header node
+ * plus the connector gap and the auto-stacked column of child nodes below it.
+ */
 export function blockPixelSize(b: Block | InitBlock, layout: Layout): { w: number; h: number } {
   const nested = nestedBlocks(b);
   if (!nested) return { w: TILE_W, h: TILE_H };
   const inner = stackedPixelSize(nested, layout);
   return {
     w: CARD_PAD * 2 + inner.w,
-    h: ADMIN_IF_HEADER_H + inner.h + ADMIN_IF_FOOTER_H + CARD_PAD,
+    h: ADMIN_IF_HEADER_H + NODE_GAP + inner.h + ADMIN_IF_FOOTER_H + CARD_PAD,
   };
 }
 
@@ -205,7 +209,7 @@ export function commandPixelSize(cmd: CommandBlock, layout: Layout): { w: number
   );
   return {
     w: CARD_PAD * 2 + inner.w,
-    h: CARD_HEADER_H + inner.h + CARD_FOOTER_H + CARD_PAD * 2,
+    h: CARD_HEADER_H + NODE_GAP + inner.h + CARD_FOOTER_H + CARD_PAD * 2,
   };
 }
 
@@ -219,7 +223,7 @@ export function initSectionPixelSize(init: InitBlock[], layout: Layout): { w: nu
   const inner = gridPixelSize(gridExtent(placedItems(init, layout, () => ({ cw: 1, ch: 1 }))));
   return {
     w: CARD_PAD * 2 + inner.w,
-    h: INIT_HEADER_H + inner.h + CARD_FOOTER_H + CARD_PAD * 2,
+    h: INIT_HEADER_H + NODE_GAP + inner.h + CARD_FOOTER_H + CARD_PAD * 2,
   };
 }
 
