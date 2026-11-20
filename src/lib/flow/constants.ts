@@ -22,6 +22,12 @@ export const CELL_H = TILE_H + TILE_GAP;
 
 /** Card chrome around a container's inner grid. */
 export const CARD_PAD = 24;
+/**
+ * Vertical gap between a parent node card and the grid of its children.
+ * Connector lines are drawn inside it, so children read as linked nodes
+ * instead of being boxed into the parent.
+ */
+export const NODE_GAP = 28;
 export const CARD_HEADER_H = 120;
 export const CARD_FOOTER_H = 64;
 export const INIT_HEADER_H = 96;

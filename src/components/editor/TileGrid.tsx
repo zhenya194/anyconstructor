@@ -2,6 +2,7 @@ import type { DragEvent, ReactNode } from "react";
 import {
   CELL_H,
   CELL_W,
+  NODE_GAP,
   blockFootprint,
   blockPixelSize,
   gridExtent,
@@ -16,6 +17,50 @@ import {
 import { dropTargetDataset, sameDropTarget, type DropTarget } from "./constants";
 import { useEditor } from "./EditorContext";
 
+/**
+ * Connector lines from the parent node card down to every child tile.
+ * A shared horizontal bus under the parent keeps the fan readable for
+ * grids with several columns; a single column gets one straight line.
+ */
+function Connectors({
+  width,
+  height,
+  links,
+}: {
+  width: number;
+  height: number;
+  links: { x: number; top: number }[];
+}) {
+  if (links.length === 0) return null;
+  const parentX = width / 2;
+  const busY = NODE_GAP / 2;
+  const xs = links.map((c) => c.x);
+  const left = Math.min(parentX, ...xs);
+  const right = Math.max(parentX, ...xs);
+  return (
+    <svg
+      aria-hidden
+      className="pointer-events-none absolute left-0 top-0 text-muted-foreground/50"
+      width={width}
+      height={height}
+    >
+      <g
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d={`M ${parentX} 0 V ${busY}`} />
+        {right - left > 0.5 && <path d={`M ${left} ${busY} H ${right}`} />}
+        {links.map((c, i) => (
+          <path key={i} d={`M ${c.x} ${busY} V ${c.top}`} />
+        ))}
+      </g>
+    </svg>
+  );
+}
+
 export function TileGrid({
   items,
   layout,
@@ -24,6 +69,7 @@ export function TileGrid({
   empty,
   target,
   stack,
+  connectors,
 }: {
   items: (Block | InitBlock)[];
   layout: Layout;
@@ -34,18 +80,33 @@ export function TileGrid({
   target?: DropTarget;
   /** Lay children out automatically in a single column (top to bottom), ignoring saved cells. */
   stack?: boolean;
+  /** Reserve a gap above the tiles and draw connector lines from the parent node into it. */
+  connectors?: boolean;
 }) {
   const { dropTarget } = useEditor();
   const active = sameDropTarget(target, dropTarget);
+  // Only reserve the connector gap when there is something to connect to, so an
+  // empty grid keeps the exact size the card math expects.
+  const gap = connectors && items.length > 0 ? NODE_GAP : 0;
   const placed = stack ? null : placedItems(items, layout, (x) => blockFootprint(x, layout));
   const stacked = stack ? stackedBlocks(items, layout) : null;
   const size = stack ? stackedPixelSize(items, layout) : gridPixelSize(gridExtent(placed ?? []));
+  const tiles = items.map((it, i) => {
+    const box = blockPixelSize(it, layout);
+    const pos = stacked
+      ? { left: (size.w - box.w) / 2, top: stacked[i]!.top }
+      : {
+          left: (layout[it.id] ?? { c: 0, r: 0 }).c * CELL_W,
+          top: (layout[it.id] ?? { c: 0, r: 0 }).r * CELL_H,
+        };
+    return { it, i, box, pos };
+  });
   return (
     <div
       data-grid
       {...(target ? dropTargetDataset(target) : {})}
       className={`relative rounded-xl transition-shadow ${active ? "ring-2 ring-primary" : ""}`}
-      style={{ width: size.w, height: size.h }}
+      style={{ width: size.w, height: size.h + gap }}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
@@ -53,24 +114,22 @@ export function TileGrid({
         onDropCell(e, e.currentTarget as HTMLElement);
       }}
     >
-      {items.map((it, i) => {
-        const box = blockPixelSize(it, layout);
-        const pos = stacked
-          ? { left: 0, top: stacked[i]!.top }
-          : {
-              left: (layout[it.id] ?? { c: 0, r: 0 }).c * CELL_W,
-              top: (layout[it.id] ?? { c: 0, r: 0 }).r * CELL_H,
-            };
-        return (
-          <div
-            key={it.id}
-            className="absolute"
-            style={{ left: pos.left, top: pos.top, width: box.w, height: box.h }}
-          >
-            {renderTile(it, i)}
-          </div>
-        );
-      })}
+      {connectors && (
+        <Connectors
+          width={size.w}
+          height={size.h + gap}
+          links={tiles.map((t) => ({ x: t.pos.left + t.box.w / 2, top: t.pos.top + gap }))}
+        />
+      )}
+      {tiles.map(({ it, i, box, pos }) => (
+        <div
+          key={it.id}
+          className="absolute"
+          style={{ left: pos.left, top: pos.top + gap, width: box.w, height: box.h }}
+        >
+          {renderTile(it, i)}
+        </div>
+      ))}
       {items.length === 0 && empty}
     </div>
   );

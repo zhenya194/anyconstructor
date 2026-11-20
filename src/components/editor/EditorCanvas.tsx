@@ -255,26 +255,33 @@ export function EditorCanvas({
             onClick={(e) => {
               if (!isInteractiveTarget(e.target)) clearSelection();
             }}
-            className={`absolute rounded-2xl border border-orange-500/40 bg-orange-500/[0.04] p-6 shadow-sm ${dropTarget?.kind === "init" ? "ring-2 ring-primary" : ""}`}
+            className="absolute p-6"
             style={{
               left: flow.initPos.c * CELL_W,
               top: flow.initPos.r * CELL_H,
               width: initSize.w,
             }}
           >
-            <DragGrip payload="moveinitcard" label={t.editor.initializationLabel} />
-            <div className="flex items-start gap-3" style={{ height: INIT_HEADER_H }}>
-              <div className="flex-1">
-                <p className="text-xs font-semibold uppercase tracking-wider text-orange-600 dark:text-orange-400">
-                  {t.editor.initializationLabel}
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">{t.editor.initSubtitle}</p>
+            <div
+              className={`rounded-2xl border border-orange-500/40 bg-orange-500/[0.04] p-4 shadow-sm ${
+                dropTarget?.kind === "init" ? "ring-2 ring-primary" : ""
+              }`}
+            >
+              <DragGrip payload="moveinitcard" label={t.editor.initializationLabel} />
+              <div className="flex items-start gap-3" style={{ height: INIT_HEADER_H - 32 }}>
+                <div className="flex-1">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-orange-600 dark:text-orange-400">
+                    {t.editor.initializationLabel}
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">{t.editor.initSubtitle}</p>
+                </div>
               </div>
             </div>
             <TileGrid
               items={flow.init}
               layout={flow.layout}
               target={{ kind: "init" }}
+              connectors
               onDropCell={(e, el) => onDropToGrid(e, el, { kind: "init" })}
               renderTile={(b, bi) => {
                 const size = blockPixelSize(b, flow.layout);
@@ -363,82 +370,88 @@ export function EditorCanvas({
                     parentId: null,
                   })
                 }
-                className={`absolute rounded-2xl border bg-card p-6 shadow-sm transition ${previewId === c.id ? "border-primary" : ""} ${overId === c.id || sameDropTarget(dropTarget, { kind: "cmd", cid: c.id, parentId: null }) ? "ring-2 ring-primary" : ""}`}
+                className="absolute p-6"
                 style={{
                   left: cPos.c * CELL_W,
                   top: cPos.r * CELL_H,
                   width: cSize.w,
                 }}
               >
-                <DragGrip
-                  payload={`movecard:${c.id}`}
-                  label={
-                    c.trigger === "command"
-                      ? `/${c.name || "…"}`
-                      : c.name || triggerMeta(c.trigger).label
-                  }
-                />
-                <div className="flex flex-col gap-2" style={{ height: CARD_HEADER_H }}>
-                  <div className="flex items-center gap-3">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                      {triggerMeta(c.trigger).icon}
-                    </span>
-                    <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                      {triggerMeta(c.trigger).label}
-                    </span>
-                    <span className="flex h-6 min-w-6 items-center justify-center rounded-full border px-1.5 text-xs text-muted-foreground">
-                      {ci + 1}
-                    </span>
-                    <div className="ml-auto flex gap-1">
-                      <IconBtn
-                        label={t.editor.deleteCommand}
-                        onClick={() =>
-                          update((f) => {
-                            f.commands = f.commands.filter((x) => x.id !== c.id);
-                            delete f.layout[c.id];
-                          })
-                        }
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </IconBtn>
+                <div
+                  className={`rounded-2xl border bg-card p-4 shadow-sm transition ${previewId === c.id ? "border-primary" : ""} ${overId === c.id || sameDropTarget(dropTarget, { kind: "cmd", cid: c.id, parentId: null }) ? "ring-2 ring-primary" : ""}`}
+                >
+                  <DragGrip
+                    payload={`movecard:${c.id}`}
+                    label={
+                      c.trigger === "command"
+                        ? `/${c.name || "…"}`
+                        : c.name || triggerMeta(c.trigger).label
+                    }
+                  />
+                  <div className="flex flex-col gap-2" style={{ height: CARD_HEADER_H - 32 }}>
+                    <div className="flex items-center gap-3">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+                        {triggerMeta(c.trigger).icon}
+                      </span>
+                      <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                        {triggerMeta(c.trigger).label}
+                      </span>
+                      <span className="flex h-6 min-w-6 items-center justify-center rounded-full border px-1.5 text-xs text-muted-foreground">
+                        {ci + 1}
+                      </span>
+                      <div className="ml-auto flex gap-1">
+                        <IconBtn
+                          label={t.editor.deleteCommand}
+                          onClick={() =>
+                            update((f) => {
+                              f.commands = f.commands.filter((x) => x.id !== c.id);
+                              delete f.layout[c.id];
+                            })
+                          }
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </IconBtn>
+                      </div>
                     </div>
-                  </div>
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    <div className="flex items-center rounded-lg border bg-background pl-3 focus-within:border-primary">
-                      {c.trigger === "command" && <span className="text-muted-foreground">/</span>}
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <div className="flex items-center rounded-lg border bg-background pl-3 focus-within:border-primary">
+                        {c.trigger === "command" && (
+                          <span className="text-muted-foreground">/</span>
+                        )}
+                        <input
+                          value={c.name}
+                          placeholder={triggerMeta(c.trigger).hint}
+                          maxLength={c.trigger === "command" ? 32 : MAX_TRIGGER_TEXT}
+                          className="w-full bg-transparent px-1 py-2 text-sm outline-none"
+                          onChange={(e) =>
+                            updateCmd(
+                              c.id,
+                              (x) => {
+                                x.name =
+                                  x.trigger === "command"
+                                    ? normalizeCommand(e.target.value)
+                                    : e.target.value;
+                              },
+                              { coalesce: `cmd:${c.id}` },
+                            )
+                          }
+                        />
+                      </div>
                       <input
-                        value={c.name}
-                        placeholder={triggerMeta(c.trigger).hint}
-                        maxLength={c.trigger === "command" ? 32 : MAX_TRIGGER_TEXT}
-                        className="w-full bg-transparent px-1 py-2 text-sm outline-none"
+                        value={c.description}
+                        placeholder={t.editor.descriptionPlaceholder}
+                        className="w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
                         onChange={(e) =>
                           updateCmd(
                             c.id,
                             (x) => {
-                              x.name =
-                                x.trigger === "command"
-                                  ? normalizeCommand(e.target.value)
-                                  : e.target.value;
+                              x.description = e.target.value;
                             },
                             { coalesce: `cmd:${c.id}` },
                           )
                         }
                       />
                     </div>
-                    <input
-                      value={c.description}
-                      placeholder={t.editor.descriptionPlaceholder}
-                      className="w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
-                      onChange={(e) =>
-                        updateCmd(
-                          c.id,
-                          (x) => {
-                            x.description = e.target.value;
-                          },
-                          { coalesce: `cmd:${c.id}` },
-                        )
-                      }
-                    />
                   </div>
                 </div>
 
@@ -446,6 +459,7 @@ export function EditorCanvas({
                   items={c.blocks}
                   layout={flow.layout}
                   target={{ kind: "cmd", cid: c.id, parentId: null }}
+                  connectors
                   onDropCell={(e, el) =>
                     onDropToGrid(e, el, { kind: "cmd", cid: c.id, parentId: null })
                   }
