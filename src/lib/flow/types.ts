@@ -243,7 +243,22 @@ export type CommandBlock = {
   description: string;
   blocks: Block[];
 };
-export type Flow = { commands: CommandBlock[]; init: InitBlock[]; layout: Layout; initPos: Cell };
+export type Connection = {
+  id: string;
+  fromId: string;
+  toId: string;
+  fromPort?: string;
+  toPort?: string;
+};
+
+export type Flow = {
+  commands: CommandBlock[];
+  init: InitBlock[];
+  layout: Layout;
+  initPos: Cell;
+  standaloneBlocks?: Block[];
+  connections?: Connection[];
+};
 
 export type Cell = { c: number; r: number };
 

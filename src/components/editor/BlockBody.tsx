@@ -1,5 +1,5 @@
 import { useEditor } from "./EditorContext";
-import type { Block, InitBlock } from "@/lib/flow";
+import { isInitBlock, type Block, type InitBlock } from "@/lib/flow";
 import type { BlockEditorUpd } from "./blocks/common";
 import { AdminEditor, AdminIfEditor } from "./blocks/admin";
 import { FsmSetEditor, FsmResetEditor, FsmIfEditor, FsmListenEditor } from "./blocks/fsm";
@@ -29,7 +29,8 @@ export function BlockBody({ cid, b }: { cid: string | null; b: Block | InitBlock
   const { updateBlock, updateInit } = useEditor();
   const upd: BlockEditorUpd = (fn) => {
     if (cid) updateBlock(cid, b.id, fn);
-    else updateInit(b.id, fn);
+    else if (isInitBlock(b)) updateInit(b.id, fn);
+    else updateBlock(null, b.id, fn);
   };
 
   switch (b.type) {

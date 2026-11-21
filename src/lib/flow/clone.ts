@@ -28,17 +28,19 @@ export function collectBlockIds(f: Flow): Set<string> {
     if (nested) for (const x of nested) walk(x);
   };
   for (const c of f.commands) for (const b of c.blocks) walk(b);
+  for (const b of f.standaloneBlocks ?? []) walk(b);
   for (const b of f.init) ids.add(b.id);
   return ids;
 }
 
 /** Where a block lives: the init section, or a command (top-level when `parentId` is null, else inside that container block). */
 export type BlockLocation =
-  { kind: "init" } | { kind: "cmd"; cid: string; parentId: string | null };
+  { kind: "init" } | { kind: "cmd"; cid: string; parentId: string | null } | { kind: "standalone" };
 
 /** Finds the list that directly holds `id`, or null when the block is gone. */
 export function findBlockLocation(f: Flow, id: string): BlockLocation | null {
   if (f.init.some((b) => b.id === id)) return { kind: "init" };
+  if ((f.standaloneBlocks ?? []).some((b) => b.id === id)) return { kind: "standalone" };
   const findIn = (list: Block[], parentId: string | null, cid: string): BlockLocation | null => {
     for (const b of list) {
       if (b.id === id) return { kind: "cmd", cid, parentId };
@@ -77,6 +79,11 @@ export function snapshotBlocks(f: Flow, ids: Iterable<string>): ClipboardItem[] 
     const init = f.init.find((b) => b.id === id);
     if (init) {
       out.push({ kind: "init", block: structuredClone(init) });
+      continue;
+    }
+    const standalone = (f.standaloneBlocks ?? []).find((b) => b.id === id);
+    if (standalone) {
+      out.push({ kind: "block", block: structuredClone(standalone) });
       continue;
     }
     for (const c of f.commands) {

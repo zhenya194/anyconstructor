@@ -1,4 +1,5 @@
-import {
+﻿import {
+  useEffect,
   useRef,
   useState,
   type Dispatch,
@@ -42,7 +43,9 @@ import {
   blockContainsId,
   findBlockDeep,
   isContainerBlock,
+  uid,
 } from "@/lib/flow";
+import { ConnectionCurves } from "./ConnectionCurves";
 import { dropTargetDataset, sameDropTarget, type DropTarget } from "./constants";
 import { useEditor } from "./EditorContext";
 import {
@@ -60,7 +63,7 @@ import { DragGrip } from "./DragGrip";
 import { NestedBlocks, NestedFooter } from "./blocks/NestedBlocks";
 import { nestedOptions } from "./blocks/nested-options";
 
-/** The infinite canvas: the «Инициализация» card plus every command card, with pan/zoom. */
+/** The infinite canvas: the В«РРЅРёС†РёР°Р»РёР·Р°С†РёСЏВ» card plus every command card, with pan/zoom. */
 export function EditorCanvas({
   flow,
   previewId,
@@ -122,6 +125,101 @@ export function EditorCanvas({
   } | null>(null);
   const marqueeRef = useRef<{ x0: number; y0: number; additive: boolean } | null>(null);
 
+  // Connecting state: live drag or click-to-connect line between ports
+  const [connecting, setConnecting] = useState<{
+    fromId: string;
+    fromPort: string;
+    startPos: { x: number; y: number };
+    currentPos: { x: number; y: number };
+  } | null>(null);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setConnecting(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const addConnection = (fromId: string, toId: string, fromPort?: string, toPort?: string) => {
+    if (fromId === toId) return;
+    update((f) => {
+      f.connections = f.connections ?? [];
+      const exists = f.connections.some(
+        (c) =>
+          c.fromId === fromId && c.toId === toId && c.fromPort === fromPort && c.toPort === toPort,
+      );
+      if (!exists) {
+        f.connections.push({ id: uid(), fromId, toId, fromPort, toPort });
+      }
+    });
+  };
+
+  const deleteConnection = (id: string) => {
+    update((f) => {
+      f.connections = (f.connections ?? []).filter((c) => c.id !== id);
+    });
+  };
+
+  const deleteStandaloneBlock = (id: string) => {
+    update((f) => {
+      f.standaloneBlocks = (f.standaloneBlocks ?? []).filter((x) => x.id !== id);
+      delete f.layout[id];
+      f.connections = (f.connections ?? []).filter((c) => c.fromId !== id && c.toId !== id);
+    });
+  };
+
+  const startConnecting = (e: ReactPointerEvent, fromId: string, fromPort: string = "out") => {
+    e.stopPropagation();
+    if (!planeRef.current) return;
+    const pr = planeRef.current.getBoundingClientRect();
+    const portEl = e.currentTarget as HTMLElement;
+    const r = portEl.getBoundingClientRect();
+    const startPos = {
+      x: (r.left + r.width / 2 - pr.left) / view.scale,
+      y: (r.top + r.height / 2 - pr.top) / view.scale,
+    };
+    setConnecting({
+      fromId,
+      fromPort,
+      startPos,
+      currentPos: {
+        x: (e.clientX - pr.left) / view.scale,
+        y: (e.clientY - pr.top) / view.scale,
+      },
+    });
+  };
+
+  const handlePortClick = (nodeId: string, portType: "in" | "out") => {
+    if (!connecting) {
+      if (portType === "out" && planeRef.current) {
+        const pr = planeRef.current.getBoundingClientRect();
+        const el = planeRef.current.querySelector(`[data-port="${nodeId}:${portType}"]`);
+        if (el) {
+          const r = el.getBoundingClientRect();
+          const startPos = {
+            x: (r.left + r.width / 2 - pr.left) / view.scale,
+            y: (r.top + r.height / 2 - pr.top) / view.scale,
+          };
+          setConnecting({
+            fromId: nodeId,
+            fromPort: portType,
+            startPos,
+            currentPos: startPos,
+          });
+        }
+      }
+      return;
+    }
+
+    if (connecting.fromId !== nodeId) {
+      addConnection(connecting.fromId, nodeId, connecting.fromPort, portType);
+      setConnecting(null);
+    } else {
+      setConnecting(null);
+    }
+  };
+
   const isEmptyPlaneTarget = (target: EventTarget | null) =>
     !(target as HTMLElement | null)?.closest(
       '[data-card], [data-block-id], button, input, textarea, select, a, [contenteditable="true"]',
@@ -163,12 +261,27 @@ export function EditorCanvas({
 
   const onMainPointerMove = (e: ReactPointerEvent<HTMLElement>) => {
     movePan(e);
+    if (connecting && planeRef.current) {
+      const pr = planeRef.current.getBoundingClientRect();
+      setConnecting((prev) =>
+        prev
+          ? {
+              ...prev,
+              currentPos: {
+                x: (e.clientX - pr.left) / view.scale,
+                y: (e.clientY - pr.top) / view.scale,
+              },
+            }
+          : null,
+      );
+    }
     const m = marqueeRef.current;
     if (m) setMarquee({ ...m, x1: e.clientX, y1: e.clientY });
   };
 
   const onMainPointerCancel = (e: ReactPointerEvent<HTMLElement>) => {
     endPan(e);
+    if (connecting) setConnecting(null);
     marqueeRef.current = null;
     setMarquee(null);
     document.body.classList.remove("select-none");
@@ -176,6 +289,18 @@ export function EditorCanvas({
 
   const onMainPointerUp = (e: ReactPointerEvent<HTMLElement>) => {
     endPan(e);
+    if (connecting) {
+      const targetEl = document.elementFromPoint(e.clientX, e.clientY);
+      const portEl = targetEl?.closest("[data-port]") as HTMLElement | null;
+      if (portEl) {
+        const toId = portEl.dataset.nodeId;
+        const toPort = portEl.dataset.portType ?? "in";
+        if (toId && toId !== connecting.fromId) {
+          addConnection(connecting.fromId, toId, connecting.fromPort, toPort);
+        }
+      }
+      setConnecting(null);
+    }
     const m = marqueeRef.current;
     if (!m) return;
     marqueeRef.current = null;
@@ -215,7 +340,7 @@ export function EditorCanvas({
   return (
     <main
       ref={viewportRef}
-      className="bg-glow relative min-h-[70vh] overflow-hidden lg:min-h-0"
+      className={`bg-glow relative min-h-[70vh] overflow-hidden lg:min-h-0${connecting ? " cursor-crosshair" : ""}`}
       onPointerDown={onMainPointerDown}
       onPointerMove={onMainPointerMove}
       onPointerUp={onMainPointerUp}
@@ -326,6 +451,10 @@ export function EditorCanvas({
                     width={size.w}
                     height={size.h}
                     body={<BlockBody cid={null} b={b} />}
+                    onPortPointerDown={(e, nodeId, portType) =>
+                      startConnecting(e, nodeId, portType)
+                    }
+                    onPortClick={(nodeId, portType) => handlePortClick(nodeId, portType)}
                     footer={
                       isContainerBlock(b) ? (
                         <NestedFooter cid={null} b={b} opts={nestedOptions(t, b)} />
@@ -397,7 +526,7 @@ export function EditorCanvas({
                     payload={`movecard:${c.id}`}
                     label={
                       c.trigger === "command"
-                        ? `/${c.name || "…"}`
+                        ? `/${c.name || "вЂ¦"}`
                         : c.name || triggerMeta(c.trigger).label
                     }
                   />
@@ -568,6 +697,10 @@ export function EditorCanvas({
                         width={size.w}
                         height={size.h}
                         body={<BlockBody cid={c.id} b={b} />}
+                        onPortPointerDown={(e, nodeId, portType) =>
+                          startConnecting(e, nodeId, portType)
+                        }
+                        onPortClick={(nodeId, portType) => handlePortClick(nodeId, portType)}
                         footer={
                           isContainerBlock(b) ? (
                             <NestedFooter cid={c.id} b={b} opts={nestedOptions(t, b)} />
@@ -590,6 +723,51 @@ export function EditorCanvas({
               </div>
             );
           })}
+          {/* Standalone blocks */}
+          {(flow.standaloneBlocks ?? []).map((b) => {
+            const cPos = flow.layout[b.id] ?? { c: 0, r: 0 };
+            const size = blockPixelSize(b, flow.layout);
+            const meta = blockMeta(b);
+            return (
+              <div
+                key={b.id}
+                className="absolute"
+                style={{ left: cPos.c * CELL_W, top: cPos.r * CELL_H }}
+              >
+                <BlockCard
+                  b={b}
+                  label={meta.label}
+                  icon={meta.icon}
+                  order={0}
+                  dragPayload={`movestandalone:${b.id}`}
+                  onDelete={() => deleteStandaloneBlock(b.id)}
+                  width={size.w}
+                  height={size.h}
+                  body={<BlockBody cid={null} b={b} />}
+                  onPortPointerDown={(e, nodeId, portType) => startConnecting(e, nodeId, portType)}
+                  onPortClick={(nodeId, portType) => handlePortClick(nodeId, portType)}
+                  footer={
+                    isContainerBlock(b) ? (
+                      <NestedFooter cid={null} b={b} opts={nestedOptions(t, b)} />
+                    ) : undefined
+                  }
+                  nested={
+                    isContainerBlock(b) ? (
+                      <NestedBlocks cid={null} b={b} opts={nestedOptions(t, b)} />
+                    ) : undefined
+                  }
+                />
+              </div>
+            );
+          })}
+          {/* Bezier connection curves overlay */}
+          <ConnectionCurves
+            connections={flow.connections ?? []}
+            connecting={connecting}
+            planeRef={planeRef}
+            viewScale={view.scale}
+            onDeleteConnection={deleteConnection}
+          />
         </div>
       </div>
       {marquee && (

@@ -452,7 +452,22 @@ function Editor() {
       if (c) fn(c);
     }, opts);
   // Deep find so blocks nested inside «Если админ» update the same way as top-level ones.
-  const updateBlock = (cid: string, bid: string, fn: (b: Block) => void) =>
+  const updateBlock = (cid: string | null, bid: string, fn: (b: Block) => void) => {
+    if (!cid) {
+      update(
+        (f) => {
+          const b =
+            (f.standaloneBlocks ?? []).find((x) => x.id === bid) ??
+            findBlockDeep(
+              f.commands.flatMap((c) => c.blocks),
+              bid,
+            );
+          if (b) fn(b);
+        },
+        { coalesce: `block:${bid}` },
+      );
+      return;
+    }
     updateCmd(
       cid,
       (c) => {
@@ -461,6 +476,7 @@ function Editor() {
       },
       { coalesce: `block:${bid}` },
     );
+  };
   const updateInit = (bid: string, fn: (b: InitBlock) => void) =>
     update(
       (f) => {
@@ -595,6 +611,21 @@ function Editor() {
           newIds.push(clone.id);
           continue;
         }
+        if (loc.kind === "standalone") {
+          const src = (f.standaloneBlocks ?? []).find((b) => b.id === id);
+          if (!src) continue;
+          const clone = cloneBlockWithIds(src);
+          const taken = planeItems(f);
+          f.layout[clone.id] = findFreeCell(
+            taken,
+            f.layout[id] ?? centerCell(taken),
+            blockFootprint(clone, f.layout),
+            clone.id,
+          );
+          f.standaloneBlocks!.push(clone);
+          newIds.push(clone.id);
+          continue;
+        }
         const cmd = f.commands.find((x) => x.id === loc.cid);
         if (!cmd) continue;
         if (loc.parentId) {
@@ -630,15 +661,28 @@ function Editor() {
     if (ids.size === 0) return;
     update((f) => {
       for (const id of ids) {
+        if (f.standaloneBlocks) {
+          const sIdx = f.standaloneBlocks.findIndex((b) => b.id === id);
+          if (sIdx >= 0) {
+            f.standaloneBlocks.splice(sIdx, 1);
+            delete f.layout[id];
+            f.connections = (f.connections ?? []).filter((c) => c.fromId !== id && c.toId !== id);
+            continue;
+          }
+        }
         const i = f.init.findIndex((b) => b.id === id);
         if (i >= 0) {
           f.init.splice(i, 1);
           delete f.layout[id];
+          f.connections = (f.connections ?? []).filter((c) => c.fromId !== id && c.toId !== id);
           continue;
         }
         for (const c of f.commands) {
           if (extractBlockDeep(c.blocks, id)) {
             delete f.layout[id];
+            f.connections = (f.connections ?? []).filter(
+              (conn) => conn.fromId !== id && conn.toId !== id,
+            );
             break;
           }
         }
@@ -919,11 +963,12 @@ function Editor() {
     };
   }, []);
 
-  /** The plane's placed items: the init section plus every command card. */
+  /** The plane's placed items: the init section, standalone blocks plus every command card. */
   function planeItems(f: Flow): PlacedItem[] {
     return [
       { id: "__init__", pos: f.initPos, size: initSectionFootprint(f.init, f.layout) },
       ...placedItems(f.commands, f.layout, (c) => commandFootprint(c, f.layout)),
+      ...placedItems(f.standaloneBlocks ?? [], f.layout, (b) => blockFootprint(b, f.layout)),
     ];
   }
 
@@ -982,12 +1027,31 @@ function Editor() {
 
   function addBlock(
     type: BlockType,
-    opts?: { cid?: string | null; parentId?: string | null; cell?: Cell },
+    opts?: { cid?: string | null; parentId?: string | null; cell?: Cell; standalone?: boolean },
   ) {
+    if (opts?.standalone) {
+      update((f) => {
+        const block = newBlock(type, {
+          button: t.blocks.message.newButtonLabel,
+          option: t.blocks.poll.optionPlaceholder,
+        });
+        f.standaloneBlocks = f.standaloneBlocks ?? [];
+        f.standaloneBlocks.push(block);
+        const taken = planeItems(f);
+        f.layout[block.id] = findFreeCell(
+          taken,
+          opts.cell ?? centerCell(taken),
+          blockFootprint(block, f.layout),
+          block.id,
+        );
+      });
+      return;
+    }
+
     const target = opts?.cid ?? selId ?? flow.commands[flow.commands.length - 1]?.id;
     if (!target || !flow.commands.some((c) => c.id === target)) {
-      // The selected command may have been deleted — never fail silently.
-      toast.info(t.editor.addFirstCommand);
+      // If no command is selected, place it directly on the canvas as a standalone block!
+      addBlock(type, { standalone: true, cell: opts?.cell });
       return;
     }
     update((f) => {
@@ -1089,6 +1153,10 @@ function Editor() {
         addInit(type, target.kind === "init" ? cell : undefined);
         return;
       }
+      if (target.kind === "plane") {
+        addBlock(type as BlockType, { standalone: true, cell: planeCell });
+        return;
+      }
       if (target.kind !== "cmd") {
         toast.error(t.editor.dropErrors.blockGoesIntoCommand);
         return;
@@ -1098,11 +1166,59 @@ function Editor() {
     }
     if (parts[0] === "move") {
       const bid = parts[2]!;
+      if (target.kind === "plane") {
+        update((f) => {
+          const from = f.commands.find((x) => findBlockDeep(x.blocks, bid));
+          if (!from) return;
+          const moving = extractBlockDeep(from.blocks, bid);
+          if (!moving) return;
+          f.standaloneBlocks = f.standaloneBlocks ?? [];
+          f.standaloneBlocks.push(moving);
+          f.layout[bid] = findFreeCell(
+            planeItems(f),
+            planeCell,
+            blockFootprint(moving, f.layout),
+            bid,
+          );
+        });
+        return;
+      }
       if (target.kind !== "cmd") {
         toast.error(t.editor.dropErrors.dragBlockIntoCommand);
         return;
       }
       moveBlock(bid, target, cell);
+      return;
+    }
+    if (parts[0] === "movestandalone") {
+      const bid = parts[1]!;
+      if (target.kind === "plane") {
+        update((f) => {
+          const b = (f.standaloneBlocks ?? []).find((x) => x.id === bid);
+          if (!b) return;
+          f.layout[bid] = findFreeCell(planeItems(f), planeCell, blockFootprint(b, f.layout), bid);
+        });
+        return;
+      }
+      if (target.kind === "cmd") {
+        update((f) => {
+          const idx = (f.standaloneBlocks ?? []).findIndex((x) => x.id === bid);
+          if (idx < 0) return;
+          const [moving] = f.standaloneBlocks!.splice(idx, 1);
+          const to = f.commands.find((x) => x.id === target.cid);
+          if (!to || !moving) return;
+          const { list, taken } = blockItems(f, target.cid, target.parentId);
+          if (!list) return;
+          if (target.parentId) {
+            delete f.layout[bid];
+            list.push(moving);
+            return;
+          }
+          f.layout[bid] = findFreeCell(taken, cell, blockFootprint(moving, f.layout), bid);
+          list.push(moving);
+        });
+        return;
+      }
       return;
     }
     if (parts[0] === "moveinit") {
