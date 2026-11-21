@@ -17,7 +17,7 @@ import {
   type Block,
   type InitBlock,
 } from "@/lib/flow";
-import type { DragEvent } from "react";
+import type { DragEvent, PointerEvent as ReactPointerEvent } from "react";
 import { useEditor } from "../EditorContext";
 import { BlockBody } from "../BlockBody";
 import { BlockCard } from "../BlockCard";
@@ -116,11 +116,13 @@ export function NestedFooter({
 export function NestedBlocks({
   cid,
   b,
-  opts,
+  onPortPointerDown,
+  onPortClick,
 }: {
   cid: string | null;
   b: ContainerBlock;
-  opts: NestedOptions;
+  onPortPointerDown?: (e: ReactPointerEvent, nodeId: string, portType: "in" | "out") => void;
+  onPortClick?: (nodeId: string, portType: "in" | "out") => void;
 }) {
   const { flow, onDropToGrid, updateBlock, updateInit } = useEditor();
   const { t } = useTranslation();
@@ -138,7 +140,10 @@ export function NestedBlocks({
     else onDropToGrid(e, gridEl, { kind: "init" });
   };
 
-  const accentBorder = opts.accent === "orange" ? "border-orange-500/40" : "border-green-800/40";
+  const portProps = {
+    ...(onPortPointerDown ? { onPortPointerDown } : {}),
+    ...(onPortClick ? { onPortClick } : {}),
+  };
 
   return (
     <TileGrid
@@ -165,6 +170,7 @@ export function NestedBlocks({
             width={size.w}
             height={size.h}
             body={<BlockBody cid={cid} b={inner} />}
+            {...portProps}
             footer={
               isContainerBlock(inner) ? (
                 <NestedFooter cid={cid} b={inner} opts={nestedOptions(t, inner)} />
@@ -172,19 +178,12 @@ export function NestedBlocks({
             }
             nested={
               isContainerBlock(inner) ? (
-                <NestedBlocks cid={cid} b={inner} opts={nestedOptions(t, inner)} />
+                <NestedBlocks cid={cid} b={inner} {...portProps} />
               ) : undefined
             }
           />
         );
       }}
-      empty={
-        <div
-          className={`absolute inset-0 flex items-center justify-center rounded-xl border border-dashed ${accentBorder} p-3 text-center text-xs text-muted-foreground`}
-        >
-          {opts.emptyText}
-        </div>
-      }
     />
   );
 }

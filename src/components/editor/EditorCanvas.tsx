@@ -474,17 +474,19 @@ export function EditorCanvas({
                     }
                     nested={
                       isContainerBlock(b) ? (
-                        <NestedBlocks cid={null} b={b} opts={nestedOptions(t, b)} />
+                        <NestedBlocks
+                          cid={null}
+                          b={b}
+                          onPortPointerDown={(e, nodeId, portType) =>
+                            startConnecting(e, nodeId, portType)
+                          }
+                          onPortClick={(nodeId, portType) => handlePortClick(nodeId, portType)}
+                        />
                       ) : undefined
                     }
                   />
                 );
               }}
-              empty={
-                <div className="absolute inset-0 flex items-center justify-center rounded-xl border border-dashed border-orange-500/40 p-4 text-center text-sm text-muted-foreground">
-                  {t.editor.dragInitHint}
-                </div>
-              }
             />
           </section>
           {flow.commands.length === 0 && (
@@ -720,17 +722,19 @@ export function EditorCanvas({
                         }
                         nested={
                           isContainerBlock(b) ? (
-                            <NestedBlocks cid={c.id} b={b} opts={nestedOptions(t, b)} />
+                            <NestedBlocks
+                              cid={c.id}
+                              b={b}
+                              onPortPointerDown={(e, nodeId, portType) =>
+                                startConnecting(e, nodeId, portType)
+                              }
+                              onPortClick={(nodeId, portType) => handlePortClick(nodeId, portType)}
+                            />
                           ) : undefined
                         }
                       />
                     );
                   }}
-                  empty={
-                    <div className="absolute inset-0 flex items-center justify-center rounded-xl border border-dashed p-4 text-center text-sm text-muted-foreground">
-                      {t.editor.dragBlocksHint}
-                    </div>
-                  }
                 />
               </div>
             );
@@ -765,7 +769,14 @@ export function EditorCanvas({
                   }
                   nested={
                     isContainerBlock(b) ? (
-                      <NestedBlocks cid={null} b={b} opts={nestedOptions(t, b)} />
+                      <NestedBlocks
+                        cid={null}
+                        b={b}
+                        onPortPointerDown={(e, nodeId, portType) =>
+                          startConnecting(e, nodeId, portType)
+                        }
+                        onPortClick={(nodeId, portType) => handlePortClick(nodeId, portType)}
+                      />
                     ) : undefined
                   }
                 />
