@@ -19,6 +19,7 @@ import { appError } from "./errors";
 import { decryptSecret, encryptSecret } from "./secrets-crypto.server";
 import type { SessionInfo, SessionUser } from "./auth";
 import type { Bot, BotSummary } from "./bots";
+import type { TemplateVisibility } from "./templates";
 import type { HostingStatus } from "./hosting";
 import { parseFlow } from "./flow";
 import { isResetTokenActive, PASSWORD_RESET_TTL_MS } from "./password-reset";
@@ -223,6 +224,12 @@ const MIGRATIONS: string[] = [
 
   CREATE INDEX IF NOT EXISTS idx_mcp_tokens_user
     ON mcp_tokens(user_id, created_at);
+  `,
+  `
+  ALTER TABLE bot_templates ADD COLUMN visibility TEXT NOT NULL DEFAULT 'private';
+
+  CREATE INDEX IF NOT EXISTS idx_bot_templates_public
+    ON bot_templates(visibility, created_at);
   `,
 ];
 
@@ -846,12 +853,16 @@ export function listBotAudit(botId: string, limit = 200): BotAuditRecord[] {
 // Saved templates (user-made flows reused when creating bots)
 // ---------------------------------------------------------------------------
 
+export type { TemplateVisibility };
+
 export type SavedTemplate = {
   id: string;
   name: string;
   platform: string;
-  /** Number of handlers in the stored flow; shown on the dashboard card. */
+  /** Number of handlers in the stored flow; shown on the template card. */
   commandCount: number;
+  /** Public templates are listed in the marketplace; private ones only in the owner's menu. */
+  visibility: TemplateVisibility;
   created_at: string;
 };
 
@@ -861,6 +872,7 @@ type TemplateRow = {
   name: string;
   platform: string;
   flow: string;
+  visibility: string;
   created_at: string;
 };
 
@@ -879,6 +891,7 @@ function toSavedTemplate(row: TemplateRow): SavedTemplate {
     name: row.name,
     platform: row.platform,
     commandCount: countFlowCommands(row.flow),
+    visibility: row.visibility === "public" ? "public" : "private",
     created_at: row.created_at,
   };
 }
@@ -919,20 +932,47 @@ export function createUserTemplate(
   name: string,
   platform: string,
   flow: unknown,
+  visibility: TemplateVisibility,
 ): SavedTemplate {
   const id = randomUUID();
   const createdAt = new Date().toISOString();
   db.prepare(
-    "INSERT INTO bot_templates (id, user_id, name, platform, flow, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-  ).run(id, userId, name, platform, JSON.stringify(flow), createdAt);
+    "INSERT INTO bot_templates (id, user_id, name, platform, flow, visibility, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+  ).run(id, userId, name, platform, JSON.stringify(flow), visibility, createdAt);
   return toSavedTemplate({
     id,
     user_id: userId,
     name,
     platform,
     flow: JSON.stringify(flow),
+    visibility,
     created_at: createdAt,
   });
+}
+
+/** Every public template, newest first — the marketplace catalogue. */
+export function listPublicTemplates(): SavedTemplate[] {
+  const rows = db
+    .prepare("SELECT * FROM bot_templates WHERE visibility = 'public' ORDER BY created_at DESC")
+    .all() as TemplateRow[];
+  return rows.map(toSavedTemplate);
+}
+
+/** A public template of any user; null when it is private or missing. */
+export function getPublicTemplate(
+  id: string,
+): { id: string; name: string; platform: string; flow: unknown } | null {
+  const row = db
+    .prepare("SELECT * FROM bot_templates WHERE id = ? AND visibility = 'public'")
+    .get(id) as TemplateRow | undefined;
+  if (!row) return null;
+  let flow: unknown = { commands: [], init: [] };
+  try {
+    flow = JSON.parse(row.flow) as unknown;
+  } catch {
+    // A corrupted template row behaves like an empty flow.
+  }
+  return { id: row.id, name: row.name, platform: row.platform, flow };
 }
 
 export function deleteUserTemplate(userId: string, id: string): boolean {

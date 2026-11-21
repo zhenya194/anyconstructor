@@ -3,9 +3,14 @@ import { appError } from "./errors";
 
 import type { SavedTemplate } from "./db.server";
 import { parseFlow } from "./flow";
-import { MAX_SAVED_TEMPLATES, MAX_TEMPLATE_NAME } from "./templates";
+import {
+  MAX_SAVED_TEMPLATES,
+  MAX_TEMPLATE_NAME,
+  parseTemplateVisibility,
+  type TemplateVisibility,
+} from "./templates";
 
-export type { SavedTemplate };
+export type { SavedTemplate, TemplateVisibility };
 export { MAX_SAVED_TEMPLATES, MAX_TEMPLATE_NAME };
 
 function parseId(input: unknown): { id: string } {
@@ -14,13 +19,28 @@ function parseId(input: unknown): { id: string } {
   return { id };
 }
 
-function parseSaveInput(input: unknown): { botId: string; name: string; flow: unknown } {
-  const i = input as { botId?: unknown; name?: unknown; flow?: unknown } | null;
+function parseSaveInput(input: unknown): {
+  botId: string;
+  name: string;
+  flow: unknown;
+  visibility: TemplateVisibility;
+} {
+  const i = input as {
+    botId?: unknown;
+    name?: unknown;
+    flow?: unknown;
+    visibility?: unknown;
+  } | null;
   const botId = typeof i?.botId === "string" ? i.botId : "";
   if (!botId) throw appError("invalidBotId");
   const name = typeof i?.name === "string" ? i.name.trim().slice(0, MAX_TEMPLATE_NAME) : "";
   if (!name) throw appError("templateNameRequired");
-  return { botId, name, flow: i?.flow };
+  return {
+    botId,
+    name,
+    flow: i?.flow,
+    visibility: parseTemplateVisibility(i?.visibility),
+  };
 }
 
 /** Templates saved by the current user, newest first. */
@@ -47,8 +67,22 @@ export const saveBotAsTemplate = createServerFn({ method: "POST" })
     if (db.countUserTemplates(user.id) >= MAX_SAVED_TEMPLATES) {
       throw appError("templateLimitReached", MAX_SAVED_TEMPLATES);
     }
-    return db.createUserTemplate(user.id, data.name, bot.platform, parseFlow(data.flow));
+    return db.createUserTemplate(
+      user.id,
+      data.name,
+      bot.platform,
+      parseFlow(data.flow),
+      data.visibility,
+    );
   });
+
+/** Public templates shown in the marketplace. Browsing needs no account. */
+export const listMarketplaceTemplates = createServerFn({ method: "POST" }).handler(
+  async (): Promise<SavedTemplate[]> => {
+    const db = await import("./db.server");
+    return db.listPublicTemplates();
+  },
+);
 
 export const deleteUserTemplate = createServerFn({ method: "POST" })
   .validator(parseId)

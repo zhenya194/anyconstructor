@@ -102,7 +102,10 @@ function Index() {
         <span className="font-display text-xl font-bold">
           Bot<span className="text-primary">Forge</span>
         </span>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-4">
+          <Link to="/marketplace" className="text-sm font-semibold hover:text-primary">
+            {t.landing.marketplace}
+          </Link>
           <ThemeToggle />
           <Link
             to={signedIn ? "/dashboard" : "/auth"}
