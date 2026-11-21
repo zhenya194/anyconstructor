@@ -17,7 +17,8 @@ export type McpTokenView = {
 };
 
 function parseTokenName(input: unknown): { name: string } {
-  const name = typeof input === "string" ? input.trim() : "";
+  const raw = (input as { name?: unknown } | null)?.name;
+  const name = typeof raw === "string" ? raw.trim() : "";
   if (!name) throw appError("mcpTokenNameRequired");
   if (name.length > MAX_MCP_TOKEN_NAME_LENGTH) {
     throw appError("mcpTokenNameTooLong", MAX_MCP_TOKEN_NAME_LENGTH);
