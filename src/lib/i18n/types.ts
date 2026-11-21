@@ -809,6 +809,8 @@ export interface Translation {
       tokenPlaceholder: string;
       /** Shown when a token is already stored; receives the secret name. */
       tokenConfigured: (name: string) => string;
+      /** Button that reveals the input to replace the stored token. */
+      changeToken: string;
       tokenRequired: string;
       start: string;
       starting: string;

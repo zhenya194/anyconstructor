@@ -892,7 +892,8 @@ export const es: Translation = {
       tokenLabel: "Token del bot",
       tokenPlaceholder: "Pega el token de tu bot de Telegram o Discord",
       tokenConfigured: (name) =>
-        `El token ${name} ya está guardado. Deja el campo vacío para usarlo.`,
+        `El secreto ${name} está guardado y se reutilizará en cada inicio.`,
+      changeToken: "Reemplazar token",
       tokenRequired: "Introduce el token del bot para iniciar el alojamiento",
       start: "Alojar",
       starting: "Iniciando…",

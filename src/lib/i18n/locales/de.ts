@@ -909,7 +909,8 @@ export const de: Translation = {
       tokenLabel: "Bot-Token",
       tokenPlaceholder: "Telegram- oder Discord-Bot-Token einfügen",
       tokenConfigured: (name) =>
-        `Ein ${name}-Token ist bereits gespeichert. Lass das Feld leer, um es zu verwenden.`,
+        `Das Secret ${name} ist gespeichert und wird bei jedem Start wiederverwendet.`,
+      changeToken: "Token ersetzen",
       tokenRequired: "Gib das Bot-Token ein, um das Hosten zu starten",
       start: "Hosten",
       starting: "Starte…",

@@ -891,7 +891,8 @@ export const ru: Translation = {
       tokenLabel: "Токен бота",
       tokenPlaceholder: "Вставьте токен бота Telegram или Discord",
       tokenConfigured: (name) =>
-        `Токен ${name} уже сохранён. Оставьте поле пустым, чтобы использовать его.`,
+        `Секрет ${name} сохранён и будет использоваться при каждом запуске.`,
+      changeToken: "Заменить токен",
       tokenRequired: "Введите токен бота, чтобы запустить хостинг",
       start: "Захостить",
       starting: "Запускаю…",

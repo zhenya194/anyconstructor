@@ -174,6 +174,9 @@ function Editor() {
   const [downloadStyle, setDownloadStyle] = useState<CodeStyle>("single");
   const [includeSecrets, setIncludeSecrets] = useState(false);
   const [hostingToken, setHostingToken] = useState("");
+  // When a token is already stored the input stays hidden; this toggle lets the
+  // owner replace it on purpose instead of being asked for it on every start.
+  const [tokenEditing, setTokenEditing] = useState(false);
   const [hostingBusy, setHostingBusy] = useState(false);
   const [savingTemplate, setSavingTemplate] = useState(false);
   const [templateOpen, setTemplateOpen] = useState(false);
@@ -1272,9 +1275,12 @@ function Editor() {
       toast.success(t.editor.hosting.started);
       setDirty(false);
       setHostingToken("");
+      setTokenEditing(false);
       setHostingOpen(false);
       qc.invalidateQueries({ queryKey: ["hosting", id] });
       qc.invalidateQueries({ queryKey: ["bot", id] });
+      // The entered token is stored as a regular secret — show it in «Secrets» right away.
+      qc.invalidateQueries({ queryKey: ["secrets", id] });
     } catch (err) {
       toast.error(localizeServerError(err, t));
     } finally {
@@ -1420,6 +1426,8 @@ function Editor() {
   const flowSecretCount = flowSecretRefs(flow).length;
   const hostingState = hosting.data as HostingState | undefined;
   const hostingActive = hostingState?.status === "running" || hostingState?.status === "starting";
+  // Ask for a token only when none is stored, or when the owner chose to replace it.
+  const tokenInputVisible = !hostingState?.tokenConfigured || tokenEditing;
   const hostingStatusLabel = hostingState
     ? {
         stopped: t.editor.hosting.statusStopped,
@@ -1764,28 +1772,54 @@ function Editor() {
           </DialogContent>
         </Dialog>
 
-        <Dialog open={hostingOpen} onOpenChange={setHostingOpen}>
+        <Dialog
+          open={hostingOpen}
+          onOpenChange={(open) => {
+            setHostingOpen(open);
+            if (!open) {
+              // A discarded token edit must not leak into the next start.
+              setTokenEditing(false);
+              setHostingToken("");
+            }
+          }}
+        >
           <DialogContent>
             <DialogHeader>
               <DialogTitle>{t.editor.hosting.title}</DialogTitle>
               <DialogDescription>{t.editor.hosting.hint}</DialogDescription>
             </DialogHeader>
-            <label className="block text-sm font-semibold">
-              {t.editor.hosting.tokenLabel}
-              <input
-                type="password"
-                autoComplete="off"
-                value={hostingToken}
-                onChange={(e) => setHostingToken(e.target.value)}
-                placeholder={t.editor.hosting.tokenPlaceholder}
-                className="mt-1 w-full rounded-lg border bg-background px-3 py-2 text-sm font-normal outline-none focus:border-primary"
-              />
-            </label>
-            <p className="text-xs text-muted-foreground">
-              {hostingState?.tokenConfigured
-                ? t.editor.hosting.tokenConfigured(hostingState.tokenName)
-                : t.editor.hosting.tokenRequired}
-            </p>
+            {tokenInputVisible && (
+              <label className="block text-sm font-semibold">
+                {t.editor.hosting.tokenLabel}
+                <input
+                  type="password"
+                  autoComplete="off"
+                  value={hostingToken}
+                  onChange={(e) => setHostingToken(e.target.value)}
+                  placeholder={t.editor.hosting.tokenPlaceholder}
+                  className="mt-1 w-full rounded-lg border bg-background px-3 py-2 text-sm font-normal outline-none focus:border-primary"
+                />
+              </label>
+            )}
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-xs text-muted-foreground">
+                {hostingState?.tokenConfigured
+                  ? t.editor.hosting.tokenConfigured(hostingState.tokenName)
+                  : t.editor.hosting.tokenRequired}
+              </p>
+              {hostingState?.tokenConfigured && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTokenEditing((v) => !v);
+                    setHostingToken("");
+                  }}
+                  className="shrink-0 rounded-full border px-3 py-1 text-xs font-semibold hover:bg-secondary"
+                >
+                  {tokenEditing ? t.editor.cancel : t.editor.hosting.changeToken}
+                </button>
+              )}
+            </div>
             {hostingState && (hostingState.status !== "stopped" || hostingState.lastError) && (
               <div className="rounded-xl border p-3 text-xs">
                 <div className="flex items-center justify-between gap-2">
