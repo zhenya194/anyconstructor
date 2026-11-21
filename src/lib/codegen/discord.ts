@@ -533,7 +533,7 @@ function callbackButtonLabels(flow: Flow): string[] {
 
 /** Startup print that warns about callback buttons needing a manual handler. */
 function callbackWarningPrint(labels: string[], indent: string): string {
-  return `${indent}print(${pyStr(`⚠️ Кнопки-колбэки без обработчика: ${labels.map((l) => `«${docText(l)}»`).join(", ")} — добавьте обработчик вручную`)}`;
+  return `${indent}print(${pyStr(`⚠️ Кнопки-колбэки без обработчика: ${labels.map((l) => `«${docText(l)}»`).join(", ")} — добавьте обработчик вручную`)})`;
 }
 
 function singleFileDiscord(

@@ -513,9 +513,15 @@ describe("parseFlow", () => {
     expect(flow.commands[0]!.blocks[0]).toEqual({
       id: "b1",
       type: "admin_if",
+      permission: "settings",
       blocks: [
         { id: "b2", type: "message", text: "привет, админ" },
-        { id: "b4", type: "admin_if", blocks: [{ id: "b5", type: "goto", command: "panel" }] },
+        {
+          id: "b4",
+          type: "admin_if",
+          permission: "settings",
+          blocks: [{ id: "b5", type: "goto", command: "panel" }],
+        },
       ],
     });
   });
@@ -959,6 +965,7 @@ describe("FSM/dialog steps in flow", () => {
       {
         id: "b7",
         type: "admin_if",
+        permission: "settings",
         blocks: [{ id: "b8", type: "fsm_set", step: "panel" }],
       },
     ]);
