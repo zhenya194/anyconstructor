@@ -6,6 +6,7 @@ import type {
   BlockType,
   Cell,
   CommandBlock,
+  Connection,
   DbColumnType,
   DbPair,
   DbTable,
@@ -200,6 +201,7 @@ export function filterFlowForPlatform(flow: Flow, platform: Platform): Flow {
   }
   for (const c of clone.commands) c.blocks = keep(c.blocks);
   clone.init = clone.init.filter((b) => initBlockSupportedOn(b.type, platform));
+  clone.standaloneBlocks = keep(clone.standaloneBlocks ?? []);
   return parseFlow(clone);
 }
 
@@ -732,12 +734,87 @@ export function parseFlow(raw: unknown, labels: NewBlockLabels = DEFAULT_NEW_BLO
     }
     b.commands = resolved;
   }
+  const standaloneBlocks: Block[] = [];
+  if (f && Array.isArray((f as Record<string, unknown>).standaloneBlocks)) {
+    for (const b of (f as Record<string, unknown>).standaloneBlocks as unknown[]) {
+      const n = normalizeBlock(b as Record<string, unknown>, labels);
+      if (n && !isInitBlock(n)) standaloneBlocks.push(n);
+    }
+  }
+
+  const validIds = new Set<string>();
+  for (const c of commands) {
+    validIds.add(c.id);
+    for (const b of c.blocks) validIds.add(b.id);
+  }
+  for (const b of init) validIds.add(b.id);
+  for (const b of standaloneBlocks) validIds.add(b.id);
+
+  const connections: Connection[] = [];
+  if (f && Array.isArray((f as Record<string, unknown>).connections)) {
+    for (const conn of (f as Record<string, unknown>).connections as unknown[]) {
+      if (
+        conn &&
+        typeof conn === "object" &&
+        typeof (conn as Record<string, unknown>).fromId === "string" &&
+        typeof (conn as Record<string, unknown>).toId === "string" &&
+        validIds.has((conn as Record<string, unknown>).fromId as string) &&
+        validIds.has((conn as Record<string, unknown>).toId as string)
+      ) {
+        const cObj = conn as Record<string, unknown>;
+        connections.push({
+          id: typeof cObj.id === "string" ? cObj.id : uid(),
+          fromId: cObj.fromId as string,
+          toId: cObj.toId as string,
+          fromPort: typeof cObj.fromPort === "string" ? cObj.fromPort : undefined,
+          toPort: typeof cObj.toPort === "string" ? cObj.toPort : undefined,
+        });
+      }
+    }
+  }
+
   const flow: Flow = {
     commands,
     init,
     layout: toLayout(f?.layout),
     initPos: toCell(f?.initPos) ?? { c: 0, r: 0 },
+    standaloneBlocks,
+    connections,
   };
   normalizeLayout(flow);
   return flow;
+}
+
+/**
+ * Returns all blocks that run for a command, following connections to standalone
+ * blocks chained from the command or its trailing block.
+ */
+export function getCommandBlocks(cmd: CommandBlock, flow: Flow): Block[] {
+  if (!flow.connections || flow.connections.length === 0) return cmd.blocks;
+  const blocks: Block[] = [...cmd.blocks];
+  const blockMap = new Map<string, Block>();
+  for (const b of flow.standaloneBlocks ?? []) blockMap.set(b.id, b);
+  for (const c of flow.commands) {
+    for (const b of c.blocks) blockMap.set(b.id, b);
+  }
+  const visited = new Set<string>();
+  let currentId: string | undefined =
+    cmd.blocks.length > 0 ? cmd.blocks[cmd.blocks.length - 1]?.id : cmd.id;
+  while (currentId && !visited.has(currentId)) {
+    visited.add(currentId);
+    const conn = flow.connections.find(
+      (c) => c.fromId === currentId && (!c.fromPort || c.fromPort === "out"),
+    );
+    if (!conn) break;
+    const targetBlock = blockMap.get(conn.toId);
+    if (targetBlock) {
+      if (!blocks.some((b) => b.id === targetBlock.id)) {
+        blocks.push(targetBlock);
+      }
+      currentId = targetBlock.id;
+    } else {
+      break;
+    }
+  }
+  return blocks;
 }

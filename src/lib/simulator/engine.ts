@@ -11,7 +11,7 @@
  *   in-memory SQLite-like store seeded from the flow's `db_init` block.
  */
 import type { AdminPermission, Block, Flow, Platform, TriggerKind } from "../flow";
-import { callbackPayload, hasSecretRef } from "../flow";
+import { callbackPayload, getCommandBlocks, hasSecretRef } from "../flow";
 import type { SimJournalEvent, SimJournalInput } from "./journal";
 import { ru } from "../i18n/locales/ru";
 import type { Translation } from "../i18n/types";
@@ -346,7 +346,7 @@ export class FlowSimulator {
     const dispatchPromise = this.runCommand(
       flow,
       { id: cmd.id, name: cmd.name, trigger: cmd.trigger },
-      cmd.blocks,
+      getCommandBlocks(cmd, flow),
       0,
       g,
     ).then(() => true);
@@ -488,7 +488,7 @@ export class FlowSimulator {
         await this.runCommand(
           flow,
           { id: cmd.id, name: cmd.name, trigger: cmd.trigger },
-          cmd.blocks,
+          getCommandBlocks(cmd, flow),
           0,
           g,
         );
@@ -502,7 +502,7 @@ export class FlowSimulator {
       await this.runCommand(
         flow,
         { id: cmd.id, name: cmd.name, trigger: cmd.trigger },
-        cmd.blocks,
+        getCommandBlocks(cmd, flow),
         0,
         g,
       );

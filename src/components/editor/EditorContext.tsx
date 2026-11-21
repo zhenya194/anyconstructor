@@ -17,11 +17,11 @@ export type EditorBot = {
 export interface EditorContextValue {
   flow: Flow;
   bot: EditorBot;
-  updateBlock: (cid: string, bid: string, fn: (b: Block) => void) => void;
+  updateBlock: (cid: string | null, bid: string, fn: (b: Block) => void) => void;
   updateInit: (bid: string, fn: (b: InitBlock) => void) => void;
   addBlock: (
     type: BlockType,
-    opts?: { cid?: string | null; parentId?: string | null; cell?: Cell },
+    opts?: { cid?: string | null; parentId?: string | null; cell?: Cell; standalone?: boolean },
   ) => void;
   onDropToGrid: (e: DragEvent, gridEl: HTMLElement | null, target: DropTarget) => void;
   /** Starts a pointer-based drag of a block/card (from the 6-dot grip). */

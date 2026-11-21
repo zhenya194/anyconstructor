@@ -38,12 +38,16 @@ describe("parseFlow", () => {
       init: [],
       layout: {},
       initPos: { c: 0, r: 0 },
+      standaloneBlocks: [],
+      connections: [],
     });
     expect(parseFlow({ commands: "nope" })).toEqual({
       commands: [],
       init: [],
       layout: {},
       initPos: { c: 0, r: 0 },
+      standaloneBlocks: [],
+      connections: [],
     });
   });
 

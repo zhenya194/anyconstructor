@@ -1,4 +1,8 @@
-import type { ReactNode, MouseEvent as ReactMouseEvent } from "react";
+import type {
+  ReactNode,
+  MouseEvent as ReactMouseEvent,
+  PointerEvent as ReactPointerEvent,
+} from "react";
 import { Copy, Trash2 } from "lucide-react";
 import { CARD_PAD, isContainerBlock, type Block, type InitBlock } from "@/lib/flow";
 import { blockTone } from "./meta";
@@ -25,6 +29,8 @@ export function BlockCard({
   icon,
   footer,
   nested,
+  onPortPointerDown,
+  onPortClick,
 }: {
   b: Block | InitBlock;
   order: number;
@@ -40,6 +46,8 @@ export function BlockCard({
   footer?: ReactNode;
   /** Children grid of a container; drawn below the node card, outside its border. */
   nested?: ReactNode;
+  onPortPointerDown?: (e: ReactPointerEvent, nodeId: string, portType: "in" | "out") => void;
+  onPortClick?: (nodeId: string, portType: "in" | "out") => void;
 }) {
   const { selectedIds, toggleSelect, duplicateBlocks } = useEditor();
   const { t } = useTranslation();
@@ -91,6 +99,41 @@ export function BlockCard({
       </IconBtn>
     </div>
   );
+  const ports = (
+    <>
+      <div
+        data-port={`${b.id}:in`}
+        data-port-type="in"
+        data-node-id={b.id}
+        title="Вход / Input"
+        onClick={(e) => {
+          e.stopPropagation();
+          onPortClick?.(b.id, "in");
+        }}
+        className="absolute -top-3 left-1/2 -translate-x-1/2 z-20 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border-2 border-primary bg-background shadow-md transition-all hover:scale-125 hover:bg-primary/20 active:scale-95"
+      >
+        <div className="h-2 w-2 rounded-full bg-primary" />
+      </div>
+      <div
+        data-port={`${b.id}:out`}
+        data-port-type="out"
+        data-node-id={b.id}
+        title="Выход / Output (потяните или нажмите, чтобы связать)"
+        onPointerDown={(e) => {
+          e.stopPropagation();
+          onPortPointerDown?.(e, b.id, "out");
+        }}
+        onClick={(e) => {
+          e.stopPropagation();
+          onPortClick?.(b.id, "out");
+        }}
+        className="absolute -bottom-3 left-1/2 -translate-x-1/2 z-20 flex h-6 w-6 cursor-crosshair items-center justify-center rounded-full border-2 border-primary bg-background shadow-md transition-all hover:scale-125 hover:bg-primary/20 active:scale-95"
+      >
+        <div className="h-2 w-2 rounded-full bg-primary" />
+      </div>
+    </>
+  );
+
   if (!unpacked) {
     return (
       <div
@@ -101,6 +144,7 @@ export function BlockCard({
         }`}
         style={{ width, height }}
       >
+        {ports}
         {dragPayload ? <DragGrip payload={dragPayload} label={label} /> : null}
         {headerRow}
         <div className="flex-1 overflow-y-auto p-3">{body}</div>
@@ -122,6 +166,7 @@ export function BlockCard({
           selected ? "ring-2 ring-primary border-primary" : ""
         }`}
       >
+        {ports}
         {dragPayload ? <DragGrip payload={dragPayload} label={label} /> : null}
         {headerRow}
         {body}

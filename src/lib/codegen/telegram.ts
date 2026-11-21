@@ -1,5 +1,5 @@
 import type { Block, CommandBlock, Flow, InlineButton } from "../flow";
-import { callbackPayload, flowSecretRefs, hasSecretRef } from "../flow";
+import { callbackPayload, flowSecretRefs, getCommandBlocks, hasSecretRef } from "../flow";
 import {
   API_DEFS,
   API_BODY,
@@ -554,10 +554,17 @@ async def on_callback(callback: CallbackQuery) -> None:
 
 export function generateTelegramFiles(
   botName: string,
-  flow: Flow,
+  rawFlow: Flow,
   style: CodeStyle,
   opts: { secretValues?: Record<string, string> } = {},
 ): GeneratedFiles {
+  const flow: Flow = {
+    ...rawFlow,
+    commands: rawFlow.commands.map((c) => ({
+      ...c,
+      blocks: getCommandBlocks(c, rawFlow),
+    })),
+  };
   const idents = commandIdents(flow);
   const names = flow.commands.map((c) => c.name);
   const modules = style === "multi" ? idents.map((x) => `h_${x}`) : [];
