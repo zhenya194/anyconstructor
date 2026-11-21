@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { Search, X } from "lucide-react";
@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { getSessionUser } from "@/lib/auth";
 import { createBotFromPublicTemplate } from "@/lib/bots";
 import { listMarketplaceTemplates, type SavedTemplate } from "@/lib/user-templates";
-import { ThemeToggle } from "@/components/ThemeToggle";
+import { SiteHeader } from "@/components/SiteHeader";
 import { localizeServerError, useTranslation } from "@/lib/i18n";
 import {
   Dialog,
@@ -87,28 +87,7 @@ function Marketplace() {
 
   return (
     <div className="min-h-screen">
-      <header className="border-b">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-          <Link to="/" className="font-display text-xl font-bold">
-            Bot<span className="text-primary">Forge</span>
-          </Link>
-          <div className="flex items-center gap-3 text-sm">
-            <Link
-              to="/marketplace"
-              className="hidden rounded-full bg-secondary px-4 py-2 font-semibold sm:inline"
-            >
-              {t.marketplace.title}
-            </Link>
-            <ThemeToggle />
-            <Link
-              to={signedIn ? "/dashboard" : "/auth"}
-              className="rounded-full bg-primary px-4 py-2 font-semibold text-primary-foreground hover:opacity-90"
-            >
-              {signedIn ? t.landing.dashboard : t.landing.signIn}
-            </Link>
-          </div>
-        </div>
-      </header>
+      <SiteHeader signedIn={signedIn} />
 
       <main className="mx-auto max-w-6xl px-6 py-12">
         <h1 className="text-3xl font-bold md:text-4xl">{t.marketplace.title}</h1>

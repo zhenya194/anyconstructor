@@ -47,6 +47,22 @@ export interface Translation {
       docsLink: string;
     };
   };
+  /** Public marketing footer (landing and legal pages). */
+  footer: {
+    tagline: string;
+    product: string;
+    developers: string;
+    legal: string;
+    features: string;
+    howItWorks: string;
+    marketplace: string;
+    pricing: string;
+    mcp: string;
+    dashboard: string;
+    privacy: string;
+    terms: string;
+    rights: string;
+  };
   /** Pricing page and the plans section on the landing page. */
   pricing: {
     nav: string;
