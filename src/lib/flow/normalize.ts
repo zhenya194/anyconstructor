@@ -743,12 +743,20 @@ export function parseFlow(raw: unknown, labels: NewBlockLabels = DEFAULT_NEW_BLO
   }
 
   const validIds = new Set<string>();
+  // Nested container children are connectable too, so their ids must survive a save/load.
+  const addBlockIds = (blocks: Block[]): void => {
+    for (const b of blocks) {
+      validIds.add(b.id);
+      const nested = nestedBlocks(b);
+      if (nested) addBlockIds(nested);
+    }
+  };
   for (const c of commands) {
     validIds.add(c.id);
-    for (const b of c.blocks) validIds.add(b.id);
+    addBlockIds(c.blocks);
   }
   for (const b of init) validIds.add(b.id);
-  for (const b of standaloneBlocks) validIds.add(b.id);
+  addBlockIds(standaloneBlocks);
 
   const connections: Connection[] = [];
   if (f && Array.isArray((f as Record<string, unknown>).connections)) {
