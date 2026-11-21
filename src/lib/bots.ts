@@ -118,7 +118,7 @@ const MAX_BOT_NAME_LENGTH = 80;
 export const MAX_FLOW_BYTES = 512 * 1024;
 
 /** Rejects oversized flows before they reach the database or the zip builder. */
-function checkFlowSize(flow: unknown): void {
+export function checkFlowSize(flow: unknown): void {
   let size = 0;
   try {
     size = JSON.stringify(flow ?? null)?.length ?? 0;
@@ -172,6 +172,11 @@ export const deleteBot = createServerFn({ method: "POST" })
     const db = await import("./db.server");
     const user = db.currentSessionUser();
     if (!user) throw appError("unauthorized");
+    db.requireBotOwner(user.id, data.id);
+    // Stop the hosted process and drop its working directory before the row
+    // (and the cascading hosting record) disappears.
+    const hosting = await import("./hosting.server");
+    await hosting.removeHosting(data.id);
     db.deleteBot(user.id, data.id);
     return { ok: true };
   });

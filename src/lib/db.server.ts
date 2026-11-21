@@ -19,6 +19,7 @@ import { appError } from "./errors";
 import { decryptSecret, encryptSecret } from "./secrets-crypto.server";
 import type { SessionInfo, SessionUser } from "./auth";
 import type { Bot, BotSummary } from "./bots";
+import type { HostingStatus } from "./hosting";
 import type { Instrument, Score, ScoreDocument, ScoreSummary } from "./music/types";
 import { emptyScoreDocument, normalizeScoreDocument } from "./music/score";
 import { parseFlow } from "./flow";
@@ -205,6 +206,21 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX IF NOT EXISTS idx_bot_ai_messages_bot_user
     ON bot_ai_messages(bot_id, user_id, created_at);
+  `,
+  `
+  CREATE TABLE IF NOT EXISTS bot_hostings (
+    bot_id TEXT PRIMARY KEY REFERENCES bots(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    status TEXT NOT NULL DEFAULT 'stopped',
+    pid INTEGER,
+    started_at TEXT,
+    stopped_at TEXT,
+    last_error TEXT,
+    updated_at TEXT NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_bot_hostings_user
+    ON bot_hostings(user_id, status);
   `,
 ];
 
@@ -1588,4 +1604,55 @@ export function addAiMessage(
      VALUES (?, ?, ?, ?, ?, ?)`,
   ).run(id, botId, userId, role, content, createdAt);
   return { id, role, content, created_at: createdAt };
+}
+
+// ---------------------------------------------------------------------------
+// Bot hosting state (one row per bot; the live child process lives in hosting.server)
+// ---------------------------------------------------------------------------
+
+export type BotHostingRecord = {
+  bot_id: string;
+  user_id: string;
+  status: HostingStatus;
+  pid: number | null;
+  started_at: string | null;
+  stopped_at: string | null;
+  last_error: string | null;
+  updated_at: string;
+};
+
+export function getBotHosting(botId: string): BotHostingRecord | null {
+  const row = db.prepare("SELECT * FROM bot_hostings WHERE bot_id = ?").get(botId) as
+    BotHostingRecord | undefined;
+  return row ?? null;
+}
+
+/** Inserts or replaces the hosting row for one bot. */
+export function saveBotHosting(record: BotHostingRecord): void {
+  db.prepare(
+    `INSERT INTO bot_hostings
+       (bot_id, user_id, status, pid, started_at, stopped_at, last_error, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(bot_id) DO UPDATE SET
+       user_id = excluded.user_id,
+       status = excluded.status,
+       pid = excluded.pid,
+       started_at = excluded.started_at,
+       stopped_at = excluded.stopped_at,
+       last_error = excluded.last_error,
+       updated_at = excluded.updated_at`,
+  ).run(
+    record.bot_id,
+    record.user_id,
+    record.status,
+    record.pid,
+    record.started_at,
+    record.stopped_at,
+    record.last_error,
+    record.updated_at,
+  );
+}
+
+export function deleteBotHosting(botId: string): void {
+  db.prepare("DELETE FROM bot_hostings WHERE bot_id = ?").run(botId);
 }

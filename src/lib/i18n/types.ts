@@ -459,6 +459,12 @@ export interface Translation {
     aiStructuredOutput: string;
     httpUrlTooLong: string;
     httpBodyTooLong: string;
+    /** Hosting needs a bot token secret; receives the expected env var name. */
+    hostingTokenRequired: (name: string) => string;
+    /** Token contains characters that cannot be written to .env. */
+    invalidHostingToken: string;
+    /** Too many bots hosted at once; receives the per-user cap. */
+    hostingLimit: (max: number) => string;
   };
   theme: {
     light: string;
@@ -790,6 +796,31 @@ export interface Translation {
       varsEmpty: string;
       placeholder: string;
       send: string;
+    };
+    hosting: {
+      /** Header button that opens the hosting dialog. */
+      button: string;
+      /** Header button while the bot is hosted. */
+      stop: string;
+      restart: string;
+      title: string;
+      hint: string;
+      tokenLabel: string;
+      tokenPlaceholder: string;
+      /** Shown when a token is already stored; receives the secret name. */
+      tokenConfigured: (name: string) => string;
+      tokenRequired: string;
+      start: string;
+      starting: string;
+      statusStopped: string;
+      statusStarting: string;
+      statusRunning: string;
+      statusError: string;
+      logTitle: string;
+      noLog: string;
+      started: string;
+      stoppedToast: string;
+      ownerOnly: string;
     };
     addFirstCommand: string;
     block: string;

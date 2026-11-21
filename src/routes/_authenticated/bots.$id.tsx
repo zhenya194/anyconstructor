@@ -10,7 +10,19 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { toast } from "sonner";
-import { Check, Copy, CopyPlus, Download, MoreHorizontal, Pencil, Trash2, X } from "lucide-react";
+import {
+  Check,
+  Copy,
+  CopyPlus,
+  Download,
+  Loader2,
+  MoreHorizontal,
+  Pencil,
+  Rocket,
+  Square,
+  Trash2,
+  X,
+} from "lucide-react";
 import {
   downloadBotCode,
   getBot,
@@ -19,6 +31,7 @@ import {
   type Bot,
   type CodeStyle,
 } from "@/lib/bots";
+import { getBotHosting, startBotHosting, stopBotHosting, type HostingState } from "@/lib/hosting";
 import { flowFileName, parseFlowFile, serializeFlowFile } from "@/lib/flow-io";
 import { saveBotAsTemplate } from "@/lib/user-templates";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -135,6 +148,18 @@ function Editor() {
     queryKey: ["bot", id],
     queryFn: () => getBot({ data: { id } }),
   });
+  const [hostingOpen, setHostingOpen] = useState(false);
+  const hosting = useQuery({
+    queryKey: ["hosting", id],
+    queryFn: () => getBotHosting({ data: { botId: id } }),
+    enabled: !!bot.data,
+    // Poll while the dialog is open or process is starting/running so logs/crashes surface fast.
+    refetchInterval: (query) => {
+      if (hostingOpen) return 2000;
+      const status = query.state.data?.status;
+      return status === "starting" || status === "running" ? 3000 : false;
+    },
+  });
 
   const [flow, setFlow] = useState<Flow>({
     commands: [],
@@ -148,6 +173,8 @@ function Editor() {
   const [downloadOpen, setDownloadOpen] = useState(false);
   const [downloadStyle, setDownloadStyle] = useState<CodeStyle>("single");
   const [includeSecrets, setIncludeSecrets] = useState(false);
+  const [hostingToken, setHostingToken] = useState("");
+  const [hostingBusy, setHostingBusy] = useState(false);
   const [savingTemplate, setSavingTemplate] = useState(false);
   const [templateOpen, setTemplateOpen] = useState(false);
   const [templateName, setTemplateName] = useState("");
@@ -1231,6 +1258,43 @@ function Editor() {
     }
   }
 
+  async function hostBot() {
+    const problem = flowProblem(flow, t);
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
+    setHostingBusy(true);
+    try {
+      await startBotHosting({
+        data: { botId: id, flow, token: hostingToken.trim() || undefined },
+      });
+      toast.success(t.editor.hosting.started);
+      setDirty(false);
+      setHostingToken("");
+      setHostingOpen(false);
+      qc.invalidateQueries({ queryKey: ["hosting", id] });
+      qc.invalidateQueries({ queryKey: ["bot", id] });
+    } catch (err) {
+      toast.error(localizeServerError(err, t));
+    } finally {
+      setHostingBusy(false);
+    }
+  }
+
+  async function stopHostedBot() {
+    setHostingBusy(true);
+    try {
+      await stopBotHosting({ data: { botId: id } });
+      toast.success(t.editor.hosting.stoppedToast);
+      qc.invalidateQueries({ queryKey: ["hosting", id] });
+    } catch (err) {
+      toast.error(localizeServerError(err, t));
+    } finally {
+      setHostingBusy(false);
+    }
+  }
+
   async function submitRename(e: FormEvent) {
     e.preventDefault();
     const next = nameValue.trim();
@@ -1354,6 +1418,16 @@ function Editor() {
   const isDiscord = botView.platform === "discord";
   const isOwner = botView.role === "owner";
   const flowSecretCount = flowSecretRefs(flow).length;
+  const hostingState = hosting.data as HostingState | undefined;
+  const hostingActive = hostingState?.status === "running" || hostingState?.status === "starting";
+  const hostingStatusLabel = hostingState
+    ? {
+        stopped: t.editor.hosting.statusStopped,
+        starting: t.editor.hosting.statusStarting,
+        running: t.editor.hosting.statusRunning,
+        error: t.editor.hosting.statusError,
+      }[hostingState.status]
+    : t.editor.hosting.statusStopped;
 
   // Grid geometry of the plane and of the init card, straight from the flow (no DOM measuring).
   const initSize = initSectionPixelSize(flow.init, flow.layout);
@@ -1441,6 +1515,23 @@ function Editor() {
                 )}
                 <p className="text-xs text-muted-foreground">
                   {isDiscord ? "Discord" : "Telegram"} · {t.editor.draft}
+                  {hostingActive ? (
+                    <button
+                      type="button"
+                      onClick={() => setHostingOpen(true)}
+                      className="inline-flex items-center gap-1 font-medium text-emerald-600 hover:underline"
+                    >
+                      · {hostingStatusLabel}
+                    </button>
+                  ) : hostingState?.status === "error" ? (
+                    <button
+                      type="button"
+                      onClick={() => setHostingOpen(true)}
+                      className="inline-flex items-center gap-1 font-medium text-destructive hover:underline"
+                    >
+                      · {hostingStatusLabel}
+                    </button>
+                  ) : null}
                 </p>
               </div>
             </div>
@@ -1495,6 +1586,48 @@ function Editor() {
                 <Download className="h-4 w-4" />
                 {downloading ? t.editor.downloading : t.editor.downloadCode}
               </button>
+              {isOwner && (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (hostingActive) void stopHostedBot();
+                      else setHostingOpen(true);
+                    }}
+                    disabled={hostingBusy}
+                    title={hostingActive ? t.editor.hosting.stop : t.editor.hosting.button}
+                    className={
+                      hostingActive
+                        ? "flex items-center gap-2 rounded-full border border-destructive/50 px-5 py-2 text-sm font-semibold text-destructive hover:bg-destructive/10 disabled:opacity-50"
+                        : "flex items-center gap-2 rounded-full border px-5 py-2 text-sm font-semibold hover:bg-secondary disabled:opacity-50"
+                    }
+                  >
+                    {hostingBusy || hostingState?.status === "starting" ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : hostingActive ? (
+                      <Square className="h-4 w-4" />
+                    ) : (
+                      <Rocket className="h-4 w-4" />
+                    )}
+                    {hostingState?.status === "starting"
+                      ? t.editor.hosting.starting
+                      : hostingActive
+                        ? t.editor.hosting.stop
+                        : t.editor.hosting.button}
+                  </button>
+                  {hostingActive && (
+                    <button
+                      type="button"
+                      onClick={() => setHostingOpen(true)}
+                      title={t.editor.hosting.title}
+                      aria-label={t.editor.hosting.title}
+                      className="flex h-9 w-9 items-center justify-center rounded-full border hover:bg-secondary"
+                    >
+                      <Rocket className="h-4 w-4 text-emerald-600" />
+                    </button>
+                  )}
+                </div>
+              )}
               <button
                 onClick={save}
                 disabled={saving || !dirty}
@@ -1626,6 +1759,91 @@ function Editor() {
                 className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
               >
                 {savingTemplate ? t.editor.saving : t.editor.saveTemplate}
+              </button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={hostingOpen} onOpenChange={setHostingOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{t.editor.hosting.title}</DialogTitle>
+              <DialogDescription>{t.editor.hosting.hint}</DialogDescription>
+            </DialogHeader>
+            <label className="block text-sm font-semibold">
+              {t.editor.hosting.tokenLabel}
+              <input
+                type="password"
+                autoComplete="off"
+                value={hostingToken}
+                onChange={(e) => setHostingToken(e.target.value)}
+                placeholder={t.editor.hosting.tokenPlaceholder}
+                className="mt-1 w-full rounded-lg border bg-background px-3 py-2 text-sm font-normal outline-none focus:border-primary"
+              />
+            </label>
+            <p className="text-xs text-muted-foreground">
+              {hostingState?.tokenConfigured
+                ? t.editor.hosting.tokenConfigured(hostingState.tokenName)
+                : t.editor.hosting.tokenRequired}
+            </p>
+            {hostingState && (hostingState.status !== "stopped" || hostingState.lastError) && (
+              <div className="rounded-xl border p-3 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold">{hostingStatusLabel}</span>
+                  {hostingState.pid ? (
+                    <span className="text-muted-foreground">PID {hostingState.pid}</span>
+                  ) : null}
+                </div>
+                {hostingState.lastError && (
+                  <pre className="mt-2 max-h-32 overflow-auto whitespace-pre-wrap break-words text-destructive">
+                    {hostingState.lastError}
+                  </pre>
+                )}
+                <p className="mt-2 font-semibold">{t.editor.hosting.logTitle}</p>
+                <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-words text-muted-foreground">
+                  {hostingState.logTail || t.editor.hosting.noLog}
+                </pre>
+              </div>
+            )}
+            <DialogFooter className="gap-2">
+              <button
+                type="button"
+                onClick={() => setHostingOpen(false)}
+                className="rounded-full border px-4 py-2 text-sm font-semibold hover:bg-secondary"
+              >
+                {t.editor.cancel}
+              </button>
+              {hostingActive && (
+                <button
+                  type="button"
+                  onClick={() => void stopHostedBot()}
+                  disabled={hostingBusy}
+                  className="flex items-center gap-2 rounded-full border border-destructive/50 px-4 py-2 text-sm font-semibold text-destructive hover:bg-destructive/10 disabled:opacity-50"
+                >
+                  <Square className="h-4 w-4" />
+                  {t.editor.hosting.stop}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => void hostBot()}
+                disabled={
+                  hostingBusy ||
+                  !hostingState ||
+                  (!hostingState.tokenConfigured && !hostingToken.trim())
+                }
+                className="flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+              >
+                {hostingBusy ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Rocket className="h-4 w-4" />
+                )}
+                {hostingBusy
+                  ? t.editor.hosting.starting
+                  : hostingActive
+                    ? t.editor.hosting.restart
+                    : t.editor.hosting.start}
               </button>
             </DialogFooter>
           </DialogContent>
