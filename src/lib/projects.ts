@@ -1,15 +1,11 @@
-import type { Instrument } from "./music/types";
-
-/** A row on the dashboard: either a bot project or a sheet-music score. */
-export type ProjectKind = "telegram" | "discord" | "score";
+/** A row on the dashboard: a Telegram or Discord bot project. */
+export type ProjectKind = "telegram" | "discord";
 
 export type Project = {
   id: string;
   name: string;
   created_at: string;
   kind: ProjectKind;
-  instrument?: Instrument;
-  measureCount?: number;
   role: "owner" | "editor";
 };
 
@@ -38,6 +34,5 @@ export function countProjects(projects: Pick<Project, "kind">[]): Record<Project
     all: projects.length,
     telegram: projects.filter((p) => p.kind === "telegram").length,
     discord: projects.filter((p) => p.kind === "discord").length,
-    score: projects.filter((p) => p.kind === "score").length,
   };
 }

@@ -22,12 +22,4 @@ describe("App routing", () => {
 
     expect(matches.at(-1)?.routeId).toBe("/_authenticated/sessions");
   });
-
-  it("matches the score editor route", () => {
-    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
-
-    const matches = router.matchRoutes("/scores/abc");
-
-    expect(matches.at(-1)?.routeId).toBe("/_authenticated/scores/$id");
-  });
 });

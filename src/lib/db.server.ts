@@ -20,8 +20,6 @@ import { decryptSecret, encryptSecret } from "./secrets-crypto.server";
 import type { SessionInfo, SessionUser } from "./auth";
 import type { Bot, BotSummary } from "./bots";
 import type { HostingStatus } from "./hosting";
-import type { Instrument, Score, ScoreDocument, ScoreSummary } from "./music/types";
-import { emptyScoreDocument, normalizeScoreDocument } from "./music/score";
 import { parseFlow } from "./flow";
 import { isResetTokenActive, PASSWORD_RESET_TTL_MS } from "./password-reset";
 
@@ -168,19 +166,10 @@ const MIGRATIONS: string[] = [
   UPDATE sessions SET public_id = lower(hex(randomblob(16))) WHERE public_id IS NULL;
   CREATE UNIQUE INDEX IF NOT EXISTS idx_sessions_public_id ON sessions(public_id);
   `,
+  // Former sheet-music schema slot. Kept as a no-op so migration versions do not shift;
+  // existing databases may still hold the unused table.
   `
-  CREATE TABLE IF NOT EXISTS scores (
-    id TEXT PRIMARY KEY,
-    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    name TEXT NOT NULL,
-    instrument TEXT NOT NULL CHECK(instrument IN ('piano', 'guitar')),
-    document TEXT NOT NULL,
-    created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
-  );
-
-  CREATE INDEX IF NOT EXISTS idx_scores_user
-    ON scores(user_id, created_at);
+  SELECT 1;
   `,
   `
   CREATE TABLE IF NOT EXISTS bot_secrets (
@@ -951,103 +940,6 @@ export function deleteUserTemplate(userId: string, id: string): boolean {
     .prepare("DELETE FROM bot_templates WHERE id = ? AND user_id = ?")
     .run(id, userId);
   return Number(result.changes) > 0;
-}
-
-// ---------------------------------------------------------------------------
-// Sheet-music scores
-// ---------------------------------------------------------------------------
-
-type ScoreRow = {
-  id: string;
-  user_id: string;
-  name: string;
-  instrument: string;
-  document: string;
-  created_at: string;
-  updated_at: string;
-};
-
-function readScoreDocument(raw: string): ScoreDocument {
-  try {
-    return normalizeScoreDocument(JSON.parse(raw) as unknown);
-  } catch {
-    return emptyScoreDocument();
-  }
-}
-
-function toScoreSummary(row: ScoreRow): ScoreSummary {
-  return {
-    id: row.id,
-    name: row.name,
-    instrument: row.instrument === "guitar" ? "guitar" : "piano",
-    measureCount: readScoreDocument(row.document).measures.length,
-    created_at: row.created_at,
-    updated_at: row.updated_at,
-  };
-}
-
-export function listScores(userId: string): ScoreSummary[] {
-  const rows = db
-    .prepare("SELECT * FROM scores WHERE user_id = ? ORDER BY created_at DESC")
-    .all(userId) as ScoreRow[];
-  return rows.map(toScoreSummary);
-}
-
-export function getScore(userId: string, id: string): Score | null {
-  const row = db.prepare("SELECT * FROM scores WHERE id = ? AND user_id = ?").get(id, userId) as
-    ScoreRow | undefined;
-  if (!row) return null;
-  return {
-    ...toScoreSummary(row),
-    user_id: row.user_id,
-    document: readScoreDocument(row.document),
-  };
-}
-
-export function createScore(
-  userId: string,
-  name: string,
-  instrument: Instrument,
-  document: ScoreDocument,
-): Score {
-  const id = randomUUID();
-  const now = new Date().toISOString();
-  const normalized = normalizeScoreDocument(document);
-  db.prepare(
-    `INSERT INTO scores (id, user_id, name, instrument, document, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
-  ).run(id, userId, name, instrument, JSON.stringify(normalized), now, now);
-  return {
-    id,
-    user_id: userId,
-    name,
-    instrument,
-    measureCount: normalized.measures.length,
-    document: normalized,
-    created_at: now,
-    updated_at: now,
-  };
-}
-
-export function updateScoreName(userId: string, id: string, name: string): void {
-  const result = db
-    .prepare("UPDATE scores SET name = ?, updated_at = ? WHERE id = ? AND user_id = ?")
-    .run(name, new Date().toISOString(), id, userId);
-  if (Number(result.changes) === 0) throw appError("scoreNotFound");
-}
-
-export function updateScoreDocument(userId: string, id: string, document: unknown): ScoreDocument {
-  const normalized = normalizeScoreDocument(document);
-  const result = db
-    .prepare("UPDATE scores SET document = ?, updated_at = ? WHERE id = ? AND user_id = ?")
-    .run(JSON.stringify(normalized), new Date().toISOString(), id, userId);
-  if (Number(result.changes) === 0) throw appError("scoreNotFound");
-  return normalized;
-}
-
-export function deleteScore(userId: string, id: string): void {
-  const result = db.prepare("DELETE FROM scores WHERE id = ? AND user_id = ?").run(id, userId);
-  if (Number(result.changes) === 0) throw appError("scoreNotFound");
 }
 
 // ---------------------------------------------------------------------------
