@@ -1,5 +1,3 @@
-import type { NoteValue } from "../music/types";
-
 export type Locale = "ru" | "en" | "de" | "es" | "uk";
 
 type GreetingFn = (name: string) => string;
@@ -33,11 +31,9 @@ export interface Translation {
     ctaTitle: string;
     ctaSubtitle: string;
     start: string;
-    /** Hero demo cards: rotating mini-bots plus a mini sheet-music card. */
+    /** Hero demo cards: rotating mini-bots. */
     demoSubtitle: string;
     demoBots: DemoBot[];
-    demoScoreTitle: string;
-    demoScoreSubtitle: string;
     /** "Works with your AI" section: MCP endpoint and setup instructions. */
     ai: {
       badge: string;
@@ -123,109 +119,6 @@ export interface Translation {
     noResults: string;
     clearFilters: string;
     showingBots: (count: number, total: number) => string;
-  };
-  /** Sheet-music constructor: creation form, project list and the score editor. */
-  scores: {
-    toggle: string;
-    instrumentLabel: string;
-    instrumentHint: string;
-    piano: string;
-    guitar: string;
-    namePlaceholder: string;
-    create: string;
-    created: string;
-    deleted: string;
-    renamed: string;
-    totalProjects: string;
-    filterScores: string;
-    measures: (count: number) => string;
-    noProjects: string;
-    deleteConfirm: string;
-    open: string;
-    editor: {
-      back: string;
-      loading: string;
-      notFound: string;
-      notFoundHint: string;
-      backToProjects: string;
-      save: string;
-      saving: string;
-      saved: string;
-      unsaved: string;
-      play: string;
-      stop: string;
-      playbackUnavailable: string;
-      duration: string;
-      durations: Record<NoteValue, string>;
-      dot: string;
-      mode: string;
-      noteMode: string;
-      restMode: string;
-      chordMode: string;
-      chordModeHint: string;
-      accidental: string;
-      accidentals: { natural: string; sharp: string; flat: string };
-      key: string;
-      time: string;
-      tempo: string;
-      fret: string;
-      addMeasure: string;
-      removeMeasure: string;
-      undo: string;
-      redo: string;
-      deleteEvent: string;
-      rename: string;
-      renameSave: string;
-      renameCancel: string;
-      hint: string;
-      guitarHint: string;
-      emptyHint: string;
-      overfull: string;
-      measureCount: (count: number) => string;
-      measureLimit: (max: number) => string;
-      lastMeasureNotEmpty: string;
-      history: string;
-      measure: string;
-      clearMeasure: string;
-      clearShort: string;
-      cursorPosition: (measure: number, total: number) => string;
-      selectedNote: string;
-      noSelection: string;
-      removePitch: (pitch: string) => string;
-      transposeDown: string;
-      transposeUp: string;
-      octaveDown: string;
-      octaveUp: string;
-      sharpen: string;
-      flatten: string;
-      downloadMidi: string;
-      downloadPdf: string;
-      keyboard: {
-        label: string;
-        hint: string;
-        range: (from: string, to: string) => string;
-        octaveDown: string;
-        octaveUp: string;
-      };
-      shortcuts: {
-        title: string;
-        close: string;
-        noteKeys: string;
-        noteKeysHint: string;
-        durations: string;
-        dot: string;
-        modes: string;
-        transpose: string;
-        transposeOctave: string;
-        moveCursor: string;
-        octaveShift: string;
-        delete: string;
-        deselect: string;
-        play: string;
-        save: string;
-        undo: string;
-      };
-    };
   };
   account: {
     pageTitle: string;
@@ -435,12 +328,6 @@ export interface Translation {
     botNotFound: string;
     botNameRequired: string;
     botNameTooLong: (max: number) => string;
-    invalidScoreId: string;
-    scoreNotFound: string;
-    scoreNameRequired: string;
-    scoreNameTooLong: (max: number) => string;
-    invalidInstrument: string;
-    scoreTooLarge: string;
     templateNotFound: string;
     templateNameRequired: string;
     templateLimitReached: (max: number) => string;
