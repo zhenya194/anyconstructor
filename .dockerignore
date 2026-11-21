@@ -1,0 +1,28 @@
+# Dependencies and build output are produced inside the image.
+node_modules
+.output
+.tanstack
+.nitro
+dist
+dist-ssr
+.vinxi
+
+# Local runtime state and secrets must never enter the image.
+data
+.env
+*.local
+logs
+*.log
+.freebuff
+.wrangler
+.dev.vars
+.playwright-cli
+
+# Tooling caches and local dumps.
+.git
+.gitignore
+__pycache__
+tsc-*.txt
+vitest-out.txt
+.idea
+.vscode
