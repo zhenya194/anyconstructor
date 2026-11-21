@@ -1,6 +1,6 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { ThemeToggle } from "@/components/ThemeToggle";
+import { SiteHeader } from "@/components/SiteHeader";
 import { PricingPlans } from "@/components/PricingPlans";
 import { getSessionUser } from "@/lib/auth";
 import { useTranslation } from "@/lib/i18n";
@@ -31,31 +31,7 @@ function Pricing() {
 
   return (
     <div className="min-h-screen">
-      <header className="border-b">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-          <Link to="/" className="font-display text-xl font-bold">
-            Bot<span className="text-primary">Forge</span>
-          </Link>
-          <div className="flex items-center gap-3 text-sm">
-            <Link
-              to="/marketplace"
-              className="hidden rounded-full px-4 py-2 font-semibold hover:bg-secondary sm:inline"
-            >
-              {t.landing.marketplace}
-            </Link>
-            <Link to="/pricing" className="rounded-full bg-secondary px-4 py-2 font-semibold">
-              {t.pricing.nav}
-            </Link>
-            <ThemeToggle />
-            <Link
-              to={signedIn ? "/dashboard" : "/auth"}
-              className="rounded-full bg-primary px-4 py-2 font-semibold text-primary-foreground hover:opacity-90"
-            >
-              {signedIn ? t.landing.dashboard : t.landing.signIn}
-            </Link>
-          </div>
-        </div>
-      </header>
+      <SiteHeader signedIn={signedIn} />
 
       <main className="mx-auto max-w-5xl px-6 py-16">
         <div className="mx-auto max-w-2xl text-center">

@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ThemeToggle } from "@/components/ThemeToggle";
+import { SiteHeader } from "@/components/SiteHeader";
+import { SiteFooter } from "@/components/SiteFooter";
 import { PricingPlans } from "@/components/PricingPlans";
 import { useEffect, useState } from "react";
 import { getSessionUser } from "@/lib/auth";
@@ -99,26 +100,7 @@ function Index() {
   }, [demoCount]);
   return (
     <div className="min-h-screen">
-      <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
-        <span className="font-display text-xl font-bold">
-          Bot<span className="text-primary">Forge</span>
-        </span>
-        <div className="flex items-center gap-4">
-          <Link to="/marketplace" className="text-sm font-semibold hover:text-primary">
-            {t.landing.marketplace}
-          </Link>
-          <Link to="/pricing" className="text-sm font-semibold hover:text-primary">
-            {t.pricing.nav}
-          </Link>
-          <ThemeToggle />
-          <Link
-            to={signedIn ? "/dashboard" : "/auth"}
-            className="rounded-full bg-secondary px-5 py-2 text-sm font-semibold hover:bg-muted"
-          >
-            {signedIn ? t.landing.dashboard : t.landing.signIn}
-          </Link>
-        </div>
-      </header>
+      <SiteHeader signedIn={signedIn} />
 
       <section className="bg-glow">
         <div className="mx-auto grid max-w-6xl items-center gap-12 px-6 py-20 md:grid-cols-2 md:py-28">
@@ -240,9 +222,7 @@ function Index() {
         <p className="mt-6 text-xs text-muted-foreground">{t.pricing.footnote}</p>
       </section>
 
-      <footer className="border-t py-8 text-center text-sm text-muted-foreground">
-        © 2026 BotForge
-      </footer>
+      <SiteFooter />
     </div>
   );
 }
