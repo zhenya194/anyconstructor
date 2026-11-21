@@ -9,8 +9,9 @@ import { useTranslation } from "@/lib/i18n";
 
 /**
  * Shared tile chrome for blocks on a grid (command blocks, nested «Если админ» blocks, init blocks).
- * Leaf blocks are a single card. Container blocks are a node card with their children drawn
- * as separate cards below it and linked by connector lines (see TileGrid's `connectors`).
+ * Leaf blocks are a single card. Container blocks are a node card (header, settings and
+ * «add block» footer) with their children drawn as separate cards below it and linked
+ * by connector lines (see TileGrid's `connectors`).
  */
 export function BlockCard({
   b,
@@ -22,6 +23,8 @@ export function BlockCard({
   body,
   label,
   icon,
+  footer,
+  nested,
 }: {
   b: Block | InitBlock;
   order: number;
@@ -33,6 +36,10 @@ export function BlockCard({
   body: ReactNode;
   label: string;
   icon: ReactNode;
+  /** Extra controls of the node card (e.g. «Добавить блок» for containers). */
+  footer?: ReactNode;
+  /** Children grid of a container; drawn below the node card, outside its border. */
+  nested?: ReactNode;
 }) {
   const { selectedIds, toggleSelect, duplicateBlocks } = useEditor();
   const { t } = useTranslation();
@@ -100,8 +107,9 @@ export function BlockCard({
       </div>
     );
   }
-  // Container: the node card holds only the header; children are separate cards
-  // below it, connected by the lines TileGrid draws in its top gap.
+  // Container: the node card holds the header, the block settings and its footer
+  // controls; children are separate cards below it, connected by the lines TileGrid
+  // draws in its top gap.
   return (
     <div
       data-block-id={b.id}
@@ -116,9 +124,11 @@ export function BlockCard({
       >
         {dragPayload ? <DragGrip payload={dragPayload} label={label} /> : null}
         {headerRow}
+        {body}
+        {footer}
       </div>
       <div className="mx-auto" style={{ width: width - CARD_PAD * 2 }}>
-        {body}
+        {nested}
       </div>
     </div>
   );

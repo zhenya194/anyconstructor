@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   ADMIN_IF_FOOTER_H,
   ADMIN_IF_HEADER_H,
+  ADMIN_IF_SETTINGS_H,
   blockPixelSize,
   blockSupportedOn,
   CARD_PAD,
@@ -1002,7 +1003,11 @@ describe("auto-stacked container children", () => {
     const size = blockPixelSize(ifBlock, flow.layout);
     expect(size.w).toBe(CARD_PAD * 2 + TILE_W);
     expect(size.h).toBe(
-      ADMIN_IF_HEADER_H + NODE_GAP + (2 * TILE_H + TILE_GAP) + ADMIN_IF_FOOTER_H + CARD_PAD,
+      ADMIN_IF_HEADER_H +
+        ADMIN_IF_SETTINGS_H +
+        ADMIN_IF_FOOTER_H +
+        NODE_GAP +
+        (2 * TILE_H + TILE_GAP),
     );
     expect(stackedPixelSize([], {})).toEqual({ w: TILE_W, h: TILE_H });
   });

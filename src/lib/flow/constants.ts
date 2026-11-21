@@ -33,6 +33,10 @@ export const CARD_FOOTER_H = 64;
 export const INIT_HEADER_H = 96;
 export const ADMIN_IF_HEADER_H = 56;
 export const ADMIN_IF_FOOTER_H = 64;
+/** Fixed settings rows inside a container node card (keeps the tile height predictable). */
+export const ADMIN_IF_SETTINGS_H = 48;
+export const FSM_IF_SETTINGS_H = 56;
+export const FSM_LISTEN_SETTINGS_H = 120;
 
 /** Telegram accepts 2–10 poll answer options. */
 export const MIN_POLL_OPTIONS = 2;
