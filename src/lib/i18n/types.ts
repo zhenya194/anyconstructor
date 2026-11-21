@@ -38,6 +38,17 @@ export interface Translation {
     demoBots: DemoBot[];
     demoScoreTitle: string;
     demoScoreSubtitle: string;
+    /** "Works with your AI" section: MCP endpoint and setup instructions. */
+    ai: {
+      badge: string;
+      title: string;
+      subtitle: string;
+      steps: LandingCard[];
+      configLabel: string;
+      configHint: string;
+      tokenHint: string;
+      docsLink: string;
+    };
   };
   auth: {
     pageTitle: string;
@@ -249,6 +260,21 @@ export interface Translation {
     deleteAccountForever: string;
     deleting: string;
     accountDeleted: string;
+    mcpSection: string;
+    mcpHint: string;
+    mcpEndpoint: string;
+    mcpNamePlaceholder: string;
+    mcpCreate: string;
+    mcpCreating: string;
+    mcpTokenWarning: string;
+    mcpCopy: string;
+    mcpCopied: string;
+    mcpEmpty: string;
+    mcpLastUsed: string;
+    mcpNeverUsed: string;
+    mcpRevoke: string;
+    mcpRevoked: string;
+    mcpCreated: string;
   };
   /** Server-generated mail content (in-app mailbox), keyed by recipient language. */
   mails: {
@@ -451,6 +477,9 @@ export interface Translation {
     invalidSecretValue: string;
     /** Bot reached the per-bot secret cap; receives the cap. */
     tooManySecrets: (max: number) => string;
+    mcpTokenNameRequired: string;
+    mcpTokenNameTooLong: (max: number) => string;
+    invalidMcpTokenId: string;
     /** Shown when the AI integration has no API key configured. */
     aiNotConfigured: string;
     /** OpenRouter transport/HTTP failure. */

@@ -176,10 +176,23 @@ function MiniBotCard({ bot, subtitle }: { bot: DemoBot; subtitle: string }) {
 function Index() {
   const [signedIn, setSignedIn] = useState(false);
   const [demoIndex, setDemoIndex] = useState(0);
+  const [origin, setOrigin] = useState("");
   const { t } = useTranslation();
   useEffect(() => {
     getSessionUser().then((user) => setSignedIn(!!user));
+    setOrigin(window.location.origin);
   }, []);
+  const mcpConfig = `{
+  "mcpServers": {
+    "botforge": {
+      "type": "http",
+      "url": "${origin || "https://projectdomain.com"}/mcp",
+      "headers": {
+        "Authorization": "Bearer <TOKEN>"
+      }
+    }
+  }
+}`;
   const demos = t.landing.demoBots;
   const demoCount = demos.length + 1; // the trailing slot is the sheet-music demo
   useEffect(() => {
@@ -276,6 +289,44 @@ function Index() {
               <p className="mt-2 text-muted-foreground">{s.desc}</p>
             </div>
           ))}
+        </div>
+      </section>
+
+      <section id="ai" className="mx-auto max-w-6xl px-6 pb-24">
+        <div className="rounded-3xl border bg-card p-8 md:p-12">
+          <span className="inline-block rounded-full border px-3 py-1 text-xs text-muted-foreground">
+            {t.landing.ai.badge}
+          </span>
+          <h2 className="mt-4 text-3xl font-bold md:text-4xl">{t.landing.ai.title}</h2>
+          <p className="mt-4 max-w-2xl text-muted-foreground">{t.landing.ai.subtitle}</p>
+          <div className="mt-10 grid gap-10 lg:grid-cols-2">
+            <ol className="space-y-6">
+              {t.landing.ai.steps.map((s, i) => (
+                <li key={s.title} className="flex gap-4">
+                  <span className="font-display text-2xl font-bold text-accent">
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
+                  <span>
+                    <span className="block font-semibold">{s.title}</span>
+                    <span className="mt-1 block text-sm text-muted-foreground">{s.desc}</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+            <div className="rounded-2xl border bg-background/60 p-5">
+              <p className="text-sm font-semibold">{t.landing.ai.configLabel}</p>
+              <pre className="mt-3 overflow-x-auto rounded-xl bg-secondary p-4 text-xs leading-relaxed">
+                <code>{mcpConfig}</code>
+              </pre>
+              <p className="mt-3 text-xs text-muted-foreground">{t.landing.ai.configHint}</p>
+              <Link
+                to={signedIn ? "/account" : "/auth"}
+                className="mt-4 inline-block text-sm font-semibold text-primary hover:underline"
+              >
+                {t.landing.ai.docsLink} →
+              </Link>
+            </div>
+          </div>
         </div>
       </section>
 
