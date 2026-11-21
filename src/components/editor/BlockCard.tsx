@@ -118,14 +118,10 @@ export function BlockCard({
         data-port={`${b.id}:out`}
         data-port-type="out"
         data-node-id={b.id}
-        title="Выход / Output (потяните или нажмите, чтобы связать)"
+        title="Выход / Output (потяните, чтобы связать)"
         onPointerDown={(e) => {
           e.stopPropagation();
           onPortPointerDown?.(e, b.id, "out");
-        }}
-        onClick={(e) => {
-          e.stopPropagation();
-          onPortClick?.(b.id, "out");
         }}
         className="absolute -bottom-3 left-1/2 -translate-x-1/2 z-20 flex h-6 w-6 cursor-crosshair items-center justify-center rounded-full border-2 border-primary bg-background shadow-md transition-all hover:scale-125 hover:bg-primary/20 active:scale-95"
       >

@@ -1,5 +1,4 @@
-import { type RefObject } from "react";
-import { X } from "lucide-react";
+import { useLayoutEffect, useState, type RefObject } from "react";
 import type { Connection, Flow } from "@/lib/flow";
 
 /**
@@ -61,9 +60,29 @@ export function getCurveMidpoint(
   return { x, y };
 }
 
+type Point = { x: number; y: number };
+
+/** Reads the on-screen position of a port in plane coordinates (undoing the canvas zoom). */
+export function readPortPosition(
+  plane: HTMLElement,
+  nodeId: string,
+  portType: string,
+  viewScale: number,
+): Point | null {
+  const el = plane.querySelector(`[data-port="${nodeId}:${portType}"]`) as HTMLElement | null;
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  const pr = plane.getBoundingClientRect();
+  return {
+    x: (r.left + r.width / 2 - pr.left) / viewScale,
+    y: (r.top + r.height / 2 - pr.top) / viewScale,
+  };
+}
+
 export function ConnectionCurves({
   connections,
   connecting,
+  flow,
   planeRef,
   viewScale,
   onDeleteConnection,
@@ -75,23 +94,40 @@ export function ConnectionCurves({
     startPos: { x: number; y: number };
     currentPos: { x: number; y: number };
   } | null;
+  flow: Flow;
   planeRef: RefObject<HTMLDivElement | null>;
   viewScale: number;
   onDeleteConnection: (id: string) => void;
 }) {
-  const getPortCoords = (nodeId: string, portType: string): { x: number; y: number } | null => {
-    if (!planeRef.current) return null;
-    const el = planeRef.current.querySelector(
-      `[data-port="${nodeId}:${portType}"]`,
-    ) as HTMLElement | null;
-    if (!el) return null;
-    const r = el.getBoundingClientRect();
-    const pr = planeRef.current.getBoundingClientRect();
-    return {
-      x: (r.left + r.width / 2 - pr.left) / viewScale,
-      y: (r.top + r.height / 2 - pr.top) / viewScale,
-    };
-  };
+  // Ports move when cards are dragged, nested containers expand or the view changes.
+  // Measure after every commit so strips always attach to the ports' current spots.
+  const [strips, setStrips] = useState<{ id: string; from: Point; to: Point }[]>([]);
+
+  useLayoutEffect(() => {
+    const plane = planeRef.current;
+    if (!plane) {
+      setStrips((prev) => (prev.length === 0 ? prev : []));
+      return;
+    }
+    const next: { id: string; from: Point; to: Point }[] = [];
+    for (const conn of connections) {
+      const from = readPortPosition(plane, conn.fromId, conn.fromPort ?? "out", viewScale);
+      const to = readPortPosition(plane, conn.toId, conn.toPort ?? "in", viewScale);
+      if (from && to) next.push({ id: conn.id, from, to });
+    }
+    setStrips((prev) => {
+      if (prev.length !== next.length) return next;
+      const same = prev.every(
+        (p, i) =>
+          p.id === next[i]!.id &&
+          p.from.x === next[i]!.from.x &&
+          p.from.y === next[i]!.from.y &&
+          p.to.x === next[i]!.to.x &&
+          p.to.y === next[i]!.to.y,
+      );
+      return same ? prev : next;
+    });
+  }, [connections, flow, viewScale, planeRef]);
 
   return (
     <svg
@@ -111,96 +147,62 @@ export function ConnectionCurves({
         >
           <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="currentColor" className="text-primary" />
         </marker>
-        <filter id="conn-glow" x="-20%" y="-20%" width="140%" height="140%">
-          <feGaussianBlur stdDeviation="2.5" result="blur" />
-          <feMerge>
-            <feMergeNode in="blur" />
-            <feMergeNode in="SourceGraphic" />
-          </feMerge>
-        </filter>
       </defs>
 
-      {/* Render saved connections */}
-      {connections.map((conn) => {
-        const fromPos = getPortCoords(conn.fromId, conn.fromPort ?? "out");
-        const toPos = getPortCoords(conn.toId, conn.toPort ?? "in");
-        if (!fromPos || !toPos) return null;
-
-        const path = getCurvedPath(fromPos.x, fromPos.y, toPos.x, toPos.y);
-        const mid = getCurveMidpoint(fromPos.x, fromPos.y, toPos.x, toPos.y);
+      {/* Saved connections: a single clean strip with a hover-only delete button. */}
+      {strips.map((strip) => {
+        const path = getCurvedPath(strip.from.x, strip.from.y, strip.to.x, strip.to.y);
+        const mid = getCurveMidpoint(strip.from.x, strip.from.y, strip.to.x, strip.to.y);
 
         return (
-          <g key={conn.id} className="group pointer-events-auto">
-            {/* Wide transparent hit area */}
+          <g key={strip.id} className="group pointer-events-auto">
+            {/* Wide transparent hit area for the delete button's hover state. */}
             <path
               d={path}
               fill="none"
               stroke="transparent"
-              strokeWidth={24}
+              strokeWidth={20}
               className="cursor-pointer"
             />
 
-            {/* Glowing background ribbon / band ("полоска") */}
             <path
               d={path}
               fill="none"
               stroke="currentColor"
-              strokeWidth={8}
-              strokeOpacity={0.2}
-              className="text-primary transition-all duration-150 group-hover:stroke-primary group-hover:stroke-opacity-40"
-            />
-
-            {/* Main sharp curved connection path */}
-            <path
-              d={path}
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={3.5}
+              strokeWidth={3}
               strokeLinecap="round"
               markerEnd="url(#conn-arrow)"
-              className="text-primary transition-all duration-150 group-hover:stroke-[4px]"
+              className="text-primary/70 transition-colors group-hover:text-primary"
             />
 
-            {/* Subtle animated dash stream */}
-            <path
-              d={path}
-              fill="none"
-              stroke="white"
-              strokeWidth={1.5}
-              strokeDasharray="6 12"
-              strokeOpacity={0.5}
-              className="pointer-events-none"
-            />
-
-            {/* Delete button at the curve midpoint */}
             <g
               transform={`translate(${mid.x}, ${mid.y})`}
-              className="cursor-pointer opacity-70 transition-opacity hover:opacity-100 group-hover:opacity-100"
+              className="cursor-pointer opacity-0 transition-opacity group-hover:opacity-100"
               onClick={(e) => {
                 e.stopPropagation();
-                onDeleteConnection(conn.id);
+                onDeleteConnection(strip.id);
               }}
             >
               <circle
-                r={12}
-                className="fill-background stroke-primary/50 shadow-md transition-colors hover:fill-destructive hover:stroke-destructive"
+                r={10}
+                className="fill-background stroke-primary/60 transition-colors hover:fill-destructive hover:stroke-destructive"
                 strokeWidth={1.5}
               />
               <line
-                x1={-3.5}
-                y1={-3.5}
-                x2={3.5}
-                y2={3.5}
-                className="stroke-foreground transition-colors hover:stroke-destructive-foreground"
+                x1={-3}
+                y1={-3}
+                x2={3}
+                y2={3}
+                className="stroke-foreground"
                 strokeWidth={1.5}
                 strokeLinecap="round"
               />
               <line
-                x1={3.5}
-                y1={-3.5}
-                x2={-3.5}
-                y2={3.5}
-                className="stroke-foreground transition-colors hover:stroke-destructive-foreground"
+                x1={3}
+                y1={-3}
+                x2={-3}
+                y2={3}
+                className="stroke-foreground"
                 strokeWidth={1.5}
                 strokeLinecap="round"
               />
@@ -209,38 +211,23 @@ export function ConnectionCurves({
         );
       })}
 
-      {/* Live connecting preview curve */}
+      {/* Live connecting preview strip. */}
       {connecting && (
-        <g className="pointer-events-none">
-          <path
-            d={getCurvedPath(
-              connecting.startPos.x,
-              connecting.startPos.y,
-              connecting.currentPos.x,
-              connecting.currentPos.y,
-            )}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={7}
-            strokeOpacity={0.25}
-            className="text-primary"
-          />
-          <path
-            d={getCurvedPath(
-              connecting.startPos.x,
-              connecting.startPos.y,
-              connecting.currentPos.x,
-              connecting.currentPos.y,
-            )}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={3}
-            strokeDasharray="6 6"
-            strokeLinecap="round"
-            markerEnd="url(#conn-arrow)"
-            className="text-primary"
-          />
-        </g>
+        <path
+          d={getCurvedPath(
+            connecting.startPos.x,
+            connecting.startPos.y,
+            connecting.currentPos.x,
+            connecting.currentPos.y,
+          )}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={3}
+          strokeDasharray="6 6"
+          strokeLinecap="round"
+          markerEnd="url(#conn-arrow)"
+          className="pointer-events-none text-primary"
+        />
       )}
     </svg>
   );

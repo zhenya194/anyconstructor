@@ -21,6 +21,7 @@ import {
 import {
   blockPixelSize,
   blockSupportedOn,
+  initBlockSupportedOn,
   CARD_FOOTER_H,
   CARD_HEADER_H,
   CELL_H,
@@ -132,6 +133,8 @@ export function EditorCanvas({
     startPos: { x: number; y: number };
     currentPos: { x: number; y: number };
   } | null>(null);
+  /** Pointer position that started the current connection drag (click-vs-drag detection). */
+  const connectStartRef = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -172,6 +175,9 @@ export function EditorCanvas({
   const startConnecting = (e: ReactPointerEvent, fromId: string, fromPort: string = "out") => {
     e.stopPropagation();
     if (!planeRef.current) return;
+    connectStartRef.current = { x: e.clientX, y: e.clientY };
+    // Keep receiving move/up events even when the pointer leaves the port.
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     const pr = planeRef.current.getBoundingClientRect();
     const portEl = e.currentTarget as HTMLElement;
     const r = portEl.getBoundingClientRect();
@@ -292,14 +298,20 @@ export function EditorCanvas({
     if (connecting) {
       const targetEl = document.elementFromPoint(e.clientX, e.clientY);
       const portEl = targetEl?.closest("[data-port]") as HTMLElement | null;
-      if (portEl) {
-        const toId = portEl.dataset.nodeId;
-        const toPort = portEl.dataset.portType ?? "in";
-        if (toId && toId !== connecting.fromId) {
-          addConnection(connecting.fromId, toId, connecting.fromPort, toPort);
-        }
+      const cardEl = targetEl?.closest("[data-block-id]") as HTMLElement | null;
+      const toId = portEl?.dataset.nodeId ?? cardEl?.dataset["blockId"];
+      const toPort = portEl?.dataset.portType ?? "in";
+      const start = connectStartRef.current;
+      const moved = start ? Math.hypot(e.clientX - start.x, e.clientY - start.y) : 0;
+      connectStartRef.current = null;
+      if (toId && toId !== connecting.fromId && toPort === "in") {
+        addConnection(connecting.fromId, toId, connecting.fromPort, toPort);
+        setConnecting(null);
+      } else if (moved < 4 && portEl?.dataset.nodeId === connecting.fromId) {
+        // Plain click on the output port: keep the strip in "click another input to connect" mode.
+      } else {
+        setConnecting(null);
       }
-      setConnecting(null);
     }
     const m = marqueeRef.current;
     if (!m) return;
@@ -416,7 +428,7 @@ export function EditorCanvas({
                     </button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="start" className="w-60">
-                    {INIT_META.map((m) => (
+                    {INIT_META.filter((m) => initBlockSupportedOn(m.type, platform)).map((m) => (
                       <DropdownMenuItem key={m.type} onClick={() => addInit(m.type)}>
                         {m.icon}
                         {m.label}
@@ -764,6 +776,7 @@ export function EditorCanvas({
           <ConnectionCurves
             connections={flow.connections ?? []}
             connecting={connecting}
+            flow={flow}
             planeRef={planeRef}
             viewScale={view.scale}
             onDeleteConnection={deleteConnection}

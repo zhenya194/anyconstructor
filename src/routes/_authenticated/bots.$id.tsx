@@ -65,6 +65,7 @@ import {
   commandFootprint,
   commandPixelSize,
   extractBlockDeep,
+  filterFlowForPlatform,
   findBlockDeep,
   cloneBlockWithIds,
   collectBlockIds,
@@ -310,7 +311,10 @@ function Editor() {
       // user has unsaved edits (never re-seed over dirty state).
       if (seeded.signature === signature || dirtyRef.current) return;
     }
-    setFlow(parseFlow(data.flow));
+    // A flow can carry blocks from the other platform (imported or legacy): drop them
+    // so a Telegram bot never shows Discord-only blocks and vice versa.
+    const platform: Platform = data.platform === "discord" ? "discord" : "telegram";
+    setFlow(filterFlowForPlatform(parseFlow(data.flow), platform));
     undoRef.current = { past: [], future: [] };
     lastUndoTagRef.current = null;
     setSelectedIds(new Set());
@@ -997,11 +1001,14 @@ function Editor() {
     return placedItems(f.init, f.layout, (x) => blockFootprint(x, f.layout));
   }
 
+  function currentPlatform(): Platform {
+    return (bot.data as { platform?: string } | undefined)?.platform === "discord"
+      ? "discord"
+      : "telegram";
+  }
+
   function addTrigger(trigger: TriggerKind, cell?: Cell) {
-    const platform =
-      (bot.data as { platform?: string } | undefined)?.platform === "discord"
-        ? "discord"
-        : "telegram";
+    const platform = currentPlatform();
     if (!triggerSupportedOn(trigger, platform)) {
       toast.info(t.editor.callbackTelegramOnly);
       return;
@@ -1029,6 +1036,8 @@ function Editor() {
     type: BlockType,
     opts?: { cid?: string | null; parentId?: string | null; cell?: Cell; standalone?: boolean },
   ) {
+    // Defensive gate: the palette only offers platform blocks, and drags/imports may not.
+    if (!blockSupportedOn(type, currentPlatform())) return;
     if (opts?.standalone) {
       update((f) => {
         const block = newBlock(type, {
@@ -1081,6 +1090,7 @@ function Editor() {
   }
 
   function addInit(type: InitBlockType, cell?: Cell) {
+    if (!initBlockSupportedOn(type, currentPlatform())) return;
     update((f) => {
       const block = newInitBlock(type);
       const taken = initItems(f);
@@ -1322,12 +1332,14 @@ function Editor() {
    * does not wipe the undo entry.
    */
   function applyAiFlow(serverFlow: Flow) {
-    const parsed = parseFlow(serverFlow);
+    const parsed = filterFlowForPlatform(parseFlow(serverFlow), currentPlatform());
     update((f) => {
       f.commands = parsed.commands;
       f.init = parsed.init;
       f.layout = parsed.layout;
       f.initPos = parsed.initPos;
+      f.standaloneBlocks = parsed.standaloneBlocks;
+      f.connections = parsed.connections;
     });
     dirtyRef.current = false;
     setDirty(false);
@@ -1476,14 +1488,18 @@ function Editor() {
         return;
       }
       if (!window.confirm(t.editor.importConfirm)) return;
+      // Keep only what this bot's platform can run — imported flows may come from the other one.
+      const imported = filterFlowForPlatform(result.flow, currentPlatform());
       // Replaces the whole flow; one undo snapshot brings the previous one back.
       update((f) => {
-        f.commands = result.flow.commands;
-        f.init = result.flow.init;
-        f.layout = result.flow.layout;
-        f.initPos = result.flow.initPos;
+        f.commands = imported.commands;
+        f.init = imported.init;
+        f.layout = imported.layout;
+        f.initPos = imported.initPos;
+        f.standaloneBlocks = imported.standaloneBlocks;
+        f.connections = imported.connections;
       });
-      setSelId(result.flow.commands[0]?.id ?? null);
+      setSelId(imported.commands[0]?.id ?? null);
       clearSelection();
       toast.success(t.editor.importDone(result.flow.commands.length));
     } catch (err) {
