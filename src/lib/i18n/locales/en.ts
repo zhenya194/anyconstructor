@@ -881,8 +881,8 @@ export const en: Translation = {
       hint: "The server runs the generated Python code in the background. Enter your bot token — it is stored encrypted and written only to the hosted bot's .env.",
       tokenLabel: "Bot token",
       tokenPlaceholder: "Paste your Telegram or Discord bot token",
-      tokenConfigured: (name) =>
-        `A ${name} token is already saved. Leave the field empty to use it.`,
+      tokenConfigured: (name) => `The ${name} secret is saved and will be reused on every start.`,
+      changeToken: "Replace token",
       tokenRequired: "Enter the bot token to start hosting",
       start: "Host",
       starting: "Starting…",
