@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
+import { LandingFaq } from "@/components/LandingFaq";
 import { PricingPlans } from "@/components/PricingPlans";
 import { useEffect, useState } from "react";
 import { getSessionUser } from "@/lib/auth";
@@ -221,6 +222,8 @@ function Index() {
         </div>
         <p className="mt-6 text-xs text-muted-foreground">{t.pricing.footnote}</p>
       </section>
+
+      <LandingFaq />
 
       <SiteFooter />
     </div>

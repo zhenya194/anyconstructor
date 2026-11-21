@@ -77,6 +77,40 @@ export const de: Translation = {
       tokenHint: "Token nötig? Öffne die Kontoeinstellungen → „KI-Zugriff (MCP)“.",
       docsLink: "Kontoeinstellungen",
     },
+    faq: {
+      title: "Häufige Fragen",
+      subtitle: "Das Wichtigste zu BotForge.",
+      items: [
+        {
+          title: "Muss ich programmieren können?",
+          desc: "Nein. Bots werden visuell gebaut: Befehle und Blöcke hinzufügen, den fertigen Python-Code können Sie jederzeit herunterladen.",
+        },
+        {
+          title: "Welche Messenger werden unterstützt?",
+          desc: "Telegram und Discord. Dasselbe Szenario wird für die gewählte Plattform kompiliert.",
+        },
+        {
+          title: "Wie starte ich einen Bot?",
+          desc: "Bot erstellen, Token unter „Secrets“ speichern und im Editor auf „Hosting“ klicken — der Server startet ihn. Alternativ das Projekt herunterladen und bot.py selbst ausführen.",
+        },
+        {
+          title: "Ist es sicher, Tokens zu speichern?",
+          desc: "Ja. Secrets werden auf dem Server verschlüsselt (AES-256-GCM) und lassen sich nach dem Speichern nicht wieder auslesen — nur der Bot verwendet sie.",
+        },
+        {
+          title: "Wo sehe ich Fehler und Logs?",
+          desc: "Im Editor unter „Journal“: Änderungsverlauf, Läufe, Fehler und die Live-Logs des gehosteten Bots.",
+        },
+        {
+          title: "Können wir gemeinsam arbeiten?",
+          desc: "Ja. Laden Sie Mitautoren per E-Mail ein, geben Sie Editorzugriff und besprechen Sie Änderungen im Team-Chat.",
+        },
+        {
+          title: "Gibt es einen kostenlosen Tarif?",
+          desc: "Ja, der Start ist kostenlos. Bezahlte Pläne bieten höhere Limits und zusätzliche Funktionen — siehe „Preise“.",
+        },
+      ],
+    },
     demoBots: [
       {
         name: "Shop Bot",
@@ -783,6 +817,30 @@ export const de: Translation = {
     note: "Notiz",
     error: "Fehler",
     noEvents: "Keine Ereignisse für diesen Filter",
+    viewEvents: "Ereignisse",
+    viewLogs: "Logs",
+    viewErrors: "Fehler",
+    logsTitle: "Bot-Logs und Fehler",
+    logsSubtitle: "Live-Ausgabe des gehosteten Bots",
+    logsEmpty: "Das Log ist leer — starten Sie den Bot über „Hosting“",
+    logsNoHosting:
+      "Der Bot wurde noch nicht gestartet. Aktivieren Sie das Hosting im Editor, um Logs und Fehler zu sehen.",
+    logsSearch: "Im Log suchen…",
+    logsLevelAll: "Alle",
+    logsLevelErrors: "Fehler",
+    logsLevelWarnings: "Warnungen",
+    logsLevelInfo: "Info",
+    logsStatus: "Status",
+    logsErrorsCount: (count: number) => `Fehler im Log: ${count}`,
+    logsNoMatches: "Keine Treffer",
+    errorsTitle: "Fehlerüberwachung",
+    errorsHint: "Sandbox- und Bot-Fehler in einer Liste",
+    errorsEmpty: "Keine Fehler — alles läuft normal",
+    botError: "Bot-Fehler",
+    expand: "Details",
+    collapse: "Einklappen",
+    today: "Heute",
+    yesterday: "Gestern",
   },
   ai: {
     title: "KI",

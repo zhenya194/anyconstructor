@@ -74,6 +74,40 @@ export const es: Translation = {
         "¿Necesitas un token? Abre la configuración de la cuenta → «Acceso para IA (MCP)».",
       docsLink: "Configuración de la cuenta",
     },
+    faq: {
+      title: "Preguntas frecuentes",
+      subtitle: "Lo esencial de cómo funciona BotForge.",
+      items: [
+        {
+          title: "¿Necesito saber programar?",
+          desc: "No. Los bots se construyen visualmente: añade comandos y bloques, y descarga el código Python generado cuando quieras.",
+        },
+        {
+          title: "¿Qué mensajeros son compatibles?",
+          desc: "Telegram y Discord. El mismo escenario se compila para la plataforma que elijas.",
+        },
+        {
+          title: "¿Cómo inicio un bot?",
+          desc: "Crea un bot, guarda su token en «Secretos» y pulsa «Hosting» en el editor: el servidor lo ejecuta. También puedes descargar el proyecto y ejecutar bot.py tú mismo.",
+        },
+        {
+          title: "¿Es seguro guardar tokens?",
+          desc: "Sí. Los secretos se cifran en el servidor (AES-256-GCM) y no se pueden leer después de guardarlos: solo los usa el bot.",
+        },
+        {
+          title: "¿Dónde veo errores y logs?",
+          desc: "En el editor, pestaña «Diario»: historial de cambios, ejecuciones, errores y los logs en vivo del bot alojado.",
+        },
+        {
+          title: "¿Podemos trabajar juntos?",
+          desc: "Sí. Invita a coautores por email, dales acceso de editor y comentad los cambios en el chat del equipo.",
+        },
+        {
+          title: "¿Hay un plan gratuito?",
+          desc: "Sí, puedes empezar gratis. Los planes de pago añaden más límites y funciones: consulta «Precios».",
+        },
+      ],
+    },
     demoBots: [
       {
         name: "Shop Bot",
@@ -769,6 +803,30 @@ export const es: Translation = {
     note: "Nota",
     error: "Error",
     noEvents: "No hay eventos para este filtro",
+    viewEvents: "Eventos",
+    viewLogs: "Logs",
+    viewErrors: "Errores",
+    logsTitle: "Logs y errores del bot",
+    logsSubtitle: "Salida en vivo del bot alojado",
+    logsEmpty: "El log está vacío: inicia el bot desde «Hosting»",
+    logsNoHosting:
+      "El bot aún no se ha iniciado. Activa el hosting en el editor para ver logs y errores.",
+    logsSearch: "Buscar en el log…",
+    logsLevelAll: "Todo",
+    logsLevelErrors: "Errores",
+    logsLevelWarnings: "Avisos",
+    logsLevelInfo: "Info",
+    logsStatus: "Estado",
+    logsErrorsCount: (count: number) => `Errores en el log: ${count}`,
+    logsNoMatches: "Sin resultados",
+    errorsTitle: "Monitorización de errores",
+    errorsHint: "Errores del sandbox y del bot en una sola lista",
+    errorsEmpty: "Sin errores: todo funciona correctamente",
+    botError: "Error del bot",
+    expand: "Detalles",
+    collapse: "Contraer",
+    today: "Hoy",
+    yesterday: "Ayer",
   },
   ai: {
     title: "IA",
