@@ -1,0 +1,261 @@
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
+import { Search, X } from "lucide-react";
+import { toast } from "sonner";
+import { getSessionUser } from "@/lib/auth";
+import { createBotFromPublicTemplate } from "@/lib/bots";
+import { listMarketplaceTemplates, type SavedTemplate } from "@/lib/user-templates";
+import { ThemeToggle } from "@/components/ThemeToggle";
+import { localizeServerError, useTranslation } from "@/lib/i18n";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+
+export const Route = createFileRoute("/marketplace")({
+  head: () => ({
+    meta: [
+      { title: "Marketplace — BotForge" },
+      { property: "og:title", content: "Marketplace — BotForge" },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: Marketplace,
+});
+
+type PlatformFilter = "all" | "telegram" | "discord";
+
+function Marketplace() {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const [signedIn, setSignedIn] = useState(false);
+  const [search, setSearch] = useState("");
+  const [platform, setPlatform] = useState<PlatformFilter>("all");
+  const [selected, setSelected] = useState<SavedTemplate | null>(null);
+  const [botName, setBotName] = useState("");
+
+  useEffect(() => {
+    getSessionUser().then((user) => setSignedIn(!!user));
+  }, []);
+
+  const templates = useQuery({
+    queryKey: ["marketplace-templates"],
+    queryFn: () => listMarketplaceTemplates(),
+  });
+
+  const create = useMutation({
+    mutationFn: async (template: SavedTemplate) =>
+      createBotFromPublicTemplate({
+        data: { name: botName.trim(), templateId: template.id },
+      }),
+    onSuccess: (created) => {
+      toast.success(t.marketplace.created);
+      qc.invalidateQueries({ queryKey: ["bots"] });
+      setSelected(null);
+      setBotName("");
+      const { id } = created as { id: string };
+      navigate({ to: "/bots/$id", params: { id } });
+    },
+    onError: (e) => toast.error(localizeServerError(e, t)),
+  });
+
+  const visible = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    const list = templates.data ?? [];
+    return list.filter((template) => {
+      const matchesName = query === "" || template.name.toLowerCase().includes(query);
+      const matchesPlatform = platform === "all" || template.platform === platform;
+      return matchesName && matchesPlatform;
+    });
+  }, [templates.data, search, platform]);
+
+  function openTemplate(template: SavedTemplate) {
+    if (!signedIn) {
+      navigate({ to: "/auth" });
+      return;
+    }
+    setBotName(template.name);
+    setSelected(template);
+  }
+
+  return (
+    <div className="min-h-screen">
+      <header className="border-b">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
+          <Link to="/" className="font-display text-xl font-bold">
+            Bot<span className="text-primary">Forge</span>
+          </Link>
+          <div className="flex items-center gap-3 text-sm">
+            <Link
+              to="/marketplace"
+              className="hidden rounded-full bg-secondary px-4 py-2 font-semibold sm:inline"
+            >
+              {t.marketplace.title}
+            </Link>
+            <ThemeToggle />
+            <Link
+              to={signedIn ? "/dashboard" : "/auth"}
+              className="rounded-full bg-primary px-4 py-2 font-semibold text-primary-foreground hover:opacity-90"
+            >
+              {signedIn ? t.landing.dashboard : t.landing.signIn}
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-6xl px-6 py-12">
+        <h1 className="text-3xl font-bold md:text-4xl">{t.marketplace.title}</h1>
+        <p className="mt-2 max-w-2xl text-muted-foreground">{t.marketplace.subtitle}</p>
+
+        <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={t.marketplace.searchPlaceholder}
+              className="w-full rounded-xl border bg-background py-2.5 pl-10 pr-9 text-sm outline-none transition-colors focus:border-primary"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+
+          <div className="flex shrink-0 gap-1 rounded-xl border bg-card p-1">
+            {(
+              [
+                { id: "all", label: t.marketplace.filterAll },
+                { id: "telegram", label: "Telegram" },
+                { id: "discord", label: "Discord" },
+              ] as const
+            ).map((option) => (
+              <button
+                type="button"
+                key={option.id}
+                onClick={() => setPlatform(option.id)}
+                className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors ${
+                  platform === option.id
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-8">
+          {templates.isLoading && <p className="text-muted-foreground">{t.marketplace.loading}</p>}
+          {!templates.isLoading && (templates.data ?? []).length === 0 && (
+            <div className="rounded-2xl border border-dashed p-10 text-center text-muted-foreground">
+              {t.marketplace.empty}
+            </div>
+          )}
+          {!templates.isLoading && (templates.data ?? []).length > 0 && visible.length === 0 && (
+            <div className="rounded-2xl border border-dashed p-10 text-center">
+              <Search className="mx-auto mb-3 h-8 w-8 text-muted-foreground/60" />
+              <p className="text-muted-foreground">{t.marketplace.noResults}</p>
+            </div>
+          )}
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {visible.map((template) => (
+              <div key={template.id} className="flex flex-col rounded-2xl border bg-card p-5">
+                <div className="flex items-start justify-between gap-3">
+                  <h2 className="font-semibold">{template.name}</h2>
+                  <span className="shrink-0 rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                    {t.marketplace.free}
+                  </span>
+                </div>
+                <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
+                  <span
+                    className={`inline-flex items-center rounded-md px-1.5 py-0.5 font-medium ${
+                      template.platform === "discord"
+                        ? "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400"
+                        : "bg-sky-500/10 text-sky-600 dark:text-sky-400"
+                    }`}
+                  >
+                    {template.platform === "discord" ? "Discord" : "Telegram"}
+                  </span>
+                  <span className="rounded-md bg-muted px-1.5 py-0.5 font-medium text-muted-foreground">
+                    {t.marketplace.publicLabel}
+                  </span>
+                  <span className="text-muted-foreground">
+                    · {t.marketplace.commands(template.commandCount)}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => openTemplate(template)}
+                  className="mt-5 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90"
+                >
+                  {t.marketplace.useTemplate}
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      </main>
+
+      <Dialog
+        open={selected !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setSelected(null);
+            setBotName("");
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t.marketplace.useTemplate}</DialogTitle>
+            <DialogDescription>{t.marketplace.createHint}</DialogDescription>
+          </DialogHeader>
+          <label htmlFor="marketplace-bot-name" className="text-sm font-semibold">
+            {t.dashboard.botNamePlaceholder}
+          </label>
+          <input
+            id="marketplace-bot-name"
+            value={botName}
+            onChange={(e) => setBotName(e.target.value)}
+            placeholder={t.dashboard.botNamePlaceholder}
+            maxLength={80}
+            autoFocus
+            className="rounded-xl border bg-background px-4 py-2.5 text-sm outline-none focus:border-primary"
+          />
+          <DialogFooter className="gap-2">
+            <button
+              type="button"
+              onClick={() => setSelected(null)}
+              className="rounded-full border px-4 py-2 text-sm font-semibold hover:bg-secondary"
+            >
+              {t.editor.cancel}
+            </button>
+            <button
+              type="button"
+              onClick={() => selected && create.mutate(selected)}
+              disabled={create.isPending || !botName.trim()}
+              className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+            >
+              {create.isPending ? t.marketplace.creating : t.marketplace.create}
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

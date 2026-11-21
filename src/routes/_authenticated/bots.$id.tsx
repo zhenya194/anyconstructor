@@ -33,7 +33,7 @@ import {
 } from "@/lib/bots";
 import { getBotHosting, startBotHosting, stopBotHosting, type HostingState } from "@/lib/hosting";
 import { flowFileName, parseFlowFile, serializeFlowFile } from "@/lib/flow-io";
-import { saveBotAsTemplate } from "@/lib/user-templates";
+import { saveBotAsTemplate, type TemplateVisibility } from "@/lib/user-templates";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { MailButton } from "@/components/MailButton";
 import { localizeServerError, useTranslation } from "@/lib/i18n";
@@ -182,6 +182,7 @@ function Editor() {
   const [savingTemplate, setSavingTemplate] = useState(false);
   const [templateOpen, setTemplateOpen] = useState(false);
   const [templateName, setTemplateName] = useState("");
+  const [templateVisibility, setTemplateVisibility] = useState<TemplateVisibility>("private");
   const [renaming, setRenaming] = useState(false);
   const [nameValue, setNameValue] = useState("");
   const [renamePending, setRenamePending] = useState(false);
@@ -1518,7 +1519,9 @@ function Editor() {
     }
     setSavingTemplate(true);
     try {
-      await saveBotAsTemplate({ data: { botId: id, name, flow: flowRef.current } });
+      await saveBotAsTemplate({
+        data: { botId: id, name, flow: flowRef.current, visibility: templateVisibility },
+      });
       toast.success(t.editor.templateSaved);
       setTemplateOpen(false);
       setTemplateName("");
@@ -1532,6 +1535,7 @@ function Editor() {
 
   function openTemplateDialog() {
     setTemplateName(exportedMeta().name);
+    setTemplateVisibility("private");
     setTemplateOpen(true);
   }
 
@@ -1884,6 +1888,36 @@ function Editor() {
               autoFocus
               className="rounded-xl border bg-background px-4 py-2.5 text-sm outline-none focus:border-primary"
             />
+            <div className="space-y-2">
+              <p className="text-sm font-semibold">{t.editor.templateVisibility}</p>
+              <div className="grid grid-cols-2 gap-2">
+                {(
+                  [
+                    { id: "private", label: t.editor.templatePrivate },
+                    { id: "public", label: t.editor.templatePublic },
+                  ] as const
+                ).map((option) => (
+                  <button
+                    type="button"
+                    key={option.id}
+                    onClick={() => setTemplateVisibility(option.id)}
+                    aria-pressed={templateVisibility === option.id}
+                    className={`rounded-xl border px-3 py-2 text-sm font-semibold transition-colors ${
+                      templateVisibility === option.id
+                        ? "border-primary bg-primary/5 text-primary"
+                        : "bg-background text-muted-foreground hover:bg-secondary"
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {templateVisibility === "public"
+                  ? t.editor.templatePublicHint
+                  : t.editor.templatePrivateHint}
+              </p>
+            </div>
             <DialogFooter className="gap-2">
               <button
                 type="button"

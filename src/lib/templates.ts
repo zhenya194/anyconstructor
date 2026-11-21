@@ -41,6 +41,13 @@ export function isTemplateChoice(value: unknown): value is TemplateChoice {
 export const MAX_SAVED_TEMPLATES = 50;
 export const MAX_TEMPLATE_NAME = 80;
 
+/** Public templates appear in the marketplace; private ones stay in the owner's menu. */
+export type TemplateVisibility = "public" | "private";
+
+export function parseTemplateVisibility(value: unknown): TemplateVisibility {
+  return value === "public" ? "public" : "private";
+}
+
 function message(text: string): Block {
   return { id: uid(), type: "message", text };
 }

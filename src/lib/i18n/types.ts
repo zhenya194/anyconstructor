@@ -16,6 +16,7 @@ export interface Translation {
   landing: {
     navFeatures: string;
     navHow: string;
+    marketplace: string;
     dashboard: string;
     signIn: string;
     badge: string;
@@ -97,6 +98,8 @@ export interface Translation {
     };
     myTemplates: string;
     templateCommands: (count: number) => string;
+    templatePublic: string;
+    templatePrivate: string;
     deleteTemplate: string;
     deleteTemplateConfirm: string;
     templateDeleted: string;
@@ -119,6 +122,23 @@ export interface Translation {
     noResults: string;
     clearFilters: string;
     showingBots: (count: number, total: number) => string;
+  };
+  marketplace: {
+    title: string;
+    subtitle: string;
+    searchPlaceholder: string;
+    filterAll: string;
+    free: string;
+    publicLabel: string;
+    commands: (count: number) => string;
+    useTemplate: string;
+    empty: string;
+    noResults: string;
+    loading: string;
+    createHint: string;
+    create: string;
+    creating: string;
+    created: string;
   };
   account: {
     pageTitle: string;
@@ -658,6 +678,11 @@ export interface Translation {
     templateName: string;
     templateNamePlaceholder: string;
     templateNameHint: string;
+    templateVisibility: string;
+    templatePublic: string;
+    templatePrivate: string;
+    templatePublicHint: string;
+    templatePrivateHint: string;
     saveTemplate: string;
     templateSaved: string;
     cancel: string;

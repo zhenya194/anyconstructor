@@ -90,6 +90,28 @@ export const createBot = createServerFn({ method: "POST" })
     return db.createBot(user.id, data.name, data.platform, flow);
   });
 
+/** Creates a bot from a public template of any user (marketplace "Use template"). */
+export const createBotFromPublicTemplate = createServerFn({ method: "POST" })
+  .validator((input: unknown): { name: string; templateId: string } => {
+    const i = input as { name?: unknown; templateId?: unknown } | null;
+    if (typeof i?.templateId !== "string" || !i.templateId) throw appError("invalidTemplateId");
+    return { name: parseBotName(i.name), templateId: i.templateId };
+  })
+  .handler(async ({ data }): Promise<Bot> => {
+    const db = await import("./db.server");
+    const user = db.currentSessionUser();
+    if (!user) throw appError("unauthorized");
+    const saved = db.getPublicTemplate(data.templateId);
+    if (!saved) throw appError("templateNotFound");
+    const platform = saved.platform === "discord" ? "discord" : "telegram";
+    return db.createBot(
+      user.id,
+      data.name,
+      platform,
+      filterFlowForPlatform(parseFlow(saved.flow), platform),
+    );
+  });
+
 /** Built-in starter scenario or the current user's saved template, fitted to `platform`. */
 function initialFlowFor(
   db: typeof import("./db.server"),

@@ -308,9 +308,22 @@ function Dashboard() {
                           className="min-w-0 flex-1 text-left"
                         >
                           <span className="block truncate text-sm font-semibold">{tpl.name}</span>
-                          <span className="mt-1 block text-xs text-muted-foreground">
-                            {tpl.platform === "discord" ? "Discord" : "Telegram"} ·{" "}
-                            {t.dashboard.templateCommands(tpl.commandCount)}
+                          <span className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                            <span
+                              className={`inline-flex items-center rounded-md px-1.5 py-0.5 font-medium ${
+                                tpl.visibility === "public"
+                                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                                  : "bg-muted text-muted-foreground"
+                              }`}
+                            >
+                              {tpl.visibility === "public"
+                                ? t.dashboard.templatePublic
+                                : t.dashboard.templatePrivate}
+                            </span>
+                            <span>
+                              {tpl.platform === "discord" ? "Discord" : "Telegram"} ·{" "}
+                              {t.dashboard.templateCommands(tpl.commandCount)}
+                            </span>
                           </span>
                         </button>
                         <button
