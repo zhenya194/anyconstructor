@@ -35,6 +35,12 @@ export interface Translation {
     /** Hero demo cards: rotating mini-bots. */
     demoSubtitle: string;
     demoBots: DemoBot[];
+    /** Bottom-of-page FAQ: collapsible questions and answers. */
+    faq: {
+      title: string;
+      subtitle: string;
+      items: LandingCard[];
+    };
     /** "Works with your AI" section: MCP endpoint and setup instructions. */
     ai: {
       badge: string;
@@ -347,6 +353,30 @@ export interface Translation {
     note: string;
     error: string;
     noEvents: string;
+    /** Journal views: events timeline, runtime logs and the combined error view. */
+    viewEvents: string;
+    viewLogs: string;
+    viewErrors: string;
+    logsTitle: string;
+    logsSubtitle: string;
+    logsEmpty: string;
+    logsNoHosting: string;
+    logsSearch: string;
+    logsLevelAll: string;
+    logsLevelErrors: string;
+    logsLevelWarnings: string;
+    logsLevelInfo: string;
+    logsStatus: string;
+    logsErrorsCount: (count: number) => string;
+    logsNoMatches: string;
+    errorsTitle: string;
+    errorsHint: string;
+    errorsEmpty: string;
+    botError: string;
+    expand: string;
+    collapse: string;
+    today: string;
+    yesterday: string;
   };
   ai: {
     /** Sidebar tab label. */
