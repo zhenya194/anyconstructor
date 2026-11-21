@@ -47,6 +47,34 @@ export interface Translation {
       docsLink: string;
     };
   };
+  /** Pricing page and the plans section on the landing page. */
+  pricing: {
+    nav: string;
+    pageTitle: string;
+    badge: string;
+    title: string;
+    subtitle: string;
+    details: string;
+    free: {
+      name: string;
+      price: string;
+      period: string;
+      desc: string;
+      features: string[];
+      cta: string;
+    };
+    pro: {
+      name: string;
+      price: string;
+      period: string;
+      badge: string;
+      desc: string;
+      features: string[];
+      cta: string;
+      note: string;
+    };
+    footnote: string;
+  };
   auth: {
     pageTitle: string;
     signIn: string;

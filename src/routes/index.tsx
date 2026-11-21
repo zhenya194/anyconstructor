@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { PricingPlans } from "@/components/PricingPlans";
 import { useEffect, useState } from "react";
 import { getSessionUser } from "@/lib/auth";
 import { useTranslation, type DemoBot } from "@/lib/i18n";
@@ -105,6 +106,9 @@ function Index() {
         <div className="flex items-center gap-4">
           <Link to="/marketplace" className="text-sm font-semibold hover:text-primary">
             {t.landing.marketplace}
+          </Link>
+          <Link to="/pricing" className="text-sm font-semibold hover:text-primary">
+            {t.pricing.nav}
           </Link>
           <ThemeToggle />
           <Link
@@ -218,6 +222,22 @@ function Index() {
             </div>
           </div>
         </div>
+      </section>
+
+      <section id="pricing" className="mx-auto max-w-6xl px-6 pb-24">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 className="text-3xl font-bold md:text-4xl">{t.pricing.title}</h2>
+            <p className="mt-3 max-w-2xl text-muted-foreground">{t.pricing.subtitle}</p>
+          </div>
+          <Link to="/pricing" className="text-sm font-semibold text-primary hover:underline">
+            {t.pricing.details} →
+          </Link>
+        </div>
+        <div className="mt-10">
+          <PricingPlans signedIn={signedIn} />
+        </div>
+        <p className="mt-6 text-xs text-muted-foreground">{t.pricing.footnote}</p>
       </section>
 
       <footer className="border-t py-8 text-center text-sm text-muted-foreground">
