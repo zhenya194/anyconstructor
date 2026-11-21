@@ -222,6 +222,19 @@ const MIGRATIONS: string[] = [
   CREATE INDEX IF NOT EXISTS idx_bot_hostings_user
     ON bot_hostings(user_id, status);
   `,
+  `
+  CREATE TABLE IF NOT EXISTS mcp_tokens (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    created_at TEXT NOT NULL,
+    last_used_at TEXT
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_mcp_tokens_user
+    ON mcp_tokens(user_id, created_at);
+  `,
 ];
 
 function migrate(database: DatabaseSync): void {
@@ -1655,4 +1668,62 @@ export function saveBotHosting(record: BotHostingRecord): void {
 
 export function deleteBotHosting(botId: string): void {
   db.prepare("DELETE FROM bot_hostings WHERE bot_id = ?").run(botId);
+}
+
+// ---------------------------------------------------------------------------
+// MCP access tokens (personal tokens for external AI clients, e.g. Claude/Cursor)
+// ---------------------------------------------------------------------------
+
+export type McpTokenRecord = {
+  id: string;
+  name: string;
+  created_at: string;
+  last_used_at: string | null;
+};
+
+/** Only the hash is stored; the plaintext token is returned once on creation. */
+export function createMcpToken(userId: string, name: string): McpTokenRecord & { token: string } {
+  const token = `bfmcp_${randomBytes(32).toString("hex")}`;
+  const id = randomUUID();
+  const createdAt = new Date().toISOString();
+  db.prepare(
+    "INSERT INTO mcp_tokens (id, user_id, name, token_hash, created_at) VALUES (?, ?, ?, ?, ?)",
+  ).run(id, userId, name, hashToken(token), createdAt);
+  return { id, name, token, created_at: createdAt, last_used_at: null };
+}
+
+export function listMcpTokens(userId: string): McpTokenRecord[] {
+  return db
+    .prepare(
+      "SELECT id, name, created_at, last_used_at FROM mcp_tokens WHERE user_id = ? ORDER BY created_at DESC",
+    )
+    .all(userId) as McpTokenRecord[];
+}
+
+export function revokeMcpToken(userId: string, id: string): boolean {
+  const result = db.prepare("DELETE FROM mcp_tokens WHERE id = ? AND user_id = ?").run(id, userId);
+  return Number(result.changes) > 0;
+}
+
+/** Resolves a plaintext MCP token to its account and records the usage time. */
+export function findUserByMcpToken(token: string): SessionUser | null {
+  const row = db
+    .prepare(
+      `SELECT u.id, u.email, u.display_name, u.locale, t.id AS token_id
+       FROM mcp_tokens t
+       JOIN users u ON u.id = t.user_id
+       WHERE t.token_hash = ?`,
+    )
+    .get(hashToken(token)) as (SessionUser & { token_id: string }) | undefined;
+  if (!row) return null;
+  db.prepare("UPDATE mcp_tokens SET last_used_at = ? WHERE id = ?").run(
+    new Date().toISOString(),
+    row.token_id,
+  );
+  return {
+    id: row.id,
+    email: row.email,
+    display_name: row.display_name,
+    locale: row.locale,
+  };
 }

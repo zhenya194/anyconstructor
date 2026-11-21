@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-r
 import { useEffect, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ChevronRight, MonitorSmartphone, Trash2 } from "lucide-react";
+import { ChevronRight, Copy, KeyRound, MonitorSmartphone, Trash2 } from "lucide-react";
 import {
   deleteAccount,
   signOut,
@@ -10,6 +10,7 @@ import {
   updateLocale,
   updatePassword,
 } from "@/lib/auth";
+import { createMcpToken, listMcpTokens, revokeMcpToken, type McpTokenView } from "@/lib/mcp-tokens";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { MailButton } from "@/components/MailButton";
 import {
@@ -33,6 +34,11 @@ export const Route = createFileRoute("/_authenticated/account")({
   }),
   component: AccountPage,
 });
+
+const field =
+  "w-full rounded-xl border bg-background px-4 py-3 text-sm outline-none focus:border-primary";
+const button =
+  "rounded-xl bg-primary px-6 py-3 font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50";
 
 function AccountPage() {
   const { user } = Route.useRouteContext();
@@ -129,11 +135,6 @@ function AccountPage() {
     }
   }
 
-  const field =
-    "w-full rounded-xl border bg-background px-4 py-3 text-sm outline-none focus:border-primary";
-  const button =
-    "rounded-xl bg-primary px-6 py-3 font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50";
-
   return (
     <div className="min-h-screen">
       <header className="border-b">
@@ -207,6 +208,8 @@ function AccountPage() {
           </span>
           <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
         </Link>
+
+        <McpTokensCard />
 
         <form onSubmit={submitPassword} className="mt-6 space-y-3 rounded-2xl border bg-card p-6">
           <h2 className="font-semibold">{t.account.passwordSection}</h2>
@@ -300,5 +303,131 @@ function AccountPage() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+/** Personal MCP tokens: the user connects their own AI client to `/mcp`. */
+function McpTokensCard() {
+  const { t } = useTranslation();
+  const [tokens, setTokens] = useState<McpTokenView[]>([]);
+  const [name, setName] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [createdToken, setCreatedToken] = useState<string | null>(null);
+  const [endpoint, setEndpoint] = useState("/mcp");
+
+  useEffect(() => {
+    setEndpoint(`${window.location.origin}/mcp`);
+    listMcpTokens()
+      .then(setTokens)
+      .catch(() => undefined);
+  }, []);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (creating) return;
+    setCreating(true);
+    try {
+      const created = await createMcpToken({ data: { name } });
+      setTokens((prev) => [created, ...prev]);
+      setCreatedToken(created.token);
+      setName("");
+      toast.success(t.account.mcpCreated);
+    } catch (err) {
+      toast.error(localizeServerError(err, t));
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  async function copy(token: string) {
+    try {
+      await navigator.clipboard.writeText(token);
+      toast.success(t.account.mcpCopied);
+    } catch {
+      toast.error(t.errors.generic);
+    }
+  }
+
+  async function revoke(id: string) {
+    try {
+      await revokeMcpToken({ data: { id } });
+      setTokens((prev) => prev.filter((token) => token.id !== id));
+      toast.success(t.account.mcpRevoked);
+    } catch (err) {
+      toast.error(localizeServerError(err, t));
+    }
+  }
+
+  return (
+    <section className="mt-6 space-y-4 rounded-2xl border bg-card p-6">
+      <div className="flex items-center gap-3">
+        <KeyRound className="h-5 w-5 shrink-0 text-muted-foreground" />
+        <h2 className="font-semibold">{t.account.mcpSection}</h2>
+      </div>
+      <p className="text-sm text-muted-foreground">{t.account.mcpHint}</p>
+      <p className="text-sm">
+        <span className="text-muted-foreground">{t.account.mcpEndpoint}: </span>
+        <code className="break-all rounded-md bg-secondary px-2 py-1 text-xs">{endpoint}</code>
+      </p>
+
+      {createdToken ? (
+        <div className="space-y-2 rounded-xl border border-primary/40 bg-primary/5 p-4">
+          <p className="text-xs font-medium text-muted-foreground">{t.account.mcpTokenWarning}</p>
+          <div className="flex items-center gap-2">
+            <code className="min-w-0 flex-1 break-all rounded-lg bg-background px-3 py-2 text-xs">
+              {createdToken}
+            </code>
+            <button
+              type="button"
+              onClick={() => copy(createdToken)}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-secondary px-3 py-2 text-xs font-semibold hover:bg-muted"
+            >
+              <Copy className="h-3.5 w-3.5" />
+              {t.account.mcpCopy}
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      <form onSubmit={submit} className="flex flex-wrap gap-2">
+        <input
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder={t.account.mcpNamePlaceholder}
+          maxLength={60}
+          className={`${field} min-w-0 flex-1`}
+        />
+        <button disabled={creating} className={button}>
+          {creating ? t.account.mcpCreating : t.account.mcpCreate}
+        </button>
+      </form>
+
+      {tokens.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t.account.mcpEmpty}</p>
+      ) : (
+        <ul className="divide-y rounded-xl border">
+          {tokens.map((token) => (
+            <li key={token.id} className="flex items-center justify-between gap-3 px-4 py-3">
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-medium">{token.name}</span>
+                <span className="block text-xs text-muted-foreground">
+                  {token.last_used_at
+                    ? `${t.account.mcpLastUsed}: ${new Date(token.last_used_at).toLocaleDateString()}`
+                    : t.account.mcpNeverUsed}
+                </span>
+              </span>
+              <button
+                type="button"
+                onClick={() => revoke(token.id)}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-secondary px-3 py-2 text-xs font-semibold hover:bg-muted"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                {t.account.mcpRevoke}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }

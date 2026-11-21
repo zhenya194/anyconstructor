@@ -58,6 +58,31 @@ export const uk: Translation = {
     demoSubtitle: "бот",
     demoScoreTitle: "Етюд № 1",
     demoScoreSubtitle: "партитура",
+    ai: {
+      badge: "AI · MCP",
+      title: "Працює з вашим ШІ",
+      subtitle:
+        "Підключіть Claude, Cursor, VS Code або інший ШІ-клієнт із підтримкою MCP — і редагуйте бота звичайними повідомленнями. ШІ прочитає сценарій і внесе зміни через офіційний MCP-сервер BotForge.",
+      steps: [
+        {
+          title: "Створіть токен",
+          desc: "У налаштуваннях акаунта відкрийте розділ «Доступ для ШІ (MCP)» і випустіть токен.",
+        },
+        {
+          title: "Додайте MCP-сервер",
+          desc: "Вставте конфігурацію нижче в налаштування вашого ШІ-клієнта та вкажіть токен.",
+        },
+        {
+          title: "Редагуйте бота",
+          desc: "Попросіть ШІ: «додай команду /start із привітанням і кнопкою». Зміни одразу з'являться в редакторі.",
+        },
+      ],
+      configLabel: "Конфігурація MCP-сервера",
+      configHint:
+        "Ендпоінт: /mcp (Streamable HTTP). Замість <ТОКЕН> вставте токен із налаштувань акаунта. Для Claude Desktop, Cursor і VS Code використовується та сама конфігурація mcpServers.",
+      tokenHint: "Потрібен токен? Відкрийте налаштування акаунта → «Доступ для ШІ (MCP)».",
+      docsLink: "Налаштування акаунта",
+    },
     demoBots: [
       {
         name: "Shop Bot",
@@ -158,6 +183,9 @@ export const uk: Translation = {
       "Ім'я секрету: літери, цифри та підкреслення, починається з літери або підкреслення (до 64 символів)",
     invalidSecretValue: "Значення секрету: непорожнє, не більше 4096 символів",
     tooManySecrets: (max) => `У бота вже максимум секретів (${max})`,
+    mcpTokenNameRequired: "Введіть назву токена",
+    mcpTokenNameTooLong: (max) => `Назва токена не повинна перевищувати ${max} символів`,
+    invalidMcpTokenId: "Некоректний id токена",
     httpUrlTooLong: "URL запиту занадто довгий",
     httpBodyTooLong: "Тіло запиту занадто довге",
     hostingTokenRequired: (name) => `Додайте секрет ${name} із токеном бота перед хостингом`,
@@ -667,6 +695,22 @@ export const uk: Translation = {
     deleteAccountForever: "Видалити назавжди",
     deleting: "Видаляю…",
     accountDeleted: "Акаунт видалено",
+    mcpSection: "Доступ для ШІ (MCP)",
+    mcpHint:
+      "Випустіть токен і підключіть свій ШІ-клієнт (Claude, Cursor, VS Code) до MCP-сервера — він зможе редагувати ваших ботів. Токен показується один раз.",
+    mcpEndpoint: "Ендпоінт MCP",
+    mcpNamePlaceholder: "Назва токена, напр. Claude Desktop",
+    mcpCreate: "Випустити токен",
+    mcpCreating: "Випускаю…",
+    mcpTokenWarning: "Скопіюйте токен зараз — більше він не буде показаний.",
+    mcpCopy: "Копіювати",
+    mcpCopied: "Токен скопійовано",
+    mcpEmpty: "Токенів поки немає.",
+    mcpLastUsed: "Використано",
+    mcpNeverUsed: "Ще не використано",
+    mcpRevoke: "Відкликати",
+    mcpRevoked: "Токен відкликано",
+    mcpCreated: "Токен створено",
   },
   mails: {
     welcomeSubject: "Ласкаво просимо до BotForge!",
