@@ -12,11 +12,14 @@ import type {
 import {
   ADMIN_IF_FOOTER_H,
   ADMIN_IF_HEADER_H,
+  ADMIN_IF_SETTINGS_H,
   CARD_FOOTER_H,
   CARD_HEADER_H,
   CARD_PAD,
   CELL_H,
   CELL_W,
+  FSM_IF_SETTINGS_H,
+  FSM_LISTEN_SETTINGS_H,
   INIT_HEADER_H,
   NODE_GAP,
   TILE_GAP,
@@ -183,17 +186,29 @@ export function nestedBlocks(b: Block | InitBlock): Block[] | null {
   return isContainerBlock(b) ? b.blocks : null;
 }
 
+/** Height of a container's settings rows inside its node card. */
+export function containerSettingsHeight(b: ContainerBlock): number {
+  switch (b.type) {
+    case "admin_if":
+      return ADMIN_IF_SETTINGS_H;
+    case "fsm_if":
+      return FSM_IF_SETTINGS_H;
+    case "fsm_listen":
+      return FSM_LISTEN_SETTINGS_H;
+  }
+}
+
 /**
- * Rendered size of a block tile: a leaf is one cell; a container is its header node
- * plus the connector gap and the auto-stacked column of child nodes below it.
+ * Rendered size of a block tile: a leaf is one cell; a container is its node card
+ * (header + settings + «add block» footer) plus the connector gap and the
+ * auto-stacked column of child nodes below it.
  */
 export function blockPixelSize(b: Block | InitBlock, layout: Layout): { w: number; h: number } {
-  const nested = nestedBlocks(b);
-  if (!nested) return { w: TILE_W, h: TILE_H };
-  const inner = stackedPixelSize(nested, layout);
+  if (!isContainerBlock(b)) return { w: TILE_W, h: TILE_H };
+  const inner = stackedPixelSize(b.blocks, layout);
   return {
     w: CARD_PAD * 2 + inner.w,
-    h: ADMIN_IF_HEADER_H + NODE_GAP + inner.h + ADMIN_IF_FOOTER_H + CARD_PAD,
+    h: ADMIN_IF_HEADER_H + containerSettingsHeight(b) + ADMIN_IF_FOOTER_H + NODE_GAP + inner.h,
   };
 }
 

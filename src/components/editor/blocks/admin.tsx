@@ -1,6 +1,7 @@
 import { useTranslation } from "@/lib/i18n";
 import { X } from "lucide-react";
 import {
+  ADMIN_IF_SETTINGS_H,
   ADMIN_PERMISSION_KEYS,
   MAX_ADMINS,
   normalizeUserId,
@@ -10,7 +11,6 @@ import {
 } from "@/lib/flow";
 import { field, type BlockEditorProps } from "./common";
 import { IconBtn } from "../IconBtn";
-import { NestedBlocks } from "./NestedBlocks";
 
 export function AdminEditor({ b, upd, cid }: BlockEditorProps<AdminBlock>) {
   const { t } = useTranslation();
@@ -91,10 +91,10 @@ export function AdminEditor({ b, upd, cid }: BlockEditorProps<AdminBlock>) {
   );
 }
 
-export function AdminIfEditor({ b, upd, cid }: BlockEditorProps<AdminIfBlock>) {
+export function AdminIfEditor({ b, upd }: BlockEditorProps<AdminIfBlock>) {
   const { t } = useTranslation();
   return (
-    <div className="space-y-2">
+    <div className="flex items-center px-3" style={{ height: ADMIN_IF_SETTINGS_H }}>
       <label className="flex items-center gap-2 text-xs text-muted-foreground">
         {t.blocks.admin.requiresPerm}
         <select
@@ -113,16 +113,6 @@ export function AdminIfEditor({ b, upd, cid }: BlockEditorProps<AdminIfBlock>) {
           ))}
         </select>
       </label>
-      <NestedBlocks
-        cid={cid}
-        b={b}
-        upd={upd}
-        opts={{
-          accent: "orange",
-          emptyText: t.blocks.admin.emptyText,
-          footerNote: t.blocks.admin.footerNote,
-        }}
-      />
     </div>
   );
 }

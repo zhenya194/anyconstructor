@@ -1,5 +1,7 @@
 import { useTranslation } from "@/lib/i18n";
 import {
+  FSM_IF_SETTINGS_H,
+  FSM_LISTEN_SETTINGS_H,
   MAX_STEP_NAME,
   normalizeStepName,
   normalizeVariableName,
@@ -9,7 +11,6 @@ import {
   type FsmListenBlock,
 } from "@/lib/flow";
 import { field, type BlockEditorProps } from "./common";
-import { NestedBlocks } from "./NestedBlocks";
 
 export function FsmSetEditor({ b, upd, cid }: BlockEditorProps<FsmSetBlock>) {
   const { t } = useTranslation();
@@ -36,10 +37,10 @@ export function FsmResetEditor({ b, upd, cid }: BlockEditorProps<FsmResetBlock>)
   return <p className="text-xs text-muted-foreground">{t.blocks.fsm.resetHint}</p>;
 }
 
-export function FsmIfEditor({ b, upd, cid }: BlockEditorProps<FsmIfBlock>) {
+export function FsmIfEditor({ b, upd }: BlockEditorProps<FsmIfBlock>) {
   const { t } = useTranslation();
   return (
-    <div className="space-y-2">
+    <div className="flex items-center px-3" style={{ height: FSM_IF_SETTINGS_H }}>
       <input
         value={b.step}
         placeholder={t.blocks.fsm.stepPlaceholder}
@@ -51,24 +52,17 @@ export function FsmIfEditor({ b, upd, cid }: BlockEditorProps<FsmIfBlock>) {
           })
         }
       />
-      <NestedBlocks
-        cid={cid}
-        b={b}
-        upd={upd}
-        opts={{
-          accent: "green",
-          emptyText: t.blocks.fsm.ifEmptyText,
-          footerNote: t.blocks.fsm.ifFooterNote,
-        }}
-      />
     </div>
   );
 }
 
-export function FsmListenEditor({ b, upd, cid }: BlockEditorProps<FsmListenBlock>) {
+export function FsmListenEditor({ b, upd }: BlockEditorProps<FsmListenBlock>) {
   const { t } = useTranslation();
   return (
-    <div className="space-y-2">
+    <div
+      className="flex flex-col justify-center gap-2 px-3"
+      style={{ height: FSM_LISTEN_SETTINGS_H }}
+    >
       <input
         value={b.step}
         placeholder={t.blocks.fsm.stepPlaceholder}
@@ -96,16 +90,6 @@ export function FsmListenEditor({ b, upd, cid }: BlockEditorProps<FsmListenBlock
           }
         />
       </label>
-      <NestedBlocks
-        cid={cid}
-        b={b}
-        upd={upd}
-        opts={{
-          accent: "green",
-          emptyText: t.blocks.fsm.listenEmptyText,
-          footerNote: t.blocks.fsm.listenFooterNote,
-        }}
-      />
     </div>
   );
 }

@@ -41,6 +41,7 @@ import {
   type TriggerKind,
   blockContainsId,
   findBlockDeep,
+  isContainerBlock,
 } from "@/lib/flow";
 import { dropTargetDataset, sameDropTarget, type DropTarget } from "./constants";
 import { useEditor } from "./EditorContext";
@@ -56,6 +57,8 @@ import { BlockCard } from "./BlockCard";
 import { IconBtn } from "./IconBtn";
 import { TileGrid } from "./TileGrid";
 import { DragGrip } from "./DragGrip";
+import { NestedBlocks, NestedFooter } from "./blocks/NestedBlocks";
+import { nestedOptions } from "./blocks/nested-options";
 
 /** The infinite canvas: the «Инициализация» card plus every command card, with pan/zoom. */
 export function EditorCanvas({
@@ -276,6 +279,27 @@ export function EditorCanvas({
                   <p className="mt-1 text-xs text-muted-foreground">{t.editor.initSubtitle}</p>
                 </div>
               </div>
+              <div className="mt-2" style={{ height: CARD_FOOTER_H - 8 }}>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      className="flex items-center gap-2 rounded-lg border border-orange-500/50 px-3 py-1.5 text-sm text-orange-600 hover:bg-orange-500/10 dark:text-orange-400"
+                    >
+                      <Plus className="h-4 w-4" /> {t.editor.block}{" "}
+                      <ChevronDown className="h-3.5 w-3.5 opacity-60" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="w-60">
+                    {INIT_META.map((m) => (
+                      <DropdownMenuItem key={m.type} onClick={() => addInit(m.type)}>
+                        {m.icon}
+                        {m.label}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
             </div>
             <TileGrid
               items={flow.init}
@@ -302,6 +326,16 @@ export function EditorCanvas({
                     width={size.w}
                     height={size.h}
                     body={<BlockBody cid={null} b={b} />}
+                    footer={
+                      isContainerBlock(b) ? (
+                        <NestedFooter cid={null} b={b} opts={nestedOptions(t, b)} />
+                      ) : undefined
+                    }
+                    nested={
+                      isContainerBlock(b) ? (
+                        <NestedBlocks cid={null} b={b} opts={nestedOptions(t, b)} />
+                      ) : undefined
+                    }
                   />
                 );
               }}
@@ -311,27 +345,6 @@ export function EditorCanvas({
                 </div>
               }
             />
-            <div className="mt-2" style={{ height: CARD_FOOTER_H - 8 }}>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    className="flex items-center gap-2 rounded-lg border border-orange-500/50 px-3 py-1.5 text-sm text-orange-600 hover:bg-orange-500/10 dark:text-orange-400"
-                  >
-                    <Plus className="h-4 w-4" /> {t.editor.block}{" "}
-                    <ChevronDown className="h-3.5 w-3.5 opacity-60" />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="w-60">
-                  {INIT_META.map((m) => (
-                    <DropdownMenuItem key={m.type} onClick={() => addInit(m.type)}>
-                      {m.icon}
-                      {m.label}
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
           </section>
           {flow.commands.length === 0 && (
             <div
@@ -453,6 +466,77 @@ export function EditorCanvas({
                       />
                     </div>
                   </div>
+                  <div
+                    className="mt-2 flex flex-wrap items-center gap-2"
+                    style={{ height: CARD_FOOTER_H - 8 }}
+                  >
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <button
+                          type="button"
+                          className="flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm hover:bg-secondary"
+                        >
+                          <Plus className="h-4 w-4" /> {t.editor.block}{" "}
+                          <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+                        </button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="start" className="max-h-96 w-60 overflow-y-auto">
+                        {(Object.keys(BLOCK_GROUP_LABELS) as BlockGroup[])
+                          .filter((g) =>
+                            BLOCK_META.some(
+                              (m) => m.group === g && blockSupportedOn(m.type, platform),
+                            ),
+                          )
+                          .map((g, gi) => {
+                            const items = BLOCK_META.filter(
+                              (m) => m.group === g && blockSupportedOn(m.type, platform),
+                            );
+                            // Dialog (FSM) blocks render ungrouped; their green icons keep them recognizable.
+                            if (g === "dialog") {
+                              return (
+                                <div key={g}>
+                                  {items.map((m) => (
+                                    <DropdownMenuItem
+                                      key={m.type}
+                                      onClick={() => addBlock(m.type, { cid: c.id })}
+                                    >
+                                      <span className="text-green-800 dark:text-green-500">
+                                        {m.icon}
+                                      </span>
+                                      {m.label}
+                                    </DropdownMenuItem>
+                                  ))}
+                                </div>
+                              );
+                            }
+                            return (
+                              <div key={g}>
+                                {gi > 0 && <DropdownMenuSeparator />}
+                                <DropdownMenuLabel>{BLOCK_GROUP_LABELS[g]}</DropdownMenuLabel>
+                                {items.map((m) => (
+                                  <DropdownMenuItem
+                                    key={m.type}
+                                    onClick={() => addBlock(m.type, { cid: c.id })}
+                                  >
+                                    {m.icon}
+                                    {m.label}
+                                  </DropdownMenuItem>
+                                ))}
+                              </div>
+                            );
+                          })}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        addBlock("message", { cid: c.id });
+                      }}
+                      className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm text-primary hover:bg-secondary"
+                    >
+                      <Plus className="h-4 w-4" /> {t.editor.messageQuickAdd}
+                    </button>
+                  </div>
                 </div>
 
                 <TileGrid
@@ -484,6 +568,16 @@ export function EditorCanvas({
                         width={size.w}
                         height={size.h}
                         body={<BlockBody cid={c.id} b={b} />}
+                        footer={
+                          isContainerBlock(b) ? (
+                            <NestedFooter cid={c.id} b={b} opts={nestedOptions(t, b)} />
+                          ) : undefined
+                        }
+                        nested={
+                          isContainerBlock(b) ? (
+                            <NestedBlocks cid={c.id} b={b} opts={nestedOptions(t, b)} />
+                          ) : undefined
+                        }
                       />
                     );
                   }}
@@ -493,77 +587,6 @@ export function EditorCanvas({
                     </div>
                   }
                 />
-                <div
-                  className="mt-2 flex flex-wrap items-center gap-2"
-                  style={{ height: CARD_FOOTER_H - 8 }}
-                >
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <button
-                        type="button"
-                        className="flex items-center gap-2 rounded-lg border px-3 py-1.5 text-sm hover:bg-secondary"
-                      >
-                        <Plus className="h-4 w-4" /> {t.editor.block}{" "}
-                        <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
-                      </button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="start" className="max-h-96 w-60 overflow-y-auto">
-                      {(Object.keys(BLOCK_GROUP_LABELS) as BlockGroup[])
-                        .filter((g) =>
-                          BLOCK_META.some(
-                            (m) => m.group === g && blockSupportedOn(m.type, platform),
-                          ),
-                        )
-                        .map((g, gi) => {
-                          const items = BLOCK_META.filter(
-                            (m) => m.group === g && blockSupportedOn(m.type, platform),
-                          );
-                          // Dialog (FSM) blocks render ungrouped; their green icons keep them recognizable.
-                          if (g === "dialog") {
-                            return (
-                              <div key={g}>
-                                {items.map((m) => (
-                                  <DropdownMenuItem
-                                    key={m.type}
-                                    onClick={() => addBlock(m.type, { cid: c.id })}
-                                  >
-                                    <span className="text-green-800 dark:text-green-500">
-                                      {m.icon}
-                                    </span>
-                                    {m.label}
-                                  </DropdownMenuItem>
-                                ))}
-                              </div>
-                            );
-                          }
-                          return (
-                            <div key={g}>
-                              {gi > 0 && <DropdownMenuSeparator />}
-                              <DropdownMenuLabel>{BLOCK_GROUP_LABELS[g]}</DropdownMenuLabel>
-                              {items.map((m) => (
-                                <DropdownMenuItem
-                                  key={m.type}
-                                  onClick={() => addBlock(m.type, { cid: c.id })}
-                                >
-                                  {m.icon}
-                                  {m.label}
-                                </DropdownMenuItem>
-                              ))}
-                            </div>
-                          );
-                        })}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      addBlock("message", { cid: c.id });
-                    }}
-                    className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm text-primary hover:bg-secondary"
-                  >
-                    <Plus className="h-4 w-4" /> {t.editor.messageQuickAdd}
-                  </button>
-                </div>
               </div>
             );
           })}
