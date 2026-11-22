@@ -260,6 +260,21 @@ const MIGRATIONS: string[] = [
   CREATE INDEX IF NOT EXISTS idx_email_codes_user
     ON email_codes(user_id, created_at);
   `,
+  `
+  CREATE TABLE IF NOT EXISTS bot_versions (
+    id TEXT PRIMARY KEY,
+    bot_id TEXT NOT NULL REFERENCES bots(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    flow TEXT NOT NULL,
+    created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_bot_versions_bot
+    ON bot_versions(bot_id, created_at);
+
+  ALTER TABLE bot_hostings ADD COLUMN version_id TEXT;
+  `,
 ];
 
 function migrate(database: DatabaseSync): void {
@@ -926,6 +941,85 @@ export function updateBotFlow(userId: string, id: string, flow: unknown): void {
 export function deleteBot(userId: string, id: string): void {
   requireBotOwner(userId, id);
   db.prepare("DELETE FROM bots WHERE id = ?").run(id);
+}
+
+// ---------------------------------------------------------------------------
+// Saved versions: named snapshots of a bot's flow (see the «Версии» tab)
+// ---------------------------------------------------------------------------
+
+export type BotVersionSummary = {
+  id: string;
+  name: string;
+  created_at: string;
+  /** Display name of the user who saved the snapshot, if still known. */
+  author: string | null;
+};
+
+export type BotVersionRecord = BotVersionSummary & { flow: unknown };
+
+type BotVersionRow = {
+  id: string;
+  name: string;
+  created_at: string;
+  author: string | null;
+  flow: string;
+};
+
+const VERSION_SELECT = `
+  SELECT v.id, v.name, v.created_at, v.flow,
+         COALESCE(NULLIF(u.display_name, ''), u.email) AS author
+  FROM bot_versions v
+  LEFT JOIN users u ON u.id = v.created_by`;
+
+/** Version summaries of one bot, newest first (without the flow payload). */
+export function listBotVersions(botId: string): BotVersionSummary[] {
+  return db
+    .prepare(
+      `SELECT v.id, v.name, v.created_at,
+              COALESCE(NULLIF(u.display_name, ''), u.email) AS author
+       FROM bot_versions v
+       LEFT JOIN users u ON u.id = v.created_by
+       WHERE v.bot_id = ?
+       ORDER BY v.created_at DESC`,
+    )
+    .all(botId) as BotVersionSummary[];
+}
+
+/** One saved version including its flow; null when it does not belong to the bot. */
+export function getBotVersion(botId: string, versionId: string): BotVersionRecord | null {
+  const row = db
+    .prepare(`${VERSION_SELECT} WHERE v.bot_id = ? AND v.id = ?`)
+    .get(botId, versionId) as BotVersionRow | undefined;
+  if (!row) return null;
+  let flow: unknown = null;
+  try {
+    flow = JSON.parse(row.flow) as unknown;
+  } catch {
+    flow = null;
+  }
+  return { id: row.id, name: row.name, created_at: row.created_at, author: row.author, flow };
+}
+
+/** Name of a saved version, for showing which snapshot is hosted. */
+export function getBotVersionName(botId: string, versionId: string): string | null {
+  const row = db
+    .prepare("SELECT name FROM bot_versions WHERE bot_id = ? AND id = ?")
+    .get(botId, versionId) as { name: string } | undefined;
+  return row?.name ?? null;
+}
+
+export function createBotVersion(
+  botId: string,
+  name: string,
+  flow: unknown,
+  createdBy: string | null,
+): BotVersionSummary {
+  const id = randomUUID();
+  const createdAt = new Date().toISOString();
+  db.prepare(
+    "INSERT INTO bot_versions (id, bot_id, name, flow, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+  ).run(id, botId, name, JSON.stringify(flow), createdBy, createdAt);
+  return { id, name, created_at: createdAt, author: null };
 }
 
 // ---------------------------------------------------------------------------
@@ -1707,6 +1801,8 @@ export type BotHostingRecord = {
   started_at: string | null;
   stopped_at: string | null;
   last_error: string | null;
+  /** Snapshot being hosted; null/undefined means the live (current) flow. */
+  version_id: string | null;
   updated_at: string;
 };
 
@@ -1720,8 +1816,8 @@ export function getBotHosting(botId: string): BotHostingRecord | null {
 export function saveBotHosting(record: BotHostingRecord): void {
   db.prepare(
     `INSERT INTO bot_hostings
-       (bot_id, user_id, status, pid, started_at, stopped_at, last_error, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       (bot_id, user_id, status, pid, started_at, stopped_at, last_error, version_id, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(bot_id) DO UPDATE SET
        user_id = excluded.user_id,
        status = excluded.status,
@@ -1729,6 +1825,7 @@ export function saveBotHosting(record: BotHostingRecord): void {
        started_at = excluded.started_at,
        stopped_at = excluded.stopped_at,
        last_error = excluded.last_error,
+       version_id = excluded.version_id,
        updated_at = excluded.updated_at`,
   ).run(
     record.bot_id,
@@ -1738,6 +1835,7 @@ export function saveBotHosting(record: BotHostingRecord): void {
     record.started_at,
     record.stopped_at,
     record.last_error,
+    record.version_id ?? null,
     record.updated_at,
   );
 }

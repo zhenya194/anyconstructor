@@ -121,6 +121,7 @@ import {
 import { EditorCanvas } from "@/components/editor/EditorCanvas";
 import { EditorPalette } from "@/components/editor/EditorPalette";
 import { EditorSidebar } from "@/components/editor/EditorSidebar";
+import type { VersionHostTarget } from "@/components/editor/VersionsPanel";
 
 export const Route = createFileRoute("/_authenticated/bots/$id")({
   head: () => ({
@@ -175,6 +176,10 @@ function Editor() {
   const [downloadStyle, setDownloadStyle] = useState<CodeStyle>("single");
   const [includeSecrets, setIncludeSecrets] = useState(false);
   const [hostingToken, setHostingToken] = useState("");
+  /** Snapshot chosen in «Версии»; null/absent means the live editor flow. */
+  const [hostTarget, setHostTarget] = useState<VersionHostTarget | null>(null);
+  /** Pending «Бот уже захостен» confirmation for a version host request. */
+  const [hostConfirm, setHostConfirm] = useState<VersionHostTarget | null>(null);
   // When a token is already stored the input stays hidden; this toggle lets the
   // owner replace it on purpose instead of being asked for it on every start.
   const [tokenEditing, setTokenEditing] = useState(false);
@@ -1391,23 +1396,35 @@ function Editor() {
   }
 
   async function hostBot() {
-    const problem = flowProblem(flow, t);
-    if (problem) {
-      toast.error(problem);
-      return;
+    const target = hostTarget;
+    // A saved snapshot was validated when it was created; only the live flow can be incomplete.
+    if (!target?.versionId) {
+      const problem = flowProblem(flow, t);
+      if (problem) {
+        toast.error(problem);
+        return;
+      }
     }
     setHostingBusy(true);
     try {
       await startBotHosting({
-        data: { botId: id, flow, token: hostingToken.trim() || undefined },
+        data: {
+          botId: id,
+          flow: target?.versionId ? undefined : flow,
+          versionId: target?.versionId ?? undefined,
+          token: hostingToken.trim() || undefined,
+        },
       });
       toast.success(t.editor.hosting.started);
-      setDirty(false);
+      if (!target?.versionId) {
+        setDirty(false);
+        qc.invalidateQueries({ queryKey: ["bot", id] });
+      }
       setHostingToken("");
       setTokenEditing(false);
       setHostingOpen(false);
+      setHostTarget(null);
       qc.invalidateQueries({ queryKey: ["hosting", id] });
-      qc.invalidateQueries({ queryKey: ["bot", id] });
       // The entered token is stored as a regular secret — show it in «Secrets» right away.
       qc.invalidateQueries({ queryKey: ["secrets", id] });
     } catch (err) {
@@ -1415,6 +1432,28 @@ function Editor() {
     } finally {
       setHostingBusy(false);
     }
+  }
+
+  /**
+   * Host button of one version. When the bot is already hosted (running or
+   * starting) the user must confirm replacing/restarting it first.
+   */
+  function requestHostVersion(target: VersionHostTarget) {
+    const state = hosting.data as HostingState | undefined;
+    const active = state?.status === "running" || state?.status === "starting";
+    if (active) {
+      setHostConfirm(target);
+      return;
+    }
+    setHostTarget(target);
+    setHostingOpen(true);
+  }
+
+  function confirmHostVersion() {
+    if (!hostConfirm) return;
+    setHostTarget(hostConfirm);
+    setHostConfirm(null);
+    setHostingOpen(true);
   }
 
   async function stopHostedBot() {
@@ -1823,9 +1862,11 @@ function Editor() {
             platform={botView.platform}
             botId={id}
             role={botView.role}
+            hosting={hostingState}
             onResizeStart={startSideResize}
             onAiFlowApplied={applyAiFlow}
             flushPendingChanges={flushPendingChanges}
+            onHostVersion={requestHostVersion}
           />
         </div>
 
@@ -1943,9 +1984,10 @@ function Editor() {
           onOpenChange={(open) => {
             setHostingOpen(open);
             if (!open) {
-              // A discarded token edit must not leak into the next start.
+              // A discarded token edit or version choice must not leak into the next start.
               setTokenEditing(false);
               setHostingToken("");
+              setHostTarget(null);
             }
           }}
         >
@@ -1954,6 +1996,13 @@ function Editor() {
               <DialogTitle>{t.editor.hosting.title}</DialogTitle>
               <DialogDescription>{t.editor.hosting.hint}</DialogDescription>
             </DialogHeader>
+            {hostTarget && (
+              <p className="text-sm font-semibold text-primary">
+                {t.editor.versions.hostingVersion(
+                  hostTarget.versionId ? hostTarget.name : t.editor.versions.current,
+                )}
+              </p>
+            )}
             {tokenInputVisible && (
               <label className="block text-sm font-semibold">
                 {t.editor.hosting.tokenLabel}
@@ -2044,6 +2093,45 @@ function Editor() {
                   : hostingActive
                     ? t.editor.hosting.restart
                     : t.editor.hosting.start}
+              </button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog
+          open={hostConfirm !== null}
+          onOpenChange={(open) => {
+            if (!open) setHostConfirm(null);
+          }}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{t.editor.versions.confirmTitle}</DialogTitle>
+              <DialogDescription>
+                {hostConfirm &&
+                  ((hostConfirm.versionId ?? null) === (hostingState?.versionId ?? null)
+                    ? t.editor.versions.confirmRestart(hostConfirm.name)
+                    : t.editor.versions.confirmSwitch(
+                        hostingState?.versionName ?? t.editor.versions.current,
+                        hostConfirm.name,
+                      ))}
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter className="gap-2">
+              <button
+                type="button"
+                onClick={() => setHostConfirm(null)}
+                className="rounded-full border px-4 py-2 text-sm font-semibold hover:bg-secondary"
+              >
+                {t.editor.cancel}
+              </button>
+              <button
+                type="button"
+                onClick={confirmHostVersion}
+                className="flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
+              >
+                <Rocket className="h-4 w-4" />
+                {t.editor.versions.confirm}
               </button>
             </DialogFooter>
           </DialogContent>

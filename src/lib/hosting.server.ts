@@ -40,6 +40,8 @@ const RUNTIME_DEPS = [
 
 type ManagedBot = {
   userId: string;
+  /** Snapshot being hosted; null = the live (current) flow. */
+  versionId: string | null;
   child: ChildProcess | null;
   status: HostingStatus;
   pid: number | null;
@@ -106,7 +108,14 @@ function appendTail(entry: ManagedBot, chunk: string): void {
 }
 
 function emptyState(): HostingRuntimeState {
-  return { status: "stopped", pid: null, startedAt: null, stoppedAt: null, lastError: null };
+  return {
+    status: "stopped",
+    pid: null,
+    startedAt: null,
+    stoppedAt: null,
+    lastError: null,
+    versionId: null,
+  };
 }
 
 async function persist(entry: ManagedBot, botId: string): Promise<void> {
@@ -120,6 +129,7 @@ async function persist(entry: ManagedBot, botId: string): Promise<void> {
       started_at: entry.startedAt,
       stopped_at: entry.stoppedAt,
       last_error: entry.lastError,
+      version_id: entry.versionId,
       updated_at: new Date().toISOString(),
     });
   } catch (err) {
@@ -204,6 +214,8 @@ export type StartOptions = {
   tokenName: string;
   token: string;
   secretValues: Record<string, string>;
+  /** Saved snapshot being hosted; null/undefined = the live (current) flow. */
+  versionId?: string | null;
 };
 
 async function launch(entry: ManagedBot, opts: StartOptions): Promise<void> {
@@ -298,6 +310,7 @@ export async function startHosting(opts: StartOptions): Promise<void> {
 
   const entry: ManagedBot = {
     userId: opts.userId,
+    versionId: opts.versionId ?? null,
     child: null,
     status: "starting",
     pid: null,
@@ -404,6 +417,7 @@ export async function readHostingState(botId: string): Promise<HostingRuntimeSta
       startedAt: entry.startedAt,
       stoppedAt: entry.stoppedAt,
       lastError: entry.lastError,
+      versionId: entry.versionId,
     };
   }
 
@@ -429,6 +443,7 @@ export async function readHostingState(botId: string): Promise<HostingRuntimeSta
         startedAt: record.started_at,
         stoppedAt: now,
         lastError: null,
+        versionId: record.version_id ?? null,
       };
     }
     return {
@@ -437,6 +452,7 @@ export async function readHostingState(botId: string): Promise<HostingRuntimeSta
       startedAt: record.started_at,
       stoppedAt: record.stopped_at,
       lastError: record.last_error,
+      versionId: record.version_id ?? null,
     };
   } catch (err) {
     console.error("Failed to read hosting state", err);

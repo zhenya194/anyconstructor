@@ -2,6 +2,7 @@ import { useState, type PointerEvent as ReactPointerEvent } from "react";
 import {
   Eye,
   FlaskConical,
+  History,
   KeyRound,
   MessageCircle,
   ScrollText,
@@ -11,6 +12,7 @@ import {
 import { useTranslation } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { Flow, Platform } from "@/lib/flow";
+import type { HostingState } from "@/lib/hosting";
 import { EditorPreview } from "./EditorPreview";
 import { EditorSandbox } from "./EditorSandbox";
 import { CollaboratorsPanel } from "./CollaboratorsPanel";
@@ -18,16 +20,18 @@ import { SecretsPanel } from "./SecretsPanel";
 import { JournalPanel } from "./JournalPanel";
 import { ChatPanel } from "@/components/ChatPanel";
 import { AiPanel } from "./AiPanel";
+import { VersionsPanel, type VersionHostTarget } from "./VersionsPanel";
 
 /**
- * Right sidebar with seven tabs:
+ * Right sidebar with eight tabs:
  * - «Предпросмотр» — static per-block rendering of the selected command;
  * - «Песочница» — a real in-browser run of the flow (the bot itself never starts);
  * - «Соавторы» — the bot's co-authors: list, pending invites, invite form;
  * - «Секреты» — the bot's API keys/tokens (encrypted on the server);
  * - «Журнал» — audit trail plus sandbox execution log and statistics;
  * - «Чат» — team channel, private notes and direct messages;
- * - «ИИ» — the AI assistant: answers questions and edits the project for you.
+ * - «ИИ» — the AI assistant: answers questions and edits the project for you;
+ * - «Версии» — saved flow snapshots with block previews and per-version hosting.
  * All stay mounted so sandbox and tab state survive tab switches.
  */
 export function EditorSidebar({
@@ -38,9 +42,11 @@ export function EditorSidebar({
   platform,
   botId,
   role,
+  hosting,
   onResizeStart,
   onAiFlowApplied,
   flushPendingChanges,
+  onHostVersion,
 }: {
   flow: Flow;
   previewId: string | undefined;
@@ -49,16 +55,20 @@ export function EditorSidebar({
   platform: Platform;
   botId: string;
   role: "owner" | "editor";
+  /** Live hosting state, so the versions list can mark the hosted snapshot. */
+  hosting: HostingState | undefined;
   /** Pointer-down on the left-edge grip; the parent drives the grid column width. */
   onResizeStart: (e: ReactPointerEvent<HTMLDivElement>) => void;
   /** Applies an AI-persisted flow to the editor state (one undo step). */
   onAiFlowApplied: (flow: Flow) => void;
   /** Saves pending editor edits so the AI starts from the latest state. */
   flushPendingChanges: () => Promise<void>;
+  /** Opens hosting for a saved snapshot (or the live flow when versionId is null). */
+  onHostVersion: (target: VersionHostTarget) => void;
 }) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<
-    "preview" | "sandbox" | "collab" | "secrets" | "journal" | "chat" | "ai"
+    "preview" | "sandbox" | "collab" | "secrets" | "journal" | "chat" | "ai" | "versions"
   >("preview");
 
   return (
@@ -89,6 +99,7 @@ export function EditorSidebar({
               { id: "journal", label: t.journal.title, icon: ScrollText },
               { id: "chat", label: t.chat.title, icon: MessageCircle },
               { id: "ai", label: t.ai.title, icon: Sparkles },
+              { id: "versions", label: t.editor.versions.title, icon: History },
             ] as const
           ).map(({ id, label, icon: Icon }) => (
             <button
@@ -136,6 +147,15 @@ export function EditorSidebar({
           active={tab === "ai"}
           onApplyFlow={onAiFlowApplied}
           flushPendingChanges={flushPendingChanges}
+        />
+      </div>
+      <div className={cn("flex min-h-0 flex-1 flex-col", tab !== "versions" && "hidden")}>
+        <VersionsPanel
+          botId={botId}
+          flow={flow}
+          hosting={hosting}
+          role={role}
+          onHostVersion={onHostVersion}
         />
       </div>
     </aside>

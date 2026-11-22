@@ -18,9 +18,13 @@ export type HostingRuntimeState = {
   startedAt: string | null;
   stoppedAt: string | null;
   lastError: string | null;
+  /** Saved version being hosted; null = the live (current) flow. */
+  versionId: string | null;
 };
 
 export type HostingState = HostingRuntimeState & {
+  /** Name of the hosted snapshot when `versionId` is set. */
+  versionName: string | null;
   /** Secret name the platform reads the token from (BOT_TOKEN / DISCORD_TOKEN). */
   tokenName: string;
   /** Whether the bot already has a stored token secret. */
@@ -67,12 +71,35 @@ function parseBotId(input: unknown): { botId: string } {
   return { botId };
 }
 
-function parseStart(input: unknown): { botId: string; flow: unknown; token?: string } {
-  const i = input as { botId?: unknown; flow?: unknown; token?: unknown } | null;
+type StartInput = { botId: string; flow?: unknown; token?: string; versionId?: string };
+
+function parseStart(input: unknown): StartInput {
+  const i = input as {
+    botId?: unknown;
+    flow?: unknown;
+    token?: unknown;
+    versionId?: unknown;
+  } | null;
   const { botId } = parseBotId(i);
-  checkFlowSize(i?.flow);
   const token = normalizeHostingToken(i?.token);
+  // Hosting a saved version ignores the editor flow: the server reads it from
+  // the versions table, so an old snapshot runs as it was saved.
+  const versionId = typeof i?.versionId === "string" && i.versionId ? i.versionId : undefined;
+  if (versionId) return token === undefined ? { botId, versionId } : { botId, versionId, token };
+  checkFlowSize(i?.flow);
   return token === undefined ? { botId, flow: i?.flow } : { botId, flow: i?.flow, token };
+}
+
+/** Adds the snapshot name of the hosted version to the state payload. */
+function withVersionName(
+  db: typeof import("./db.server"),
+  botId: string,
+  state: HostingRuntimeState & { tokenName: string; tokenConfigured: boolean; logTail: string },
+): HostingState {
+  return {
+    ...state,
+    versionName: state.versionId ? db.getBotVersionName(botId, state.versionId) : null,
+  };
 }
 
 export const getBotHosting = createServerFn({ method: "POST" })
@@ -89,12 +116,12 @@ export const getBotHosting = createServerFn({ method: "POST" })
     const storedSecrets = db.listBotSecrets(data.botId);
     const hasDbToken = storedSecrets.some((s) => candidates.includes(s.name));
     const hasEnvToken = candidates.some((name) => !!process.env[name]?.trim());
-    return {
+    return withVersionName(db, data.botId, {
       ...state,
       tokenName,
       tokenConfigured: hasDbToken || hasEnvToken,
       logTail: manager.readHostingLog(data.botId),
-    };
+    });
   });
 
 export const startBotHosting = createServerFn({ method: "POST" })
@@ -140,9 +167,19 @@ export const startBotHosting = createServerFn({ method: "POST" })
     }
     db.enforceRateLimit(`hosting-start:${user.id}`, HOSTING_START_LIMIT);
 
-    const flow: Flow = parseFlow(data.flow);
-    // Hosting always runs exactly what the editor shows, even if autosave lagged.
-    db.updateBotFlow(user.id, bot.id, flow);
+    // A saved version runs exactly as it was snapshotted; the current flow comes
+    // from the editor (even if autosave lagged) and replaces the saved draft.
+    let flow: Flow;
+    let versionId: string | null = null;
+    if (data.versionId) {
+      const version = db.getBotVersion(bot.id, data.versionId);
+      if (!version) throw appError("versionNotFound");
+      flow = parseFlow(version.flow);
+      versionId = version.id;
+    } else {
+      flow = parseFlow(data.flow);
+      db.updateBotFlow(user.id, bot.id, flow);
+    }
 
     const secretRefs = flowSecretRefs(flow);
     const secretValues = db.getBotSecretValues(bot.id, secretRefs);
@@ -161,15 +198,16 @@ export const startBotHosting = createServerFn({ method: "POST" })
       tokenName,
       token,
       secretValues,
+      versionId,
     });
 
     const state = await manager.readHostingState(bot.id);
-    return {
+    return withVersionName(db, bot.id, {
       ...state,
       tokenName,
       tokenConfigured: true,
       logTail: manager.readHostingLog(bot.id),
-    };
+    });
   });
 
 export const stopBotHosting = createServerFn({ method: "POST" })
@@ -187,10 +225,10 @@ export const stopBotHosting = createServerFn({ method: "POST" })
     const storedSecrets = db.listBotSecrets(data.botId);
     const hasDbToken = storedSecrets.some((s) => candidates.includes(s.name));
     const hasEnvToken = candidates.some((name) => !!process.env[name]?.trim());
-    return {
+    return withVersionName(db, data.botId, {
       ...state,
       tokenName,
       tokenConfigured: hasDbToken || hasEnvToken,
       logTail: manager.readHostingLog(data.botId),
-    };
+    });
   });
