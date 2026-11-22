@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { Search, X } from "lucide-react";
 import { useTranslation } from "@/lib/i18n";
 import {
   blockSupportedOn,
@@ -9,7 +11,8 @@ import {
   type TriggerKind,
 } from "@/lib/flow";
 import { PaletteItem } from "./PaletteItem";
-import { getBlockMeta, getInitMeta, getTriggerMeta } from "./meta";
+import { getBlockGroupLabels, getBlockMeta, getInitMeta, getTriggerMeta } from "./meta";
+import { searchPalette } from "./paletteSearch";
 
 /**
  * Left sidebar: drag sources for triggers, init blocks and command blocks.
@@ -28,57 +31,125 @@ export function EditorPalette({
   addBlock: (type: BlockType) => void;
 }) {
   const { t } = useTranslation();
+  const [query, setQuery] = useState("");
   const INIT_META = getInitMeta(t);
   const BLOCK_META = getBlockMeta(t);
   const TRIGGER_META = getTriggerMeta(t);
+  const BLOCK_GROUP_LABELS = getBlockGroupLabels(t);
 
-  const isTriggerVisible = (trigger: TriggerKind) => triggerSupportedOn(trigger, platform);
-  const isInitVisible = (type: InitBlockType) => initBlockSupportedOn(type, platform);
-  const isBlockVisible = (type: BlockType) => blockSupportedOn(type, platform);
+  const triggers = searchPalette(
+    TRIGGER_META.filter((m) => triggerSupportedOn(m.trigger, platform)).map((m) => ({
+      kind: "trigger" as const,
+      type: m.trigger,
+      label: m.label,
+      icon: m.icon,
+    })),
+    query,
+  );
+
+  const inits = searchPalette(
+    INIT_META.filter((m) => initBlockSupportedOn(m.type, platform)).map((m) => ({
+      ...m,
+      kind: "init" as const,
+      groupLabel: t.editor.initializationLabel,
+    })),
+    query,
+  );
+
+  const blocks = searchPalette(
+    BLOCK_META.filter((b) => blockSupportedOn(b.type, platform)).map((b) => ({
+      ...b,
+      kind: "block" as const,
+      groupLabel: BLOCK_GROUP_LABELS[b.group],
+    })),
+    query,
+  );
+
+  const nothingFound = triggers.length === 0 && inits.length === 0 && blocks.length === 0;
 
   return (
     <aside className="min-h-0 overflow-y-auto border-b p-5 lg:border-r lg:border-b-0">
-      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-        {t.editor.blocksSidebar}
-      </p>
-      <p className="mt-1 text-xs text-muted-foreground">{t.editor.dragHint}</p>
+      <div className="sticky top-0 z-10 -mx-5 -mt-5 border-b bg-background px-5 pt-5 pb-3">
+        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          {t.editor.blocksSidebar}
+        </p>
+        <p className="mt-1 text-xs text-muted-foreground">{t.editor.dragHint}</p>
+        <div className="relative mt-3">
+          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                e.preventDefault();
+                setQuery("");
+              }
+            }}
+            placeholder={t.editor.searchBlocks}
+            aria-label={t.editor.searchBlocks}
+            autoComplete="off"
+            spellCheck={false}
+            className="h-9 w-full rounded-lg border bg-background pr-9 pl-9 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-primary focus:ring-1 focus:ring-primary [&::-webkit-search-cancel-button]:appearance-none"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              aria-label={t.editor.clearSearch}
+              title={t.editor.clearSearch}
+              className="absolute top-1/2 right-2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+      </div>
       <div className="mt-3 space-y-2">
-        {TRIGGER_META.filter((t) => isTriggerVisible(t.trigger)).map((t) => (
-          <PaletteItem
-            key={t.trigger}
-            payload={
-              t.trigger === "command"
-                ? "new:command"
-                : t.trigger === "callback"
-                  ? "new:callback_trigger"
-                  : "new:message_trigger"
-            }
-            icon={t.icon}
-            label={t.label}
-            primary
-            onClick={() => addTrigger(t.trigger)}
-          />
-        ))}
-        {INIT_META.filter((m) => isInitVisible(m.type)).map((m) => (
-          <PaletteItem
-            key={m.type}
-            payload={`new:${m.type}`}
-            icon={m.icon}
-            label={m.label}
-            tone="orange"
-            onClick={() => addInit(m.type)}
-          />
-        ))}
-        {BLOCK_META.filter((b) => isBlockVisible(b.type)).map((b) => (
-          <PaletteItem
-            key={b.type}
-            payload={`new:${b.type}`}
-            icon={b.icon}
-            label={b.label}
-            tone={b.group === "db" ? "yellow" : b.group === "dialog" ? "green" : undefined}
-            onClick={() => addBlock(b.type)}
-          />
-        ))}
+        {nothingFound ? (
+          <p className="rounded-xl border border-dashed p-4 text-center text-sm text-muted-foreground">
+            {t.editor.searchNoResults}
+          </p>
+        ) : (
+          <>
+            {triggers.map((m) => (
+              <PaletteItem
+                key={m.type}
+                payload={
+                  m.type === "command"
+                    ? "new:command"
+                    : m.type === "callback"
+                      ? "new:callback_trigger"
+                      : "new:message_trigger"
+                }
+                icon={m.icon}
+                label={m.label}
+                primary
+                onClick={() => addTrigger(m.type)}
+              />
+            ))}
+            {inits.map((m) => (
+              <PaletteItem
+                key={m.type}
+                payload={`new:${m.type}`}
+                icon={m.icon}
+                label={m.label}
+                tone="orange"
+                onClick={() => addInit(m.type)}
+              />
+            ))}
+            {blocks.map((b) => (
+              <PaletteItem
+                key={b.type}
+                payload={`new:${b.type}`}
+                icon={b.icon}
+                label={b.label}
+                tone={b.group === "db" ? "yellow" : b.group === "dialog" ? "green" : undefined}
+                onClick={() => addBlock(b.type)}
+              />
+            ))}
+          </>
+        )}
       </div>
     </aside>
   );
