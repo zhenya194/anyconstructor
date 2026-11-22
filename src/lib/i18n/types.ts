@@ -495,6 +495,10 @@ export interface Translation {
     invalidHostingToken: string;
     /** Too many bots hosted at once; receives the per-user cap. */
     hostingLimit: (max: number) => string;
+    /** The requested saved version does not exist (anymore) for this bot. */
+    versionNotFound: string;
+    versionNameRequired: string;
+    versionNameTooLong: (max: number) => string;
   };
   theme: {
     light: string;
@@ -858,6 +862,37 @@ export interface Translation {
       started: string;
       stoppedToast: string;
       ownerOnly: string;
+    };
+    versions: {
+      /** Right-sidebar tab title. */
+      title: string;
+      hint: string;
+      /** Label of the always-first, live editor state. */
+      current: string;
+      currentHint: string;
+      create: string;
+      namePlaceholder: string;
+      created: string;
+      empty: string;
+      showBlocks: string;
+      hideBlocks: string;
+      noBlocks: string;
+      /** "Initialization" heading inside a version's block list. */
+      init: string;
+      /** Heading for canvas-only blocks without a command. */
+      standalone: string;
+      host: string;
+      /** Badge on the version that is currently hosted. */
+      hosted: string;
+      confirmTitle: string;
+      /** Ask before replacing the currently hosted version; receives old and new names. */
+      confirmSwitch: (from: string, to: string) => string;
+      /** Ask before restarting the already hosted version; receives its name. */
+      confirmRestart: (name: string) => string;
+      confirm: string;
+      /** Line in the hosting dialog naming the snapshot being started. */
+      hostingVersion: (name: string) => string;
+      loadError: string;
     };
     addFirstCommand: string;
     block: string;
