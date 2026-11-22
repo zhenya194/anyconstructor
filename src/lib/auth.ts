@@ -350,7 +350,11 @@ export const updateLocale = createServerFn({ method: "POST" })
       typeof (input as { locale?: unknown } | null)?.locale === "string"
         ? (input as { locale: string }).locale.trim().toLowerCase()
         : "";
-    if (!["ru", "en", "de", "es", "uk", "it", "fr", "be", "zh", "ja"].includes(locale)) {
+    if (
+      !["ru", "en", "de", "es", "uk", "it", "fr", "be", "zh", "ja", "ko", "pt", "hi"].includes(
+        locale,
+      )
+    ) {
       throw appError("invalidLocale");
     }
     return { locale };

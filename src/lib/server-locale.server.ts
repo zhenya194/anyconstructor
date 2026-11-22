@@ -6,7 +6,21 @@
 import { getRequestHeader } from "@tanstack/react-start/server";
 import type { Locale } from "./i18n/types";
 
-const SUPPORTED: readonly Locale[] = ["ru", "en", "de", "es", "uk", "it", "fr", "be", "zh", "ja"];
+const SUPPORTED: readonly Locale[] = [
+  "ru",
+  "en",
+  "de",
+  "es",
+  "uk",
+  "it",
+  "fr",
+  "be",
+  "zh",
+  "ja",
+  "ko",
+  "pt",
+  "hi",
+];
 
 function isLocale(value: unknown): value is Locale {
   return typeof value === "string" && (SUPPORTED as readonly string[]).includes(value);

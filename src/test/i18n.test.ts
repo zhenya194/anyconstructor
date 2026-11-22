@@ -4,7 +4,21 @@ import { LOCALES, getSystemLocale, resolveInitialLocale, type Locale } from "../
 describe("i18n localization system", () => {
   it("defines all required locales", () => {
     const codes = LOCALES.map((l) => l.code);
-    expect(codes).toEqual(["ru", "en", "de", "es", "uk", "be", "fr", "it", "zh", "ja"]);
+    expect(codes).toEqual([
+      "ru",
+      "en",
+      "de",
+      "es",
+      "uk",
+      "be",
+      "fr",
+      "it",
+      "zh",
+      "ja",
+      "ko",
+      "pt",
+      "hi",
+    ]);
   });
 
   it("falls back to 'en' when system language cannot be determined or is unsupported", () => {
@@ -16,13 +30,13 @@ describe("i18n localization system", () => {
 
     // Unsupported languages
     Object.defineProperty(globalThis, "navigator", {
-      value: { language: "pt-BR" },
+      value: { language: "nl-NL" },
       configurable: true,
     });
     expect(getSystemLocale()).toBe("en");
 
     Object.defineProperty(globalThis, "navigator", {
-      value: { language: "ko-KR" },
+      value: { language: "tr-TR" },
       configurable: true,
     });
     expect(getSystemLocale()).toBe("en");
@@ -58,6 +72,13 @@ describe("i18n localization system", () => {
       ["zh-TW", "zh"],
       ["ja", "ja"],
       ["ja-JP", "ja"],
+      ["ko", "ko"],
+      ["ko-KR", "ko"],
+      ["pt", "pt"],
+      ["pt-BR", "pt"],
+      ["pt-PT", "pt"],
+      ["hi", "hi"],
+      ["hi-IN", "hi"],
     ];
 
     for (const [lang, expected] of testCases) {
@@ -80,6 +101,9 @@ describe("i18n localization system", () => {
     expect(resolveInitialLocale("be")).toBe("be");
     expect(resolveInitialLocale("zh")).toBe("zh");
     expect(resolveInitialLocale("ja")).toBe("ja");
+    expect(resolveInitialLocale("ko")).toBe("ko");
+    expect(resolveInitialLocale("pt")).toBe("pt");
+    expect(resolveInitialLocale("hi")).toBe("hi");
 
     // Invalid stored locale falls back to system locale (or 'en')
     Object.defineProperty(globalThis, "navigator", {
