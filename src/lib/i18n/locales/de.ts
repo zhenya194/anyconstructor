@@ -665,6 +665,8 @@ export const de: Translation = {
   account: {
     pageTitle: "Kontoeinstellungen — BotForge",
     backToBots: "← Bots",
+    plan: "Tarif",
+    planHint: "Der aktuelle Tarif deines Kontos.",
     signOut: "Abmelden",
     accountSettings: "Kontoeinstellungen",
     displayName: "Name",
@@ -735,6 +737,9 @@ export const de: Translation = {
     inviteSubject: "Einladung zum Mitwirken an einem Projekt",
     inviteBody: (inviterName, botName) =>
       `${inviterName} hat Sie eingeladen, dem Projekt-Bot „${botName}“ auf BotForge als Mitautor beizutreten. Klicken Sie auf die Schaltfläche unten, um die Einladung anzunehmen.`,
+    botDownSubject: (botName) => `Bot „${botName}“ wurde angehalten`,
+    botDownBody: (botName, reason, link) =>
+      `Der Bot „${botName}“ auf BotForge wurde unerwartet beendet.\n\nGrund:\n${reason}\n\nÖffnen Sie das Projekt, um das Protokoll zu prüfen und den Bot neu zu starten:\n${link}`,
   },
   mail: {
     title: "Posteingang",

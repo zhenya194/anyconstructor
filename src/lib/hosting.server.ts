@@ -40,6 +40,7 @@ const RUNTIME_DEPS = [
 
 type ManagedBot = {
   userId: string;
+  botName: string;
   /** Snapshot being hosted; null = the live (current) flow. */
   versionId: string | null;
   child: ChildProcess | null;
@@ -52,6 +53,8 @@ type ManagedBot = {
   logTail: string;
   /** Set when the user asked to stop, so the exit handler does not report an error. */
   stopping: boolean;
+  /** Set once the crash notification went out, so one failure never sends two alerts. */
+  notifiedDown: boolean;
 };
 
 const managed = new Map<string, ManagedBot>();
@@ -105,6 +108,45 @@ function childEnv(extra: Record<string, string>): NodeJS.ProcessEnv {
 
 function appendTail(entry: ManagedBot, chunk: string): void {
   entry.logTail = (entry.logTail + chunk).slice(-LOG_TAIL_CHARS);
+}
+
+function appBaseUrlSafe(): string {
+  return (process.env["APP_BASE_URL"] ?? "").trim().replace(/\/+$/, "");
+}
+
+/**
+ * Tells the bot owner (in-app mailbox and real email) that the hosted process
+ * stopped with an error. Best-effort: a mail failure must not break hosting.
+ */
+async function notifyBotDown(entry: ManagedBot, botId: string, reason: string): Promise<void> {
+  if (entry.notifiedDown) return;
+  entry.notifiedDown = true;
+  try {
+    const db = await import("./db.server");
+    const user = db.getUserById(entry.userId);
+    if (!user) return;
+    const { storedContentLocale } = await import("./server-locale.server");
+    const { mailStrings } = await import("./i18n/server-mail");
+    const mails = mailStrings(storedContentLocale(db.getUserLocale(user.id)));
+    const path = `/bots/${botId}`;
+    const detail = reason.trim().slice(-1200) || "—";
+    const subject = mails.botDownSubject(entry.botName);
+    db.createMail(
+      entry.userId,
+      subject,
+      mails.botDownBody(entry.botName, detail, path),
+      "hosting",
+      JSON.stringify({ botId }),
+    );
+    const { sendEmail } = await import("./email.server");
+    await sendEmail({
+      to: user.email,
+      subject,
+      text: mails.botDownBody(entry.botName, detail, `${appBaseUrlSafe()}${path}`),
+    });
+  } catch (err) {
+    console.error("Failed to notify the owner about a stopped bot", err);
+  }
 }
 
 function emptyState(): HostingRuntimeState {
@@ -265,6 +307,7 @@ async function launch(entry: ManagedBot, opts: StartOptions): Promise<void> {
       entry.lastError = err.message;
       write(`[hosting] Failed to start Python: ${err.message}\n`);
       void persist(entry, botId);
+      void notifyBotDown(entry, botId, err.message);
     });
 
     child.once("exit", (code, signal) => {
@@ -285,6 +328,13 @@ async function launch(entry: ManagedBot, opts: StartOptions): Promise<void> {
       write(`[hosting] Process stopped (code ${code ?? "?"}).\n`);
       stream.end();
       void persist(entry, botId);
+      if (!entry.stopping && entry.status === "error") {
+        void notifyBotDown(
+          entry,
+          botId,
+          entry.lastError ?? `Process exited with code ${code ?? "?"}.`,
+        );
+      }
     });
   } catch (err) {
     if (isCurrent()) {
@@ -296,6 +346,7 @@ async function launch(entry: ManagedBot, opts: StartOptions): Promise<void> {
       entry.lastError = tail || message;
       write(`[hosting] ${message}\n`);
       void persist(entry, botId);
+      void notifyBotDown(entry, botId, entry.lastError ?? message);
     }
     stream.end();
   }
@@ -310,6 +361,7 @@ export async function startHosting(opts: StartOptions): Promise<void> {
 
   const entry: ManagedBot = {
     userId: opts.userId,
+    botName: opts.botName,
     versionId: opts.versionId ?? null,
     child: null,
     status: "starting",
@@ -320,6 +372,7 @@ export async function startHosting(opts: StartOptions): Promise<void> {
     logPath: logPathOf(opts.botId),
     logTail: "",
     stopping: false,
+    notifiedDown: false,
   };
   managed.set(opts.botId, entry);
   await persist(entry, opts.botId);

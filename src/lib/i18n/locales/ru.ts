@@ -180,7 +180,7 @@ export const ru: Translation = {
       period: "навсегда",
       desc: "Всё для первого бота.",
       features: [
-        "Максимум один хостируемый бот",
+        "1 хостируемый бот",
         "Визуальный редактор и готовые шаблоны",
         "Telegram и Discord в одном редакторе",
         "Скачивание кода бота",
@@ -636,6 +636,8 @@ export const ru: Translation = {
   account: {
     pageTitle: "Настройки аккаунта — BotForge",
     backToBots: "← Боты",
+    plan: "Тариф",
+    planHint: "Текущий тариф вашего аккаунта.",
     signOut: "Выйти",
     accountSettings: "Настройки аккаунта",
     displayName: "Имя",
@@ -705,6 +707,9 @@ export const ru: Translation = {
     inviteSubject: "Приглашение присоединиться к проекту",
     inviteBody: (inviterName, botName) =>
       `${inviterName} пригласил(а) вас присоединиться к проекту-боту «${botName}» в BotForge в качестве соавтора. Нажмите кнопку ниже, чтобы принять приглашение.`,
+    botDownSubject: (botName) => `Бот «${botName}» остановился`,
+    botDownBody: (botName, reason, link) =>
+      `Бот «${botName}» на BotForge неожиданно остановился.\n\nПричина:\n${reason}\n\nОткройте проект, чтобы посмотреть логи и запустить бота снова:\n${link}`,
   },
   mail: {
     title: "Почта",

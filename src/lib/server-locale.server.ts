@@ -25,3 +25,8 @@ export function acceptLanguageLocale(): Locale {
 export function userContentLocale(userLocale: string | null | undefined): Locale {
   return isLocale(userLocale) ? userLocale : acceptLanguageLocale();
 }
+
+/** Stored user locale only, for background jobs that run outside a request. */
+export function storedContentLocale(userLocale: string | null | undefined): Locale {
+  return isLocale(userLocale) ? userLocale : "en";
+}

@@ -646,6 +646,8 @@ export const uk: Translation = {
   account: {
     pageTitle: "Налаштування акаунту — BotForge",
     backToBots: "← Боти",
+    plan: "Тариф",
+    planHint: "Поточний тариф вашого акаунта.",
     signOut: "Вийти",
     accountSettings: "Налаштування акаунту",
     displayName: "Ім'я",
@@ -715,6 +717,9 @@ export const uk: Translation = {
     inviteSubject: "Запрошення приєднатися до проєкту",
     inviteBody: (inviterName, botName) =>
       `${inviterName} запросив(-ла) вас приєднатися до проєкту-бота «${botName}» у BotForge як співавтор. Натисніть кнопку нижче, щоб прийняти запрошення.`,
+    botDownSubject: (botName) => `Бот «${botName}» зупинився`,
+    botDownBody: (botName, reason, link) =>
+      `Бот «${botName}» на BotForge несподівано зупинився.\n\nПричина:\n${reason}\n\nВідкрийте проєкт, щоб переглянути журнал і запустити бота знову:\n${link}`,
   },
   mail: {
     title: "Пошта",
