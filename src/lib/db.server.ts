@@ -1,6 +1,13 @@
 // Server-only SQLite layer (node:sqlite). Reach it via dynamic import inside
 // server-fn handlers — a top-level import would drag Node APIs into the client.
-import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from "node:crypto";
+import {
+  createHash,
+  randomBytes,
+  randomInt,
+  randomUUID,
+  scryptSync,
+  timingSafeEqual,
+} from "node:crypto";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -23,6 +30,12 @@ import type { TemplateVisibility } from "./templates";
 import type { HostingStatus } from "./hosting";
 import { parseFlow } from "./flow";
 import { isResetTokenActive, PASSWORD_RESET_TTL_MS } from "./password-reset";
+import {
+  createVerificationCode,
+  EMAIL_CODE_ATTEMPT_LIMIT,
+  EMAIL_CODE_TTL_MS,
+  normalizeVerificationCode,
+} from "./verification-code";
 
 const DB_PATH = path.resolve(process.cwd(), "data", "app.db");
 mkdirSync(path.dirname(DB_PATH), { recursive: true });
@@ -231,6 +244,22 @@ const MIGRATIONS: string[] = [
   CREATE INDEX IF NOT EXISTS idx_bot_templates_public
     ON bot_templates(visibility, created_at);
   `,
+  `
+  CREATE TABLE IF NOT EXISTS email_codes (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    challenge_hash TEXT NOT NULL UNIQUE,
+    code_hash TEXT NOT NULL,
+    purpose TEXT NOT NULL CHECK(purpose IN ('login', 'signup')),
+    attempts INTEGER NOT NULL DEFAULT 0,
+    expires_at TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    used_at TEXT
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_email_codes_user
+    ON email_codes(user_id, created_at);
+  `,
 ];
 
 function migrate(database: DatabaseSync): void {
@@ -422,6 +451,121 @@ export function getUserLocale(userId: string): string | null {
   const row = db.prepare("SELECT locale FROM users WHERE id = ?").get(userId) as
     { locale: string | null } | undefined;
   return row?.locale ?? null;
+}
+
+/** Session user by id — used after an email confirmation code resolves the account. */
+export function getUserById(userId: string): SessionUser | null {
+  const row = db
+    .prepare("SELECT id, email, display_name, locale FROM users WHERE id = ?")
+    .get(userId) as SessionUser | undefined;
+  return row ? { ...row, locale: row.locale ?? null } : null;
+}
+
+// ---------------------------------------------------------------------------
+// Email confirmation codes (sign-in and sign-up)
+// ---------------------------------------------------------------------------
+
+export type EmailCodePurpose = "login" | "signup";
+
+type EmailCodeRow = {
+  id: string;
+  user_id: string;
+  code_hash: string;
+  purpose: EmailCodePurpose;
+  attempts: number;
+  expires_at: string;
+  used_at: string | null;
+};
+
+/**
+ * Issues a fresh confirmation code for one pending challenge. The unguessable
+ * challenge id is returned to the client only after the password check, so the
+ * code alone never grants a session. Any earlier pending code is dropped.
+ */
+export function createEmailCode(
+  userId: string,
+  purpose: EmailCodePurpose,
+): { challengeId: string; code: string; expiresAt: string } {
+  const challengeId = randomBytes(24).toString("hex");
+  const code = createVerificationCode(randomInt);
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const expiresAt = new Date(now.getTime() + EMAIL_CODE_TTL_MS).toISOString();
+  db.prepare("DELETE FROM email_codes WHERE expires_at <= ?").run(nowIso);
+  db.prepare("DELETE FROM email_codes WHERE user_id = ? AND used_at IS NULL").run(userId);
+  db.prepare(
+    `INSERT INTO email_codes
+       (id, user_id, challenge_hash, code_hash, purpose, attempts, expires_at, created_at)
+     VALUES (?, ?, ?, ?, ?, 0, ?, ?)`,
+  ).run(
+    randomUUID(),
+    userId,
+    hashToken(challengeId),
+    hashPassword(code),
+    purpose,
+    expiresAt,
+    nowIso,
+  );
+  return { challengeId, code, expiresAt };
+}
+
+/** An unused, unexpired, not-burnt challenge row; null otherwise. */
+function activeEmailCode(challengeId: string): EmailCodeRow | undefined {
+  const row = db
+    .prepare("SELECT * FROM email_codes WHERE challenge_hash = ?")
+    .get(hashToken(challengeId)) as EmailCodeRow | undefined;
+  if (!row || row.used_at) return undefined;
+  const expires = Date.parse(row.expires_at);
+  if (!Number.isFinite(expires) || expires <= Date.now()) return undefined;
+  if (row.attempts >= EMAIL_CODE_ATTEMPT_LIMIT) return undefined;
+  return row;
+}
+
+/** Checks a code against its challenge; returns the account once it matches. */
+export function verifyEmailCode(
+  challengeId: string,
+  rawCode: string,
+): { userId: string; purpose: EmailCodePurpose } | null {
+  const code = normalizeVerificationCode(rawCode);
+  const row = activeEmailCode(challengeId);
+  if (!code || !row) return null;
+  if (!verifyPassword(code, row.code_hash)) {
+    db.prepare("UPDATE email_codes SET attempts = attempts + 1 WHERE id = ?").run(row.id);
+    return null;
+  }
+  db.prepare("UPDATE email_codes SET used_at = ? WHERE user_id = ?").run(
+    new Date().toISOString(),
+    row.user_id,
+  );
+  return { userId: row.user_id, purpose: row.purpose };
+}
+
+/** Replaces the code of a still-pending challenge ("resend code"). */
+export function refreshEmailCode(
+  challengeId: string,
+): { userId: string; code: string; expiresAt: string } | null {
+  const row = activeEmailCode(challengeId);
+  if (!row) return null;
+  const code = createVerificationCode(randomInt);
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + EMAIL_CODE_TTL_MS).toISOString();
+  db.prepare(
+    "UPDATE email_codes SET code_hash = ?, attempts = 0, expires_at = ?, created_at = ? WHERE id = ?",
+  ).run(hashPassword(code), expiresAt, now.toISOString(), row.id);
+  return { userId: row.user_id, code, expiresAt };
+}
+
+/**
+ * Public origin used in emails. APP_BASE_URL wins; otherwise it is derived from
+ * the current request, which is correct behind a reverse proxy as well.
+ */
+export function appBaseUrl(): string {
+  const configured = process.env["APP_BASE_URL"]?.trim();
+  if (configured) return configured.replace(/\/+$/, "");
+  const host = getRequestHeader("host");
+  const forwarded = getRequestHeader("x-forwarded-proto")?.split(",")[0]?.trim();
+  const proto = forwarded === "https" ? "https" : "http";
+  return host ? `${proto}://${host}` : "http://localhost:3000";
 }
 
 function hashToken(token: string): string {

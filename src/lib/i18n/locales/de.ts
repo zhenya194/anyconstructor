@@ -259,6 +259,11 @@ export const de: Translation = {
     invalidMailId: "Ungültige Nachrichten-ID",
     invalidTemplateId: "Ungültige Vorlagen-ID",
     signUpFailed: "Konto konnte nicht erstellt werden. Melden Sie sich stattdessen an.",
+    invalidVerificationCode: "Der Code ist falsch oder abgelaufen",
+    verificationExpired: "Die Bestätigung ist abgelaufen. Beginnen Sie die Anmeldung erneut.",
+    emailNotConfigured:
+      "Der E-Mail-Versand ist nicht konfiguriert. Wenden Sie sich an den Administrator.",
+    emailDeliveryFailed: "Die E-Mail konnte nicht gesendet werden. Bitte versuchen Sie es erneut.",
     displayNameTooLong: "Der Name ist zu lang",
     passwordTooLong: "Das Passwort ist zu lang",
     flowTooLarge: "Dieser Flow ist zu groß zum Speichern",
@@ -566,7 +571,7 @@ export const de: Translation = {
       "E-Mail-Versand ist noch nicht eingerichtet, daher wird der Link hier angezeigt. Er gilt eine Stunde und funktioniert einmal.",
     openResetLink: "Link öffnen",
     resetIfExists:
-      "Falls ein Konto mit dieser E-Mail existiert, wurde ein Link erstellt. Prüfen Sie den Posteingang in der App.",
+      "Wenn ein Konto mit dieser E-Mail existiert, wurde ein Link zum Zurücksetzen dorthin gesendet. Prüfen Sie Ihr Postfach.",
     backToSignIn: "Zurück zur Anmeldung",
     resetPageSubtitle: "Wählen Sie ein neues Passwort für Ihr Konto.",
     resetChecking: "Link wird geprüft…",
@@ -580,6 +585,15 @@ export const de: Translation = {
     resetSuccessTitle: "Passwort aktualisiert",
     resetSuccessHint: "Alle Sitzungen wurden beendet. Melden Sie sich mit dem neuen Passwort an.",
     resetGoSignIn: "Anmelden",
+    verifyTitle: "E-Mail bestätigen",
+    verifyHint:
+      "Wir haben Ihnen einen 6-stelligen Bestätigungscode per E-Mail geschickt. Geben Sie ihn ein, um die Anmeldung abzuschließen.",
+    verifyCodeLabel: "Bestätigungscode",
+    verifyBtn: "Bestätigen",
+    resendCode: "Code erneut senden",
+    resendSent: "Ein neuer Code wurde gesendet",
+    changeEmail: "Andere E-Mail verwenden",
+    devCodeNote: (code) => `E-Mail-Versand ist nicht konfiguriert. Entwicklungscode: ${code}`,
   },
   dashboard: {
     pageTitle: "Meine Projekte — BotForge",
@@ -712,6 +726,9 @@ export const de: Translation = {
     signupAttemptSubject: "Registrierungsversuch in BotForge",
     signupAttemptBody:
       "Jemand hat versucht, ein BotForge-Konto mit Ihrer E-Mail-Adresse zu erstellen.\n\nFalls Sie das waren, melden Sie sich einfach an. Falls nicht, ändern Sie sofort Ihr Passwort.",
+    verificationCodeSubject: "Ihr BotForge-Bestätigungscode",
+    verificationCodeBody: (code, minutes) =>
+      `Ihr BotForge-Bestätigungscode: ${code}\n\nDer Code ist ${minutes} Minuten gültig. Wenn Sie sich nicht anmelden wollten, ändern Sie Ihr Passwort.`,
     inviteSubject: "Einladung zum Mitwirken an einem Projekt",
     inviteBody: (inviterName, botName) =>
       `${inviterName} hat Sie eingeladen, dem Projekt-Bot „${botName}“ auf BotForge als Mitautor beizutreten. Klicken Sie auf die Schaltfläche unten, um die Einladung anzunehmen.`,

@@ -1,7 +1,16 @@
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { getSessionUser, requestPasswordReset, signIn, signUp } from "@/lib/auth";
+import {
+  confirmEmailCode,
+  getSessionUser,
+  requestPasswordReset,
+  resendEmailCode,
+  signIn,
+  signUp,
+  type AuthChallenge,
+} from "@/lib/auth";
+import { normalizeVerificationCode } from "@/lib/verification-code";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { localizeServerError, useTranslation, type Locale } from "@/lib/i18n";
 
@@ -30,6 +39,10 @@ function AuthPage() {
   const [busy, setBusy] = useState(false);
   const [resetToken, setResetToken] = useState<string | null>(null);
   const [resetRequested, setResetRequested] = useState(false);
+  // Step two of sign-in/sign-up: the emailed confirmation code.
+  const [challenge, setChallenge] = useState<AuthChallenge | null>(null);
+  const [challengeKind, setChallengeKind] = useState<"signin" | "signup">("signin");
+  const [code, setCode] = useState("");
 
   useEffect(() => {
     getSessionUser().then((user) => {
@@ -44,12 +57,17 @@ function AuthPage() {
     setMode("reset");
     setResetToken(null);
     setResetRequested(false);
+    setChallenge(null);
+    setCode("");
   }
 
   function backToSignIn() {
     setMode("signin");
     setResetToken(null);
     setResetRequested(false);
+    setChallenge(null);
+    setCode("");
+    setPassword("");
   }
 
   async function submit(e: FormEvent) {
@@ -63,13 +81,34 @@ function AuthPage() {
         return;
       }
       if (mode === "signin") {
-        const user = await signIn({ data: { email, password } });
-        if (user.locale) setLocale(user.locale as Locale);
-        toast.success(t.auth.welcomeBack);
+        const next = await signIn({ data: { email, password } });
+        setChallengeKind("signin");
+        setChallenge(next);
       } else {
-        await signUp({ data: { email, password, name } });
-        toast.success(t.auth.accountCreated);
+        const next = await signUp({ data: { email, password, name } });
+        setChallengeKind("signup");
+        setChallenge(next);
       }
+      // No session yet: the account is only entered once the code is confirmed.
+      setCode("");
+      setPassword("");
+    } catch (err) {
+      toast.error(localizeServerError(err, t));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function verifyCode(e: FormEvent) {
+    e.preventDefault();
+    if (!challenge) return;
+    setBusy(true);
+    try {
+      const user = await confirmEmailCode({
+        data: { challengeId: challenge.challengeId, code },
+      });
+      if (user.locale) setLocale(user.locale as Locale);
+      toast.success(challengeKind === "signin" ? t.auth.welcomeBack : t.auth.accountCreated);
       await router.invalidate();
       navigate({ to: "/dashboard", replace: true });
     } catch (err) {
@@ -79,8 +118,30 @@ function AuthPage() {
     }
   }
 
-  const title =
-    mode === "signin" ? t.auth.signIn : mode === "signup" ? t.auth.signUp : t.auth.resetTitle;
+  async function resendCode() {
+    if (!challenge || busy) return;
+    setBusy(true);
+    try {
+      const result = await resendEmailCode({
+        data: { challengeId: challenge.challengeId },
+      });
+      setChallenge({ ...challenge, devCode: result.devCode });
+      setCode("");
+      toast.success(t.auth.resendSent);
+    } catch (err) {
+      toast.error(localizeServerError(err, t));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const title = challenge
+    ? t.auth.verifyTitle
+    : mode === "signin"
+      ? t.auth.signIn
+      : mode === "signup"
+        ? t.auth.signUp
+        : t.auth.resetTitle;
   const input =
     "w-full rounded-xl border bg-background px-4 py-3 text-sm outline-none focus:border-primary";
 
@@ -98,12 +159,49 @@ function AuthPage() {
           <p className="mt-2 text-sm text-muted-foreground">{t.auth.resetHint}</p>
         )}
 
-        {mode === "reset" && resetRequested ? (
+        {challenge ? (
+          <form onSubmit={verifyCode} className="mt-6 space-y-3">
+            <p className="text-sm text-muted-foreground">{t.auth.verifyHint}</p>
+            <p className="text-sm font-semibold">{challenge.email}</p>
+            <label className="block text-sm font-medium" htmlFor="verify-code">
+              {t.auth.verifyCodeLabel}
+            </label>
+            <input
+              id="verify-code"
+              className={`${input} text-center text-lg uppercase tracking-[0.4em]`}
+              value={code}
+              onChange={(e) => setCode(normalizeVerificationCode(e.target.value))}
+              maxLength={6}
+              autoComplete="one-time-code"
+              autoFocus
+              required
+            />
+            {challenge.devCode && (
+              <p className="rounded-xl border bg-secondary/40 p-3 text-sm text-muted-foreground">
+                {t.auth.devCodeNote(challenge.devCode)}
+              </p>
+            )}
+            <button
+              disabled={busy || code.length < 6}
+              className="w-full rounded-xl bg-primary px-4 py-3 font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50"
+            >
+              {busy ? t.auth.wait : t.auth.verifyBtn}
+            </button>
+            <div className="flex items-center justify-between text-sm">
+              <button type="button" onClick={resendCode} disabled={busy} className="text-primary">
+                {t.auth.resendCode}
+              </button>
+              <button type="button" onClick={backToSignIn} className="text-muted-foreground">
+                {t.auth.changeEmail}
+              </button>
+            </div>
+          </form>
+        ) : mode === "reset" && resetRequested ? (
           <div className="mt-6 space-y-3 rounded-2xl border bg-secondary/40 p-4">
             {/*
               The API never returns the reset token in production (the link is
-              delivered to the in-app mailbox). A token only appears here when
-              DEV_RETURN_RESET_TOKEN=1 is set for local development.
+              emailed). A token only appears here when DEV_RETURN_RESET_TOKEN=1
+              is set for local development.
             */}
             <p className="font-semibold">
               {resetToken ? t.auth.resetLinkCreated : t.auth.resetIfExists}
@@ -177,7 +275,7 @@ function AuthPage() {
           </form>
         )}
 
-        {!resetRequested && (
+        {!resetRequested && !challenge && (
           <div className="mt-6 space-y-2 text-center text-sm text-muted-foreground">
             {mode === "signin" && (
               <p>
