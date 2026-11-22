@@ -202,6 +202,8 @@ export interface Translation {
   account: {
     pageTitle: string;
     backToBots: string;
+    plan: string;
+    planHint: string;
     signOut: string;
     accountSettings: string;
     displayName: string;
@@ -265,6 +267,8 @@ export interface Translation {
     verificationCodeBody: (code: string, minutes: number) => string;
     inviteSubject: string;
     inviteBody: (inviterName: string, botName: string) => string;
+    botDownSubject: (botName: string) => string;
+    botDownBody: (botName: string, reason: string, link: string) => string;
   };
   mail: {
     title: string;
