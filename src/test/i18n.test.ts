@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { LOCALES, getSystemLocale, resolveInitialLocale, type Locale } from "../lib/i18n";
 
 describe("i18n localization system", () => {
-  it("defines all 5 required locales: ru, en, de, es, uk", () => {
+  it("defines all required locales", () => {
     const codes = LOCALES.map((l) => l.code);
-    expect(codes).toEqual(["ru", "en", "de", "es", "uk"]);
+    expect(codes).toEqual(["ru", "en", "de", "es", "uk", "be", "fr", "it", "zh", "ja"]);
   });
 
   it("falls back to 'en' when system language cannot be determined or is unsupported", () => {
@@ -16,19 +16,13 @@ describe("i18n localization system", () => {
 
     // Unsupported languages
     Object.defineProperty(globalThis, "navigator", {
-      value: { language: "fr-FR" },
+      value: { language: "pt-BR" },
       configurable: true,
     });
     expect(getSystemLocale()).toBe("en");
 
     Object.defineProperty(globalThis, "navigator", {
-      value: { language: "zh-CN" },
-      configurable: true,
-    });
-    expect(getSystemLocale()).toBe("en");
-
-    Object.defineProperty(globalThis, "navigator", {
-      value: { language: "ja" },
+      value: { language: "ko-KR" },
       configurable: true,
     });
     expect(getSystemLocale()).toBe("en");
@@ -53,6 +47,17 @@ describe("i18n localization system", () => {
       ["es-ES", "es"],
       ["uk", "uk"],
       ["uk-UA", "uk"],
+      ["it", "it"],
+      ["it-IT", "it"],
+      ["fr", "fr"],
+      ["fr-FR", "fr"],
+      ["be", "be"],
+      ["be-BY", "be"],
+      ["zh", "zh"],
+      ["zh-CN", "zh"],
+      ["zh-TW", "zh"],
+      ["ja", "ja"],
+      ["ja-JP", "ja"],
     ];
 
     for (const [lang, expected] of testCases) {
@@ -70,6 +75,11 @@ describe("i18n localization system", () => {
     expect(resolveInitialLocale("uk")).toBe("uk");
     expect(resolveInitialLocale("ru")).toBe("ru");
     expect(resolveInitialLocale("en")).toBe("en");
+    expect(resolveInitialLocale("it")).toBe("it");
+    expect(resolveInitialLocale("fr")).toBe("fr");
+    expect(resolveInitialLocale("be")).toBe("be");
+    expect(resolveInitialLocale("zh")).toBe("zh");
+    expect(resolveInitialLocale("ja")).toBe("ja");
 
     // Invalid stored locale falls back to system locale (or 'en')
     Object.defineProperty(globalThis, "navigator", {
