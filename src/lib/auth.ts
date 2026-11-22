@@ -6,6 +6,8 @@ export type SessionUser = {
   email: string;
   display_name: string | null;
   locale: string | null;
+  /** Subscription plan id; every account starts on "free". */
+  plan: string;
 };
 
 /** One active login shown on the sessions page. */

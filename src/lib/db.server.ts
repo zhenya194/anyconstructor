@@ -275,6 +275,10 @@ const MIGRATIONS: string[] = [
 
   ALTER TABLE bot_hostings ADD COLUMN version_id TEXT;
   `,
+  `
+  ALTER TABLE users ADD COLUMN plan TEXT NOT NULL DEFAULT 'free';
+  UPDATE users SET plan = 'free' WHERE plan IS NULL OR plan = '';
+  `,
 ];
 
 function migrate(database: DatabaseSync): void {
@@ -310,6 +314,7 @@ type UserRow = {
   password_hash: string;
   display_name: string | null;
   locale: string | null;
+  plan: string;
   created_at: string;
 };
 
@@ -366,9 +371,9 @@ export function createUser(
 ): SessionUser {
   const id = randomUUID();
   db.prepare(
-    "INSERT INTO users (id, email, password_hash, display_name, locale, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-  ).run(id, email, hashPassword(password), displayName, locale, new Date().toISOString());
-  return { id, email, display_name: displayName, locale };
+    "INSERT INTO users (id, email, password_hash, display_name, locale, plan, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+  ).run(id, email, hashPassword(password), displayName, locale, "free", new Date().toISOString());
+  return { id, email, display_name: displayName, locale, plan: "free" };
 }
 
 export function verifyUserPassword(userId: string, password: string): boolean {
@@ -471,9 +476,9 @@ export function getUserLocale(userId: string): string | null {
 /** Session user by id — used after an email confirmation code resolves the account. */
 export function getUserById(userId: string): SessionUser | null {
   const row = db
-    .prepare("SELECT id, email, display_name, locale FROM users WHERE id = ?")
+    .prepare("SELECT id, email, display_name, locale, plan FROM users WHERE id = ?")
     .get(userId) as SessionUser | undefined;
-  return row ? { ...row, locale: row.locale ?? null } : null;
+  return row ? { ...row, locale: row.locale ?? null, plan: row.plan ?? "free" } : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -630,7 +635,7 @@ function userByToken(token: string): SessionUser | null {
   const tokenHash = hashToken(token);
   const row = db
     .prepare(
-      `SELECT u.id, u.email, u.display_name, u.locale, s.last_seen
+      `SELECT u.id, u.email, u.display_name, u.locale, u.plan, s.last_seen
        FROM sessions s
        JOIN users u ON u.id = s.user_id
        WHERE s.token_hash = ? AND s.expires_at > ?`,
@@ -644,6 +649,7 @@ function userByToken(token: string): SessionUser | null {
     email: row.email,
     display_name: row.display_name,
     locale: row.locale,
+    plan: row.plan ?? "free",
   };
 }
 
@@ -1883,7 +1889,7 @@ export function revokeMcpToken(userId: string, id: string): boolean {
 export function findUserByMcpToken(token: string): SessionUser | null {
   const row = db
     .prepare(
-      `SELECT u.id, u.email, u.display_name, u.locale, t.id AS token_id
+      `SELECT u.id, u.email, u.display_name, u.locale, u.plan, t.id AS token_id
        FROM mcp_tokens t
        JOIN users u ON u.id = t.user_id
        WHERE t.token_hash = ?`,
@@ -1899,5 +1905,6 @@ export function findUserByMcpToken(token: string): SessionUser | null {
     email: row.email,
     display_name: row.display_name,
     locale: row.locale,
+    plan: row.plan ?? "free",
   };
 }
