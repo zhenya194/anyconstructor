@@ -20,6 +20,8 @@ const SUPPORTED: readonly Locale[] = [
   "ko",
   "pt",
   "hi",
+  "tr",
+  "pl",
 ];
 
 function isLocale(value: unknown): value is Locale {

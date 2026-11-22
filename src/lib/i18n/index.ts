@@ -9,8 +9,10 @@ import { hi } from "./locales/hi";
 import { it } from "./locales/it";
 import { ja } from "./locales/ja";
 import { ko } from "./locales/ko";
+import { pl } from "./locales/pl";
 import { pt } from "./locales/pt";
 import { ru } from "./locales/ru";
+import { tr } from "./locales/tr";
 import { uk } from "./locales/uk";
 import { zh } from "./locales/zh";
 
@@ -33,6 +35,8 @@ export const LOCALES: { code: Locale; label: string; nativeLabel: string }[] = [
   { code: "ko", label: "Korean", nativeLabel: "한국어" },
   { code: "pt", label: "Portuguese", nativeLabel: "Português" },
   { code: "hi", label: "Hindi", nativeLabel: "हिन्दी" },
+  { code: "tr", label: "Turkish", nativeLabel: "Türkçe" },
+  { code: "pl", label: "Polish", nativeLabel: "Polski" },
 ];
 
 const translations: Record<Locale, Translation> = {
@@ -49,6 +53,8 @@ const translations: Record<Locale, Translation> = {
   ko,
   pt,
   hi,
+  tr,
+  pl,
 };
 
 // ---------------------------------------------------------------------------
