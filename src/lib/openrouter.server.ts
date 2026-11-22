@@ -7,12 +7,22 @@ import { z } from "zod";
 import { appError } from "./errors";
 
 /**
- * Free model that supports strict structured outputs. Free slugs are withdrawn
- * by OpenRouter without notice, so the actual model is configurable via
- * OPENROUTER_MODEL and this constant only acts as the fallback.
+ * Paid "Inkling 2 Small" reasoning model from Thinking Machines Lab. It has no
+ * ":free" variant, so the slug below is the paid endpoint. It supports strict
+ * structured outputs, which the assistant relies on. The model stays
+ * configurable via OPENROUTER_MODEL; this constant is only the fallback.
  */
-export const DEFAULT_AI_MODEL = "inclusionai/ling-3.2-flash:free";
+export const DEFAULT_AI_MODEL = "thinkingmachines/inkling-2-small";
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
+/**
+ * Reasoning tokens count against the output budget on OpenRouter (the model
+ * cannot disable reasoning and defaults to a "high" effort), so the budget is
+ * set explicitly: the effort below takes a share of it and the rest stays for
+ * the {reply, operations} JSON.
+ */
+const MAX_OUTPUT_TOKENS = 16384;
+/** The assistant only emits a compact JSON document, so deep thinking is waste. */
+const REASONING_EFFORT = "low";
 
 export const AI_OPERATIONS = [
   "add_command",
@@ -119,7 +129,7 @@ function openRouterKey(): string | null {
   return readEnvVarFromFile("OPENROUTER_API_KEY");
 }
 
-/** Model slug from OPENROUTER_MODEL, falling back to the bundled free default. */
+/** Model slug from OPENROUTER_MODEL, falling back to the bundled default. */
 function aiModel(): string {
   const fromEnv = process.env["OPENROUTER_MODEL"];
   if (fromEnv && fromEnv.trim()) return fromEnv.trim();
@@ -154,6 +164,12 @@ async function callOpenRouter(messages: ChatMessage[]): Promise<string> {
         model,
         messages,
         temperature: 0.2,
+        max_tokens: MAX_OUTPUT_TOKENS,
+        reasoning: { effort: REASONING_EFFORT, exclude: true },
+        // Route only to providers that honour every request field below.
+        // Without this the gateway may silently drop the JSON schema and the
+        // model answers with prose, which then fails validation.
+        provider: { require_parameters: true },
         response_format: {
           type: "json_schema",
           json_schema: { name: "ai_response", strict: true, schema: RESPONSE_SCHEMA },
@@ -175,17 +191,43 @@ async function callOpenRouter(messages: ChatMessage[]): Promise<string> {
   } catch {
     throw appError("aiStructuredOutput");
   }
-  const content = (data as { choices?: { message?: { content?: unknown } }[] | null } | null)
-    ?.choices?.[0]?.message?.content;
-  if (typeof content !== "string" || !content.trim()) throw appError("aiStructuredOutput");
+  const content = messageText(
+    (data as { choices?: { message?: { content?: unknown } }[] | null } | null)?.choices?.[0]
+      ?.message?.content,
+  );
+  if (!content) throw appError("aiStructuredOutput");
   return content;
+}
+
+/** Models sometimes wrap JSON in a ```json fence despite the schema; unwrap it. */
+function unwrapJsonFence(text: string): string {
+  const trimmed = text.trim();
+  const fenced = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(trimmed);
+  return fenced?.[1]?.trim() ?? trimmed;
+}
+
+/**
+ * Reads the assistant text from a completion message. Providers answer with a
+ * plain string, but some multimodal/OpenRouter adapters send content parts.
+ */
+function messageText(content: unknown): string | null {
+  if (typeof content === "string") return content.trim() ? content : null;
+  if (!Array.isArray(content)) return null;
+  const text = content
+    .map((part) => {
+      if (typeof part === "string") return part;
+      const value = (part as { text?: unknown } | null)?.text;
+      return typeof value === "string" ? value : "";
+    })
+    .join("");
+  return text.trim() ? text : null;
 }
 
 /** Parses and validates the model output; throws aiStructuredOutput on any mismatch. */
 function parseModelResponse(content: string): AiModelResponse {
   let raw: unknown;
   try {
-    raw = JSON.parse(content);
+    raw = JSON.parse(unwrapJsonFence(content));
   } catch {
     throw appError("aiStructuredOutput");
   }
