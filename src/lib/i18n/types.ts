@@ -1,4 +1,4 @@
-export type Locale = "ru" | "en" | "de" | "es" | "uk";
+export type Locale = "ru" | "en" | "de" | "es" | "uk" | "it" | "fr" | "be" | "zh" | "ja";
 
 type GreetingFn = (name: string) => string;
 
