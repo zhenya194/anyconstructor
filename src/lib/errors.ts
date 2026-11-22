@@ -1,6 +1,6 @@
 /**
  * Stable, locale-independent codes for errors thrown by server functions.
- * Safety net for the 5 supported locales: the server cannot know the user's
+ * Safety net for every supported locale: the server cannot know the user's
  * language, so it throws `appError(code, params)` and the client maps the code
  * to a translated message via `localizeServerError` (see lib/i18n/localize-error).
  *

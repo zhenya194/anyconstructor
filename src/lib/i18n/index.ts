@@ -1,10 +1,15 @@
 import { createContext, createElement, useContext, useState, type ReactNode } from "react";
 import type { Locale, Translation } from "./types";
+import { be } from "./locales/be";
 import { de } from "./locales/de";
 import { en } from "./locales/en";
 import { es } from "./locales/es";
+import { fr } from "./locales/fr";
+import { it } from "./locales/it";
+import { ja } from "./locales/ja";
 import { ru } from "./locales/ru";
 import { uk } from "./locales/uk";
+import { zh } from "./locales/zh";
 
 export type { Locale, Translation, DemoBot, DemoChatLine } from "./types";
 
@@ -17,9 +22,14 @@ export const LOCALES: { code: Locale; label: string; nativeLabel: string }[] = [
   { code: "de", label: "German", nativeLabel: "Deutsch" },
   { code: "es", label: "Spanish", nativeLabel: "Español" },
   { code: "uk", label: "Ukrainian", nativeLabel: "Українська" },
+  { code: "be", label: "Belarusian", nativeLabel: "Беларуская" },
+  { code: "fr", label: "French", nativeLabel: "Français" },
+  { code: "it", label: "Italian", nativeLabel: "Italiano" },
+  { code: "zh", label: "Chinese", nativeLabel: "中文" },
+  { code: "ja", label: "Japanese", nativeLabel: "日本語" },
 ];
 
-const translations: Record<Locale, Translation> = { ru, en, de, es, uk };
+const translations: Record<Locale, Translation> = { ru, en, de, es, uk, be, fr, it, zh, ja };
 
 // ---------------------------------------------------------------------------
 // Context
