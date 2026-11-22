@@ -9,8 +9,11 @@ import { de } from "./locales/de";
 import { en } from "./locales/en";
 import { es } from "./locales/es";
 import { fr } from "./locales/fr";
+import { hi } from "./locales/hi";
 import { it } from "./locales/it";
 import { ja } from "./locales/ja";
+import { ko } from "./locales/ko";
+import { pt } from "./locales/pt";
 import { ru } from "./locales/ru";
 import { uk } from "./locales/uk";
 import { zh } from "./locales/zh";
@@ -28,6 +31,9 @@ const MAILS: Record<Locale, MailStrings> = {
   it: it.mails,
   zh: zh.mails,
   ja: ja.mails,
+  ko: ko.mails,
+  pt: pt.mails,
+  hi: hi.mails,
 };
 
 export function mailStrings(locale: Locale): MailStrings {

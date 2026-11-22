@@ -5,8 +5,11 @@ import { de } from "./locales/de";
 import { en } from "./locales/en";
 import { es } from "./locales/es";
 import { fr } from "./locales/fr";
+import { hi } from "./locales/hi";
 import { it } from "./locales/it";
 import { ja } from "./locales/ja";
+import { ko } from "./locales/ko";
+import { pt } from "./locales/pt";
 import { ru } from "./locales/ru";
 import { uk } from "./locales/uk";
 import { zh } from "./locales/zh";
@@ -27,9 +30,26 @@ export const LOCALES: { code: Locale; label: string; nativeLabel: string }[] = [
   { code: "it", label: "Italian", nativeLabel: "Italiano" },
   { code: "zh", label: "Chinese", nativeLabel: "中文" },
   { code: "ja", label: "Japanese", nativeLabel: "日本語" },
+  { code: "ko", label: "Korean", nativeLabel: "한국어" },
+  { code: "pt", label: "Portuguese", nativeLabel: "Português" },
+  { code: "hi", label: "Hindi", nativeLabel: "हिन्दी" },
 ];
 
-const translations: Record<Locale, Translation> = { ru, en, de, es, uk, be, fr, it, zh, ja };
+const translations: Record<Locale, Translation> = {
+  ru,
+  en,
+  de,
+  es,
+  uk,
+  be,
+  fr,
+  it,
+  zh,
+  ja,
+  ko,
+  pt,
+  hi,
+};
 
 // ---------------------------------------------------------------------------
 // Context
