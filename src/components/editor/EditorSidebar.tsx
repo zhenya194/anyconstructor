@@ -13,6 +13,7 @@ import { useTranslation } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { Flow, Platform } from "@/lib/flow";
 import type { HostingState } from "@/lib/hosting";
+import type { BotPermissions, BotRole } from "@/lib/roles";
 import { EditorPreview } from "./EditorPreview";
 import { EditorSandbox } from "./EditorSandbox";
 import { CollaboratorsPanel } from "./CollaboratorsPanel";
@@ -42,6 +43,7 @@ export function EditorSidebar({
   platform,
   botId,
   role,
+  permissions,
   hosting,
   onResizeStart,
   onAiFlowApplied,
@@ -54,7 +56,9 @@ export function EditorSidebar({
   botName: string;
   platform: Platform;
   botId: string;
-  role: "owner" | "editor";
+  role: BotRole;
+  /** The current user's effective granular permissions. */
+  permissions: BotPermissions;
   /** Live hosting state, so the versions list can mark the hosted snapshot. */
   hosting: HostingState | undefined;
   /** Pointer-down on the left-edge grip; the parent drives the grid column width. */
@@ -130,10 +134,10 @@ export function EditorSidebar({
         <EditorSandbox flow={flow} platform={platform} botId={botId} />
       </div>
       <div className={cn("flex min-h-0 flex-1 flex-col", tab !== "collab" && "hidden")}>
-        <CollaboratorsPanel botId={botId} role={role} />
+        <CollaboratorsPanel botId={botId} role={role} permissions={permissions} />
       </div>
       <div className={cn("flex min-h-0 flex-1 flex-col", tab !== "secrets" && "hidden")}>
-        <SecretsPanel botId={botId} role={role} />
+        <SecretsPanel botId={botId} role={role} permissions={permissions} />
       </div>
       <div className={cn("flex min-h-0 flex-1 flex-col", tab !== "journal" && "hidden")}>
         <JournalPanel botId={botId} active={tab === "journal"} />
@@ -155,6 +159,7 @@ export function EditorSidebar({
           flow={flow}
           hosting={hosting}
           role={role}
+          permissions={permissions}
           onHostVersion={onHostVersion}
         />
       </div>

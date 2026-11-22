@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { nestedBlocks, type Block, type Flow, type InitBlock } from "@/lib/flow";
 import { createBotVersion, getBotVersion, listBotVersions } from "@/lib/versions";
 import type { HostingState } from "@/lib/hosting";
+import type { BotPermissions, BotRole } from "@/lib/roles";
 import { getBlockMeta, getInitMeta } from "./meta";
 
 /** A version the user asked to host: a saved snapshot, or the live editor state (null id). */
@@ -26,12 +27,14 @@ export function VersionsPanel({
   flow,
   hosting,
   role,
+  permissions,
   onHostVersion,
 }: {
   botId: string;
   flow: Flow;
   hosting: HostingState | undefined;
-  role: "owner" | "editor";
+  role: BotRole;
+  permissions: BotPermissions;
   onHostVersion: (target: VersionHostTarget) => void;
 }) {
   const { t, locale } = useTranslation();
@@ -48,7 +51,8 @@ export function VersionsPanel({
 
   const hostingActive = hosting?.status === "running" || hosting?.status === "starting";
   const hostedVersionId = hostingActive ? (hosting?.versionId ?? null) : undefined;
-  const canHost = role === "owner";
+  const canHost = role === "owner" || permissions.host;
+  const canEdit = role !== "viewer";
 
   async function createVersion(e: FormEvent) {
     e.preventDefault();
@@ -102,7 +106,7 @@ export function VersionsPanel({
         type="button"
         onClick={() => onHostVersion(target)}
         disabled={!canHost}
-        title={canHost ? t.editor.versions.host : t.editor.hosting.ownerOnly}
+        title={canHost ? t.editor.versions.host : t.errors.permissionDenied}
         className={cn(
           "flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors",
           canHost ? "hover:bg-secondary" : "cursor-not-allowed opacity-50",
@@ -125,13 +129,14 @@ export function VersionsPanel({
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder={t.editor.versions.namePlaceholder}
+            disabled={!canEdit}
             maxLength={80}
             aria-label={t.editor.versions.namePlaceholder}
             className="min-w-0 flex-1 rounded-lg border bg-background px-2.5 py-1.5 text-xs outline-none focus:border-primary"
           />
           <button
             type="submit"
-            disabled={creating || !name.trim()}
+            disabled={!canEdit || creating || !name.trim()}
             className="flex shrink-0 items-center gap-1 rounded-lg bg-primary px-2.5 py-1.5 text-xs font-semibold text-primary-foreground disabled:opacity-50"
           >
             {creating ? (

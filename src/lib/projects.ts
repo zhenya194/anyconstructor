@@ -1,3 +1,5 @@
+import type { BotRole } from "./roles";
+
 /** A row on the dashboard: a Telegram or Discord bot project. */
 export type ProjectKind = "telegram" | "discord";
 
@@ -6,7 +8,7 @@ export type Project = {
   name: string;
   created_at: string;
   kind: ProjectKind;
-  role: "owner" | "editor";
+  role: BotRole;
 };
 
 export type ProjectFilter = "all" | ProjectKind;

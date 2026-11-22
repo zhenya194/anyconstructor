@@ -7,6 +7,7 @@ export type BotAuditAction =
   | "collaborator_invited"
   | "invite_cancelled"
   | "collaborator_removed"
+  | "collaborator_updated"
   | "invite_accepted"
   | "secret_saved"
   | "secret_deleted";

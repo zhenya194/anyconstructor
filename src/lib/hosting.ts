@@ -130,7 +130,7 @@ export const startBotHosting = createServerFn({ method: "POST" })
     const db = await import("./db.server");
     const user = db.currentSessionUser();
     if (!user) throw appError("unauthorized");
-    const bot = db.requireBotOwner(user.id, data.botId);
+    const { bot } = db.requireBotCapability(user.id, data.botId, "host");
     const platform = bot.platform === "discord" ? "discord" : "telegram";
     const tokenName = hostingTokenName(platform);
     const candidates = hostingTokenCandidates(platform);
@@ -216,7 +216,7 @@ export const stopBotHosting = createServerFn({ method: "POST" })
     const db = await import("./db.server");
     const user = db.currentSessionUser();
     if (!user) throw appError("unauthorized");
-    const bot = db.requireBotOwner(user.id, data.botId);
+    const { bot } = db.requireBotCapability(user.id, data.botId, "host");
     const manager = await import("./hosting.server");
     await manager.stopHosting(data.botId);
     const state = await manager.readHostingState(data.botId);

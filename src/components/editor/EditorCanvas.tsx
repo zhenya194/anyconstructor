@@ -84,6 +84,7 @@ export function EditorCanvas({
   setOverId,
   platform,
   planeSize,
+  readOnly = false,
 }: {
   flow: Flow;
   previewId: string | undefined;
@@ -106,6 +107,8 @@ export function EditorCanvas({
   setOverId: Dispatch<SetStateAction<string | null>>;
   platform: Platform;
   planeSize: { w: number; h: number };
+  /** Viewers get a non-interactive, dimmed canvas. */
+  readOnly?: boolean;
 }) {
   const { t } = useTranslation();
   const { dropTarget, selectedIds, clearSelection, replaceSelection } = useEditor();
@@ -352,7 +355,7 @@ export function EditorCanvas({
   return (
     <main
       ref={viewportRef}
-      className={`bg-glow relative min-h-[70vh] overflow-hidden lg:min-h-0${connecting ? " cursor-crosshair" : ""}`}
+      className={`bg-glow relative min-h-[70vh] overflow-hidden lg:min-h-0${connecting ? " cursor-crosshair" : ""}${readOnly ? " pointer-events-none opacity-60" : ""}`}
       onPointerDown={onMainPointerDown}
       onPointerMove={onMainPointerMove}
       onPointerUp={onMainPointerUp}

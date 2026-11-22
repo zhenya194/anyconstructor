@@ -530,9 +530,9 @@ function Dashboard() {
                     >
                       {project.kind === "discord" ? "Discord" : "Telegram"}
                     </span>
-                    {project.role === "editor" && (
+                    {project.role !== "owner" && (
                       <span className="inline-flex items-center rounded-md bg-violet-500/10 px-1.5 py-0.5 text-xs font-medium text-violet-600 dark:text-violet-400">
-                        {t.collab.sharedBadge}
+                        {project.role === "viewer" ? t.collab.roleViewer : t.collab.sharedBadge}
                       </span>
                     )}
                     <span className="text-xs text-muted-foreground">· {t.dashboard.draft}</span>
@@ -547,7 +547,7 @@ function Dashboard() {
                 >
                   {t.dashboard.editor}
                 </Link>
-                {project.role !== "editor" && (
+                {project.role === "owner" && (
                   <button
                     onClick={() => {
                       if (window.confirm(t.dashboard.deleteBotConfirm)) remove.mutate(project);

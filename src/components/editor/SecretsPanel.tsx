@@ -4,10 +4,12 @@ import { Check, KeyRound, Pencil, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { deleteBotSecret, listBotSecrets, saveBotSecret } from "@/lib/secrets";
 import { localizeServerError, useTranslation } from "@/lib/i18n";
+import type { BotPermissions, BotRole } from "@/lib/roles";
 
 type Props = {
   botId: string;
-  role: "owner" | "editor";
+  role: BotRole;
+  permissions: BotPermissions;
 };
 
 const NAME_RE = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
@@ -15,12 +17,13 @@ const NAME_RE = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
 /**
  * «Секреты» sidebar tab: per-bot API keys/tokens stored encrypted on the server.
  * The client only ever sees names and timestamps — values are write-only.
- * Only the bot owner can add/replace/delete; editors see the list read-only.
+ * Owners and editors with the «secrets» permission can add/replace/delete;
+ * everyone else with access sees the list read-only.
  */
-export function SecretsPanel({ botId, role }: Props) {
+export function SecretsPanel({ botId, role, permissions }: Props) {
   const { t } = useTranslation();
   const qc = useQueryClient();
-  const isOwner = role === "owner";
+  const canManage = role === "owner" || permissions.secrets;
   const [name, setName] = useState("");
   const [value, setValue] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
@@ -110,7 +113,7 @@ export function SecretsPanel({ botId, role }: Props) {
                   {t.editor.secrets.stored} · {new Date(secret.updated_at).toLocaleDateString()}
                 </div>
               </div>
-              {isOwner && (
+              {canManage && (
                 <>
                   <button
                     type="button"
@@ -141,7 +144,7 @@ export function SecretsPanel({ botId, role }: Props) {
         )}
       </div>
 
-      {isOwner ? (
+      {canManage ? (
         <form onSubmit={submit} className="border-t px-3 py-3">
           {editing ? (
             <div className="mb-2 flex items-center justify-between gap-2">
@@ -197,7 +200,7 @@ export function SecretsPanel({ botId, role }: Props) {
         </form>
       ) : (
         <div className="border-t px-4 py-3 text-xs text-muted-foreground">
-          {t.editor.secrets.ownerOnly}
+          {t.errors.permissionDenied}
         </div>
       )}
     </div>

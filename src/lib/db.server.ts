@@ -26,6 +26,15 @@ import { appError } from "./errors";
 import { decryptSecret, encryptSecret } from "./secrets-crypto.server";
 import type { SessionInfo, SessionUser } from "./auth";
 import type { Bot, BotSummary } from "./bots";
+import {
+  effectivePermissions,
+  NO_PERMISSIONS,
+  parseCollaboratorRole,
+  type BotCapability,
+  type BotPermissions,
+  type BotRole,
+  type CollaboratorRole,
+} from "./roles";
 import type { TemplateVisibility } from "./templates";
 import type { HostingStatus } from "./hosting";
 import { parseFlow } from "./flow";
@@ -278,6 +287,21 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE users ADD COLUMN plan TEXT NOT NULL DEFAULT 'free';
   UPDATE users SET plan = 'free' WHERE plan IS NULL OR plan = '';
+  `,
+  `
+  ALTER TABLE bot_collaborators ADD COLUMN role TEXT NOT NULL DEFAULT 'editor';
+  ALTER TABLE bot_collaborators ADD COLUMN can_host INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE bot_collaborators ADD COLUMN can_secrets INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE bot_collaborators ADD COLUMN can_invite INTEGER NOT NULL DEFAULT 0;
+
+  ALTER TABLE bot_invites ADD COLUMN role TEXT NOT NULL DEFAULT 'editor';
+  ALTER TABLE bot_invites ADD COLUMN can_host INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE bot_invites ADD COLUMN can_secrets INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE bot_invites ADD COLUMN can_invite INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE bot_invites ADD COLUMN expires_at TEXT;
+  UPDATE bot_invites
+  SET expires_at = strftime('%Y-%m-%dT%H:%M:%fZ', created_at, '+7 days')
+  WHERE expires_at IS NULL;
   `,
 ];
 
@@ -820,7 +844,7 @@ export function clearMails(userId: string): void {
   db.prepare("DELETE FROM mails WHERE user_id = ?").run(userId);
 }
 
-function toBot(row: BotRow, role: "owner" | "editor" = "owner"): Bot {
+function toBot(row: BotRow, role: BotRole = "owner", permissions?: BotPermissions | null): Bot {
   return {
     id: row.id,
     user_id: row.user_id,
@@ -831,14 +855,19 @@ function toBot(row: BotRow, role: "owner" | "editor" = "owner"): Bot {
     is_active: row.is_active === 1,
     created_at: row.created_at,
     role,
-    shared: role === "editor",
+    permissions: effectivePermissions(role, permissions),
+    shared: role !== "owner",
   };
 }
 
 /** List rows without the flow column — the dashboard never reads it. */
 type BotSummaryRow = Omit<BotRow, "flow">;
 
-function toBotSummary(row: BotSummaryRow, role: "owner" | "editor" = "owner"): BotSummary {
+function toBotSummary(
+  row: BotSummaryRow,
+  role: BotRole = "owner",
+  permissions?: BotPermissions | null,
+): BotSummary {
   return {
     id: row.id,
     user_id: row.user_id,
@@ -848,7 +877,8 @@ function toBotSummary(row: BotSummaryRow, role: "owner" | "editor" = "owner"): B
     is_active: row.is_active === 1,
     created_at: row.created_at,
     role,
-    shared: role === "editor",
+    permissions: effectivePermissions(role, permissions),
+    shared: role !== "owner",
   };
 }
 
@@ -860,15 +890,17 @@ export function listBots(userId: string): BotSummary[] {
     .all(userId) as BotSummaryRow[];
   const shared = db
     .prepare(
-      `SELECT b.id, b.user_id, b.name, b.platform, b.username, b.is_active, b.created_at FROM bots b
+      `SELECT b.id, b.user_id, b.name, b.platform, b.username, b.is_active, b.created_at,
+              c.role, c.can_host, c.can_secrets, c.can_invite
+       FROM bots b
        JOIN bot_collaborators c ON c.bot_id = b.id
        WHERE c.user_id = ?
        ORDER BY b.created_at DESC`,
     )
-    .all(userId) as BotSummaryRow[];
+    .all(userId) as (BotSummaryRow & CollaboratorSettingsRow)[];
   return [
     ...owned.map((r) => toBotSummary(r, "owner")),
-    ...shared.map((r) => toBotSummary(r, "editor")),
+    ...shared.map((r) => toBotSummary(r, rowRole(r), rowPermissions(r))),
   ].sort((a, b) => b.created_at.localeCompare(a.created_at));
 }
 
@@ -881,18 +913,50 @@ export function getBot(userId: string, id: string): Bot | null {
   const row = fetchBotRow(id);
   if (!row) return null;
   if (row.user_id === userId) return toBot(row, "owner");
-  if (isCollaborator(id, userId)) return toBot(row, "editor");
+  const member = getCollaboratorSettings(id, userId);
+  if (member) return toBot(row, member.role, member.permissions);
   return null;
 }
 
+export type BotAccess = {
+  bot: Bot;
+  role: BotRole;
+  permissions: BotPermissions;
+};
+
 /** Like getBot but throws a coded user-facing error when access is denied (the client localizes it). */
-export function requireBotAccess(
-  userId: string,
-  id: string,
-): { bot: Bot; role: "owner" | "editor" } {
+export function requireBotAccess(userId: string, id: string): BotAccess {
   const bot = getBot(userId, id);
   if (!bot) throw appError("botNotFound");
-  return { bot, role: bot.role ?? "owner" };
+  const role = bot.role ?? "owner";
+  return { bot, role, permissions: effectivePermissions(role, bot.permissions) };
+}
+
+function hasCapability(
+  role: BotRole,
+  permissions: BotPermissions,
+  capability: BotCapability,
+): boolean {
+  if (role === "owner") return true;
+  if (capability === "edit") return role === "editor";
+  if (role === "viewer") return false;
+  return permissions[capability];
+}
+
+/**
+ * Requires one capability: `edit` for flow changes, `host`/`secrets`/`invite`
+ * for the granular editor permissions (viewers never get them).
+ */
+export function requireBotCapability(
+  userId: string,
+  id: string,
+  capability: BotCapability,
+): BotAccess {
+  const access = requireBotAccess(userId, id);
+  if (!hasCapability(access.role, access.permissions, capability)) {
+    throw appError("permissionDenied");
+  }
+  return access;
 }
 
 export function requireBotOwner(userId: string, id: string): Bot {
@@ -928,14 +992,14 @@ export function createBot(
 }
 
 export function updateBotName(userId: string, id: string, name: string): void {
-  const { bot } = requireBotAccess(userId, id);
+  const { bot } = requireBotCapability(userId, id, "edit");
   if (bot.name === name) return;
   db.prepare("UPDATE bots SET name = ? WHERE id = ?").run(name, bot.id);
   logBotAudit(bot.id, userId, "bot_renamed", name);
 }
 
 export function updateBotFlow(userId: string, id: string, flow: unknown): void {
-  const { bot } = requireBotAccess(userId, id);
+  const { bot } = requireBotCapability(userId, id, "edit");
   const before = parseFlow(bot.flow);
   const after = parseFlow(flow);
   db.prepare("UPDATE bots SET flow = ? WHERE id = ?").run(JSON.stringify(after), bot.id);
@@ -1235,14 +1299,109 @@ export type Collaborator = {
   email: string;
   display_name: string | null;
   created_at: string;
+  role: CollaboratorRole;
+  permissions: BotPermissions;
 };
 
-export function addCollaborator(botId: string, userId: string): void {
+export type CollaboratorSettings = {
+  role: CollaboratorRole;
+  permissions: BotPermissions;
+};
+
+type CollaboratorSettingsRow = {
+  role: string;
+  can_host: number;
+  can_secrets: number;
+  can_invite: number;
+};
+
+function rowRole(row: { role: string }): CollaboratorRole {
+  return parseCollaboratorRole(row.role);
+}
+
+function rowPermissions(row: CollaboratorSettingsRow): BotPermissions {
+  return {
+    host: row.can_host === 1,
+    secrets: row.can_secrets === 1,
+    invite: row.can_invite === 1,
+  };
+}
+
+type CollaboratorRow = CollaboratorSettingsRow & {
+  id: string;
+  email: string;
+  display_name: string | null;
+  created_at: string;
+};
+
+export function getCollaboratorSettings(
+  botId: string,
+  userId: string,
+): CollaboratorSettings | null {
+  const row = db
+    .prepare(
+      `SELECT role, can_host, can_secrets, can_invite
+       FROM bot_collaborators WHERE bot_id = ? AND user_id = ?`,
+    )
+    .get(botId, userId) as CollaboratorSettingsRow | undefined;
+  return row ? { role: rowRole(row), permissions: rowPermissions(row) } : null;
+}
+
+export function addCollaborator(
+  botId: string,
+  userId: string,
+  role: CollaboratorRole = "editor",
+  permissions: BotPermissions = NO_PERMISSIONS,
+): void {
   db.prepare(
-    `INSERT INTO bot_collaborators (id, bot_id, user_id, created_at)
-     VALUES (?, ?, ?, ?)
-     ON CONFLICT(bot_id, user_id) DO NOTHING`,
-  ).run(randomUUID(), botId, userId, new Date().toISOString());
+    `INSERT INTO bot_collaborators
+       (id, bot_id, user_id, created_at, role, can_host, can_secrets, can_invite)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(bot_id, user_id) DO UPDATE SET
+       role = excluded.role,
+       can_host = excluded.can_host,
+       can_secrets = excluded.can_secrets,
+       can_invite = excluded.can_invite`,
+  ).run(
+    randomUUID(),
+    botId,
+    userId,
+    new Date().toISOString(),
+    role,
+    permissions.host ? 1 : 0,
+    permissions.secrets ? 1 : 0,
+    permissions.invite ? 1 : 0,
+  );
+}
+
+/** Changes an existing collaborator's role and granular permissions. */
+export function updateCollaboratorSettings(
+  botId: string,
+  userId: string,
+  role: CollaboratorRole,
+  permissions: BotPermissions,
+): boolean {
+  const target = db.prepare("SELECT email FROM users WHERE id = ?").get(userId) as
+    { email: string } | undefined;
+  const result = db
+    .prepare(
+      `UPDATE bot_collaborators
+       SET role = ?, can_host = ?, can_secrets = ?, can_invite = ?
+       WHERE bot_id = ? AND user_id = ?`,
+    )
+    .run(
+      role,
+      permissions.host ? 1 : 0,
+      permissions.secrets ? 1 : 0,
+      permissions.invite ? 1 : 0,
+      botId,
+      userId,
+    );
+  const actor = currentSessionUser();
+  if (Number(result.changes) > 0 && actor) {
+    logBotAudit(botId, actor.id, "collaborator_updated", target?.email ?? null);
+  }
+  return Number(result.changes) > 0;
 }
 
 export function removeCollaborator(botId: string, userId: string): void {
@@ -1265,15 +1424,24 @@ export function isCollaborator(botId: string, userId: string): boolean {
 }
 
 export function listCollaborators(botId: string): Collaborator[] {
-  return db
+  const rows = db
     .prepare(
-      `SELECT u.id, u.email, u.display_name, c.created_at
+      `SELECT u.id, u.email, u.display_name, c.created_at,
+              c.role, c.can_host, c.can_secrets, c.can_invite
        FROM bot_collaborators c
        JOIN users u ON u.id = c.user_id
        WHERE c.bot_id = ?
        ORDER BY c.created_at ASC`,
     )
-    .all(botId) as Collaborator[];
+    .all(botId) as CollaboratorRow[];
+  return rows.map((row) => ({
+    id: row.id,
+    email: row.email,
+    display_name: row.display_name,
+    created_at: row.created_at,
+    role: rowRole(row),
+    permissions: rowPermissions(row),
+  }));
 }
 
 export type PendingInvite = {
@@ -1281,19 +1449,38 @@ export type PendingInvite = {
   email: string;
   display_name: string | null;
   created_at: string;
+  expires_at: string;
+  role: CollaboratorRole;
+  permissions: BotPermissions;
 };
 
 export function listPendingInvites(botId: string): PendingInvite[] {
   deleteExpiredInvites();
-  return db
+  const rows = db
     .prepare(
-      `SELECT i.id, i.email, u.display_name, i.created_at
+      `SELECT i.id, i.email, u.display_name, i.created_at, i.expires_at,
+              i.role, i.can_host, i.can_secrets, i.can_invite
        FROM bot_invites i
        LEFT JOIN users u ON u.email = i.email
        WHERE i.bot_id = ? AND i.accepted_at IS NULL
        ORDER BY i.created_at ASC`,
     )
-    .all(botId) as PendingInvite[];
+    .all(botId) as (CollaboratorSettingsRow & {
+    id: string;
+    email: string;
+    display_name: string | null;
+    created_at: string;
+    expires_at: string | null;
+  })[];
+  return rows.map((row) => ({
+    id: row.id,
+    email: row.email,
+    display_name: row.display_name,
+    created_at: row.created_at,
+    expires_at: row.expires_at ?? inviteExpiry(row.created_at),
+    role: rowRole(row),
+    permissions: rowPermissions(row),
+  }));
 }
 
 /** Cancels a pending invite and deletes the invite mail from the invited user's mailbox. */
@@ -1337,28 +1524,45 @@ export function deleteInviteMails(userId: string, token: string): void {
   }
 }
 
-/** A bot invite stays usable for 7 days after it was sent. */
+/** Legacy invite lifetime (7 days) used for rows created before expiry was configurable. */
 export const INVITE_TTL_MS = 7 * 24 * 60 * 60_000;
 
-/** True when an unaccepted invite created at `createdAt` is older than the TTL. */
-export function isInviteExpired(createdAt: string, now = Date.now()): boolean {
+/** ISO expiry for an invite created at `createdAt`, `ttlDays` from then. */
+export function inviteExpiry(createdAt: string, ttlDays = 7): string {
   const created = Date.parse(createdAt);
-  return !Number.isFinite(created) || now - created >= INVITE_TTL_MS;
+  const base = Number.isFinite(created) ? created : Date.now();
+  return new Date(base + ttlDays * 24 * 60 * 60_000).toISOString();
 }
 
-/** True when an unaccepted invite with this token exists but is older than the TTL. */
+function expiryOfRow(row: { created_at: string; expires_at: string | null }): string {
+  if (row.expires_at) return row.expires_at;
+  return new Date(Date.parse(row.created_at) + INVITE_TTL_MS).toISOString();
+}
+
+/** True when an invite expiry timestamp is in the past (or unparsable). */
+export function isInviteExpired(expiresAt: string, now = Date.now()): boolean {
+  const expires = Date.parse(expiresAt);
+  return !Number.isFinite(expires) || expires <= now;
+}
+
+/** True when an unaccepted invite with this token exists but has expired. */
 export function isInviteExpiredByToken(token: string): boolean {
   const row = db
-    .prepare("SELECT created_at, accepted_at FROM bot_invites WHERE token = ?")
-    .get(token) as { created_at: string; accepted_at: string | null } | undefined;
-  return !!row && !row.accepted_at && isInviteExpired(row.created_at);
+    .prepare("SELECT created_at, expires_at, accepted_at FROM bot_invites WHERE token = ?")
+    .get(token) as
+    { created_at: string; expires_at: string | null; accepted_at: string | null } | undefined;
+  return !!row && !row.accepted_at && isInviteExpired(expiryOfRow(row));
 }
 
-/** Drops invites that were never accepted and outlived the TTL (shared by list/create). */
+/** Drops invites that were never accepted and outlived their lifetime (shared by list/create). */
 function deleteExpiredInvites(): void {
-  db.prepare("DELETE FROM bot_invites WHERE accepted_at IS NULL AND created_at < ?").run(
-    new Date(Date.now() - INVITE_TTL_MS).toISOString(),
-  );
+  const rows = db
+    .prepare("SELECT id, created_at, expires_at FROM bot_invites WHERE accepted_at IS NULL")
+    .all() as { id: string; created_at: string; expires_at: string | null }[];
+  const remove = db.prepare("DELETE FROM bot_invites WHERE id = ?");
+  for (const row of rows) {
+    if (isInviteExpired(expiryOfRow(row))) remove.run(row.id);
+  }
 }
 
 export type InvitePreview = {
@@ -1370,9 +1574,12 @@ export type InvitePreview = {
   accepted: boolean;
   /** Raw creation timestamp, so callers can apply the TTL check in one place. */
   created_at: string;
+  expires_at: string;
+  role: CollaboratorRole;
+  permissions: BotPermissions;
 };
 
-function toInvitePreview(row: {
+type InviteRow = {
   token: string;
   bot_id: string;
   botName: string;
@@ -1380,7 +1587,14 @@ function toInvitePreview(row: {
   email: string;
   accepted_at: string | null;
   created_at: string;
-}): InvitePreview {
+  expires_at: string | null;
+  role: string;
+  can_host: number;
+  can_secrets: number;
+  can_invite: number;
+};
+
+function toInvitePreview(row: InviteRow): InvitePreview {
   return {
     token: row.token,
     bot_id: row.bot_id,
@@ -1389,11 +1603,15 @@ function toInvitePreview(row: {
     email: row.email,
     accepted: row.accepted_at !== null,
     created_at: row.created_at,
+    expires_at: expiryOfRow(row),
+    role: rowRole(row),
+    permissions: rowPermissions(row),
   };
 }
 
 const INVITE_SELECT = `
-  SELECT i.token, i.bot_id, i.email, i.accepted_at, i.created_at,
+  SELECT i.token, i.bot_id, i.email, i.accepted_at, i.created_at, i.expires_at,
+         i.role, i.can_host, i.can_secrets, i.can_invite,
          b.name AS botName,
          COALESCE(NULLIF(u.display_name, ''), u.email) AS inviterName
   FROM bot_invites i
@@ -1401,30 +1619,49 @@ const INVITE_SELECT = `
   JOIN users u ON u.id = i.invited_by
 `;
 
-export function createInvite(botId: string, email: string, invitedBy: string): { token: string } {
+export function createInvite(
+  botId: string,
+  email: string,
+  invitedBy: string,
+  options: { role: CollaboratorRole; permissions: BotPermissions; ttlDays: number },
+): { token: string } {
   deleteExpiredInvites();
   const token = randomBytes(24).toString("hex");
+  const createdAt = new Date().toISOString();
   db.prepare(
-    `INSERT INTO bot_invites (id, token, bot_id, email, invited_by, created_at)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-  ).run(randomUUID(), token, botId, email, invitedBy, new Date().toISOString());
+    `INSERT INTO bot_invites
+       (id, token, bot_id, email, invited_by, created_at, expires_at,
+        role, can_host, can_secrets, can_invite)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    randomUUID(),
+    token,
+    botId,
+    email,
+    invitedBy,
+    createdAt,
+    inviteExpiry(createdAt, options.ttlDays),
+    options.role,
+    options.permissions.host ? 1 : 0,
+    options.permissions.secrets ? 1 : 0,
+    options.permissions.invite ? 1 : 0,
+  );
   logBotAudit(botId, invitedBy, "collaborator_invited", email);
   return { token };
 }
 
 export function findInviteByToken(token: string): InvitePreview | null {
-  const row = db.prepare(`${INVITE_SELECT} WHERE i.token = ?`).get(token) as unknown as
-    (InvitePreview & { accepted_at: string | null }) | undefined;
-  // Unaccepted invites older than the TTL are indistinguishable from missing ones.
-  if (row && !row.accepted_at && isInviteExpired(row.created_at)) return null;
+  const row = db.prepare(`${INVITE_SELECT} WHERE i.token = ?`).get(token) as InviteRow | undefined;
+  // Unaccepted invites past their expiry are indistinguishable from missing ones.
+  if (row && !row.accepted_at && isInviteExpired(expiryOfRow(row))) return null;
   return row ? toInvitePreview(row) : null;
 }
 
 export function findPendingInvite(botId: string, email: string): InvitePreview | null {
   const row = db
     .prepare(`${INVITE_SELECT} WHERE i.bot_id = ? AND i.email = ? AND i.accepted_at IS NULL`)
-    .get(botId, email) as unknown as (InvitePreview & { accepted_at: string | null }) | undefined;
-  if (row && isInviteExpired(row.created_at)) return null;
+    .get(botId, email) as InviteRow | undefined;
+  if (row && isInviteExpired(expiryOfRow(row))) return null;
   return row ? toInvitePreview(row) : null;
 }
 
@@ -1433,22 +1670,23 @@ export function pendingInvitesForEmail(email: string): InvitePreview[] {
     .prepare(
       `${INVITE_SELECT} WHERE i.email = ? AND i.accepted_at IS NULL ORDER BY i.created_at ASC`,
     )
-    .all(email) as unknown as (InvitePreview & { accepted_at: string | null })[];
-  return rows.filter((row) => !isInviteExpired(row.created_at)).map(toInvitePreview);
+    .all(email) as InviteRow[];
+  return rows.filter((row) => !isInviteExpired(expiryOfRow(row))).map(toInvitePreview);
 }
 
 export function acceptInvite(token: string, userId: string): { botId: string } | null {
   const raw = db
-    .prepare("SELECT created_at, accepted_at FROM bot_invites WHERE token = ?")
-    .get(token) as { created_at: string; accepted_at: string | null } | undefined;
+    .prepare("SELECT created_at, expires_at, accepted_at FROM bot_invites WHERE token = ?")
+    .get(token) as
+    { created_at: string; expires_at: string | null; accepted_at: string | null } | undefined;
   if (!raw) return null;
-  if (!raw.accepted_at && isInviteExpired(raw.created_at)) throw appError("inviteExpired");
+  if (!raw.accepted_at && isInviteExpired(expiryOfRow(raw))) throw appError("inviteExpired");
   const invite = findInviteByToken(token);
   if (!invite) return null;
   if (invite.accepted) return { botId: invite.bot_id };
   db.exec("BEGIN");
   try {
-    addCollaborator(invite.bot_id, userId);
+    addCollaborator(invite.bot_id, userId, invite.role, invite.permissions);
     db.prepare(
       "UPDATE bot_invites SET accepted_at = ? WHERE token = ? AND accepted_at IS NULL",
     ).run(new Date().toISOString(), token);
