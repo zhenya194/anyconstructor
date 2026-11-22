@@ -19,6 +19,19 @@ export type SessionInfo = {
   current: boolean;
 };
 
+/**
+ * Result of a successful password check: the session is only created after the
+ * 6-character code from the email is confirmed.
+ */
+export type AuthChallenge = {
+  requiresVerification: true;
+  email: string;
+  /** Unguessable id of the pending challenge; the client sends it back with the code. */
+  challengeId: string;
+  /** Development only: the code itself when no SMTP transport is configured. */
+  devCode: string | null;
+};
+
 type SignUpInput = { email: string; password: string; name: string };
 type SignInInput = { email: string; password: string };
 
@@ -55,9 +68,52 @@ function requireUser(user: SessionUser | null): SessionUser {
   return user;
 }
 
+/**
+ * Sends the confirmation code and returns it only when the app runs in
+ * development without SMTP (so local sign-in is testable). In production a
+ * missing/failing transport is a hard error — the code must never reach the
+ * caller.
+ */
+async function deliverConfirmationCode(
+  email: string,
+  code: string,
+  locale: string | null,
+): Promise<string | null> {
+  const { EMAIL_CODE_TTL_MS } = await import("./verification-code");
+  const { isEmailConfigured, sendEmail } = await import("./email.server");
+  const { userContentLocale } = await import("./server-locale.server");
+  const { mailStrings } = await import("./i18n/server-mail");
+  const mails = mailStrings(userContentLocale(locale));
+  const configured = isEmailConfigured();
+  const delivered = configured
+    ? await sendEmail({
+        to: email,
+        subject: mails.verificationCodeSubject,
+        text: mails.verificationCodeBody(code, Math.round(EMAIL_CODE_TTL_MS / 60_000)),
+      })
+    : false;
+  if (!delivered && (configured || process.env["NODE_ENV"] === "production")) {
+    throw appError(configured ? "emailDeliveryFailed" : "emailNotConfigured");
+  }
+  return delivered ? null : code;
+}
+
+/** Creates a pending challenge, mails the code and returns the client payload. */
+async function startEmailChallenge(
+  userId: string,
+  email: string,
+  locale: string | null,
+  purpose: "login" | "signup",
+): Promise<AuthChallenge> {
+  const db = await import("./db.server");
+  const { challengeId, code } = db.createEmailCode(userId, purpose);
+  const devCode = await deliverConfirmationCode(email, code, locale);
+  return { requiresVerification: true, email, challengeId, devCode };
+}
+
 export const signUp = createServerFn({ method: "POST" })
   .validator(parseSignUp)
-  .handler(async ({ data }): Promise<SessionUser> => {
+  .handler(async ({ data }): Promise<AuthChallenge> => {
     const db = await import("./db.server");
     const { SIGNUP_IP_LIMIT } = await import("./auth-rate");
     // Count every signup attempt (success or not) so open-registration spam dies here.
@@ -97,13 +153,14 @@ export const signUp = createServerFn({ method: "POST" })
       console.error("Failed to deliver pending bot invites on signup", err);
     }
     db.createMail(user.id, mails.welcomeSubject, mails.welcomeBody(data.name || null), "welcome");
-    db.setSessionCookie(db.createSession(user.id));
-    return user;
+    // The account exists, but the session is created only after the email code
+    // is confirmed, proving the address really belongs to the person signing up.
+    return startEmailChallenge(user.id, user.email, user.locale, "signup");
   });
 
 export const signIn = createServerFn({ method: "POST" })
   .validator(parseSignIn)
-  .handler(async ({ data }): Promise<SessionUser> => {
+  .handler(async ({ data }): Promise<AuthChallenge> => {
     const db = await import("./db.server");
     const { LOGIN_EMAIL_LIMIT, LOGIN_IP_LIMIT } = await import("./auth-rate");
     const ip = db.clientIp();
@@ -118,16 +175,65 @@ export const signIn = createServerFn({ method: "POST" })
       throw appError("invalidCredentials");
     }
     if (!db.verifyPassword(data.password, user.password_hash)) throw appError("invalidCredentials");
-    // Successful login resets the account (and IP) counters.
-    db.clearRateLimit(`login:email:${data.email}`);
+    // Password is correct; the counters reset once the emailed code is confirmed.
+    return startEmailChallenge(user.id, user.email, user.locale, "login");
+  });
+
+const CHALLENGE_PATTERN = /^[0-9a-f]{48}$/;
+
+function parseChallenge(input: unknown): string {
+  const challengeId =
+    typeof (input as { challengeId?: unknown } | null)?.challengeId === "string"
+      ? (input as { challengeId: string }).challengeId.trim()
+      : "";
+  if (!CHALLENGE_PATTERN.test(challengeId)) throw appError("verificationExpired");
+  return challengeId;
+}
+
+/** Confirms the code from the email and only then opens the session. */
+export const confirmEmailCode = createServerFn({ method: "POST" })
+  .validator((input: unknown): { challengeId: string; code: string } => {
+    const challengeId = parseChallenge(input);
+    const code =
+      typeof (input as { code?: unknown } | null)?.code === "string"
+        ? (input as { code: string }).code
+        : "";
+    return { challengeId, code };
+  })
+  .handler(async ({ data }): Promise<SessionUser> => {
+    const db = await import("./db.server");
+    const { VERIFY_IP_LIMIT } = await import("./auth-rate");
+    const { isValidVerificationCode, normalizeVerificationCode } =
+      await import("./verification-code");
+    const ip = db.clientIp();
+    db.enforceRateLimit(`verify:ip:${ip}`, VERIFY_IP_LIMIT);
+    const code = normalizeVerificationCode(data.code);
+    if (!isValidVerificationCode(code)) throw appError("invalidVerificationCode");
+    const result = db.verifyEmailCode(data.challengeId, code);
+    if (!result) throw appError("invalidVerificationCode");
+    const user = db.getUserById(result.userId);
+    if (!user) throw appError("invalidVerificationCode");
+    // A confirmed code proves both the password and the mailbox: reset counters.
+    db.clearRateLimit(`verify:ip:${ip}`);
+    db.clearRateLimit(`login:email:${user.email}`);
     db.clearRateLimit(`login:ip:${ip}`);
     db.setSessionCookie(db.createSession(user.id));
-    return {
-      id: user.id,
-      email: user.email,
-      display_name: user.display_name,
-      locale: user.locale ?? null,
-    };
+    return user;
+  });
+
+/** Replaces the pending challenge's code and mails a new one. */
+export const resendEmailCode = createServerFn({ method: "POST" })
+  .validator((input: unknown): { challengeId: string } => ({ challengeId: parseChallenge(input) }))
+  .handler(async ({ data }): Promise<{ ok: true; devCode: string | null }> => {
+    const db = await import("./db.server");
+    const { RESEND_IP_LIMIT } = await import("./auth-rate");
+    db.enforceRateLimit(`resend:ip:${db.clientIp()}`, RESEND_IP_LIMIT);
+    const refreshed = db.refreshEmailCode(data.challengeId);
+    if (!refreshed) throw appError("verificationExpired");
+    const user = db.getUserById(refreshed.userId);
+    if (!user) throw appError("verificationExpired");
+    const devCode = await deliverConfirmationCode(user.email, refreshed.code, user.locale);
+    return { ok: true, devCode };
   });
 
 export const signOut = createServerFn({ method: "POST" }).handler(
@@ -280,10 +386,10 @@ function parseResetToken(input: unknown): { token: string } {
 }
 
 /**
- * Starts a password reset. The reset link is delivered inside the app: an
- * in-app mail carrying `/reset-password/<token>` goes to the account's mailbox
- * (there is no SMTP transport yet). Unknown emails get the same response and
- * the same code path, only no mail is created, so the form stays neutral.
+ * Starts a password reset. The link is emailed to the account address when SMTP
+ * is configured and also stored in the in-app mailbox. Unknown emails get the
+ * same response and the same code path (only no mail is created), so the form
+ * cannot be used to probe which addresses are registered.
  *
  * Development escape hatch: setting DEV_RETURN_RESET_TOKEN=1 makes the server
  * return the token so local dev can open the reset link without mail. NEVER
@@ -302,12 +408,21 @@ export const requestPasswordReset = createServerFn({ method: "POST" })
     const { mailStrings } = await import("./i18n/server-mail");
     const mails = mailStrings(userContentLocale(db.getUserLocale(user.id)));
     const { token } = db.createPasswordReset(user.id);
+    const resetPath = `/reset-password/${token}`;
     db.createMail(
       user.id,
       mails.passwordResetRequestedSubject,
-      mails.passwordResetRequestedBody(`/reset-password/${token}`),
+      mails.passwordResetRequestedBody(resetPath),
       "password_reset",
     );
+    // The real email carries an absolute link; a failed delivery is not reported
+    // to the caller (that would reveal the account) and the reset stays pending.
+    const { sendEmail } = await import("./email.server");
+    await sendEmail({
+      to: user.email,
+      subject: mails.passwordResetRequestedSubject,
+      text: mails.passwordResetRequestedBody(`${db.appBaseUrl()}${resetPath}`),
+    });
     if (process.env["DEV_RETURN_RESET_TOKEN"] === "1") {
       // Local development only (see the doc comment above). Never log the token.
       return { ok: true, token };

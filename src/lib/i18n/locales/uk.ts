@@ -248,6 +248,10 @@ export const uk: Translation = {
     invalidMailId: "Некоректний id листа",
     invalidTemplateId: "Некоректний id шаблону",
     signUpFailed: "Не вдалося створити акаунт. Спробуйте увійти.",
+    invalidVerificationCode: "Невірний або застарілий код",
+    verificationExpired: "Підтвердження входу застаріло. Почніть вхід заново.",
+    emailNotConfigured: "Надсилання листів не налаштовано. Зверніться до адміністратора.",
+    emailDeliveryFailed: "Не вдалося надіслати лист. Спробуйте ще раз.",
     displayNameTooLong: "Занадто довге ім'я",
     passwordTooLong: "Занадто довгий пароль",
     flowTooLarge: "Цей сценарій занадто великий для збереження",
@@ -550,7 +554,7 @@ export const uk: Translation = {
       "Надсилання листів на email ще не налаштоване, тому посилання показане тут. Воно діє одну годину і працює один раз.",
     openResetLink: "Відкрити посилання",
     resetIfExists:
-      "Якщо акаунт з таким email існує, посилання створено. Перевірте пошту в застосунку.",
+      "Якщо акаунт з цією поштою існує, на неї надіслано посилання для скидання. Перевірте пошту.",
     backToSignIn: "Повернутися до входу",
     resetPageSubtitle: "Придумайте новий пароль для акаунту.",
     resetChecking: "Перевіряю посилання…",
@@ -563,6 +567,15 @@ export const uk: Translation = {
     resetSuccessTitle: "Пароль оновлено",
     resetSuccessHint: "Усі сесії завершено. Увійдіть з новим паролем.",
     resetGoSignIn: "Увійти",
+    verifyTitle: "Підтвердіть пошту",
+    verifyHint:
+      "Ми надіслали на вашу пошту код підтвердження з 6 символів. Введіть його, щоб завершити вхід.",
+    verifyCodeLabel: "Код підтвердження",
+    verifyBtn: "Підтвердити",
+    resendCode: "Надіслати код ще раз",
+    resendSent: "Новий код надіслано",
+    changeEmail: "Вказати іншу пошту",
+    devCodeNote: (code) => `Надсилання листів не налаштовано. Код для розробки: ${code}`,
   },
   dashboard: {
     pageTitle: "Мої проєкти — BotForge",
@@ -693,6 +706,9 @@ export const uk: Translation = {
     signupAttemptSubject: "Спроба реєстрації в BotForge",
     signupAttemptBody:
       "Хтось намагався створити акаунт BotForge з вашою поштою.\n\nЯкщо це були ви — просто увійдіть. Якщо ні — змініть пароль одразу.",
+    verificationCodeSubject: "Код підтвердження BotForge",
+    verificationCodeBody: (code, minutes) =>
+      `Ваш код підтвердження BotForge: ${code}\n\nКод дійсний ${minutes} хв. Якщо ви не намагалися увійти, змініть пароль.`,
     inviteSubject: "Запрошення приєднатися до проєкту",
     inviteBody: (inviterName, botName) =>
       `${inviterName} запросив(-ла) вас приєднатися до проєкту-бота «${botName}» у BotForge як співавтор. Натисніть кнопку нижче, щоб прийняти запрошення.`,

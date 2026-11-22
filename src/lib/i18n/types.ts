@@ -130,6 +130,15 @@ export interface Translation {
     resetSuccessTitle: string;
     resetSuccessHint: string;
     resetGoSignIn: string;
+    /** Second step of sign-in / sign-up: the 6-character code from the email. */
+    verifyTitle: string;
+    verifyHint: string;
+    verifyCodeLabel: string;
+    verifyBtn: string;
+    resendCode: string;
+    resendSent: string;
+    changeEmail: string;
+    devCodeNote: (code: string) => string;
   };
   dashboard: {
     pageTitle: string;
@@ -251,6 +260,9 @@ export interface Translation {
     passwordResetDoneBody: string;
     signupAttemptSubject: string;
     signupAttemptBody: string;
+    /** Login / sign-up confirmation code (6 uppercase letters and digits). */
+    verificationCodeSubject: string;
+    verificationCodeBody: (code: string, minutes: number) => string;
     inviteSubject: string;
     inviteBody: (inviterName: string, botName: string) => string;
   };
@@ -446,6 +458,14 @@ export interface Translation {
     invalidTemplateId: string;
     /** Generic signup failure — must not reveal whether the email is registered. */
     signUpFailed: string;
+    /** The emailed confirmation code is wrong (or the challenge burnt out). */
+    invalidVerificationCode: string;
+    /** The pending login/signup challenge expired — start over. */
+    verificationExpired: string;
+    /** SMTP is not configured on the server. */
+    emailNotConfigured: string;
+    /** SMTP is configured but the message could not be delivered. */
+    emailDeliveryFailed: string;
     displayNameTooLong: string;
     passwordTooLong: string;
     flowTooLarge: string;

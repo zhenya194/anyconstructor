@@ -248,6 +248,10 @@ export const es: Translation = {
     invalidMailId: "ID de correo no válido",
     invalidTemplateId: "ID de plantilla no válido",
     signUpFailed: "No se pudo crear la cuenta. Intenta iniciar sesión.",
+    invalidVerificationCode: "El código es incorrecto o ha caducado",
+    verificationExpired: "La confirmación caducó. Vuelve a iniciar sesión.",
+    emailNotConfigured: "El envío de correos no está configurado. Contacta al administrador.",
+    emailDeliveryFailed: "No pudimos enviar el correo. Inténtalo de nuevo.",
     displayNameTooLong: "El nombre es demasiado largo",
     passwordTooLong: "La contraseña es demasiado larga",
     flowTooLarge: "Este flujo es demasiado grande para guardar",
@@ -554,7 +558,7 @@ export const es: Translation = {
       "El envío de correos aún no está configurado, así que el enlace se muestra aquí. Es válido una hora y funciona una sola vez.",
     openResetLink: "Abrir enlace",
     resetIfExists:
-      "Si existe una cuenta con este email, se creó un enlace. Revisa el correo dentro de la app.",
+      "Si existe una cuenta con este correo, se envió un enlace de restablecimiento. Revisa tu bandeja de entrada.",
     backToSignIn: "Volver al inicio de sesión",
     resetPageSubtitle: "Elige una nueva contraseña para tu cuenta.",
     resetChecking: "Comprobando el enlace…",
@@ -567,6 +571,15 @@ export const es: Translation = {
     resetSuccessTitle: "Contraseña actualizada",
     resetSuccessHint: "Se cerraron todas las sesiones. Inicia sesión con tu nueva contraseña.",
     resetGoSignIn: "Iniciar sesión",
+    verifyTitle: "Confirma tu correo",
+    verifyHint:
+      "Te enviamos un código de confirmación de 6 caracteres por correo. Ingrésalo para terminar de iniciar sesión.",
+    verifyCodeLabel: "Código de confirmación",
+    verifyBtn: "Confirmar",
+    resendCode: "Reenviar código",
+    resendSent: "Se envió un nuevo código",
+    changeEmail: "Usar otro correo",
+    devCodeNote: (code) => `El envío de correos no está configurado. Código de desarrollo: ${code}`,
   },
   dashboard: {
     pageTitle: "Mis proyectos — BotForge",
@@ -698,6 +711,9 @@ export const es: Translation = {
     signupAttemptSubject: "Intento de registro en BotForge",
     signupAttemptBody:
       "Alguien intentó crear una cuenta de BotForge con tu correo.\n\nSi fuiste tú, simplemente inicia sesión. Si no, cambia tu contraseña ahora mismo.",
+    verificationCodeSubject: "Tu código de confirmación de BotForge",
+    verificationCodeBody: (code, minutes) =>
+      `Tu código de confirmación de BotForge: ${code}\n\nEl código es válido durante ${minutes} minutos. Si no intentaste iniciar sesión, cambia tu contraseña.`,
     inviteSubject: "Invitación a un proyecto",
     inviteBody: (inviterName, botName) =>
       `${inviterName} te ha invitado a unirte al bot del proyecto «${botName}» en BotForge como colaborador. Pulsa el botón de abajo para aceptar la invitación.`,

@@ -244,6 +244,10 @@ export const en: Translation = {
     invalidMailId: "Invalid mail id",
     invalidTemplateId: "Invalid template id",
     signUpFailed: "Could not create the account. Try signing in instead.",
+    invalidVerificationCode: "That code is incorrect or has expired",
+    verificationExpired: "The confirmation step expired. Start signing in again.",
+    emailNotConfigured: "Email delivery is not configured. Contact the administrator.",
+    emailDeliveryFailed: "We could not send the email. Please try again.",
     displayNameTooLong: "The name is too long",
     passwordTooLong: "The password is too long",
     flowTooLarge: "This flow is too large to save",
@@ -547,7 +551,7 @@ export const en: Translation = {
       "Email delivery is not configured yet, so the link is shown here. It is valid for one hour and works once.",
     openResetLink: "Open reset link",
     resetIfExists:
-      "If an account with this email exists, a reset link has been created. Check your in-app mail.",
+      "If an account with this email exists, a reset link has been sent to it. Check your inbox.",
     backToSignIn: "Back to sign in",
     resetPageSubtitle: "Choose a new password for your account.",
     resetChecking: "Checking the link…",
@@ -560,6 +564,14 @@ export const en: Translation = {
     resetSuccessTitle: "Password updated",
     resetSuccessHint: "All sessions were signed out. Sign in with your new password.",
     resetGoSignIn: "Sign in",
+    verifyTitle: "Confirm your email",
+    verifyHint: "We emailed you a 6-character confirmation code. Enter it to finish signing in.",
+    verifyCodeLabel: "Confirmation code",
+    verifyBtn: "Confirm",
+    resendCode: "Resend code",
+    resendSent: "A new code has been sent",
+    changeEmail: "Use a different email",
+    devCodeNote: (code) => `Email delivery is not configured. Development code: ${code}`,
   },
   dashboard: {
     pageTitle: "My Projects — BotForge",
@@ -690,6 +702,9 @@ export const en: Translation = {
     signupAttemptSubject: "Signup attempt on BotForge",
     signupAttemptBody:
       "Someone tried to create a BotForge account with your email address.\n\nIf this was you, just sign in. If not, change your password right away.",
+    verificationCodeSubject: "Your BotForge confirmation code",
+    verificationCodeBody: (code, minutes) =>
+      `Your BotForge confirmation code: ${code}\n\nThe code is valid for ${minutes} minutes. If you did not try to sign in, change your password.`,
     inviteSubject: "Invitation to join a project",
     inviteBody: (inviterName, botName) =>
       `${inviterName} invited you to join the project-bot “${botName}” on BotForge as a co-author. Click the button below to accept the invitation.`,
