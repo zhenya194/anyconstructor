@@ -18,6 +18,8 @@ describe("i18n localization system", () => {
       "ko",
       "pt",
       "hi",
+      "tr",
+      "pl",
     ]);
   });
 
@@ -36,7 +38,7 @@ describe("i18n localization system", () => {
     expect(getSystemLocale()).toBe("en");
 
     Object.defineProperty(globalThis, "navigator", {
-      value: { language: "tr-TR" },
+      value: { language: "sv-SE" },
       configurable: true,
     });
     expect(getSystemLocale()).toBe("en");
@@ -79,6 +81,10 @@ describe("i18n localization system", () => {
       ["pt-PT", "pt"],
       ["hi", "hi"],
       ["hi-IN", "hi"],
+      ["tr", "tr"],
+      ["tr-TR", "tr"],
+      ["pl", "pl"],
+      ["pl-PL", "pl"],
     ];
 
     for (const [lang, expected] of testCases) {
@@ -104,6 +110,8 @@ describe("i18n localization system", () => {
     expect(resolveInitialLocale("ko")).toBe("ko");
     expect(resolveInitialLocale("pt")).toBe("pt");
     expect(resolveInitialLocale("hi")).toBe("hi");
+    expect(resolveInitialLocale("tr")).toBe("tr");
+    expect(resolveInitialLocale("pl")).toBe("pl");
 
     // Invalid stored locale falls back to system locale (or 'en')
     Object.defineProperty(globalThis, "navigator", {
