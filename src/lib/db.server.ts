@@ -303,6 +303,28 @@ const MIGRATIONS: string[] = [
   SET expires_at = strftime('%Y-%m-%dT%H:%M:%fZ', created_at, '+7 days')
   WHERE expires_at IS NULL;
   `,
+  `
+  -- Desired state survives a server restart: a bot the user started is brought
+  -- back up by the hosting reconciler; an explicit stop clears it.
+  ALTER TABLE bot_hostings ADD COLUMN desired_running INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE bot_hostings ADD COLUMN restart_attempts INTEGER NOT NULL DEFAULT 0;
+
+  -- Bots that were running before the upgrade stay desired-running, so the
+  -- first server start after the migration brings them back.
+  UPDATE bot_hostings SET desired_running = 1
+  WHERE status IN ('running', 'starting');
+
+  CREATE TABLE IF NOT EXISTS bot_hosting_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    bot_id TEXT NOT NULL REFERENCES bots(id) ON DELETE CASCADE,
+    run_id TEXT,
+    created_at TEXT NOT NULL,
+    line TEXT NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_bot_hosting_logs_bot
+    ON bot_hosting_logs(bot_id, id);
+  `,
 ];
 
 function migrate(database: DatabaseSync): void {
@@ -2047,6 +2069,10 @@ export type BotHostingRecord = {
   last_error: string | null;
   /** Snapshot being hosted; null/undefined means the live (current) flow. */
   version_id: string | null;
+  /** 1 = the user wants this bot running (resume after a server restart). */
+  desired_running: number;
+  /** Consecutive crash restarts; reset once the bot stayed up long enough. */
+  restart_attempts: number;
   updated_at: string;
 };
 
@@ -2056,12 +2082,18 @@ export function getBotHosting(botId: string): BotHostingRecord | null {
   return row ?? null;
 }
 
+/** Every hosting row, used by the startup reconciler. */
+export function listBotHostings(): BotHostingRecord[] {
+  return db.prepare("SELECT * FROM bot_hostings").all() as BotHostingRecord[];
+}
+
 /** Inserts or replaces the hosting row for one bot. */
 export function saveBotHosting(record: BotHostingRecord): void {
   db.prepare(
     `INSERT INTO bot_hostings
-       (bot_id, user_id, status, pid, started_at, stopped_at, last_error, version_id, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+       (bot_id, user_id, status, pid, started_at, stopped_at, last_error, version_id,
+        desired_running, restart_attempts, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(bot_id) DO UPDATE SET
        user_id = excluded.user_id,
        status = excluded.status,
@@ -2070,6 +2102,8 @@ export function saveBotHosting(record: BotHostingRecord): void {
        stopped_at = excluded.stopped_at,
        last_error = excluded.last_error,
        version_id = excluded.version_id,
+       desired_running = excluded.desired_running,
+       restart_attempts = excluded.restart_attempts,
        updated_at = excluded.updated_at`,
   ).run(
     record.bot_id,
@@ -2080,12 +2114,70 @@ export function saveBotHosting(record: BotHostingRecord): void {
     record.stopped_at,
     record.last_error,
     record.version_id ?? null,
+    record.desired_running ?? 0,
+    record.restart_attempts ?? 0,
     record.updated_at,
   );
 }
 
 export function deleteBotHosting(botId: string): void {
   db.prepare("DELETE FROM bot_hostings WHERE bot_id = ?").run(botId);
+}
+
+// ---------------------------------------------------------------------------
+// Bot hosting logs (line rows, tailed and pruned per bot)
+// ---------------------------------------------------------------------------
+
+/** Rows kept per bot; older lines are pruned after each flush. */
+export const HOSTING_LOG_KEEP_ROWS = 2000;
+
+/** Appends one run's output lines. Best-effort callers swallow failures. */
+export function appendBotHostingLogs(botId: string, runId: string, lines: string[]): void {
+  if (lines.length === 0) return;
+  const now = new Date().toISOString();
+  const insert = db.prepare(
+    "INSERT INTO bot_hosting_logs (bot_id, run_id, created_at, line) VALUES (?, ?, ?, ?)",
+  );
+  db.exec("BEGIN");
+  try {
+    for (const line of lines) insert.run(botId, runId, now, line.slice(0, 4000));
+    db.exec("COMMIT");
+  } catch (err) {
+    db.exec("ROLLBACK");
+    throw err;
+  }
+}
+
+/** Deletes all but the newest `keep` rows of one bot. */
+export function pruneBotHostingLogs(botId: string, keep = HOSTING_LOG_KEEP_ROWS): void {
+  db.prepare(
+    `DELETE FROM bot_hosting_logs
+     WHERE bot_id = ? AND id < (
+       SELECT id FROM bot_hosting_logs WHERE bot_id = ? ORDER BY id DESC LIMIT 1 OFFSET ?
+     )`,
+  ).run(botId, botId, keep);
+}
+
+/** Newest log lines joined into one string, capped at `maxChars` from the end. */
+export function readBotHostingLogTail(botId: string, maxChars: number): string {
+  const rows = db
+    .prepare(
+      `SELECT line FROM bot_hosting_logs
+       WHERE bot_id = ? ORDER BY id DESC LIMIT 400`,
+    )
+    .all(botId) as { line: string }[];
+  const lines: string[] = [];
+  let total = 0;
+  for (const row of rows) {
+    total += row.line.length + 1;
+    lines.push(row.line);
+    if (total >= maxChars) break;
+  }
+  return lines.reverse().join("\n").slice(-maxChars);
+}
+
+export function deleteBotHostingLogs(botId: string): void {
+  db.prepare("DELETE FROM bot_hosting_logs WHERE bot_id = ?").run(botId);
 }
 
 // ---------------------------------------------------------------------------

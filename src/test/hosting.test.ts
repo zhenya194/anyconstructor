@@ -2,9 +2,12 @@ import { describe, expect, it } from "vitest";
 import { parseAppError } from "../lib/errors";
 import {
   HOSTING_TOKEN_RE,
+  defaultResourceLimits,
   hostingTokenCandidates,
   hostingTokenName,
   normalizeHostingToken,
+  restartDelayMs,
+  RESTART_MAX_MS,
 } from "../lib/hosting";
 
 function errorCode(fn: () => unknown): string | undefined {
@@ -59,5 +62,32 @@ describe("hosting token helpers", () => {
     expect(HOSTING_TOKEN_RE.test("a".repeat(10))).toBe(true);
     expect(HOSTING_TOKEN_RE.test("a".repeat(9))).toBe(false);
     expect(HOSTING_TOKEN_RE.test("a".repeat(513))).toBe(false);
+  });
+});
+
+describe("hosting restart backoff", () => {
+  it("doubles from 2s and caps at one minute", () => {
+    expect(restartDelayMs(0)).toBe(2_000);
+    expect(restartDelayMs(1)).toBe(4_000);
+    expect(restartDelayMs(2)).toBe(8_000);
+    expect(restartDelayMs(3)).toBe(16_000);
+    expect(restartDelayMs(4)).toBe(32_000);
+    expect(restartDelayMs(5)).toBe(RESTART_MAX_MS);
+    expect(restartDelayMs(20)).toBe(RESTART_MAX_MS);
+  });
+
+  it("treats malformed attempt counts as the first retry", () => {
+    expect(restartDelayMs(-3)).toBe(2_000);
+    expect(restartDelayMs(1.9)).toBe(4_000);
+  });
+});
+
+describe("hosting resource defaults", () => {
+  it("gives Discord more memory than Telegram", () => {
+    expect(defaultResourceLimits("discord").memoryMb).toBeGreaterThan(
+      defaultResourceLimits("telegram").memoryMb,
+    );
+    expect(defaultResourceLimits("telegram").cpuPercent).toBeGreaterThan(0);
+    expect(defaultResourceLimits("unknown")).toEqual(defaultResourceLimits("telegram"));
   });
 });

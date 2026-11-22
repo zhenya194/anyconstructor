@@ -3,6 +3,13 @@ import "./lib/error-capture";
 import { consumeCapturedError, runWithErrorCapture } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 
+// Resume hosted bots once the server process starts: kill children orphaned by
+// the previous run and relaunch the bots whose desired state is "running".
+// Fire-and-forget so a slow venv install never delays the first request.
+void import("./lib/hosting.server")
+  .then((m) => m.reconcileHosting())
+  .catch((err) => console.error("Failed to start the hosting reconciler", err));
+
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
 };

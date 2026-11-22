@@ -36,6 +36,35 @@ export type HostingState = HostingRuntimeState & {
 /** How many bots one user may host at the same time. */
 export const MAX_HOSTED_PER_USER = 5;
 
+/** How many consecutive crash restarts before hosting gives up. */
+export const MAX_RESTART_ATTEMPTS = 5;
+
+/** Exponential backoff for a crashed bot: 2s, 4s, 8s… capped at one minute. */
+export const RESTART_BASE_MS = 2_000;
+export const RESTART_MAX_MS = 60_000;
+
+export function restartDelayMs(attempt: number): number {
+  const n = Math.max(0, Math.floor(attempt));
+  return Math.min(RESTART_MAX_MS, RESTART_BASE_MS * 2 ** n);
+}
+
+export type HostingResourceLimits = {
+  /** Resident memory ceiling for one bot process, in MiB. */
+  memoryMb: number;
+  /** Sustained CPU ceiling as a percent of one core (averaged over a sample window). */
+  cpuPercent: number;
+};
+
+/**
+ * Per-platform defaults. discord.py keeps a gateway connection plus guild
+ * caches, so it gets more headroom than an aiogram long-polling bot.
+ */
+export function defaultResourceLimits(platform: string): HostingResourceLimits {
+  return platform === "discord"
+    ? { memoryMb: 384, cpuPercent: 80 }
+    : { memoryMb: 192, cpuPercent: 80 };
+}
+
 /** Telegram/Discord bot tokens are dot/dash/colon-safe; anything else is rejected. */
 export const HOSTING_TOKEN_RE = /^[A-Za-z0-9._:-]{10,512}$/;
 
@@ -120,7 +149,7 @@ export const getBotHosting = createServerFn({ method: "POST" })
       ...state,
       tokenName,
       tokenConfigured: hasDbToken || hasEnvToken,
-      logTail: manager.readHostingLog(data.botId),
+      logTail: await manager.readHostingLog(data.botId),
     });
   });
 
@@ -162,7 +191,8 @@ export const startBotHosting = createServerFn({ method: "POST" })
     if (!token) throw appError("hostingTokenRequired", tokenName);
 
     const manager = await import("./hosting.server");
-    if (manager.countRunningForUser(user.id) >= MAX_HOSTED_PER_USER) {
+    // The bot being (re)started does not count against its owner's own limit.
+    if (manager.countRunningForUser(user.id, bot.id) >= MAX_HOSTED_PER_USER) {
       throw appError("hostingLimit", MAX_HOSTED_PER_USER);
     }
     db.enforceRateLimit(`hosting-start:${user.id}`, HOSTING_START_LIMIT);
@@ -206,7 +236,7 @@ export const startBotHosting = createServerFn({ method: "POST" })
       ...state,
       tokenName,
       tokenConfigured: true,
-      logTail: manager.readHostingLog(bot.id),
+      logTail: await manager.readHostingLog(bot.id),
     });
   });
 
@@ -229,6 +259,6 @@ export const stopBotHosting = createServerFn({ method: "POST" })
       ...state,
       tokenName,
       tokenConfigured: hasDbToken || hasEnvToken,
-      logTail: manager.readHostingLog(data.botId),
+      logTail: await manager.readHostingLog(data.botId),
     });
   });
