@@ -833,6 +833,12 @@ export interface Translation {
     };
     blocksSidebar: string;
     dragHint: string;
+    /** Placeholder and accessible label of the block palette search field. */
+    searchBlocks: string;
+    /** Shown when the palette search matches no trigger, init block or block. */
+    searchNoResults: string;
+    /** Accessible label of the button that clears the palette search. */
+    clearSearch: string;
     preview: string;
     /** Tooltip on the drag handle that resizes the right sidebar. */
     resizePanel: string;
