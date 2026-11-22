@@ -4,6 +4,16 @@ import { appError } from "./errors";
 import type { CodeStyle } from "./codegen";
 import { parseFlow, filterFlowForPlatform, type Flow } from "./flow";
 import {
+  invitePermissions,
+  limitPermissions,
+  parseCollaboratorRole,
+  parseInviteTtlDays,
+  parsePermissions,
+  type BotPermissions,
+  type BotRole,
+  type CollaboratorRole,
+} from "./roles";
+import {
   CUSTOM_TEMPLATE_PREFIX,
   isTemplateChoice,
   isTemplateId,
@@ -22,8 +32,10 @@ export type Bot = {
   flow: unknown;
   is_active: boolean;
   created_at: string;
-  /** "owner" for own bots, "editor" for bots shared with the current user. */
-  role?: "owner" | "editor";
+  /** "owner" for own bots; otherwise the role the owner gave the current user. */
+  role?: BotRole;
+  /** Effective granular permissions of the current user (owners get all). */
+  permissions?: BotPermissions;
   /** True when the current user is a collaborator rather than the owner. */
   shared?: boolean;
 };
@@ -234,9 +246,8 @@ export const downloadBotCode = createServerFn({ method: "POST" })
     const { flowSecretRefs } = await import("./flow");
     let secretValues: Record<string, string> | undefined;
     if (data.includeSecrets) {
-      // Embedding real secret values in the archive is owner-only — collaborators
-      // must never exfiltrate them.
-      db.requireBotOwner(user.id, data.id);
+      // Embedding real secret values needs the explicit «secrets» permission.
+      db.requireBotCapability(user.id, data.id, "secrets");
       const refs = flowSecretRefs(flow);
       secretValues = db.getBotSecretValues(data.id, refs);
     }
@@ -258,6 +269,8 @@ export type Collaborator = {
   email: string;
   display_name: string | null;
   created_at: string;
+  role: CollaboratorRole;
+  permissions: BotPermissions;
 };
 
 export type PendingInvite = {
@@ -265,6 +278,9 @@ export type PendingInvite = {
   email: string;
   display_name: string | null;
   created_at: string;
+  expires_at: string;
+  role: CollaboratorRole;
+  permissions: BotPermissions;
 };
 
 function parseBotId(input: unknown): { botId: string } {
@@ -273,14 +289,47 @@ function parseBotId(input: unknown): { botId: string } {
   return { botId };
 }
 
-function parseEmail(input: unknown): { botId: string; email: string } {
+type InviteInput = {
+  botId: string;
+  email: string;
+  role: CollaboratorRole;
+  permissions: BotPermissions;
+  ttlDays: number;
+};
+
+function parseInviteInput(input: unknown): InviteInput {
   const { botId } = parseBotId(input);
-  const email =
-    typeof (input as { email?: unknown } | null)?.email === "string"
-      ? ((input as { email: string }).email ?? "").trim().toLowerCase()
-      : "";
+  const i = input as {
+    email?: unknown;
+    role?: unknown;
+    permissions?: unknown;
+    ttlDays?: unknown;
+  } | null;
+  const email = typeof i?.email === "string" ? i.email.trim().toLowerCase() : "";
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw appError("invalidEmail");
-  return { botId, email };
+  return {
+    botId,
+    email,
+    role: parseCollaboratorRole(i?.role),
+    permissions: parsePermissions(i?.permissions),
+    ttlDays: parseInviteTtlDays(i?.ttlDays),
+  };
+}
+
+function parseUpdateCollaborator(input: unknown): {
+  botId: string;
+  userId: string;
+  role: CollaboratorRole;
+  permissions: BotPermissions;
+} {
+  const { botId, userId } = parseRemoveCollaborator(input);
+  const i = input as { role?: unknown; permissions?: unknown } | null;
+  return {
+    botId,
+    userId,
+    role: parseCollaboratorRole(i?.role),
+    permissions: parsePermissions(i?.permissions),
+  };
 }
 
 function parseToken(input: unknown): { token: string } {
@@ -338,7 +387,7 @@ export const cancelInvite = createServerFn({ method: "POST" })
     const db = await import("./db.server");
     const user = db.currentSessionUser();
     if (!user) throw appError("unauthorized");
-    db.requireBotOwner(user.id, data.botId);
+    db.requireBotCapability(user.id, data.botId, "invite");
     const ok = db.cancelInvite(data.botId, data.inviteId);
     if (!ok) throw appError("inviteGone");
     return { ok: true };
@@ -355,17 +404,19 @@ export const listCollaborators = createServerFn({ method: "POST" })
   });
 
 export const addCollaborator = createServerFn({ method: "POST" })
-  .validator(parseEmail)
+  .validator(parseInviteInput)
   .handler(async ({ data }): Promise<{ ok: true }> => {
     const db = await import("./db.server");
     const user = db.currentSessionUser();
     if (!user) throw appError("unauthorized");
-    const bot = db.requireBotOwner(user.id, data.botId);
+    const access = db.requireBotCapability(user.id, data.botId, "invite");
+    const { bot } = access;
     if (data.email === user.email.toLowerCase()) {
       throw appError("cannotInviteOwner");
     }
     const inviterName = user.display_name || user.email;
     const target = db.findUserByEmail(data.email);
+    if (target?.id === bot.user_id) throw appError("cannotInviteOwner");
     // Never reveal whether the email is registered: an invite is created either
     // way. Registered users get the mail now; others get it on signup
     // (see signUp's pendingInvitesForEmail delivery).
@@ -377,10 +428,31 @@ export const addCollaborator = createServerFn({ method: "POST" })
     if (pending) {
       throw appError("inviteAlreadySent");
     }
-    const { token } = db.createInvite(data.botId, data.email, user.id);
+    // A non-owner inviter can only hand out permissions they hold themselves.
+    const requested = invitePermissions(data.role, data.permissions);
+    const permissions =
+      access.role === "owner" ? requested : limitPermissions(requested, access.permissions);
+    const { token } = db.createInvite(data.botId, data.email, user.id, {
+      role: data.role,
+      permissions,
+      ttlDays: data.ttlDays,
+    });
     if (target) {
       await sendInviteMail(db, target.id, inviterName, bot.name, token);
     }
+    return { ok: true };
+  });
+
+export const updateCollaborator = createServerFn({ method: "POST" })
+  .validator(parseUpdateCollaborator)
+  .handler(async ({ data }): Promise<{ ok: true }> => {
+    const db = await import("./db.server");
+    const user = db.currentSessionUser();
+    if (!user) throw appError("unauthorized");
+    db.requireBotOwner(user.id, data.botId);
+    const requested = invitePermissions(data.role, data.permissions);
+    const ok = db.updateCollaboratorSettings(data.botId, data.userId, data.role, requested);
+    if (!ok) throw appError("collaboratorNotFound");
     return { ok: true };
   });
 
@@ -405,6 +477,8 @@ export const getInvite = createServerFn({ method: "POST" })
       inviterName: string;
       email: string;
       accepted: boolean;
+      role: CollaboratorRole;
+      expiresAt: string;
     } | null> => {
       const db = await import("./db.server");
       const user = db.currentSessionUser();
@@ -416,6 +490,8 @@ export const getInvite = createServerFn({ method: "POST" })
         inviterName: invite.inviterName,
         email: invite.email,
         accepted: invite.accepted,
+        role: invite.role,
+        expiresAt: invite.expires_at,
       };
     },
   );

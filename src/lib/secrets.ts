@@ -52,7 +52,7 @@ export const listBotSecrets = createServerFn({ method: "POST" })
     const db = await import("./db.server");
     const user = db.currentSessionUser();
     if (!user) throw appError("unauthorized");
-    db.requireBotOwner(user.id, data.botId);
+    db.requireBotAccess(user.id, data.botId);
     return db.listBotSecrets(data.botId);
   });
 
@@ -62,7 +62,7 @@ export const saveBotSecret = createServerFn({ method: "POST" })
     const db = await import("./db.server");
     const user = db.currentSessionUser();
     if (!user) throw appError("unauthorized");
-    db.requireBotOwner(user.id, data.botId);
+    db.requireBotCapability(user.id, data.botId, "secrets");
     // Cap the number of secrets per bot (unlimited secrets would grow the row set without bound).
     if (!db.listBotSecrets(data.botId).some((s) => s.name === data.name)) {
       if (db.countBotSecrets(data.botId) >= MAX_SECRETS_PER_BOT) {
@@ -83,7 +83,7 @@ export const deleteBotSecret = createServerFn({ method: "POST" })
     const db = await import("./db.server");
     const user = db.currentSessionUser();
     if (!user) throw appError("unauthorized");
-    db.requireBotOwner(user.id, data.botId);
+    db.requireBotCapability(user.id, data.botId, "secrets");
     db.deleteBotSecret(data.botId, data.name);
     return { ok: true };
   });

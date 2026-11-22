@@ -324,9 +324,26 @@ export interface Translation {
     remove: string;
     removeConfirm: string;
     youAreEditor: string;
+    youAreViewer: string;
     youAreOwner: string;
     sharedBadge: string;
     pendingBadge: string;
+    role: string;
+    roleEditor: string;
+    roleViewer: string;
+    permissions: string;
+    permissionHost: string;
+    permissionSecrets: string;
+    permissionInvite: string;
+    inviteLifetime: string;
+    days: (days: number) => string;
+    expires: string;
+    changePermissions: string;
+    save: string;
+    roleUpdated: string;
+    permissionsUpdated: string;
+    viewerNoPermissions: string;
+    actions: string;
     cancelInvite: string;
     cancelInviteConfirm: string;
     invitePageTitle: string;
@@ -471,6 +488,8 @@ export interface Translation {
     recipientNotCollaborator: string;
     accountNotFound: string;
     ownerOnly: string;
+    permissionDenied: string;
+    collaboratorNotFound: string;
     /** Rate-limit hit; receives seconds until the window resets. */
     rateLimited: (seconds: number) => string;
     invalidMailId: string;

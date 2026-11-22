@@ -77,6 +77,7 @@ export const createBotVersion = createServerFn({ method: "POST" })
     const user = db.currentSessionUser();
     if (!user) throw appError("unauthorized");
     db.requireBotAccess(user.id, data.botId);
+    db.requireBotCapability(user.id, data.botId, "edit");
     const flow: Flow = parseFlow(data.flow);
     return db.createBotVersion(data.botId, data.name, flow, user.id);
   });

@@ -24,11 +24,14 @@ export function EditorPalette({
   addTrigger,
   addInit,
   addBlock,
+  readOnly = false,
 }: {
   platform: Platform;
   addTrigger: (trigger: TriggerKind) => void;
   addInit: (type: InitBlockType) => void;
   addBlock: (type: BlockType) => void;
+  /** Viewers get a non-interactive, dimmed palette. */
+  readOnly?: boolean;
 }) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
@@ -68,7 +71,9 @@ export function EditorPalette({
   const nothingFound = triggers.length === 0 && inits.length === 0 && blocks.length === 0;
 
   return (
-    <aside className="min-h-0 overflow-y-auto border-b p-5 lg:border-r lg:border-b-0">
+    <aside
+      className={`min-h-0 overflow-y-auto border-b p-5 lg:border-r lg:border-b-0${readOnly ? " pointer-events-none opacity-60" : ""}`}
+    >
       <div className="sticky top-0 z-10 -mx-5 -mt-5 border-b bg-background px-5 pt-5 pb-3">
         <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           {t.editor.blocksSidebar}

@@ -5,13 +5,14 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import type { Block, BlockType, Cell, Flow, InitBlock, Platform } from "@/lib/flow";
+import type { BotRole } from "@/lib/roles";
 import type { DropTarget } from "./constants";
 
 /** Bot fields the editor body needs (already unwrapped/validated). */
 export type EditorBot = {
   name: string;
   platform: Platform;
-  role: "owner" | "editor";
+  role: BotRole;
 };
 
 export interface EditorContextValue {

@@ -37,6 +37,7 @@ import { saveBotAsTemplate, type TemplateVisibility } from "@/lib/user-templates
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { MailButton } from "@/components/MailButton";
 import { localizeServerError, useTranslation } from "@/lib/i18n";
+import { effectivePermissions, type BotPermissions, type BotRole } from "@/lib/roles";
 import {
   Dialog,
   DialogContent,
@@ -1590,7 +1591,12 @@ function Editor() {
     );
 
   const preview = flow.commands.find((c) => c.id === selId) ?? flow.commands[0];
-  const botData = bot.data as { name?: string; platform?: string; role?: "owner" | "editor" };
+  const botData = bot.data as {
+    name?: string;
+    platform?: string;
+    role?: BotRole;
+    permissions?: BotPermissions;
+  };
   const botView: EditorBot = {
     name: botData.name ?? "",
     platform: botData.platform === "discord" ? "discord" : "telegram",
@@ -1598,6 +1604,10 @@ function Editor() {
   };
   const isDiscord = botView.platform === "discord";
   const isOwner = botView.role === "owner";
+  const permissions = effectivePermissions(botView.role, botData.permissions);
+  const canEdit = botView.role !== "viewer";
+  const canHost = isOwner || permissions.host;
+  const canManageSecrets = isOwner || permissions.secrets;
   const flowSecretCount = flowSecretRefs(flow).length;
   const hostingState = hosting.data as HostingState | undefined;
   const hostingActive = hostingState?.status === "running" || hostingState?.status === "starting";
@@ -1682,18 +1692,20 @@ function Editor() {
                 ) : (
                   <div className="flex items-center gap-1.5">
                     <p className="font-semibold">{botView.name}</p>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setNameValue(botView.name);
-                        setRenaming(true);
-                      }}
-                      title={t.dashboard.rename}
-                      aria-label={t.dashboard.rename}
-                      className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </button>
+                    {canEdit && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNameValue(botView.name);
+                          setRenaming(true);
+                        }}
+                        title={t.dashboard.rename}
+                        aria-label={t.dashboard.rename}
+                        className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                   </div>
                 )}
                 <p className="text-xs text-muted-foreground">
@@ -1701,16 +1713,18 @@ function Editor() {
                   {hostingActive ? (
                     <button
                       type="button"
-                      onClick={() => setHostingOpen(true)}
-                      className="inline-flex items-center gap-1 font-medium text-emerald-600 hover:underline"
+                      onClick={() => canHost && setHostingOpen(true)}
+                      disabled={!canHost}
+                      className="inline-flex items-center gap-1 font-medium text-emerald-600 hover:underline disabled:no-underline"
                     >
                       · {hostingStatusLabel}
                     </button>
                   ) : hostingState?.status === "error" ? (
                     <button
                       type="button"
-                      onClick={() => setHostingOpen(true)}
-                      className="inline-flex items-center gap-1 font-medium text-destructive hover:underline"
+                      onClick={() => canHost && setHostingOpen(true)}
+                      disabled={!canHost}
+                      className="inline-flex items-center gap-1 font-medium text-destructive hover:underline disabled:no-underline"
                     >
                       · {hostingStatusLabel}
                     </button>
@@ -1735,7 +1749,10 @@ function Editor() {
                 <DropdownMenuContent align="end">
                   <DropdownMenuLabel>{t.editor.flowMenu}</DropdownMenuLabel>
                   <DropdownMenuItem onClick={exportFlow}>{t.editor.exportJson}</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => importInputRef.current?.click()}>
+                  <DropdownMenuItem
+                    disabled={!canEdit}
+                    onClick={() => importInputRef.current?.click()}
+                  >
                     {t.editor.importJson}
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
@@ -1769,7 +1786,7 @@ function Editor() {
                 <Download className="h-4 w-4" />
                 {downloading ? t.editor.downloading : t.editor.downloadCode}
               </button>
-              {isOwner && (
+              {canHost && (
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
@@ -1813,7 +1830,7 @@ function Editor() {
               )}
               <button
                 onClick={save}
-                disabled={saving || !dirty}
+                disabled={!canEdit || saving || !dirty}
                 className="rounded-full bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
               >
                 {saving ? t.editor.saving : dirty ? t.editor.save : t.editor.saved}
@@ -1831,6 +1848,7 @@ function Editor() {
             addTrigger={addTrigger}
             addInit={addInit}
             addBlock={addBlock}
+            readOnly={!canEdit}
           />
 
           <EditorCanvas
@@ -1852,6 +1870,7 @@ function Editor() {
             setOverId={setOverId}
             platform={botView.platform}
             planeSize={planeSize}
+            readOnly={!canEdit}
           />
 
           <EditorSidebar
@@ -1862,6 +1881,7 @@ function Editor() {
             platform={botView.platform}
             botId={id}
             role={botView.role}
+            permissions={permissions}
             hosting={hostingState}
             onResizeStart={startSideResize}
             onAiFlowApplied={applyAiFlow}
@@ -2077,6 +2097,7 @@ function Editor() {
                 type="button"
                 onClick={() => void hostBot()}
                 disabled={
+                  !canHost ||
                   hostingBusy ||
                   !hostingState ||
                   (!hostingState.tokenConfigured && !hostingToken.trim())
@@ -2160,7 +2181,7 @@ function Editor() {
               ))}
             </div>
             {flowSecretCount > 0 ? (
-              isOwner ? (
+              canManageSecrets ? (
                 <label className="flex cursor-pointer items-start gap-2 rounded-xl border p-3 text-xs">
                   <input
                     type="checkbox"
