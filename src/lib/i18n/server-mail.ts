@@ -4,11 +4,16 @@
  * Pure data transforms, safe to import anywhere (no server-only APIs).
  */
 import type { Locale, Translation } from "./types";
-import { ru } from "./locales/ru";
-import { en } from "./locales/en";
+import { be } from "./locales/be";
 import { de } from "./locales/de";
+import { en } from "./locales/en";
 import { es } from "./locales/es";
+import { fr } from "./locales/fr";
+import { it } from "./locales/it";
+import { ja } from "./locales/ja";
+import { ru } from "./locales/ru";
 import { uk } from "./locales/uk";
+import { zh } from "./locales/zh";
 
 export type MailStrings = Translation["mails"];
 
@@ -18,6 +23,11 @@ const MAILS: Record<Locale, MailStrings> = {
   de: de.mails,
   es: es.mails,
   uk: uk.mails,
+  be: be.mails,
+  fr: fr.mails,
+  it: it.mails,
+  zh: zh.mails,
+  ja: ja.mails,
 };
 
 export function mailStrings(locale: Locale): MailStrings {
