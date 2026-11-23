@@ -223,6 +223,8 @@ export interface Translation {
     backToBots: string;
     plan: string;
     planHint: string;
+    /** Simultaneous hosted-bot ceiling of the current plan; receives the limit. */
+    planLimit: (max: number) => string;
     signOut: string;
     accountSettings: string;
     displayName: string;

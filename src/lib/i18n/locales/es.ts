@@ -639,6 +639,7 @@ export const es: Translation = {
     backToBots: "← Bots",
     plan: "Plan",
     planHint: "El plan actual de tu cuenta.",
+    planLimit: (max) => `Límite de bots alojados a la vez: ${max}`,
     signOut: "Cerrar sesión",
     accountSettings: "Configuración de cuenta",
     displayName: "Nombre",

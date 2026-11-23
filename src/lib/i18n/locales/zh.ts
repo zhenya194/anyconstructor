@@ -613,6 +613,7 @@ export const zh: Translation = {
     backToBots: "← 机器人",
     plan: "方案",
     planHint: "你账户当前使用的方案。",
+    planLimit: (max) => `同时托管上限：${max}`,
     signOut: "退出登录",
     accountSettings: "账户设置",
     displayName: "姓名",

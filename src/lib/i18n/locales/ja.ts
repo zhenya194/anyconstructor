@@ -635,6 +635,7 @@ export const ja: Translation = {
     backToBots: "← ボット",
     plan: "プラン",
     planHint: "アカウントの現在のプランです。",
+    planLimit: (max) => `同時ホスティング上限：${max}`,
     signOut: "ログアウト",
     accountSettings: "アカウント設定",
     displayName: "名前",

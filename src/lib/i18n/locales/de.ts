@@ -655,6 +655,7 @@ export const de: Translation = {
     backToBots: "← Bots",
     plan: "Tarif",
     planHint: "Der aktuelle Tarif deines Kontos.",
+    planLimit: (max) => `Gleichzeitiges Hosting-Limit: ${max}`,
     signOut: "Abmelden",
     accountSettings: "Kontoeinstellungen",
     displayName: "Name",

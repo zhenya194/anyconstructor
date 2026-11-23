@@ -643,6 +643,7 @@ export const pt: Translation = {
     backToBots: "← Bots",
     plan: "Plano",
     planHint: "O plano atual da sua conta.",
+    planLimit: (max) => `Limite de hospedagem simultânea: ${max}`,
     signOut: "Sair",
     accountSettings: "Configurações da conta",
     displayName: "Nome",

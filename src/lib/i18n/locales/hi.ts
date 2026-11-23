@@ -634,6 +634,7 @@ export const hi: Translation = {
     backToBots: "← बॉट",
     plan: "प्लान",
     planHint: "आपके खाते का वर्तमान प्लान।",
+    planLimit: (max) => `एक साथ होस्टिंग सीमा: ${max}`,
     signOut: "साइन आउट",
     accountSettings: "खाता सेटिंग्स",
     displayName: "नाम",
