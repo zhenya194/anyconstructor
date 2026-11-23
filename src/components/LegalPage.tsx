@@ -11,7 +11,6 @@ export function LegalPage({ document }: { document: "privacy" | "terms" }) {
   const [signedIn, setSignedIn] = useState(false);
   const content = getLegalContent(locale);
   const doc = content[document];
-  const other = document === "privacy" ? "terms" : "privacy";
 
   useEffect(() => {
     getSessionUser().then((user) => setSignedIn(!!user));
@@ -22,15 +21,9 @@ export function LegalPage({ document }: { document: "privacy" | "terms" }) {
       <SiteHeader signedIn={signedIn} />
 
       <main className="mx-auto max-w-3xl px-6 py-12">
-        <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+        <div className="text-sm">
           <Link to="/" className="font-semibold text-muted-foreground hover:text-primary">
             ← {content.backHome}
-          </Link>
-          <Link
-            to={other === "privacy" ? "/privacy" : "/terms"}
-            className="font-semibold text-primary hover:underline"
-          >
-            {content.otherDocument}
           </Link>
         </div>
 
