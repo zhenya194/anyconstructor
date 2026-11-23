@@ -17,13 +17,11 @@ export interface LegalContent {
   terms: LegalDocument;
   lastUpdated: string;
   backHome: string;
-  otherDocument: string;
 }
 
 const en: LegalContent = {
   lastUpdated: "Last updated: November 21, 2026",
   backHome: "Back to home",
-  otherDocument: "Terms of Use",
   privacy: {
     title: "Privacy Policy",
     intro:
@@ -198,7 +196,6 @@ const en: LegalContent = {
 const ru: LegalContent = {
   lastUpdated: "Последнее обновление: 21 ноября 2026",
   backHome: "На главную",
-  otherDocument: "Политика конфиденциальности",
   privacy: {
     title: "Политика конфиденциальности",
     intro:
