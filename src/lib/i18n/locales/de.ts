@@ -52,31 +52,6 @@ export const de: Translation = {
     ctaSubtitle: "Kostenlose Registrierung.",
     start: "Loslegen",
     demoSubtitle: "Bot",
-    ai: {
-      badge: "KI · MCP",
-      title: "Funktioniert mit deiner KI",
-      subtitle:
-        "Verbinde Claude, Cursor, VS Code oder einen anderen MCP-fähigen KI-Client und bearbeite deinen Bot in normaler Sprache. Die KI liest das Szenario und wendet Änderungen über den offiziellen BotForge-MCP-Server an.",
-      steps: [
-        {
-          title: "Token erstellen",
-          desc: "Öffne die Kontoeinstellungen → „KI-Zugriff (MCP)“ und erstelle ein Token.",
-        },
-        {
-          title: "MCP-Server hinzufügen",
-          desc: "Füge die Konfiguration unten in deinen KI-Client ein und trage das Token ein.",
-        },
-        {
-          title: "Bot bearbeiten",
-          desc: "Frage: „Füge /start mit Begrüßung und Button hinzu“. Die Änderungen erscheinen sofort im Editor.",
-        },
-      ],
-      configLabel: "MCP-Server-Konfiguration",
-      configHint:
-        "Endpunkt: /mcp (Streamable HTTP). Ersetze <TOKEN> durch das Token aus den Kontoeinstellungen. Claude Desktop, Cursor und VS Code nutzen dieselbe mcpServers-Konfiguration.",
-      tokenHint: "Token nötig? Öffne die Kontoeinstellungen → „KI-Zugriff (MCP)“.",
-      docsLink: "Kontoeinstellungen",
-    },
     faq: {
       title: "Häufige Fragen",
       subtitle: "Das Wichtigste zu BotForge.",
@@ -176,7 +151,6 @@ export const de: Translation = {
     howItWorks: "So funktioniert es",
     marketplace: "Marktplatz",
     pricing: "Preise",
-    mcp: "KI-Zugang (MCP)",
     dashboard: "Dashboard",
     privacy: "Datenschutzerklärung",
     terms: "Nutzungsbedingungen",
@@ -199,7 +173,6 @@ export const de: Translation = {
         "Visueller Editor und fertige Vorlagen",
         "Telegram und Discord in einem Editor",
         "Generierten Bot-Code herunterladen",
-        "KI-Assistent über MCP",
         "Co-Autoren für einen Bot",
       ],
       cta: "Kostenlos starten",
@@ -276,9 +249,6 @@ export const de: Translation = {
     invalidSecretValue:
       "Secret-Werte müssen nicht leer sein und dürfen höchstens 4096 Zeichen lang sein",
     tooManySecrets: (max) => `Dieser Bot hat bereits die maximale Anzahl an Secrets (${max})`,
-    mcpTokenNameRequired: "Gib einen Token-Namen ein",
-    mcpTokenNameTooLong: (max) => `Der Token-Name darf höchstens ${max} Zeichen lang sein`,
-    invalidMcpTokenId: "Ungültige Token-ID",
     httpUrlTooLong: "Die Anfrage-URL ist zu lang",
     httpBodyTooLong: "Der Anfrage-Body ist zu lang",
     hostingTokenRequired: (name) =>
@@ -701,22 +671,6 @@ export const de: Translation = {
     deleteAccountForever: "Endgültig löschen",
     deleting: "Wird gelöscht…",
     accountDeleted: "Konto gelöscht",
-    mcpSection: "KI-Zugriff (MCP)",
-    mcpHint:
-      "Erstelle ein Token und verbinde deinen KI-Client (Claude, Cursor, VS Code) mit dem MCP-Server, damit er deine Bots bearbeiten kann. Das Token wird nur einmal angezeigt.",
-    mcpEndpoint: "MCP-Endpunkt",
-    mcpNamePlaceholder: "Token-Name, z. B. Claude Desktop",
-    mcpCreate: "Token erstellen",
-    mcpCreating: "Wird erstellt…",
-    mcpTokenWarning: "Kopiere das Token jetzt — es wird nicht erneut angezeigt.",
-    mcpCopy: "Kopieren",
-    mcpCopied: "Token kopiert",
-    mcpEmpty: "Noch keine Tokens.",
-    mcpLastUsed: "Zuletzt verwendet",
-    mcpNeverUsed: "Noch nie verwendet",
-    mcpRevoke: "Widerrufen",
-    mcpRevoked: "Token widerrufen",
-    mcpCreated: "Token erstellt",
   },
   mails: {
     welcomeSubject: "Willkommen bei BotForge!",

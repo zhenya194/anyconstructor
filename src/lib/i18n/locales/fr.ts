@@ -46,31 +46,6 @@ export const fr: Translation = {
     ctaSubtitle: "L'inscription est gratuite.",
     start: "Commencer",
     demoSubtitle: "bot",
-    ai: {
-      badge: "IA · MCP",
-      title: "Fonctionne avec votre IA",
-      subtitle:
-        "Connectez Claude, Cursor, VS Code ou tout autre client IA compatible MCP et modifiez votre bot en langage naturel. L'IA lit le scénario et applique les changements via le serveur MCP officiel de BotForge.",
-      steps: [
-        {
-          title: "Créez un jeton",
-          desc: "Ouvrez les paramètres du compte → « Accès IA (MCP) » et générez un jeton.",
-        },
-        {
-          title: "Ajoutez le serveur MCP",
-          desc: "Collez la configuration ci-dessous dans votre client IA et renseignez le jeton.",
-        },
-        {
-          title: "Modifiez le bot",
-          desc: "Demandez : « ajoute une commande /start avec un message d'accueil et un bouton ». Les changements apparaissent aussitôt dans l'éditeur.",
-        },
-      ],
-      configLabel: "Configuration du serveur MCP",
-      configHint:
-        "Point d'accès : /mcp (Streamable HTTP). Remplacez <TOKEN> par le jeton des paramètres du compte. Claude Desktop, Cursor et VS Code partagent la même configuration mcpServers.",
-      tokenHint: "Besoin d'un jeton ? Ouvrez les paramètres du compte → « Accès IA (MCP) ».",
-      docsLink: "Paramètres du compte",
-    },
     faq: {
       title: "Questions fréquentes",
       subtitle: "L'essentiel du fonctionnement de BotForge.",
@@ -162,7 +137,6 @@ export const fr: Translation = {
     howItWorks: "Comment ça marche",
     marketplace: "Marketplace",
     pricing: "Tarifs",
-    mcp: "Accès IA (MCP)",
     dashboard: "Tableau de bord",
     privacy: "Politique de confidentialité",
     terms: "Conditions d'utilisation",
@@ -186,7 +160,6 @@ export const fr: Translation = {
         "Éditeur visuel et modèles prêts",
         "Telegram et Discord dans un seul éditeur",
         "Téléchargement du code généré du bot",
-        "Assistant IA via MCP",
         "Coauteurs sur un seul bot",
       ],
       cta: "Commencer gratuitement",
@@ -263,9 +236,6 @@ export const fr: Translation = {
     invalidSecretValue:
       "Les valeurs de secret doivent être non vides et comporter au plus 4096 caractères",
     tooManySecrets: (max) => `Ce bot a déjà le maximum de ${max} secrets`,
-    mcpTokenNameRequired: "Saisissez un nom de jeton",
-    mcpTokenNameTooLong: (max) => `Le nom du jeton ne doit pas dépasser ${max} caractères`,
-    invalidMcpTokenId: "Identifiant de jeton invalide",
     httpUrlTooLong: "L'URL de la requête est trop longue",
     httpBodyTooLong: "Le corps de la requête est trop long",
     hostingTokenRequired: (name) =>
@@ -693,22 +663,6 @@ export const fr: Translation = {
     deleteAccountForever: "Supprimer définitivement",
     deleting: "Suppression…",
     accountDeleted: "Compte supprimé",
-    mcpSection: "Accès IA (MCP)",
-    mcpHint:
-      "Générez un jeton et connectez votre client IA (Claude, Cursor, VS Code) au serveur MCP pour qu'il puisse modifier vos bots. Le jeton n'est affiché qu'une seule fois.",
-    mcpEndpoint: "Point d'accès MCP",
-    mcpNamePlaceholder: "Nom du jeton, ex. Claude Desktop",
-    mcpCreate: "Générer un jeton",
-    mcpCreating: "Génération…",
-    mcpTokenWarning: "Copiez le jeton maintenant — il ne sera plus affiché.",
-    mcpCopy: "Copier",
-    mcpCopied: "Jeton copié",
-    mcpEmpty: "Aucun jeton.",
-    mcpLastUsed: "Dernière utilisation",
-    mcpNeverUsed: "Jamais utilisé",
-    mcpRevoke: "Révoquer",
-    mcpRevoked: "Jeton révoqué",
-    mcpCreated: "Jeton créé",
   },
   mails: {
     welcomeSubject: "Bienvenue sur BotForge !",

@@ -43,11 +43,6 @@ export function SiteFooter() {
           <h2 className="text-sm font-semibold">{t.footer.developers}</h2>
           <ul className="mt-4 space-y-2.5 text-sm text-muted-foreground">
             <li>
-              <Link to="/" hash="ai" className="hover:text-primary">
-                {t.footer.mcp}
-              </Link>
-            </li>
-            <li>
               <Link to="/dashboard" className="hover:text-primary">
                 {t.footer.dashboard}
               </Link>

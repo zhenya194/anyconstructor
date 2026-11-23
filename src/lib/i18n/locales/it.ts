@@ -45,31 +45,6 @@ export const it: Translation = {
     ctaSubtitle: "La registrazione è gratuita.",
     start: "Inizia",
     demoSubtitle: "bot",
-    ai: {
-      badge: "IA · MCP",
-      title: "Funziona con la tua IA",
-      subtitle:
-        "Collega Claude, Cursor, VS Code o qualsiasi altro client IA compatibile con MCP e modifica il bot in linguaggio naturale. L'IA legge lo scenario e applica le modifiche tramite il server MCP ufficiale di BotForge.",
-      steps: [
-        {
-          title: "Crea un token",
-          desc: "Apri le impostazioni dell'account → «Accesso IA (MCP)» ed emetti un token.",
-        },
-        {
-          title: "Aggiungi il server MCP",
-          desc: "Incolla la configurazione qui sotto nel tuo client IA e inserisci il token.",
-        },
-        {
-          title: "Modifica il bot",
-          desc: "Chiedi: «aggiungi un comando /start con un saluto e un pulsante». Le modifiche compaiono subito nell'editor.",
-        },
-      ],
-      configLabel: "Configurazione del server MCP",
-      configHint:
-        "Endpoint: /mcp (Streamable HTTP). Sostituisci <TOKEN> con il token delle impostazioni dell'account. Claude Desktop, Cursor e VS Code condividono la stessa configurazione mcpServers.",
-      tokenHint: "Ti serve un token? Apri le impostazioni dell'account → «Accesso IA (MCP)».",
-      docsLink: "Impostazioni dell'account",
-    },
     faq: {
       title: "Domande frequenti",
       subtitle: "L'essenziale su come funziona BotForge.",
@@ -163,7 +138,6 @@ export const it: Translation = {
     howItWorks: "Come funziona",
     marketplace: "Marketplace",
     pricing: "Prezzi",
-    mcp: "Accesso IA (MCP)",
     dashboard: "Dashboard",
     privacy: "Informativa sulla privacy",
     terms: "Termini di utilizzo",
@@ -186,7 +160,6 @@ export const it: Translation = {
         "Editor visuale e modelli pronti",
         "Telegram e Discord in un unico editor",
         "Download del codice generato del bot",
-        "Assistente IA via MCP",
         "Coautori su un singolo bot",
       ],
       cta: "Inizia gratis",
@@ -262,9 +235,6 @@ export const it: Translation = {
       "I nomi dei segreti devono iniziare con una lettera o un trattino basso e contenere solo lettere, cifre e trattini bassi (max 64)",
     invalidSecretValue: "I valori dei segreti devono essere non vuoti e di massimo 4096 caratteri",
     tooManySecrets: (max) => `Questo bot ha già il massimo di ${max} segreti`,
-    mcpTokenNameRequired: "Inserisci un nome per il token",
-    mcpTokenNameTooLong: (max) => `Il nome del token può avere al massimo ${max} caratteri`,
-    invalidMcpTokenId: "ID del token non valido",
     httpUrlTooLong: "L'URL della richiesta è troppo lungo",
     httpBodyTooLong: "Il corpo della richiesta è troppo lungo",
     hostingTokenRequired: (name) =>
@@ -686,22 +656,6 @@ export const it: Translation = {
     deleteAccountForever: "Elimina per sempre",
     deleting: "Eliminazione…",
     accountDeleted: "Account eliminato",
-    mcpSection: "Accesso IA (MCP)",
-    mcpHint:
-      "Emetti un token e collega il tuo client IA (Claude, Cursor, VS Code) al server MCP per fargli modificare i tuoi bot. Il token è mostrato una sola volta.",
-    mcpEndpoint: "Endpoint MCP",
-    mcpNamePlaceholder: "Nome del token, es. Claude Desktop",
-    mcpCreate: "Emetti token",
-    mcpCreating: "Emissione…",
-    mcpTokenWarning: "Copia ora il token — non sarà mostrato di nuovo.",
-    mcpCopy: "Copia",
-    mcpCopied: "Token copiato",
-    mcpEmpty: "Nessun token.",
-    mcpLastUsed: "Ultimo utilizzo",
-    mcpNeverUsed: "Mai usato",
-    mcpRevoke: "Revoca",
-    mcpRevoked: "Token revocato",
-    mcpCreated: "Token creato",
   },
   mails: {
     welcomeSubject: "Benvenuto in BotForge!",

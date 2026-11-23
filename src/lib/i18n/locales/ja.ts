@@ -46,31 +46,6 @@ export const ja: Translation = {
     ctaSubtitle: "登録は無料です。",
     start: "始める",
     demoSubtitle: "ボット",
-    ai: {
-      badge: "IA · MCP",
-      title: "あなたの AI と連携",
-      subtitle:
-        "Claude、Cursor、VS Code など MCP 対応の AI クライアントを接続し、自然言語でボットを編集できます。AI は公式 MCP サーバー BotForge を通じてフローを読み取り、変更を適用します。",
-      steps: [
-        {
-          title: "トークンを作成",
-          desc: "アカウント設定 →「AI アクセス (MCP)」を開き、トークンを発行します。",
-        },
-        {
-          title: "MCP サーバーを追加",
-          desc: "以下の設定を AI クライアントに貼り付け、トークンを設定します。",
-        },
-        {
-          title: "ボットを編集",
-          desc: "「/start コマンドを追加して、ボタン付きの挨拶を送って」と依頼するだけ。変更はすぐにエディターに反映されます。",
-        },
-      ],
-      configLabel: "MCP サーバー設定",
-      configHint:
-        "エンドポイント：/mcp（Streamable HTTP）。<TOKEN> をアカウント設定のトークンに置き換えてください。Claude Desktop、Cursor、VS Code は同じ mcpServers 設定を使います。",
-      tokenHint: "トークンが必要ですか？アカウント設定 →「AI アクセス (MCP)」を開いてください。",
-      docsLink: "アカウント設定",
-    },
     faq: {
       title: "よくある質問",
       subtitle: "BotForge の仕組みについて。",
@@ -159,7 +134,6 @@ export const ja: Translation = {
     howItWorks: "使い方",
     marketplace: "テンプレート市場",
     pricing: "料金",
-    mcp: "AI アクセス (MCP)",
     dashboard: "ダッシュボード",
     privacy: "プライバシーポリシー",
     terms: "利用規約",
@@ -182,7 +156,6 @@ export const ja: Translation = {
         "ビジュアルエディターとテンプレート",
         "Telegram と Discord をひとつのエディターで",
         "生成されたボットコードのダウンロード",
-        "MCP 経由の AI アシスタント",
         "1ボットの共同編集者",
       ],
       cta: "無料で始める",
@@ -257,9 +230,6 @@ export const ja: Translation = {
       "シークレット名は英字またはアンダースコアで始まり、英数字とアンダースコアのみ使用できます（最大64文字）",
     invalidSecretValue: "シークレットの値は空でなく、4096文字以内にしてください",
     tooManySecrets: (max) => `このボットのシークレットは上限（${max}件）に達しています`,
-    mcpTokenNameRequired: "トークン名を入力してください",
-    mcpTokenNameTooLong: (max) => `トークン名は${max}文字以内にしてください`,
-    invalidMcpTokenId: "トークン ID が無効です",
     httpUrlTooLong: "リクエスト URL が長すぎます",
     httpBodyTooLong: "リクエストボディが長すぎます",
     hostingTokenRequired: (name) =>
@@ -681,22 +651,6 @@ export const ja: Translation = {
     deleteAccountForever: "完全に削除",
     deleting: "削除中…",
     accountDeleted: "アカウントを削除しました",
-    mcpSection: "AI アクセス (MCP)",
-    mcpHint:
-      "トークンを発行し、AI クライアント（Claude、Cursor、VS Code）を MCP サーバーに接続すると、ボットを編集できます。トークンは一度だけ表示されます。",
-    mcpEndpoint: "MCP エンドポイント",
-    mcpNamePlaceholder: "トークン名（例：Claude Desktop）",
-    mcpCreate: "トークンを発行",
-    mcpCreating: "発行中…",
-    mcpTokenWarning: "今すぐトークンをコピーしてください。再表示はできません。",
-    mcpCopy: "コピー",
-    mcpCopied: "トークンをコピーしました",
-    mcpEmpty: "トークンはまだありません。",
-    mcpLastUsed: "最終使用",
-    mcpNeverUsed: "未使用",
-    mcpRevoke: "無効化",
-    mcpRevoked: "トークンを無効化しました",
-    mcpCreated: "トークンを作成しました",
   },
   mails: {
     welcomeSubject: "BotForge へようこそ！",

@@ -49,31 +49,6 @@ export const tr: Translation = {
     ctaSubtitle: "Kayıt ücretsizdir.",
     start: "Başla",
     demoSubtitle: "bot",
-    ai: {
-      badge: "YZ · MCP",
-      title: "Yapay zekânızla çalışır",
-      subtitle:
-        "Claude, Cursor, VS Code veya MCP destekli başka bir yapay zekâ istemcisini bağlayın ve botunuzu doğal dille düzenleyin. Yapay zekâ senaryoyu okur ve değişiklikleri resmî BotForge MCP sunucusu üzerinden uygular.",
-      steps: [
-        {
-          title: "Bir jeton oluşturun",
-          desc: "Hesap ayarları → “YZ erişimi (MCP)” bölümünü açın ve bir jeton oluşturun.",
-        },
-        {
-          title: "MCP sunucusunu ekleyin",
-          desc: "Aşağıdaki yapılandırmayı yapay zekâ istemcinize yapıştırın ve jetonu girin.",
-        },
-        {
-          title: "Botu düzenleyin",
-          desc: "“Selamlama ve düğme içeren bir /start komutu ekle” diye sorun. Değişiklikler hemen düzenleyicide görünür.",
-        },
-      ],
-      configLabel: "MCP sunucu yapılandırması",
-      configHint:
-        "Uç nokta: /mcp (Streamable HTTP). <TOKEN> yerine hesap ayarlarındaki jetonu yazın. Claude Desktop, Cursor ve VS Code aynı mcpServers yapılandırmasını kullanır.",
-      tokenHint: "Jeton mu gerekiyor? Hesap ayarları → “YZ erişimi (MCP)” bölümünü açın.",
-      docsLink: "Hesap ayarları",
-    },
     faq: {
       title: "Sık sorulan sorular",
       subtitle: "BotForge'un nasıl çalıştığının özü.",
@@ -162,7 +137,6 @@ export const tr: Translation = {
     howItWorks: "Nasıl çalışır",
     marketplace: "Pazar yeri",
     pricing: "Fiyatlandırma",
-    mcp: "YZ erişimi (MCP)",
     dashboard: "Panel",
     privacy: "Gizlilik Politikası",
     terms: "Kullanım Koşulları",
@@ -185,7 +159,6 @@ export const tr: Translation = {
         "Görsel düzenleyici ve hazır şablonlar",
         "Telegram ve Discord tek düzenleyicide",
         "Oluşturulan bot kodunu indirin",
-        "MCP üzerinden yapay zekâ asistanı",
         "Tek botta ortak yazarlar",
       ],
       cta: "Ücretsiz başla",
@@ -261,9 +234,6 @@ export const tr: Translation = {
       "Gizli değer adları bir harf veya alt çizgiyle başlamalı ve yalnızca harf, rakam ve alt çizgi içermelidir (en fazla 64)",
     invalidSecretValue: "Gizli değerler boş olmamalı ve en fazla 4096 karakter olmalıdır",
     tooManySecrets: (max) => `Bu botta zaten en fazla ${max} gizli değer var`,
-    mcpTokenNameRequired: "Bir jeton adı girin",
-    mcpTokenNameTooLong: (max) => `Jeton adı en fazla ${max} karakter olmalıdır`,
-    invalidMcpTokenId: "Geçersiz jeton kimliği",
     httpUrlTooLong: "İstek URL'si çok uzun",
     httpBodyTooLong: "İstek gövdesi çok uzun",
     hostingTokenRequired: (name) =>
@@ -684,22 +654,6 @@ export const tr: Translation = {
     deleteAccountForever: "Kalıcı olarak sil",
     deleting: "Siliniyor…",
     accountDeleted: "Hesap silindi",
-    mcpSection: "YZ erişimi (MCP)",
-    mcpHint:
-      "Bir jeton oluşturun ve yapay zekâ istemcinizi (Claude, Cursor, VS Code) MCP sunucusuna bağlayın, böylece botlarınızı düzenleyebilsin. Jeton yalnızca bir kez gösterilir.",
-    mcpEndpoint: "MCP uç noktası",
-    mcpNamePlaceholder: "Jeton adı, ör. Claude Desktop",
-    mcpCreate: "Jeton oluştur",
-    mcpCreating: "Oluşturuluyor…",
-    mcpTokenWarning: "Jetonu şimdi kopyalayın — bir daha gösterilmeyecek.",
-    mcpCopy: "Kopyala",
-    mcpCopied: "Jeton kopyalandı",
-    mcpEmpty: "Henüz jeton yok.",
-    mcpLastUsed: "Son kullanım",
-    mcpNeverUsed: "Hiç kullanılmadı",
-    mcpRevoke: "İptal et",
-    mcpRevoked: "Jeton iptal edildi",
-    mcpCreated: "Jeton oluşturuldu",
   },
   mails: {
     welcomeSubject: "BotForge'a hoş geldiniz!",
