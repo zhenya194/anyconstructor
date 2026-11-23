@@ -72,9 +72,9 @@ export function EditorPalette({
 
   return (
     <aside
-      className={`min-h-0 overflow-y-auto border-b p-5 lg:border-r lg:border-b-0${readOnly ? " pointer-events-none opacity-60" : ""}`}
+      className={`flex min-h-0 flex-col border-b lg:border-r lg:border-b-0${readOnly ? " pointer-events-none opacity-60" : ""}`}
     >
-      <div className="sticky top-0 z-10 -mx-5 -mt-5 border-b bg-background px-5 pt-5 pb-3">
+      <div className="shrink-0 border-b bg-background p-5 pb-3">
         <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           {t.editor.blocksSidebar}
         </p>
@@ -110,7 +110,7 @@ export function EditorPalette({
           )}
         </div>
       </div>
-      <div className="mt-3 space-y-2">
+      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-5 pt-3">
         {nothingFound ? (
           <p className="rounded-xl border border-dashed p-4 text-center text-sm text-muted-foreground">
             {t.editor.searchNoResults}
