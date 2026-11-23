@@ -636,6 +636,7 @@ export const uk: Translation = {
     backToBots: "← Боти",
     plan: "Тариф",
     planHint: "Поточний тариф вашого акаунта.",
+    planLimit: (max) => `Ліміт одночасного хостингу: ${max}`,
     signOut: "Вийти",
     accountSettings: "Налаштування акаунту",
     displayName: "Ім'я",

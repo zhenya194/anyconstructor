@@ -9,7 +9,7 @@ import {
   restartDelayMs,
   RESTART_MAX_MS,
 } from "../lib/hosting";
-import { hostedBotLimit } from "../lib/plans";
+import { effectivePlan, hostedBotLimit, parsePromoEmails } from "../lib/plans";
 
 function errorCode(fn: () => unknown): string | undefined {
   try {
@@ -30,6 +30,29 @@ describe("plan hosted bot limits", () => {
     expect(hostedBotLimit(undefined)).toBe(1);
     expect(hostedBotLimit(null)).toBe(1);
     expect(hostedBotLimit("enterprise")).toBe(1);
+  });
+
+  it("grants Pro to promo emails without payment", () => {
+    expect(effectivePlan("free", "owner@example.com", "owner@example.com")).toBe("pro");
+    expect(effectivePlan("free", "OWNER@example.com", "other@example.com, owner@example.com")).toBe(
+      "pro",
+    );
+    expect(effectivePlan(null, "stranger@example.com", "owner@example.com")).toBe("free");
+  });
+
+  it("keeps a stored Pro plan and ignores a blank promo list", () => {
+    expect(effectivePlan("pro", "owner@example.com", "")).toBe("pro");
+    expect(effectivePlan("free", "owner@example.com", undefined)).toBe("free");
+  });
+
+  it("parses the promo allowlist from commas, semicolons and whitespace", () => {
+    expect([...parsePromoEmails(" a@x.com, b@x.com;c@x.com\nd@x.com ")]).toEqual([
+      "a@x.com",
+      "b@x.com",
+      "c@x.com",
+      "d@x.com",
+    ]);
+    expect(parsePromoEmails("  ").size).toBe(0);
   });
 });
 

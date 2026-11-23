@@ -630,6 +630,7 @@ export const be: Translation = {
     backToBots: "← Боты",
     plan: "План",
     planHint: "Бягучы план вашага акаўнта.",
+    planLimit: (max) => `Ліміт адначасовага хостынгу: ${max}`,
     signOut: "Выйсці",
     accountSettings: "Налады акаўнта",
     displayName: "Імя",

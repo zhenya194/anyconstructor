@@ -624,6 +624,7 @@ export const ko: Translation = {
     backToBots: "← 봇",
     plan: "요금제",
     planHint: "계정의 현재 요금제입니다.",
+    planLimit: (max) => `동시 호스팅 한도: ${max}`,
     signOut: "로그아웃",
     accountSettings: "계정 설정",
     displayName: "이름",

@@ -21,6 +21,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { localizeServerError, useTranslation, LOCALES, type Locale } from "@/lib/i18n";
+import { hostedBotLimit } from "@/lib/plans";
 
 export const Route = createFileRoute("/_authenticated/account")({
   head: () => ({
@@ -162,6 +163,9 @@ function AccountPage() {
           <div>
             <h2 className="font-semibold">{t.account.plan}</h2>
             <p className="mt-1 text-sm text-muted-foreground">{t.account.planHint}</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {t.account.planLimit(hostedBotLimit(user.plan))}
+            </p>
           </div>
           <span className="shrink-0 rounded-full bg-primary/10 px-4 py-1.5 text-sm font-semibold text-primary">
             {user.plan === "pro" ? t.pricing.pro.name : t.pricing.free.name}

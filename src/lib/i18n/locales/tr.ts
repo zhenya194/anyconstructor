@@ -638,6 +638,7 @@ export const tr: Translation = {
     backToBots: "← Botlar",
     plan: "Plan",
     planHint: "Hesabınızın mevcut planı.",
+    planLimit: (max) => `Eşzamanlı barındırma sınırı: ${max}`,
     signOut: "Çıkış yap",
     accountSettings: "Hesap ayarları",
     displayName: "Ad",

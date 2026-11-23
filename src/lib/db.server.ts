@@ -39,6 +39,7 @@ import type { TemplateVisibility } from "./templates";
 import type { HostingStatus } from "./hosting";
 import { parseFlow } from "./flow";
 import { isResetTokenActive, PASSWORD_RESET_TTL_MS } from "./password-reset";
+import { effectivePlan } from "./plans";
 import {
   createVerificationCode,
   EMAIL_CODE_ATTEMPT_LIMIT,
@@ -410,7 +411,13 @@ export function createUser(
   db.prepare(
     "INSERT INTO users (id, email, password_hash, display_name, locale, plan, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
   ).run(id, email, hashPassword(password), displayName, locale, "free", new Date().toISOString());
-  return { id, email, display_name: displayName, locale, plan: "free" };
+  return {
+    id,
+    email,
+    display_name: displayName,
+    locale,
+    plan: effectivePlan("free", email, process.env["PROMO_PRO_EMAILS"]),
+  };
 }
 
 export function verifyUserPassword(userId: string, password: string): boolean {
@@ -515,7 +522,13 @@ export function getUserById(userId: string): SessionUser | null {
   const row = db
     .prepare("SELECT id, email, display_name, locale, plan FROM users WHERE id = ?")
     .get(userId) as SessionUser | undefined;
-  return row ? { ...row, locale: row.locale ?? null, plan: row.plan ?? "free" } : null;
+  return row
+    ? {
+        ...row,
+        locale: row.locale ?? null,
+        plan: effectivePlan(row.plan, row.email, process.env["PROMO_PRO_EMAILS"]),
+      }
+    : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -686,7 +699,7 @@ function userByToken(token: string): SessionUser | null {
     email: row.email,
     display_name: row.display_name,
     locale: row.locale,
-    plan: row.plan ?? "free",
+    plan: effectivePlan(row.plan, row.email, process.env["PROMO_PRO_EMAILS"]),
   };
 }
 

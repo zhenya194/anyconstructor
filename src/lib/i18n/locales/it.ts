@@ -640,6 +640,7 @@ export const it: Translation = {
     backToBots: "← Bot",
     plan: "Piano",
     planHint: "Il piano attuale del tuo account.",
+    planLimit: (max) => `Limite di hosting simultaneo: ${max}`,
     signOut: "Esci",
     accountSettings: "Impostazioni dell'account",
     displayName: "Nome",
