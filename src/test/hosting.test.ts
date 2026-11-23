@@ -9,6 +9,7 @@ import {
   restartDelayMs,
   RESTART_MAX_MS,
 } from "../lib/hosting";
+import { hostedBotLimit } from "../lib/plans";
 
 function errorCode(fn: () => unknown): string | undefined {
   try {
@@ -18,6 +19,19 @@ function errorCode(fn: () => unknown): string | undefined {
   }
   return undefined;
 }
+
+describe("plan hosted bot limits", () => {
+  it("enforces the advertised limits per plan", () => {
+    expect(hostedBotLimit("free")).toBe(1);
+    expect(hostedBotLimit("pro")).toBe(10);
+  });
+
+  it("falls back to the free limit for unknown or missing plans", () => {
+    expect(hostedBotLimit(undefined)).toBe(1);
+    expect(hostedBotLimit(null)).toBe(1);
+    expect(hostedBotLimit("enterprise")).toBe(1);
+  });
+});
 
 describe("hosting token helpers", () => {
   it("picks the env var name the generated bot reads", () => {

@@ -8,6 +8,7 @@ import { appError } from "./errors";
 import { checkFlowSize } from "./bots";
 import { parseFlow, flowSecretRefs, type Flow } from "./flow";
 import { HOSTING_START_LIMIT } from "./auth-rate";
+import { hostedBotLimit } from "./plans";
 
 export type HostingStatus = "stopped" | "starting" | "running" | "error";
 
@@ -32,9 +33,6 @@ export type HostingState = HostingRuntimeState & {
   /** Last lines of the hosted process output (may be empty). */
   logTail: string;
 };
-
-/** How many bots one user may host at the same time. */
-export const MAX_HOSTED_PER_USER = 5;
 
 /** How many consecutive crash restarts before hosting gives up. */
 export const MAX_RESTART_ATTEMPTS = 5;
@@ -192,8 +190,9 @@ export const startBotHosting = createServerFn({ method: "POST" })
 
     const manager = await import("./hosting.server");
     // The bot being (re)started does not count against its owner's own limit.
-    if (manager.countRunningForUser(user.id, bot.id) >= MAX_HOSTED_PER_USER) {
-      throw appError("hostingLimit", MAX_HOSTED_PER_USER);
+    const limit = hostedBotLimit(user.plan);
+    if (manager.countRunningForUser(user.id, bot.id) >= limit) {
+      throw appError("hostingLimit", limit);
     }
     db.enforceRateLimit(`hosting-start:${user.id}`, HOSTING_START_LIMIT);
 
