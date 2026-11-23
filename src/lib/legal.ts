@@ -123,7 +123,7 @@ const en: LegalContent = {
       {
         heading: "1. The service",
         paragraphs: [
-          "BotForge lets you build, test, export and host bots for Telegram and Discord through a visual editor, use templates from the marketplace, and give AI clients access to your projects through the MCP server.",
+          "BotForge lets you build, test, export and host bots for Telegram and Discord through a visual editor, and use templates from the marketplace.",
         ],
       },
       {
@@ -298,7 +298,7 @@ const ru: LegalContent = {
       {
         heading: "1. Сервис",
         paragraphs: [
-          "BotForge позволяет собирать, тестировать, экспортировать и размещать ботов для Telegram и Discord в визуальном редакторе, использовать шаблоны из маркетплейса и подключать ИИ-клиенты к проектам через MCP-сервер.",
+          "BotForge позволяет собирать, тестировать, экспортировать и размещать ботов для Telegram и Discord в визуальном редакторе и использовать шаблоны из маркетплейса.",
         ],
       },
       {
