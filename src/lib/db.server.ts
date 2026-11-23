@@ -312,6 +312,10 @@ const MIGRATIONS: string[] = [
   CREATE INDEX IF NOT EXISTS idx_bot_hosting_logs_bot
     ON bot_hosting_logs(bot_id, id);
   `,
+  `
+  ALTER TABLE bot_templates ADD COLUMN description TEXT NOT NULL DEFAULT '';
+  ALTER TABLE bot_templates ADD COLUMN features TEXT NOT NULL DEFAULT '[]';
+  `,
 ];
 
 function migrate(database: DatabaseSync): void {
@@ -1176,6 +1180,10 @@ export type SavedTemplate = {
   id: string;
   name: string;
   platform: string;
+  /** Short public description written by the author. */
+  description: string;
+  /** Highlighted capabilities of the template. */
+  features: string[];
   /** Number of handlers in the stored flow; shown on the template card. */
   commandCount: number;
   /** Public templates are listed in the marketplace; private ones only in the owner's menu. */
@@ -1190,8 +1198,23 @@ type TemplateRow = {
   platform: string;
   flow: string;
   visibility: string;
+  description: string | null;
+  features: string | null;
   created_at: string;
 };
+
+/** Stored features are a JSON array of strings; a corrupt value reads as empty. */
+function parseStoredFeatures(raw: string | null): string[] {
+  if (!raw) return [];
+  try {
+    const value = JSON.parse(raw) as unknown;
+    return Array.isArray(value)
+      ? value.filter((item): item is string => typeof item === "string")
+      : [];
+  } catch {
+    return [];
+  }
+}
 
 function countFlowCommands(raw: string): number {
   try {
@@ -1207,6 +1230,8 @@ function toSavedTemplate(row: TemplateRow): SavedTemplate {
     id: row.id,
     name: row.name,
     platform: row.platform,
+    description: row.description ?? "",
+    features: parseStoredFeatures(row.features),
     commandCount: countFlowCommands(row.flow),
     visibility: row.visibility === "public" ? "public" : "private",
     created_at: row.created_at,
@@ -1227,10 +1252,16 @@ export function countUserTemplates(userId: string): number {
   return row.count;
 }
 
-export function getUserTemplate(
-  userId: string,
-  id: string,
-): { id: string; name: string; platform: string; flow: unknown } | null {
+export type TemplateFlowRecord = {
+  id: string;
+  name: string;
+  platform: string;
+  description: string;
+  features: string[];
+  flow: unknown;
+};
+
+export function getUserTemplate(userId: string, id: string): TemplateFlowRecord | null {
   const row = db
     .prepare("SELECT * FROM bot_templates WHERE id = ? AND user_id = ?")
     .get(id, userId) as TemplateRow | undefined;
@@ -1241,7 +1272,14 @@ export function getUserTemplate(
   } catch {
     // A corrupted template row behaves like an empty flow.
   }
-  return { id: row.id, name: row.name, platform: row.platform, flow };
+  return {
+    id: row.id,
+    name: row.name,
+    platform: row.platform,
+    description: row.description ?? "",
+    features: parseStoredFeatures(row.features),
+    flow,
+  };
 }
 
 export function createUserTemplate(
@@ -1250,12 +1288,24 @@ export function createUserTemplate(
   platform: string,
   flow: unknown,
   visibility: TemplateVisibility,
+  description = "",
+  features: string[] = [],
 ): SavedTemplate {
   const id = randomUUID();
   const createdAt = new Date().toISOString();
   db.prepare(
-    "INSERT INTO bot_templates (id, user_id, name, platform, flow, visibility, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-  ).run(id, userId, name, platform, JSON.stringify(flow), visibility, createdAt);
+    "INSERT INTO bot_templates (id, user_id, name, platform, flow, visibility, description, features, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+  ).run(
+    id,
+    userId,
+    name,
+    platform,
+    JSON.stringify(flow),
+    visibility,
+    description,
+    JSON.stringify(features),
+    createdAt,
+  );
   return toSavedTemplate({
     id,
     user_id: userId,
@@ -1263,6 +1313,8 @@ export function createUserTemplate(
     platform,
     flow: JSON.stringify(flow),
     visibility,
+    description,
+    features: JSON.stringify(features),
     created_at: createdAt,
   });
 }
@@ -1276,9 +1328,7 @@ export function listPublicTemplates(): SavedTemplate[] {
 }
 
 /** A public template of any user; null when it is private or missing. */
-export function getPublicTemplate(
-  id: string,
-): { id: string; name: string; platform: string; flow: unknown } | null {
+export function getPublicTemplate(id: string): TemplateFlowRecord | null {
   const row = db
     .prepare("SELECT * FROM bot_templates WHERE id = ? AND visibility = 'public'")
     .get(id) as TemplateRow | undefined;
@@ -1289,7 +1339,14 @@ export function getPublicTemplate(
   } catch {
     // A corrupted template row behaves like an empty flow.
   }
-  return { id: row.id, name: row.name, platform: row.platform, flow };
+  return {
+    id: row.id,
+    name: row.name,
+    platform: row.platform,
+    description: row.description ?? "",
+    features: parseStoredFeatures(row.features),
+    flow,
+  };
 }
 
 export function deleteUserTemplate(userId: string, id: string): boolean {

@@ -20,6 +20,7 @@ import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedSessionsRouteImport } from './routes/_authenticated/sessions'
 import { Route as ResetPasswordTokenRouteImport } from './routes/reset-password.$token'
+import { Route as TemplatesIdRouteImport } from './routes/templates.$id'
 import { Route as AuthenticatedBotsIdRouteImport } from './routes/_authenticated/bots.$id'
 import { Route as AuthenticatedInviteTokenRouteImport } from './routes/_authenticated/invite.$token'
 
@@ -77,6 +78,11 @@ const ResetPasswordTokenRoute = ResetPasswordTokenRouteImport.update({
   path: '/reset-password/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TemplatesIdRoute = TemplatesIdRouteImport.update({
+  id: '/templates/$id',
+  path: '/templates/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedBotsIdRoute = AuthenticatedBotsIdRouteImport.update({
   id: '/bots/$id',
   path: '/bots/$id',
@@ -100,6 +106,7 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/sessions': typeof AuthenticatedSessionsRoute
   '/reset-password/$token': typeof ResetPasswordTokenRoute
+  '/templates/$id': typeof TemplatesIdRoute
   '/bots/$id': typeof AuthenticatedBotsIdRoute
   '/invite/$token': typeof AuthenticatedInviteTokenRoute
 }
@@ -114,6 +121,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/sessions': typeof AuthenticatedSessionsRoute
   '/reset-password/$token': typeof ResetPasswordTokenRoute
+  '/templates/$id': typeof TemplatesIdRoute
   '/bots/$id': typeof AuthenticatedBotsIdRoute
   '/invite/$token': typeof AuthenticatedInviteTokenRoute
 }
@@ -130,6 +138,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/sessions': typeof AuthenticatedSessionsRoute
   '/reset-password/$token': typeof ResetPasswordTokenRoute
+  '/templates/$id': typeof TemplatesIdRoute
   '/_authenticated/bots/$id': typeof AuthenticatedBotsIdRoute
   '/_authenticated/invite/$token': typeof AuthenticatedInviteTokenRoute
 }
@@ -146,6 +155,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/sessions'
     | '/reset-password/$token'
+    | '/templates/$id'
     | '/bots/$id'
     | '/invite/$token'
   fileRoutesByTo: FileRoutesByTo
@@ -160,6 +170,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/sessions'
     | '/reset-password/$token'
+    | '/templates/$id'
     | '/bots/$id'
     | '/invite/$token'
   id:
@@ -175,6 +186,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard'
     | '/_authenticated/sessions'
     | '/reset-password/$token'
+    | '/templates/$id'
     | '/_authenticated/bots/$id'
     | '/_authenticated/invite/$token'
   fileRoutesById: FileRoutesById
@@ -188,6 +200,7 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   TermsRoute: typeof TermsRoute
   ResetPasswordTokenRoute: typeof ResetPasswordTokenRoute
+  TemplatesIdRoute: typeof TemplatesIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -269,6 +282,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ResetPasswordTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/templates/$id': {
+      id: '/templates/$id'
+      path: '/templates/$id'
+      fullPath: '/templates/$id'
+      preLoaderRoute: typeof TemplatesIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/bots/$id': {
       id: '/_authenticated/bots/$id'
       path: '/bots/$id'
@@ -314,6 +334,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   TermsRoute: TermsRoute,
   ResetPasswordTokenRoute: ResetPasswordTokenRoute,
+  TemplatesIdRoute: TemplatesIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

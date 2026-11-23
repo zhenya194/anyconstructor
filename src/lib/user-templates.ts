@@ -6,7 +6,11 @@ import { parseFlow } from "./flow";
 import {
   MAX_SAVED_TEMPLATES,
   MAX_TEMPLATE_NAME,
+  parseTemplateDescription,
+  parseTemplateFeatures,
   parseTemplateVisibility,
+  templateOutline,
+  type TemplateOutline,
   type TemplateVisibility,
 } from "./templates";
 
@@ -22,12 +26,16 @@ function parseId(input: unknown): { id: string } {
 function parseSaveInput(input: unknown): {
   botId: string;
   name: string;
+  description: string;
+  features: string[];
   flow: unknown;
   visibility: TemplateVisibility;
 } {
   const i = input as {
     botId?: unknown;
     name?: unknown;
+    description?: unknown;
+    features?: unknown;
     flow?: unknown;
     visibility?: unknown;
   } | null;
@@ -38,6 +46,8 @@ function parseSaveInput(input: unknown): {
   return {
     botId,
     name,
+    description: parseTemplateDescription(i?.description),
+    features: parseTemplateFeatures(i?.features),
     flow: i?.flow,
     visibility: parseTemplateVisibility(i?.visibility),
   };
@@ -73,6 +83,8 @@ export const saveBotAsTemplate = createServerFn({ method: "POST" })
       bot.platform,
       parseFlow(data.flow),
       data.visibility,
+      data.description,
+      data.features,
     );
   });
 
@@ -83,6 +95,33 @@ export const listMarketplaceTemplates = createServerFn({ method: "POST" }).handl
     return db.listPublicTemplates();
   },
 );
+
+/** One public template with the commands and blocks it contains (public page). */
+export type PublicTemplateDetails = {
+  id: string;
+  name: string;
+  platform: string;
+  description: string;
+  features: string[];
+  outline: TemplateOutline;
+};
+
+/** Public template page data; null when the template is private or missing. */
+export const getPublicTemplateDetails = createServerFn({ method: "POST" })
+  .validator(parseId)
+  .handler(async ({ data }): Promise<PublicTemplateDetails | null> => {
+    const db = await import("./db.server");
+    const template = db.getPublicTemplate(data.id);
+    if (!template) return null;
+    return {
+      id: template.id,
+      name: template.name,
+      platform: template.platform,
+      description: template.description,
+      features: template.features,
+      outline: templateOutline(parseFlow(template.flow)),
+    };
+  });
 
 export const deleteUserTemplate = createServerFn({ method: "POST" })
   .validator(parseId)

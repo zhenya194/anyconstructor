@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { Search, X } from "lucide-react";
@@ -155,11 +155,24 @@ function Marketplace() {
             {visible.map((template) => (
               <div key={template.id} className="flex flex-col rounded-2xl border bg-card p-5">
                 <div className="flex items-start justify-between gap-3">
-                  <h2 className="font-semibold">{template.name}</h2>
+                  <h2 className="font-semibold">
+                    <Link
+                      to="/templates/$id"
+                      params={{ id: template.id }}
+                      className="hover:text-primary hover:underline"
+                    >
+                      {template.name}
+                    </Link>
+                  </h2>
                   <span className="shrink-0 rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
                     {t.marketplace.free}
                   </span>
                 </div>
+                {template.description && (
+                  <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">
+                    {template.description}
+                  </p>
+                )}
                 <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
                   <span
                     className={`inline-flex items-center rounded-md px-1.5 py-0.5 font-medium ${
