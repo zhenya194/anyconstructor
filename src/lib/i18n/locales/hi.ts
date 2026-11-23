@@ -223,6 +223,8 @@ export const hi: Translation = {
         : `बहुत अधिक प्रयास। ${Math.ceil(seconds / 60)} मिनट में फिर कोशिश करें।`,
     invalidMailId: "अमान्य मेल आईडी",
     invalidTemplateId: "अमान्य टेम्पलेट आईडी",
+    consentRequired: "कृपया उपयोग की शर्तों और गोपनीयता नीति से सहमत हों",
+
     signUpFailed: "खाता नहीं बनाया जा सका। इसके बजाय साइन इन करने की कोशिश करें।",
     invalidVerificationCode: "यह कोड गलत है या समाप्त हो गया है",
     verificationExpired: "पुष्टि चरण समाप्त हो गया। साइन इन फिर से शुरू करें।",
@@ -506,6 +508,11 @@ export const hi: Translation = {
     selectMenuNoOptions: "“चयन मेनू”: कोई विकल्प सेट नहीं — ब्लॉक छोड़ा गया",
   },
   auth: {
+    consentLead: "मैं",
+    consentTerms: "उपयोग की शर्तों",
+    consentConjunction: "और",
+    consentPrivacy: "गोपनीयता नीति",
+    consentSuffix: "से सहमत हूँ।",
     pageTitle: "साइन इन और साइन अप — BotForge",
     signIn: "अपने खाते में साइन इन करें",
     signUp: "खाता बनाएँ",

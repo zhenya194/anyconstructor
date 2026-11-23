@@ -223,6 +223,8 @@ export const pt: Translation = {
         : `Muitas tentativas. Tente novamente em ${Math.ceil(seconds / 60)} min.`,
     invalidMailId: "ID de mensagem inválido",
     invalidTemplateId: "ID de modelo inválido",
+    consentRequired: "Aceite os Termos de Uso e a Política de Privacidade",
+
     signUpFailed: "Não foi possível criar a conta. Tente entrar na sua conta.",
     invalidVerificationCode: "Este código está incorreto ou expirou",
     verificationExpired: "A etapa de confirmação expirou. Comece a entrar novamente.",
@@ -514,6 +516,11 @@ export const pt: Translation = {
     selectMenuNoOptions: "“Menu de seleção”: nenhuma opção definida — bloco ignorado",
   },
   auth: {
+    consentLead: "Aceito os",
+    consentTerms: "Termos de Uso",
+    consentConjunction: "e a",
+    consentPrivacy: "Política de Privacidade",
+    consentSuffix: "",
     pageTitle: "Entrar e cadastrar — BotForge",
     signIn: "Entre na sua conta",
     signUp: "Crie uma conta",

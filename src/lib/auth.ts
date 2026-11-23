@@ -34,7 +34,7 @@ export type AuthChallenge = {
   devCode: string | null;
 };
 
-type SignUpInput = { email: string; password: string; name: string };
+type SignUpInput = { email: string; password: string; name: string; agree: true };
 type SignInInput = { email: string; password: string };
 
 const MAX_EMAIL_LENGTH = 254;
@@ -46,12 +46,14 @@ function parseSignUp(input: unknown): SignUpInput {
   const email = typeof i?.email === "string" ? i.email.trim().toLowerCase() : "";
   const password = typeof i?.password === "string" ? i.password : "";
   const name = typeof i?.name === "string" ? i.name.trim() : "";
+  // Consent to the Terms of Use and Privacy Policy is mandatory at signup.
+  if (i?.agree !== true) throw appError("consentRequired");
   if (!email.includes("@")) throw appError("invalidEmail");
   if (email.length > MAX_EMAIL_LENGTH) throw appError("invalidEmail");
   if (password.length < 6) throw appError("passwordTooShort");
   if (password.length > MAX_PASSWORD_LENGTH) throw appError("passwordTooLong");
   if (name.length > MAX_NAME_LENGTH) throw appError("displayNameTooLong");
-  return { email, password, name };
+  return { email, password, name, agree: true };
 }
 
 function parseSignIn(input: unknown): SignInInput {

@@ -218,6 +218,8 @@ export const ru: Translation = {
         : `Слишком много попыток. Попробуйте через ${Math.ceil(seconds / 60)} мин.`,
     invalidMailId: "Некорректный id письма",
     invalidTemplateId: "Некорректный id шаблона",
+    consentRequired: "Пожалуйста, примите условия использования и политику конфиденциальности",
+
     signUpFailed: "Не удалось создать аккаунт. Попробуйте войти.",
     invalidVerificationCode: "Неверный или устаревший код",
     verificationExpired: "Подтверждение входа устарело. Начните вход заново.",
@@ -502,6 +504,11 @@ export const ru: Translation = {
     selectMenuNoOptions: "«Выпадающий список»: не указаны варианты — блок пропущен",
   },
   auth: {
+    consentLead: "Я соглашаюсь с",
+    consentTerms: "условиями использования",
+    consentConjunction: "и",
+    consentPrivacy: "политикой конфиденциальности",
+    consentSuffix: "",
     pageTitle: "Вход и регистрация — BotForge",
     signIn: "Вход в аккаунт",
     signUp: "Создать аккаунт",

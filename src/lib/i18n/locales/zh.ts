@@ -215,6 +215,8 @@ export const zh: Translation = {
         : `尝试次数过多。请在 ${Math.ceil(seconds / 60)} 分钟后重试。`,
     invalidMailId: "邮件 ID 无效",
     invalidTemplateId: "模板 ID 无效",
+    consentRequired: "请阅读并同意使用条款和隐私政策",
+
     signUpFailed: "无法创建账户。请尝试登录。",
     invalidVerificationCode: "验证码错误或已过期",
     verificationExpired: "验证步骤已超时。请重新登录。",
@@ -489,6 +491,11 @@ export const zh: Translation = {
     selectMenuNoOptions: "「下拉菜单」：未指定选项——已跳过模块",
   },
   auth: {
+    consentLead: "我已阅读并同意",
+    consentTerms: "使用条款",
+    consentConjunction: "和",
+    consentPrivacy: "隐私政策",
+    consentSuffix: "",
     pageTitle: "登录与注册 — BotForge",
     signIn: "登录你的账户",
     signUp: "创建账户",

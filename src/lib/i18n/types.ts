@@ -109,6 +109,12 @@ export interface Translation {
     wait: string;
     signInBtn: string;
     signUpBtn: string;
+    /** Required consent at signup: lead + link(Terms) + conjunction + link(Privacy) + suffix. */
+    consentLead: string;
+    consentTerms: string;
+    consentConjunction: string;
+    consentPrivacy: string;
+    consentSuffix: string;
     welcomeBack: string;
     accountCreated: string;
     noAccount: string;
@@ -487,6 +493,8 @@ export interface Translation {
     invalidTemplateId: string;
     /** Generic signup failure — must not reveal whether the email is registered. */
     signUpFailed: string;
+    /** Signup was submitted without accepting the Terms of Use and Privacy Policy. */
+    consentRequired: string;
     /** The emailed confirmation code is wrong (or the challenge burnt out). */
     invalidVerificationCode: string;
     /** The pending login/signup challenge expired — start over. */
