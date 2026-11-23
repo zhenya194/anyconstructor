@@ -220,6 +220,8 @@ export const it: Translation = {
         : `Troppi tentativi. Riprova tra ${Math.ceil(seconds / 60)} min.`,
     invalidMailId: "ID del messaggio non valido",
     invalidTemplateId: "ID del modello non valido",
+    consentRequired: "Accetta i Termini di utilizzo e l'Informativa sulla privacy",
+
     signUpFailed: "Impossibile creare l'account. Prova ad accedere.",
     invalidVerificationCode: "Il codice non è corretto o è scaduto",
     verificationExpired: "La conferma è scaduta. Ricomincia l'accesso.",
@@ -512,6 +514,11 @@ export const it: Translation = {
     selectMenuNoOptions: "«Select menu»: nessuna opzione impostata — blocco ignorato",
   },
   auth: {
+    consentLead: "Accetto i",
+    consentTerms: "Termini di utilizzo",
+    consentConjunction: "e la",
+    consentPrivacy: "Informativa sulla privacy",
+    consentSuffix: "",
     pageTitle: "Accesso e registrazione — BotForge",
     signIn: "Accedi al tuo account",
     signUp: "Crea un account",

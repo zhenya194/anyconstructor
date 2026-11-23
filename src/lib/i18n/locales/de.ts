@@ -233,6 +233,8 @@ export const de: Translation = {
         : `Zu viele Versuche. Versuchen Sie es in ${Math.ceil(seconds / 60)} Min. erneut.`,
     invalidMailId: "Ungültige Nachrichten-ID",
     invalidTemplateId: "Ungültige Vorlagen-ID",
+    consentRequired: "Bitte akzeptiere die Nutzungsbedingungen und die Datenschutzerklärung",
+
     signUpFailed: "Konto konnte nicht erstellt werden. Melden Sie sich stattdessen an.",
     invalidVerificationCode: "Der Code ist falsch oder abgelaufen",
     verificationExpired: "Die Bestätigung ist abgelaufen. Beginnen Sie die Anmeldung erneut.",
@@ -525,6 +527,11 @@ export const de: Translation = {
     selectMenuNoOptions: "„Auswahlliste“: keine Optionen angegeben — Block übersprungen",
   },
   auth: {
+    consentLead: "Ich stimme den",
+    consentTerms: "Nutzungsbedingungen",
+    consentConjunction: "und der",
+    consentPrivacy: "Datenschutzerklärung",
+    consentSuffix: "zu",
     pageTitle: "Anmelden & Registrieren — BotForge",
     signIn: "In Konto anmelden",
     signUp: "Konto erstellen",

@@ -219,6 +219,8 @@ export const tr: Translation = {
         : `Çok fazla deneme. ${Math.ceil(seconds / 60)} dakika sonra tekrar deneyin.`,
     invalidMailId: "Geçersiz posta kimliği",
     invalidTemplateId: "Geçersiz şablon kimliği",
+    consentRequired: "Lütfen Kullanım Koşulları'nı ve Gizlilik Politikası'nı kabul edin",
+
     signUpFailed: "Hesap oluşturulamadı. Bunun yerine giriş yapmayı deneyin.",
     invalidVerificationCode: "Kod yanlış veya süresi dolmuş",
     verificationExpired: "Doğrulama adımının süresi doldu. Girişi yeniden başlatın.",
@@ -507,6 +509,11 @@ export const tr: Translation = {
     selectMenuNoOptions: "“Seçim menüsü”: seçenek ayarlanmadı — blok atlandı",
   },
   auth: {
+    consentLead: "Şunları kabul ediyorum:",
+    consentTerms: "Kullanım Koşulları",
+    consentConjunction: "ve",
+    consentPrivacy: "Gizlilik Politikası",
+    consentSuffix: ".",
     pageTitle: "Giriş ve Kayıt — BotForge",
     signIn: "Hesabınıza giriş yapın",
     signUp: "Hesap oluşturun",

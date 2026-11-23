@@ -222,6 +222,8 @@ export const uk: Translation = {
         : `Занадто багато спроб. Спробуйте через ${Math.ceil(seconds / 60)} хв.`,
     invalidMailId: "Некоректний id листа",
     invalidTemplateId: "Некоректний id шаблону",
+    consentRequired: "Будь ласка, прийміть умови використання та політику конфіденційності",
+
     signUpFailed: "Не вдалося створити акаунт. Спробуйте увійти.",
     invalidVerificationCode: "Невірний або застарілий код",
     verificationExpired: "Підтвердження входу застаріло. Почніть вхід заново.",
@@ -508,6 +510,11 @@ export const uk: Translation = {
     selectMenuNoOptions: "«Випадний список»: не вказано варіанти — блок пропущено",
   },
   auth: {
+    consentLead: "Я погоджуюся з",
+    consentTerms: "умовами використання",
+    consentConjunction: "і",
+    consentPrivacy: "політикою конфіденційності",
+    consentSuffix: "",
     pageTitle: "Вхід і реєстрація — BotForge",
     signIn: "Вхід до акаунту",
     signUp: "Створити акаунт",

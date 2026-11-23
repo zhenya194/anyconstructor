@@ -36,6 +36,7 @@ function AuthPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
+  const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [resetToken, setResetToken] = useState<string | null>(null);
   const [resetRequested, setResetRequested] = useState(false);
@@ -85,7 +86,7 @@ function AuthPage() {
         setChallengeKind("signin");
         setChallenge(next);
       } else {
-        const next = await signUp({ data: { email, password, name } });
+        const next = await signUp({ data: { email, password, name, agree: true } });
         setChallengeKind("signup");
         setChallenge(next);
       }
@@ -251,6 +252,28 @@ function AuthPage() {
                 onChange={(e) => setPassword(e.target.value)}
               />
             )}
+            {mode === "signup" && (
+              <label className="flex items-start gap-2.5 text-sm text-muted-foreground">
+                <input
+                  type="checkbox"
+                  required
+                  checked={agreed}
+                  onChange={(e) => setAgreed(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 accent-primary"
+                />
+                <span>
+                  {t.auth.consentLead ? `${t.auth.consentLead} ` : ""}
+                  <Link to="/terms" target="_blank" className="text-primary hover:underline">
+                    {t.auth.consentTerms}
+                  </Link>
+                  {` ${t.auth.consentConjunction} `}
+                  <Link to="/privacy" target="_blank" className="text-primary hover:underline">
+                    {t.auth.consentPrivacy}
+                  </Link>
+                  {t.auth.consentSuffix ? ` ${t.auth.consentSuffix}` : ""}
+                </span>
+              </label>
+            )}
             {mode === "signin" && (
               <button
                 type="button"
@@ -261,7 +284,7 @@ function AuthPage() {
               </button>
             )}
             <button
-              disabled={busy}
+              disabled={busy || (mode === "signup" && !agreed)}
               className="w-full rounded-xl bg-primary px-4 py-3 font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50"
             >
               {busy

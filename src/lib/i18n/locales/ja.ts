@@ -216,6 +216,8 @@ export const ja: Translation = {
         : `試行回数が多すぎます。${Math.ceil(seconds / 60)}分後にお試しください。`,
     invalidMailId: "メール ID が無効です",
     invalidTemplateId: "テンプレート ID が無効です",
+    consentRequired: "利用規約とプライバシーポリシーに同意してください",
+
     signUpFailed: "アカウントを作成できませんでした。ログインをお試しください。",
     invalidVerificationCode: "コードが正しくないか、期限切れです",
     verificationExpired: "確認ステップの有効期限が切れました。もう一度ログインしてください。",
@@ -506,6 +508,11 @@ export const ja: Translation = {
     selectMenuNoOptions: "「セレクトメニュー」：選択肢が未設定です。ブロックをスキップしました",
   },
   auth: {
+    consentLead: "",
+    consentTerms: "利用規約",
+    consentConjunction: "と",
+    consentPrivacy: "プライバシーポリシー",
+    consentSuffix: "に同意します。",
     pageTitle: "ログインと登録 — BotForge",
     signIn: "アカウントにログイン",
     signUp: "アカウントを作成",

@@ -223,6 +223,8 @@ export const pl: Translation = {
         : `Zbyt wiele prób. Spróbuj ponownie za ${Math.ceil(seconds / 60)} min.`,
     invalidMailId: "Nieprawidłowy identyfikator wiadomości",
     invalidTemplateId: "Nieprawidłowy identyfikator szablonu",
+    consentRequired: "Zaakceptuj Warunki korzystania i Politykę prywatności",
+
     signUpFailed: "Nie udało się utworzyć konta. Spróbuj się zalogować.",
     invalidVerificationCode: "Kod jest nieprawidłowy lub wygasł",
     verificationExpired: "Krok potwierdzenia wygasł. Rozpocznij logowanie ponownie.",
@@ -510,6 +512,11 @@ export const pl: Translation = {
     selectMenuNoOptions: "„Menu wyboru”: nie ustawiono opcji — blok pominięto",
   },
   auth: {
+    consentLead: "Akceptuję",
+    consentTerms: "Warunki korzystania",
+    consentConjunction: "i",
+    consentPrivacy: "Politykę prywatności",
+    consentSuffix: "",
     pageTitle: "Logowanie i rejestracja — BotForge",
     signIn: "Zaloguj się na swoje konto",
     signUp: "Utwórz konto",

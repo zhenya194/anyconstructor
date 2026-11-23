@@ -218,6 +218,8 @@ export const ko: Translation = {
         : `시도가 너무 많습니다. ${Math.ceil(seconds / 60)}분 후에 다시 시도하세요.`,
     invalidMailId: "잘못된 메일 ID입니다",
     invalidTemplateId: "잘못된 템플릿 ID입니다",
+    consentRequired: "이용약관 및 개인정보 처리방침에 동의해 주세요",
+
     signUpFailed: "계정을 만들 수 없습니다. 대신 로그인해 보세요.",
     invalidVerificationCode: "코드가 올바르지 않거나 만료되었습니다",
     verificationExpired: "확인 단계가 만료되었습니다. 로그인을 다시 시작하세요.",
@@ -499,6 +501,11 @@ export const ko: Translation = {
     selectMenuNoOptions: "“선택 메뉴”: 옵션이 설정되지 않음 — 블록 건너뜀",
   },
   auth: {
+    consentLead: "",
+    consentTerms: "이용약관",
+    consentConjunction: "및",
+    consentPrivacy: "개인정보 처리방침",
+    consentSuffix: "에 동의합니다.",
     pageTitle: "로그인 및 가입 — BotForge",
     signIn: "계정에 로그인",
     signUp: "계정 만들기",

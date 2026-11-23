@@ -221,6 +221,8 @@ export const es: Translation = {
         : `Demasiados intentos. Vuelve a intentarlo en ${Math.ceil(seconds / 60)} min.`,
     invalidMailId: "ID de correo no válido",
     invalidTemplateId: "ID de plantilla no válido",
+    consentRequired: "Acepta los Términos de uso y la Política de privacidad",
+
     signUpFailed: "No se pudo crear la cuenta. Intenta iniciar sesión.",
     invalidVerificationCode: "El código es incorrecto o ha caducado",
     verificationExpired: "La confirmación caducó. Vuelve a iniciar sesión.",
@@ -511,6 +513,11 @@ export const es: Translation = {
     selectMenuNoOptions: "«Menú desplegable»: faltan las opciones — bloque omitido",
   },
   auth: {
+    consentLead: "Acepto los",
+    consentTerms: "Términos de uso",
+    consentConjunction: "y la",
+    consentPrivacy: "Política de privacidad",
+    consentSuffix: "",
     pageTitle: "Iniciar sesión y registrarse — BotForge",
     signIn: "Iniciar sesión en la cuenta",
     signUp: "Crear una cuenta",

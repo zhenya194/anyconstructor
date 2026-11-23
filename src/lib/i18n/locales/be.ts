@@ -216,6 +216,8 @@ export const be: Translation = {
         : `Занадта шмат спроб. Паспрабуйце праз ${Math.ceil(seconds / 60)} хв.`,
     invalidMailId: "Няправільны ідэнтыфікатар ліста",
     invalidTemplateId: "Няправільны ідэнтыфікатар шаблона",
+    consentRequired: "Калі ласка, прыміце ўмовы выкарыстання і палітыку канфідэнцыйнасці",
+
     signUpFailed: "Не ўдалося стварыць акаўнт. Паспрабуйце ўвайсці.",
     invalidVerificationCode: "Код няправільны або пратэрмінаваны",
     verificationExpired: "Крок пацверджання скончыўся. Пачніце ўваход занава.",
@@ -502,6 +504,11 @@ export const be: Translation = {
     selectMenuNoOptions: "«Select menu»: варыянты не пазначаны — блок прапушчаны",
   },
   auth: {
+    consentLead: "Я згаджаюся з",
+    consentTerms: "умовамі выкарыстання",
+    consentConjunction: "і",
+    consentPrivacy: "палітыкай канфідэнцыйнасці",
+    consentSuffix: "",
     pageTitle: "Уваход і рэгістрацыя — BotForge",
     signIn: "Увайдзіце ў свой акаўнт",
     signUp: "Стварыце акаўнт",

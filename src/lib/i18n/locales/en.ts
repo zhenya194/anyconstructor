@@ -218,6 +218,8 @@ export const en: Translation = {
         : `Too many attempts. Try again in ${Math.ceil(seconds / 60)} min.`,
     invalidMailId: "Invalid mail id",
     invalidTemplateId: "Invalid template id",
+    consentRequired: "Please accept the Terms of Use and Privacy Policy",
+
     signUpFailed: "Could not create the account. Try signing in instead.",
     invalidVerificationCode: "That code is incorrect or has expired",
     verificationExpired: "The confirmation step expired. Start signing in again.",
@@ -505,6 +507,11 @@ export const en: Translation = {
     selectMenuNoOptions: "“Select menu”: no options set — block skipped",
   },
   auth: {
+    consentLead: "I agree to the",
+    consentTerms: "Terms of Use",
+    consentConjunction: "and the",
+    consentPrivacy: "Privacy Policy",
+    consentSuffix: "",
     pageTitle: "Sign In & Sign Up — BotForge",
     signIn: "Sign in to your account",
     signUp: "Create an account",

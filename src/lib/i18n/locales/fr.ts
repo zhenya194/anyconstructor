@@ -220,6 +220,9 @@ export const fr: Translation = {
         : `Trop de tentatives. Réessayez dans ${Math.ceil(seconds / 60)} min.`,
     invalidMailId: "Identifiant de message invalide",
     invalidTemplateId: "Identifiant de modèle invalide",
+    consentRequired:
+      "Veuillez accepter les Conditions d'utilisation et la Politique de confidentialité",
+
     signUpFailed: "Impossible de créer le compte. Essayez de vous connecter.",
     invalidVerificationCode: "Ce code est incorrect ou a expiré",
     verificationExpired: "L'étape de confirmation a expiré. Recommencez la connexion.",
@@ -514,6 +517,11 @@ export const fr: Translation = {
     selectMenuNoOptions: "« Select menu » : aucune option définie — bloc ignoré",
   },
   auth: {
+    consentLead: "J'accepte les",
+    consentTerms: "Conditions d'utilisation",
+    consentConjunction: "et la",
+    consentPrivacy: "Politique de confidentialité",
+    consentSuffix: "",
     pageTitle: "Connexion et inscription — BotForge",
     signIn: "Connectez-vous à votre compte",
     signUp: "Créez un compte",
