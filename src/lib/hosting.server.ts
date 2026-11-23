@@ -34,13 +34,13 @@ import {
   defaultResourceLimits,
   hostingTokenCandidates,
   hostingTokenName,
-  MAX_HOSTED_PER_USER,
   MAX_RESTART_ATTEMPTS,
   restartDelayMs,
   type HostingResourceLimits,
   type HostingRuntimeState,
   type HostingStatus,
 } from "./hosting";
+import { hostedBotLimit } from "./plans";
 
 const DATA_DIR = path.resolve(process.cwd(), "data", "hosting");
 const BOTS_DIR = path.join(DATA_DIR, "bots");
@@ -967,8 +967,9 @@ async function reconcileOnce(): Promise<void> {
       fail("The bot no longer exists or the owner lost access.");
       continue;
     }
-    if ((runningByUser.get(row.user_id) ?? 0) >= MAX_HOSTED_PER_USER) {
-      fail(`Hosting limit reached (${MAX_HOSTED_PER_USER} bots per user).`);
+    const limit = hostedBotLimit(db.getUserById(row.user_id)?.plan);
+    if ((runningByUser.get(row.user_id) ?? 0) >= limit) {
+      fail(`Hosting limit reached (${limit} bots per user).`);
       continue;
     }
 
