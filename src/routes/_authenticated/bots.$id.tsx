@@ -74,7 +74,6 @@ import {
   findBlockLocation,
   snapshotBlocks,
   findFreeCell,
-  isContainerBlock,
   gridExtent,
   gridPixelSize,
   INIT_HEADER_H,
@@ -814,14 +813,13 @@ function Editor() {
     );
   }
 
-  // Live-drag window listeners: registered on drag start, removed on pointerup/cancel,
+  // Drag window listeners: registered on drag start, removed on pointerup/cancel,
   // and also mirrored into this ref so they get removed if the component unmounts
   // mid-gesture.
   const dragCleanupRef = useRef<(() => void) | null>(null);
 
-  // --- Pointer-based drag (6-dot grip): the item follows the cursor, the grid under it highlights ---
+  // --- Pointer-based drag: the whole block/card follows the cursor, the grid under it highlights ---
 
-  const [dragGhost, setDragGhost] = useState<{ x: number; y: number; label: string } | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
 
   /** Innermost drop zone under the pointer; a card resolves to its inner grid for cell math. */
@@ -851,59 +849,47 @@ function Editor() {
   }
 
   /**
-   * Live-drag detection: payloads that name a container block ("move:<cmdId>:<bid>" deep-found in
-   * any command) move the block itself in real time instead of the usual drop-on-release ghost.
+   * Whole-card drag: after a small movement threshold the source card follows the cursor
+   * live, the grid under it is highlighted, and the drop is applied on release.
    */
-  function liveContainerDrag(payload: string): { bid: string } | null {
-    const parts = payload.split(":");
-    if (parts[0] !== "move") return null;
-    const bid = parts[2];
-    if (!bid) return null;
-    const b = findBlockAcross(flowRef.current, bid);
-    return b && isContainerBlock(b) ? { bid } : null;
-  }
-
-  function startBlockDrag(e: ReactPointerEvent | PointerEvent, payload: string, label: string) {
+  function startBlockDrag(e: ReactPointerEvent | PointerEvent, payload: string) {
     if (e.button !== 0) return;
-    // Live drags push one undo snapshot up front; every move inside the gesture skips undo,
-    // so Ctrl+Z reverts the whole drag at once. If the drop is not valid the snapshot is popped
-    // and the pre-drag flow is restored.
-    const live = liveContainerDrag(payload);
-    const startFlow = flowRef.current;
-    // A live drag counts as one new change, so any redo history is dropped. If the drag is
-    // aborted the previous future stack is restored together with the flow.
-    const startFuture = undoRef.current.future;
-    if (live) {
-      undoRef.current.past.push(startFlow);
-      if (undoRef.current.past.length > UNDO_LIMIT) undoRef.current.past.shift();
-      undoRef.current.future = [];
-      lastUndoTagRef.current = null;
-    }
-    let lastCellKey: string | null = null;
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const scale = view.scale;
+    const sourceEl =
+      (e.target as HTMLElement | null)?.closest<HTMLElement>("[data-drag-root]") ?? null;
+    let started = false;
+
+    const resetSource = () => {
+      if (!sourceEl) return;
+      sourceEl.style.transform = "";
+      sourceEl.style.pointerEvents = "";
+      sourceEl.style.zIndex = "";
+      sourceEl.style.opacity = "";
+      sourceEl.style.transition = "";
+    };
+
     const move = (ev: PointerEvent) => {
+      const dx = ev.clientX - startX;
+      const dy = ev.clientY - startY;
+      if (!started) {
+        if (Math.hypot(dx, dy) < 5) return;
+        started = true;
+        document.body.classList.add("select-none");
+        if (sourceEl) {
+          // Transparent to hit-testing so the grid beneath the card can be targeted.
+          sourceEl.style.pointerEvents = "none";
+          sourceEl.style.zIndex = "80";
+          sourceEl.style.opacity = "0.85";
+          sourceEl.style.transition = "none";
+        }
+      }
+      if (sourceEl) {
+        sourceEl.style.transform = `translate(${dx / scale}px, ${dy / scale}px)`;
+      }
       const hit = targetAt(ev.clientX, ev.clientY);
-      if (!live) {
-        setDropTarget(hit?.target ?? null);
-        setDragGhost({ x: ev.clientX, y: ev.clientY, label });
-        return;
-      }
-      if (!hit || hit.target.kind !== "cmd") {
-        setDropTarget(null);
-        return;
-      }
-      const target = hit.target;
-      // A container cannot be dropped into its own nested grid: no highlight there either.
-      const moving = findBlockAcross(flowRef.current, live.bid);
-      if (target.parentId && moving && blockContainsId(moving, target.parentId)) {
-        setDropTarget(null);
-        return;
-      }
-      setDropTarget(target);
-      const cell = cellAt(hit.gridEl, ev.clientX, ev.clientY);
-      const key = `${target.cid}:${target.parentId ?? ""}:${cell.c}:${cell.r}`;
-      if (key === lastCellKey) return;
-      moveBlock(live.bid, target, cell, { skipUndo: true });
-      lastCellKey = key;
+      setDropTarget(hit?.target ?? null);
     };
     const cleanup = () => {
       window.removeEventListener("pointermove", move);
@@ -914,27 +900,10 @@ function Editor() {
     const up = (ev: PointerEvent) => {
       dragCleanupRef.current = null;
       cleanup();
-      setDragGhost(null);
       setDropTarget(null);
+      if (!started) return;
       const hit = targetAt(ev.clientX, ev.clientY);
-      if (live) {
-        // The block already sits at the last valid cell; only a valid final target keeps it.
-        const moving = hit ? findBlockAcross(flowRef.current, live.bid) : null;
-        const ok =
-          !!hit &&
-          hit.target.kind === "cmd" &&
-          !(hit.target.parentId && moving && blockContainsId(moving, hit.target.parentId));
-        if (!ok) {
-          flowRef.current = startFlow;
-          setFlow(startFlow);
-          undoRef.current.past.pop();
-          undoRef.current.future = startFuture;
-          if (hit && hit.target.kind !== "cmd") {
-            toast.error(t.editor.dropErrors.dragBlockIntoCommand);
-          }
-        }
-        return;
-      }
+      resetSource();
       if (!hit) return;
       // Card payloads always travel on the plane; only grid payloads land in a grid.
       const isCard = payload === "moveinitcard" || payload.startsWith("movecard:");
@@ -949,17 +918,9 @@ function Editor() {
     const cancel = () => {
       dragCleanupRef.current = null;
       cleanup();
-      setDragGhost(null);
       setDropTarget(null);
-      if (live) {
-        flowRef.current = startFlow;
-        setFlow(startFlow);
-        undoRef.current.past.pop();
-        undoRef.current.future = startFuture;
-      }
+      resetSource();
     };
-    document.body.classList.add("select-none");
-    if (!live) setDragGhost({ x: e.clientX, y: e.clientY, label });
     dragCleanupRef.current = cleanup;
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
@@ -1109,15 +1070,6 @@ function Editor() {
       );
       f.init.push(block);
     });
-  }
-
-  /** Deep search for a block across every command's block tree; null when it is gone. */
-  function findBlockAcross(f: Flow, bid: string): Block | undefined {
-    for (const c of f.commands) {
-      const b = findBlockDeep(c.blocks, bid);
-      if (b) return b;
-    }
-    return undefined;
   }
 
   /**
@@ -1919,15 +1871,6 @@ function Editor() {
             >
               <Trash2 className="h-4 w-4" /> {t.editor.selectionDelete}
             </button>
-          </div>
-        )}
-
-        {dragGhost && (
-          <div
-            className="pointer-events-none fixed z-50 flex -translate-x-1/2 items-center gap-2 rounded-full border bg-background px-3.5 py-1.5 text-xs font-semibold shadow-lg"
-            style={{ left: dragGhost.x, top: dragGhost.y - 32 }}
-          >
-            {dragGhost.label}
           </div>
         )}
 

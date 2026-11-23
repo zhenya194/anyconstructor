@@ -60,7 +60,6 @@ import { BlockBody } from "./BlockBody";
 import { BlockCard } from "./BlockCard";
 import { IconBtn } from "./IconBtn";
 import { TileGrid } from "./TileGrid";
-import { DragGrip } from "./DragGrip";
 import { NestedBlocks, NestedFooter } from "./blocks/NestedBlocks";
 import { nestedOptions } from "./blocks/nested-options";
 
@@ -111,7 +110,7 @@ export function EditorCanvas({
   readOnly?: boolean;
 }) {
   const { t } = useTranslation();
-  const { dropTarget, selectedIds, clearSelection, replaceSelection } = useEditor();
+  const { dropTarget, selectedIds, clearSelection, replaceSelection, startBlockDrag } = useEditor();
   const INIT_META = getInitMeta(t);
   const BLOCK_META = getBlockMeta(t);
   const BLOCK_GROUP_LABELS = getBlockGroupLabels(t);
@@ -161,6 +160,27 @@ export function EditorCanvas({
     });
   };
 
+  /**
+   * Connects two nodes with a strip that always runs out → in. A command (a trigger) is
+   * always the source, whichever of the two ports the drag started from.
+   */
+  const connectNodes = (aId: string, aPort: string, bId: string) => {
+    if (aId === bId) return;
+    const isCommand = (id: string) => flow.commands.some((c) => c.id === id);
+    let fromId = aId;
+    let toId = bId;
+    if (isCommand(aId)) {
+      if (isCommand(bId)) return;
+    } else if (isCommand(bId)) {
+      fromId = bId;
+      toId = aId;
+    } else if (aPort === "in") {
+      fromId = bId;
+      toId = aId;
+    }
+    addConnection(fromId, toId, "out", "in");
+  };
+
   const deleteConnection = (id: string) => {
     update((f) => {
       f.connections = (f.connections ?? []).filter((c) => c.id !== id);
@@ -199,34 +219,28 @@ export function EditorCanvas({
     });
   };
 
-  const handlePortClick = (nodeId: string, portType: "in" | "out") => {
-    if (!connecting) {
-      if (portType === "out" && planeRef.current) {
-        const pr = planeRef.current.getBoundingClientRect();
-        const el = planeRef.current.querySelector(`[data-port="${nodeId}:${portType}"]`);
-        if (el) {
-          const r = el.getBoundingClientRect();
-          const startPos = {
-            x: (r.left + r.width / 2 - pr.left) / view.scale,
-            y: (r.top + r.height / 2 - pr.top) / view.scale,
-          };
-          setConnecting({
-            fromId: nodeId,
-            fromPort: portType,
-            startPos,
-            currentPos: startPos,
-          });
-        }
+  /** Every port is functional: press one to start a strip, or press another to complete it. */
+  const handlePortPointerDown = (e: ReactPointerEvent, nodeId: string, portType: "in" | "out") => {
+    if (connecting) {
+      if (connecting.fromId !== nodeId) {
+        connectNodes(connecting.fromId, connecting.fromPort, nodeId);
       }
+      setConnecting(null);
       return;
     }
+    startConnecting(e, nodeId, portType);
+  };
 
-    if (connecting.fromId !== nodeId) {
-      addConnection(connecting.fromId, nodeId, connecting.fromPort, portType);
-      setConnecting(null);
-    } else {
-      setConnecting(null);
-    }
+  /** Cards (commands, the init card) are dragged by any of their non-interactive parts. */
+  const startCardDrag = (e: ReactPointerEvent<HTMLElement>, payload: string) => {
+    if (e.button !== 0) return;
+    if (
+      (e.target as HTMLElement).closest(
+        'input, textarea, select, button, a, [contenteditable="true"], [data-port], [data-block-id]',
+      )
+    )
+      return;
+    startBlockDrag(e.nativeEvent, payload);
   };
 
   const isEmptyPlaneTarget = (target: EventTarget | null) =>
@@ -301,17 +315,17 @@ export function EditorCanvas({
     if (connecting) {
       const targetEl = document.elementFromPoint(e.clientX, e.clientY);
       const portEl = targetEl?.closest("[data-port]") as HTMLElement | null;
-      const cardEl = targetEl?.closest("[data-block-id]") as HTMLElement | null;
-      const toId = portEl?.dataset.nodeId ?? cardEl?.dataset["blockId"];
-      const toPort = portEl?.dataset.portType ?? "in";
+      const cardEl = targetEl?.closest("[data-block-id], [data-card-id]") as HTMLElement | null;
+      const toId =
+        portEl?.dataset["nodeId"] ?? cardEl?.dataset["blockId"] ?? cardEl?.dataset["cardId"];
       const start = connectStartRef.current;
       const moved = start ? Math.hypot(e.clientX - start.x, e.clientY - start.y) : 0;
       connectStartRef.current = null;
-      if (toId && toId !== connecting.fromId && toPort === "in") {
-        addConnection(connecting.fromId, toId, connecting.fromPort, toPort);
+      if (toId && toId !== connecting.fromId) {
+        connectNodes(connecting.fromId, connecting.fromPort, toId);
         setConnecting(null);
-      } else if (moved < 4 && portEl?.dataset.nodeId === connecting.fromId) {
-        // Plain click on the output port: keep the strip in "click another input to connect" mode.
+      } else if (moved < 4 && portEl?.dataset["nodeId"] === connecting.fromId) {
+        // Plain click on a port: keep the strip in "click another port to connect" mode.
       } else {
         setConnecting(null);
       }
@@ -406,11 +420,12 @@ export function EditorCanvas({
             }}
           >
             <div
+              data-drag-root=""
+              onPointerDown={(e) => startCardDrag(e, "moveinitcard")}
               className={`rounded-2xl border border-orange-500/40 bg-orange-500/[0.04] p-4 shadow-sm ${
                 dropTarget?.kind === "init" ? "ring-2 ring-primary" : ""
               }`}
             >
-              <DragGrip payload="moveinitcard" label={t.editor.initializationLabel} />
               <div className="flex items-start gap-3" style={{ height: INIT_HEADER_H - 32 }}>
                 <div className="flex-1">
                   <p className="text-xs font-semibold uppercase tracking-wider text-orange-600 dark:text-orange-400">
@@ -467,9 +482,8 @@ export function EditorCanvas({
                     height={size.h}
                     body={<BlockBody cid={null} b={b} />}
                     onPortPointerDown={(e, nodeId, portType) =>
-                      startConnecting(e, nodeId, portType)
+                      handlePortPointerDown(e, nodeId, portType)
                     }
-                    onPortClick={(nodeId, portType) => handlePortClick(nodeId, portType)}
                     footer={
                       isContainerBlock(b) ? (
                         <NestedFooter cid={null} b={b} opts={nestedOptions(t, b)} />
@@ -481,9 +495,8 @@ export function EditorCanvas({
                           cid={null}
                           b={b}
                           onPortPointerDown={(e, nodeId, portType) =>
-                            startConnecting(e, nodeId, portType)
+                            handlePortPointerDown(e, nodeId, portType)
                           }
-                          onPortClick={(nodeId, portType) => handlePortClick(nodeId, portType)}
                         />
                       ) : undefined
                     }
@@ -511,7 +524,10 @@ export function EditorCanvas({
             return (
               <div
                 data-card
+                data-card-id={c.id}
+                data-drag-root=""
                 key={c.id}
+                onPointerDown={(e) => startCardDrag(e, `movecard:${c.id}`)}
                 {...dropTargetDataset({ kind: "cmd", cid: c.id, parentId: null })}
                 onClick={(e) => {
                   setSelId(c.id);
@@ -537,16 +553,8 @@ export function EditorCanvas({
                 }}
               >
                 <div
-                  className={`rounded-2xl border bg-card p-4 shadow-sm transition ${previewId === c.id ? "border-primary" : ""} ${overId === c.id || sameDropTarget(dropTarget, { kind: "cmd", cid: c.id, parentId: null }) ? "ring-2 ring-primary" : ""}`}
+                  className={`relative rounded-2xl border bg-card p-4 shadow-sm transition ${previewId === c.id ? "border-primary" : ""} ${overId === c.id || sameDropTarget(dropTarget, { kind: "cmd", cid: c.id, parentId: null }) ? "ring-2 ring-primary" : ""}`}
                 >
-                  <DragGrip
-                    payload={`movecard:${c.id}`}
-                    label={
-                      c.trigger === "command"
-                        ? `/${c.name || "вЂ¦"}`
-                        : c.name || triggerMeta(c.trigger).label
-                    }
-                  />
                   <div className="flex flex-col gap-2" style={{ height: CARD_HEADER_H - 32 }}>
                     <div className="flex items-center gap-3">
                       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
@@ -683,6 +691,20 @@ export function EditorCanvas({
                       <Plus className="h-4 w-4" /> {t.editor.messageQuickAdd}
                     </button>
                   </div>
+                  {/* Commands are triggers: the single port is their output. */}
+                  <div
+                    data-port={`${c.id}:out`}
+                    data-port-type="out"
+                    data-node-id={c.id}
+                    title="Выход / Output (потяните, чтобы связать)"
+                    onPointerDown={(e) => {
+                      e.stopPropagation();
+                      handlePortPointerDown(e, c.id, "out");
+                    }}
+                    className="absolute -bottom-3 left-1/2 z-20 flex h-6 w-6 -translate-x-1/2 cursor-crosshair items-center justify-center rounded-full border-2 border-primary bg-background shadow-md transition-all hover:scale-125 hover:bg-primary/20 active:scale-95"
+                  >
+                    <div className="h-2 w-2 rounded-full bg-primary" />
+                  </div>
                 </div>
 
                 <TileGrid
@@ -715,9 +737,8 @@ export function EditorCanvas({
                         height={size.h}
                         body={<BlockBody cid={c.id} b={b} />}
                         onPortPointerDown={(e, nodeId, portType) =>
-                          startConnecting(e, nodeId, portType)
+                          handlePortPointerDown(e, nodeId, portType)
                         }
-                        onPortClick={(nodeId, portType) => handlePortClick(nodeId, portType)}
                         footer={
                           isContainerBlock(b) ? (
                             <NestedFooter cid={c.id} b={b} opts={nestedOptions(t, b)} />
@@ -729,9 +750,8 @@ export function EditorCanvas({
                               cid={c.id}
                               b={b}
                               onPortPointerDown={(e, nodeId, portType) =>
-                                startConnecting(e, nodeId, portType)
+                                handlePortPointerDown(e, nodeId, portType)
                               }
-                              onPortClick={(nodeId, portType) => handlePortClick(nodeId, portType)}
                             />
                           ) : undefined
                         }
@@ -763,8 +783,9 @@ export function EditorCanvas({
                   width={size.w}
                   height={size.h}
                   body={<BlockBody cid={null} b={b} />}
-                  onPortPointerDown={(e, nodeId, portType) => startConnecting(e, nodeId, portType)}
-                  onPortClick={(nodeId, portType) => handlePortClick(nodeId, portType)}
+                  onPortPointerDown={(e, nodeId, portType) =>
+                    handlePortPointerDown(e, nodeId, portType)
+                  }
                   footer={
                     isContainerBlock(b) ? (
                       <NestedFooter cid={null} b={b} opts={nestedOptions(t, b)} />
@@ -776,9 +797,8 @@ export function EditorCanvas({
                         cid={null}
                         b={b}
                         onPortPointerDown={(e, nodeId, portType) =>
-                          startConnecting(e, nodeId, portType)
+                          handlePortPointerDown(e, nodeId, portType)
                         }
-                        onPortClick={(nodeId, portType) => handlePortClick(nodeId, portType)}
                       />
                     ) : undefined
                   }

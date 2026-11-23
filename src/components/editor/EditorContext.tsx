@@ -25,8 +25,8 @@ export interface EditorContextValue {
     opts?: { cid?: string | null; parentId?: string | null; cell?: Cell; standalone?: boolean },
   ) => void;
   onDropToGrid: (e: DragEvent, gridEl: HTMLElement | null, target: DropTarget) => void;
-  /** Starts a pointer-based drag of a block/card (from the 6-dot grip). */
-  startBlockDrag: (e: ReactPointerEvent | PointerEvent, payload: string, label: string) => void;
+  /** Starts a pointer-based drag of a block/card when its body is dragged. */
+  startBlockDrag: (e: ReactPointerEvent | PointerEvent, payload: string) => void;
   /** The grid a pointer-drag is hovering, or null. Drives the highlight rings. */
   dropTarget: DropTarget | null;
   /** Ids of the blocks in the current multi-selection. */
