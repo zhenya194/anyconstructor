@@ -49,6 +49,7 @@ export function EditorSidebar({
   onAiFlowApplied,
   flushPendingChanges,
   onHostVersion,
+  onRestoreVersion,
 }: {
   flow: Flow;
   previewId: string | undefined;
@@ -69,6 +70,8 @@ export function EditorSidebar({
   flushPendingChanges: () => Promise<void>;
   /** Opens hosting for a saved snapshot (or the live flow when versionId is null). */
   onHostVersion: (target: VersionHostTarget) => void;
+  /** Replaces the editor flow with a saved snapshot (one undo step, not saved yet). */
+  onRestoreVersion: (flow: Flow) => void;
 }) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<
@@ -149,6 +152,7 @@ export function EditorSidebar({
         <AiPanel
           botId={botId}
           active={tab === "ai"}
+          flow={flow}
           onApplyFlow={onAiFlowApplied}
           flushPendingChanges={flushPendingChanges}
         />
@@ -161,6 +165,7 @@ export function EditorSidebar({
           role={role}
           permissions={permissions}
           onHostVersion={onHostVersion}
+          onRestoreVersion={onRestoreVersion}
         />
       </div>
     </aside>

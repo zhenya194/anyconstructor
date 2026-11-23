@@ -1,13 +1,23 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ChevronDown, ChevronRight, Loader2, Plus, Rocket } from "lucide-react";
+import { ChevronDown, ChevronRight, Loader2, Plus, Rocket, Undo2 } from "lucide-react";
 import { localizeServerError, useTranslation } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { diffFlows } from "@/lib/flow-diff";
 import { nestedBlocks, type Block, type Flow, type InitBlock } from "@/lib/flow";
 import { createBotVersion, getBotVersion, listBotVersions } from "@/lib/versions";
 import type { HostingState } from "@/lib/hosting";
 import type { BotPermissions, BotRole } from "@/lib/roles";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { FlowChanges } from "./FlowChanges";
 import { getBlockMeta, getInitMeta } from "./meta";
 
 /** A version the user asked to host: a saved snapshot, or the live editor state (null id). */
@@ -18,9 +28,9 @@ type ExpandedId = typeof CURRENT | string;
 
 /**
  * «Версии» tab: the live editor state on top ("Current"), saved flow snapshots
- * below. A version expands into a read-only list of its blocks; every row has
- * a host button (the editor page asks for confirmation when a bot is already
- * hosted).
+ * below. A version expands into a read-only list of its blocks; every row can
+ * be hosted (the editor page asks for confirmation when a bot is already
+ * hosted) or restored into the editor after reviewing the diff.
  */
 export function VersionsPanel({
   botId,
@@ -29,6 +39,7 @@ export function VersionsPanel({
   role,
   permissions,
   onHostVersion,
+  onRestoreVersion,
 }: {
   botId: string;
   flow: Flow;
@@ -36,6 +47,8 @@ export function VersionsPanel({
   role: BotRole;
   permissions: BotPermissions;
   onHostVersion: (target: VersionHostTarget) => void;
+  /** Replaces the live editor flow with a snapshot after the user confirms. */
+  onRestoreVersion: (flow: Flow) => void;
 }) {
   const { t, locale } = useTranslation();
   const qc = useQueryClient();
@@ -48,6 +61,9 @@ export function VersionsPanel({
   const [expanded, setExpanded] = useState<ExpandedId | null>(null);
   const [flows, setFlows] = useState<Record<string, Flow>>({});
   const [loadingId, setLoadingId] = useState<string | null>(null);
+  /** Snapshot waiting for the restore confirmation dialog. */
+  const [restoreTarget, setRestoreTarget] = useState<{ name: string; flow: Flow } | null>(null);
+  const [restoreLoadingId, setRestoreLoadingId] = useState<string | null>(null);
 
   const hostingActive = hosting?.status === "running" || hosting?.status === "starting";
   const hostedVersionId = hostingActive ? (hosting?.versionId ?? null) : undefined;
@@ -94,10 +110,59 @@ export function VersionsPanel({
     }
   }
 
+  /** Loads a snapshot if needed, then opens the review dialog before touching the editor. */
+  async function requestRestore(id: string, versionName: string) {
+    if (!canEdit || restoreLoadingId) return;
+    setRestoreLoadingId(id);
+    try {
+      let versionFlow = flows[id];
+      if (!versionFlow) {
+        const version = await getBotVersion({ data: { botId, versionId: id } });
+        if (!version) {
+          toast.error(t.editor.versions.loadError);
+          return;
+        }
+        versionFlow = version.flow;
+        setFlows((prev) => ({ ...prev, [id]: version.flow }));
+      }
+      setRestoreTarget({ name: versionName, flow: versionFlow });
+    } catch (err) {
+      toast.error(localizeServerError(err, t));
+    } finally {
+      setRestoreLoadingId(null);
+    }
+  }
+
+  function confirmRestore() {
+    if (!restoreTarget) return;
+    onRestoreVersion(restoreTarget.flow);
+    toast.success(t.editor.versions.restored);
+    setRestoreTarget(null);
+  }
+
   function formatDate(iso: string): string {
     const date = new Date(iso);
     if (Number.isNaN(date.getTime())) return iso;
     return date.toLocaleString(locale, { dateStyle: "short", timeStyle: "short" });
+  }
+
+  function restoreButton(id: string, versionName: string) {
+    return (
+      <button
+        type="button"
+        onClick={() => void requestRestore(id, versionName)}
+        disabled={!canEdit || restoreLoadingId !== null}
+        title={canEdit ? t.editor.versions.restore : t.errors.permissionDenied}
+        aria-label={t.editor.versions.restore}
+        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        {restoreLoadingId === id ? (
+          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+        ) : (
+          <Undo2 className="h-3.5 w-3.5" />
+        )}
+      </button>
+    );
   }
 
   function hostButton(hosted: boolean, target: VersionHostTarget) {
@@ -187,7 +252,12 @@ export function VersionsPanel({
               hosted={hosted}
               expanded={expanded === version.id}
               onToggle={() => void toggle(version.id)}
-              action={hostButton(hosted, { versionId: version.id, name: version.name })}
+              action={
+                <div className="flex shrink-0 items-center gap-1">
+                  {restoreButton(version.id, version.name)}
+                  {hostButton(hosted, { versionId: version.id, name: version.name })}
+                </div>
+              }
             >
               {loadingId === version.id || !blocks ? (
                 <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -201,6 +271,41 @@ export function VersionsPanel({
           );
         })}
       </div>
+
+      <Dialog
+        open={restoreTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setRestoreTarget(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t.editor.versions.restoreTitle}</DialogTitle>
+            <DialogDescription>{restoreTarget?.name}</DialogDescription>
+          </DialogHeader>
+          <p className="text-xs leading-snug text-muted-foreground">
+            {t.editor.versions.restoreHint}
+          </p>
+          {restoreTarget && <FlowChanges summary={diffFlows(flow, restoreTarget.flow)} />}
+          <DialogFooter className="gap-2">
+            <button
+              type="button"
+              onClick={() => setRestoreTarget(null)}
+              className="rounded-full border px-4 py-2 text-sm font-semibold hover:bg-secondary"
+            >
+              {t.editor.cancel}
+            </button>
+            <button
+              type="button"
+              onClick={confirmRestore}
+              className="flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
+            >
+              <Undo2 className="h-4 w-4" />
+              {t.editor.versions.restoreConfirm}
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

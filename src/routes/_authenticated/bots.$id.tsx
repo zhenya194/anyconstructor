@@ -1312,6 +1312,25 @@ function Editor() {
     );
   }
 
+  /**
+   * Restores a saved snapshot into the editor after the versions panel showed
+   * its diff and the user confirmed. One undo step; nothing is saved until the
+   * usual autosave / manual save picks the change up.
+   */
+  function restoreVersion(versionFlow: Flow) {
+    const restored = filterFlowForPlatform(parseFlow(versionFlow), currentPlatform());
+    update((f) => {
+      f.commands = restored.commands;
+      f.init = restored.init;
+      f.layout = restored.layout;
+      f.initPos = restored.initPos;
+      f.standaloneBlocks = restored.standaloneBlocks;
+      f.connections = restored.connections;
+    });
+    setSelId(restored.commands[0]?.id ?? null);
+    clearSelection();
+  }
+
   // Autosave every 15 seconds while there are unsaved changes.
   const persistFlowRef = useRef(persistFlow);
   persistFlowRef.current = persistFlow;
@@ -1839,6 +1858,7 @@ function Editor() {
             onAiFlowApplied={applyAiFlow}
             flushPendingChanges={flushPendingChanges}
             onHostVersion={requestHostVersion}
+            onRestoreVersion={restoreVersion}
           />
         </div>
 

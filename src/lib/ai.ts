@@ -391,15 +391,13 @@ export const sendAiMessage = createServerFn({ method: "POST" })
       // Structured output with exactly one retry inside generateAiResponse.
       const parsed = await generateAiResponse(messages);
 
+      // Preview only: the proposed flow goes back to the editor, which shows the
+      // diff and persists it through saveBotFlow once the user accepts.
       const {
         flow: nextFlow,
         applied,
         skipped,
       } = applyAiOperations(currentFlow, parsed.operations);
-      if (applied > 0) {
-        // updateBotFlow validates access again and records the change in the journal.
-        db.updateBotFlow(user.id, data.botId, nextFlow);
-      }
       db.addAiMessage(data.botId, user.id, "user", data.message);
       db.addAiMessage(data.botId, user.id, "assistant", parsed.reply);
 

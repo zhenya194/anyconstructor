@@ -896,6 +896,11 @@ export const de: Translation = {
     appliedOps: (count: number) => `KI hat ${count} Änderung${count === 1 ? "" : "en"} übernommen`,
     skippedOps: (count: number) =>
       `KI hat ${count} Operation(en) übersprungen, die nicht angewendet werden konnten`,
+    proposalTitle: "KI-Vorschlag",
+    proposalHint: "Nichts wird übernommen, bis du zustimmst. Prüfe, was sich ändert.",
+    accept: "Übernehmen",
+    reject: "Ablehnen",
+    rejected: "KI-Änderungen abgelehnt",
   },
   chat: {
     title: "Chat",
@@ -1046,6 +1051,12 @@ export const de: Translation = {
       confirm: "Hosten",
       hostingVersion: (name) => `Gestartete Version: ${name}`,
       loadError: "Die Blöcke der Version konnten nicht geladen werden",
+      restore: "Wiederherstellen",
+      restoreTitle: "Diese Version wiederherstellen?",
+      restoreHint:
+        "Der aktuelle Ablauf im Editor wird ersetzt. Mit Strg+Z rückgängig machen; nichts wird veröffentlicht, bis es gespeichert ist.",
+      restoreConfirm: "Wiederherstellen",
+      restored: "Version wiederhergestellt",
     },
     addFirstCommand: "Zuerst einen Befehl hinzufügen",
     block: "Block",
