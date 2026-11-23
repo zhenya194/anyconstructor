@@ -7,15 +7,20 @@ import { Copy, Trash2 } from "lucide-react";
 import { CARD_PAD, isContainerBlock, type Block, type InitBlock } from "@/lib/flow";
 import { blockTone } from "./meta";
 import { IconBtn } from "./IconBtn";
-import { DragGrip } from "./DragGrip";
 import { useEditor } from "./EditorContext";
 import { useTranslation } from "@/lib/i18n";
+
+/** Elements that keep their native behaviour instead of starting a block drag. */
+const NON_DRAG_TARGET = 'input, textarea, select, button, a, [contenteditable="true"], [data-port]';
 
 /**
  * Shared tile chrome for blocks on a grid (command blocks, nested «Если админ» blocks, init blocks).
  * Leaf blocks are a single card. Container blocks are a node card (header, settings and
  * «add block» footer) with their children drawn as separate cards below it and linked
  * by connector lines (see TileGrid's `connectors`).
+ *
+ * The whole card is the drag handle: pressing anywhere on the card (except on form
+ * controls and ports) and moving starts a live drag of the block.
  */
 export function BlockCard({
   b,
@@ -30,11 +35,10 @@ export function BlockCard({
   footer,
   nested,
   onPortPointerDown,
-  onPortClick,
 }: {
   b: Block | InitBlock;
   order: number;
-  /** Omit to hide the drag grip (non-draggable block). */
+  /** Omit to hide dragging for this block (nested children are auto-stacked). */
   dragPayload?: string;
   onDelete: () => void;
   width: number;
@@ -47,9 +51,8 @@ export function BlockCard({
   /** Children grid of a container; drawn below the node card, outside its border. */
   nested?: ReactNode;
   onPortPointerDown?: (e: ReactPointerEvent, nodeId: string, portType: "in" | "out") => void;
-  onPortClick?: (nodeId: string, portType: "in" | "out") => void;
 }) {
-  const { selectedIds, toggleSelect, duplicateBlocks } = useEditor();
+  const { selectedIds, toggleSelect, duplicateBlocks, startBlockDrag } = useEditor();
   const { t } = useTranslation();
   const selected = selectedIds.has(b.id);
   const unpacked = isContainerBlock(b);
@@ -63,6 +66,13 @@ export function BlockCard({
       return;
     e.stopPropagation();
     toggleSelect(b.id, e.ctrlKey || e.metaKey);
+  };
+  const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).closest(NON_DRAG_TARGET)) return;
+    // Keep the parent card from starting its own drag when this card was hit.
+    e.stopPropagation();
+    if (!dragPayload || e.button !== 0) return;
+    startBlockDrag(e.nativeEvent, dragPayload);
   };
   const headerRow = (
     <div className="flex min-h-14 items-center gap-2 border-b px-3 py-2">
@@ -99,18 +109,20 @@ export function BlockCard({
       </IconBtn>
     </div>
   );
+  const portClass =
+    "absolute z-20 flex h-6 w-6 cursor-crosshair items-center justify-center rounded-full border-2 border-primary bg-background shadow-md transition-all hover:scale-125 hover:bg-primary/20 active:scale-95";
   const ports = (
     <>
       <div
         data-port={`${b.id}:in`}
         data-port-type="in"
         data-node-id={b.id}
-        title="Вход / Input"
-        onClick={(e) => {
+        title="Вход / Input (потяните, чтобы связать)"
+        onPointerDown={(e) => {
           e.stopPropagation();
-          onPortClick?.(b.id, "in");
+          onPortPointerDown?.(e, b.id, "in");
         }}
-        className="absolute -top-3 left-1/2 -translate-x-1/2 z-20 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full border-2 border-primary bg-background shadow-md transition-all hover:scale-125 hover:bg-primary/20 active:scale-95"
+        className={`${portClass} -top-3 left-1/2 -translate-x-1/2`}
       >
         <div className="h-2 w-2 rounded-full bg-primary" />
       </div>
@@ -123,7 +135,7 @@ export function BlockCard({
           e.stopPropagation();
           onPortPointerDown?.(e, b.id, "out");
         }}
-        className="absolute -bottom-3 left-1/2 -translate-x-1/2 z-20 flex h-6 w-6 cursor-crosshair items-center justify-center rounded-full border-2 border-primary bg-background shadow-md transition-all hover:scale-125 hover:bg-primary/20 active:scale-95"
+        className={`${portClass} -bottom-3 left-1/2 -translate-x-1/2`}
       >
         <div className="h-2 w-2 rounded-full bg-primary" />
       </div>
@@ -134,6 +146,8 @@ export function BlockCard({
     return (
       <div
         data-block-id={b.id}
+        data-drag-root={dragPayload ? "" : undefined}
+        onPointerDown={onPointerDown}
         onClick={onSelect}
         className={`relative flex flex-col rounded-xl border bg-background ${
           selected ? "ring-2 ring-primary border-primary" : ""
@@ -141,7 +155,6 @@ export function BlockCard({
         style={{ width, height }}
       >
         {ports}
-        {dragPayload ? <DragGrip payload={dragPayload} label={label} /> : null}
         {headerRow}
         <div className="flex-1 overflow-y-auto p-3">{body}</div>
       </div>
@@ -153,6 +166,8 @@ export function BlockCard({
   return (
     <div
       data-block-id={b.id}
+      data-drag-root={dragPayload ? "" : undefined}
+      onPointerDown={onPointerDown}
       onClick={onSelect}
       className="relative flex flex-col"
       style={{ width, height }}
@@ -163,7 +178,6 @@ export function BlockCard({
         }`}
       >
         {ports}
-        {dragPayload ? <DragGrip payload={dragPayload} label={label} /> : null}
         {headerRow}
         {body}
         {footer}

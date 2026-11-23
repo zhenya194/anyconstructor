@@ -117,12 +117,10 @@ export function NestedBlocks({
   cid,
   b,
   onPortPointerDown,
-  onPortClick,
 }: {
   cid: string | null;
   b: ContainerBlock;
   onPortPointerDown?: (e: ReactPointerEvent, nodeId: string, portType: "in" | "out") => void;
-  onPortClick?: (nodeId: string, portType: "in" | "out") => void;
 }) {
   const { flow, onDropToGrid, updateBlock, updateInit } = useEditor();
   const { t } = useTranslation();
@@ -142,7 +140,6 @@ export function NestedBlocks({
 
   const portProps = {
     ...(onPortPointerDown ? { onPortPointerDown } : {}),
-    ...(onPortClick ? { onPortClick } : {}),
   };
 
   return (
