@@ -3,11 +3,14 @@ import { describe, expect, it } from "vitest";
 import { generateBotFiles } from "@/lib/codegen";
 import { blockSupportedOn, initBlockSupportedOn, parseFlow, type Platform } from "@/lib/flow";
 import {
+  MAX_TEMPLATE_FEATURES,
   TEMPLATE_IDS,
   customTemplateKey,
   isTemplateChoice,
   isTemplateId,
+  parseTemplateFeatures,
   templateFlow,
+  templateOutline,
 } from "@/lib/templates";
 
 const PLATFORMS: Platform[] = ["telegram", "discord"];
@@ -97,5 +100,47 @@ describe("creation templates", () => {
     const dbInit = flow.init.find((b) => b.type === "db_init");
     expect(dbInit).toMatchObject({ tables: [{ name: "tickets" }] });
     expect(flow.commands.some((c) => c.trigger === "message" && c.name === "оператор")).toBe(true);
+  });
+
+  it("derives the commands and blocks of a flow for the template page", () => {
+    const flow = parseFlow(templateFlow("support", "telegram"));
+    const outline = templateOutline(flow);
+
+    expect(outline.commands).toHaveLength(flow.commands.length);
+    expect(outline.commands[0]).toMatchObject({ trigger: "command", name: "start" });
+    expect(outline.commands[0]!.blocks).toContain("ask");
+    expect(outline.commands[0]!.blocks).toContain("db_insert");
+    expect(outline.init).toContain("db_init");
+    expect(outline.standalone).toEqual([]);
+  });
+
+  it("flattens blocks nested in containers into the outline", () => {
+    const flow = parseFlow({
+      commands: [
+        {
+          id: "c1",
+          trigger: "command",
+          name: "start",
+          description: "",
+          blocks: [
+            {
+              id: "b1",
+              type: "admin_if",
+              permission: "settings",
+              blocks: [{ id: "b2", type: "message", text: "hi" }],
+            },
+          ],
+        },
+      ],
+    });
+    expect(templateOutline(flow).commands[0]!.blocks).toEqual(["admin_if", "message"]);
+  });
+
+  it("cleans the template feature list", () => {
+    expect(parseTemplateFeatures(["  A  ", "A", "B", "", 42])).toEqual(["A", "B"]);
+    expect(parseTemplateFeatures("A")).toEqual([]);
+    expect(parseTemplateFeatures(Array.from({ length: 20 }, (_, i) => `f${i}`))).toHaveLength(
+      MAX_TEMPLATE_FEATURES,
+    );
   });
 });

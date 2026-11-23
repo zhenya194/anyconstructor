@@ -201,6 +201,16 @@ export interface Translation {
     create: string;
     creating: string;
     created: string;
+    /** Public template page at /templates/<id>. */
+    templateNotFound: string;
+    backToMarketplace: string;
+    description: string;
+    features: string;
+    commandsTitle: string;
+    blocksTitle: string;
+    initTitle: string;
+    noDescription: string;
+    noBlocks: string;
   };
   account: {
     pageTitle: string;
@@ -797,6 +807,12 @@ export interface Translation {
     templatePrivate: string;
     templatePublicHint: string;
     templatePrivateHint: string;
+    templateDescription: string;
+    templateDescriptionPlaceholder: string;
+    templateFeatures: string;
+    templateFeaturesPlaceholder: string;
+    templateAutoOutline: string;
+    templateAutoOutlineHint: string;
     saveTemplate: string;
     templateSaved: string;
     cancel: string;

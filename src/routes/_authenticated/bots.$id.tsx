@@ -34,6 +34,7 @@ import {
 import { getBotHosting, startBotHosting, stopBotHosting, type HostingState } from "@/lib/hosting";
 import { flowFileName, parseFlowFile, serializeFlowFile } from "@/lib/flow-io";
 import { saveBotAsTemplate, type TemplateVisibility } from "@/lib/user-templates";
+import { MAX_TEMPLATE_DESCRIPTION, templateOutline } from "@/lib/templates";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { MailButton } from "@/components/MailButton";
 import { localizeServerError, useTranslation } from "@/lib/i18n";
@@ -189,6 +190,8 @@ function Editor() {
   const [savingTemplate, setSavingTemplate] = useState(false);
   const [templateOpen, setTemplateOpen] = useState(false);
   const [templateName, setTemplateName] = useState("");
+  const [templateDescription, setTemplateDescription] = useState("");
+  const [templateFeatures, setTemplateFeatures] = useState("");
   const [templateVisibility, setTemplateVisibility] = useState<TemplateVisibility>("private");
   const [renaming, setRenaming] = useState(false);
   const [nameValue, setNameValue] = useState("");
@@ -1638,12 +1641,25 @@ function Editor() {
     }
     setSavingTemplate(true);
     try {
+      const features = templateFeatures
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean);
       await saveBotAsTemplate({
-        data: { botId: id, name, flow: flowRef.current, visibility: templateVisibility },
+        data: {
+          botId: id,
+          name,
+          description: templateDescription.trim(),
+          features,
+          flow: flowRef.current,
+          visibility: templateVisibility,
+        },
       });
       toast.success(t.editor.templateSaved);
       setTemplateOpen(false);
       setTemplateName("");
+      setTemplateDescription("");
+      setTemplateFeatures("");
       qc.invalidateQueries({ queryKey: ["user-templates"] });
     } catch (err) {
       toast.error(localizeServerError(err, t));
@@ -1654,6 +1670,8 @@ function Editor() {
 
   function openTemplateDialog() {
     setTemplateName(exportedMeta().name);
+    setTemplateDescription("");
+    setTemplateFeatures("");
     setTemplateVisibility("private");
     setTemplateOpen(true);
   }
@@ -1705,6 +1723,8 @@ function Editor() {
   const initSize = initSectionPixelSize(flow.init, flow.layout);
   const initFp = initSectionFootprint(flow.init, flow.layout);
   const planeSize = gridPixelSize(gridExtent(planeItems(flow)));
+
+  const templatePreview = templateOutline(flow);
 
   const editorContext: EditorContextValue = {
     flow,
@@ -2020,6 +2040,33 @@ function Editor() {
               autoFocus
               className="rounded-xl border bg-background px-4 py-2.5 text-sm outline-none focus:border-primary"
             />
+            <div className="space-y-1.5">
+              <label htmlFor="template-description" className="text-sm font-semibold">
+                {t.editor.templateDescription}
+              </label>
+              <textarea
+                id="template-description"
+                value={templateDescription}
+                onChange={(e) => setTemplateDescription(e.target.value)}
+                placeholder={t.editor.templateDescriptionPlaceholder}
+                maxLength={MAX_TEMPLATE_DESCRIPTION}
+                rows={3}
+                className="w-full resize-none rounded-xl border bg-background px-4 py-2.5 text-sm outline-none focus:border-primary"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <label htmlFor="template-features" className="text-sm font-semibold">
+                {t.editor.templateFeatures}
+              </label>
+              <textarea
+                id="template-features"
+                value={templateFeatures}
+                onChange={(e) => setTemplateFeatures(e.target.value)}
+                placeholder={t.editor.templateFeaturesPlaceholder}
+                rows={3}
+                className="w-full resize-none rounded-xl border bg-background px-4 py-2.5 text-sm outline-none focus:border-primary"
+              />
+            </div>
             <div className="space-y-2">
               <p className="text-sm font-semibold">{t.editor.templateVisibility}</p>
               <div className="grid grid-cols-2 gap-2">
@@ -2049,6 +2096,53 @@ function Editor() {
                   ? t.editor.templatePublicHint
                   : t.editor.templatePrivateHint}
               </p>
+            </div>
+            <div className="space-y-2">
+              <div>
+                <p className="text-sm font-semibold">{t.editor.templateAutoOutline}</p>
+                <p className="text-xs text-muted-foreground">{t.editor.templateAutoOutlineHint}</p>
+              </div>
+              <div className="max-h-48 space-y-2 overflow-y-auto rounded-xl border bg-muted/40 p-3">
+                {templatePreview.commands.length === 0 &&
+                  templatePreview.init.length === 0 &&
+                  templatePreview.standalone.length === 0 && (
+                    <p className="text-xs text-muted-foreground">{t.marketplace.noBlocks}</p>
+                  )}
+                {templatePreview.commands.map((command, index) => (
+                  <div key={index} className="text-xs">
+                    <p className="font-semibold">
+                      {triggerMeta(command.trigger).label}: {command.name || "—"}
+                    </p>
+                    <p className="mt-0.5 text-muted-foreground">
+                      {command.blocks.length === 0
+                        ? t.marketplace.noBlocks
+                        : command.blocks
+                            .map((type) => BLOCK_META.find((m) => m.type === type)?.label ?? type)
+                            .join(" · ")}
+                    </p>
+                  </div>
+                ))}
+                {templatePreview.init.length > 0 && (
+                  <div className="text-xs">
+                    <p className="font-semibold">{t.marketplace.initTitle}</p>
+                    <p className="mt-0.5 text-muted-foreground">
+                      {templatePreview.init
+                        .map((type) => INIT_META.find((m) => m.type === type)?.label ?? type)
+                        .join(" · ")}
+                    </p>
+                  </div>
+                )}
+                {templatePreview.standalone.length > 0 && (
+                  <div className="text-xs">
+                    <p className="font-semibold">{t.marketplace.blocksTitle}</p>
+                    <p className="mt-0.5 text-muted-foreground">
+                      {templatePreview.standalone
+                        .map((type) => BLOCK_META.find((m) => m.type === type)?.label ?? type)
+                        .join(" · ")}
+                    </p>
+                  </div>
+                )}
+              </div>
             </div>
             <DialogFooter className="gap-2">
               <button

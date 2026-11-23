@@ -1,10 +1,14 @@
 import {
+  nestedBlocks,
   uid,
   type Block,
+  type BlockType,
   type CommandBlock,
   type Flow,
   type InitBlock,
+  type InitBlockType,
   type Platform,
+  type TriggerKind,
 } from "./flow";
 
 /** Starter scenarios offered in the dashboard when creating a bot. */
@@ -40,6 +44,70 @@ export function isTemplateChoice(value: unknown): value is TemplateChoice {
 /** Upper bound of saved templates per user and the longest template name. */
 export const MAX_SAVED_TEMPLATES = 50;
 export const MAX_TEMPLATE_NAME = 80;
+
+/** Public template page metadata: a short description and a list of features. */
+export const MAX_TEMPLATE_DESCRIPTION = 400;
+export const MAX_TEMPLATE_FEATURES = 10;
+export const MAX_TEMPLATE_FEATURE_LENGTH = 80;
+
+/** Trims the optional description of a saved template. */
+export function parseTemplateDescription(value: unknown): string {
+  return typeof value === "string" ? value.trim().slice(0, MAX_TEMPLATE_DESCRIPTION) : "";
+}
+
+/** Cleans the feature list: trimmed, non-empty, deduplicated and capped. */
+export function parseTemplateFeatures(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  for (const item of value) {
+    if (typeof item !== "string") continue;
+    const feature = item.trim().slice(0, MAX_TEMPLATE_FEATURE_LENGTH);
+    if (feature) seen.add(feature);
+    if (seen.size >= MAX_TEMPLATE_FEATURES) break;
+  }
+  return [...seen];
+}
+
+/** One handler of a saved template, as shown on the public template page. */
+export type TemplateCommandOutline = {
+  trigger: TriggerKind;
+  name: string;
+  description: string;
+  /** All blocks of the handler, nested container blocks included. */
+  blocks: BlockType[];
+};
+
+/** What a template contains: handlers, their blocks and the initialization blocks. */
+export type TemplateOutline = {
+  commands: TemplateCommandOutline[];
+  init: InitBlockType[];
+  /** Canvas-only blocks that belong to no handler. */
+  standalone: BlockType[];
+};
+
+/** Flattens nested container blocks (admin/dialog) into a single type list. */
+function blockTypes(blocks: Block[], out: BlockType[] = []): BlockType[] {
+  for (const block of blocks) {
+    out.push(block.type);
+    const nested = nestedBlocks(block);
+    if (nested) blockTypes(nested, out);
+  }
+  return out;
+}
+
+/** Derives the commands and blocks of a flow for the template page and editor preview. */
+export function templateOutline(flow: Flow): TemplateOutline {
+  return {
+    commands: flow.commands.map((command) => ({
+      trigger: command.trigger,
+      name: command.name,
+      description: command.description,
+      blocks: blockTypes(command.blocks),
+    })),
+    init: flow.init.map((block) => block.type),
+    standalone: blockTypes(flow.standaloneBlocks ?? []),
+  };
+}
 
 /** Public templates appear in the marketplace; private ones stay in the owner's menu. */
 export type TemplateVisibility = "public" | "private";
