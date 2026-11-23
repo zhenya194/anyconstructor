@@ -130,7 +130,7 @@ export function VersionsPanel({
             onChange={(e) => setName(e.target.value)}
             placeholder={t.editor.versions.namePlaceholder}
             disabled={!canEdit}
-            maxLength={80}
+            maxLength={30}
             aria-label={t.editor.versions.namePlaceholder}
             className="min-w-0 flex-1 rounded-lg border bg-background px-2.5 py-1.5 text-xs outline-none focus:border-primary"
           />

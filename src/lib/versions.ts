@@ -18,7 +18,7 @@ export type BotVersionSummary = {
 
 export type BotVersion = BotVersionSummary & { flow: Flow };
 
-const MAX_VERSION_NAME_LENGTH = 80;
+const MAX_VERSION_NAME_LENGTH = 30;
 
 function parseBotId(input: unknown): { botId: string } {
   const botId = (input as { botId?: unknown } | null)?.botId;
