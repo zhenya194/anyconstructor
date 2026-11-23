@@ -888,6 +888,11 @@ export const fr: Translation = {
     appliedOps: (count) => `L'IA a appliqué ${count} modification${count === 1 ? "" : "s"}`,
     skippedOps: (count) =>
       `L'IA a ignoré ${count} opération${count === 1 ? "" : "s"} qu'elle n'a pas pu appliquer`,
+    proposalTitle: "Proposition de l'IA",
+    proposalHint: "Rien n'est appliqué tant que vous n'acceptez pas. Vérifiez ce qui va changer.",
+    accept: "Accepter",
+    reject: "Refuser",
+    rejected: "Changements de l'IA refusés",
   },
   chat: {
     title: "Chat",
@@ -1037,6 +1042,12 @@ export const fr: Translation = {
       confirm: "Héberger",
       hostingVersion: (name) => `Démarrage de la version : ${name}`,
       loadError: "Impossible de charger les blocs de la version",
+      restore: "Restaurer",
+      restoreTitle: "Restaurer cette version ?",
+      restoreHint:
+        "Le flux actuel de l'éditeur sera remplacé. Annulez avec Ctrl+Z ; rien n'est publié tant que ce n'est pas enregistré.",
+      restoreConfirm: "Restaurer",
+      restored: "Version restaurée",
     },
     addFirstCommand: "Ajoutez d'abord une commande",
     block: "Bloc",

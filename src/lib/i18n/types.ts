@@ -436,6 +436,14 @@ export interface Translation {
     thinking: string;
     appliedOps: (count: number) => string;
     skippedOps: (count: number) => string;
+    /** Header of the AI proposal card shown before the changes are applied. */
+    proposalTitle: string;
+    /** Explains that the proposal must be accepted before anything is saved. */
+    proposalHint: string;
+    accept: string;
+    reject: string;
+    /** Toast shown after the user dismisses an AI proposal. */
+    rejected: string;
   };
   chat: {
     title: string;
@@ -937,6 +945,12 @@ export interface Translation {
       /** Line in the hosting dialog naming the snapshot being started. */
       hostingVersion: (name: string) => string;
       loadError: string;
+      /** Restore a snapshot into the editor (reviewed before it is applied). */
+      restore: string;
+      restoreTitle: string;
+      restoreHint: string;
+      restoreConfirm: string;
+      restored: string;
     };
     addFirstCommand: string;
     block: string;

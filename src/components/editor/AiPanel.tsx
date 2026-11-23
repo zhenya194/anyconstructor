@@ -1,26 +1,36 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Send, Sparkles } from "lucide-react";
+import { Check, Loader2, Send, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { listAiMessages, sendAiMessage } from "@/lib/ai";
+import { saveBotFlow } from "@/lib/bots";
+import { diffFlows } from "@/lib/flow-diff";
 import type { Flow } from "@/lib/flow";
 import { localizeServerError, useTranslation } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { FlowChanges } from "./FlowChanges";
 
 type Props = {
   botId: string;
   /** Gate polling/queries so hidden-but-mounted panes stay quiet. */
   active: boolean;
-  /** Applies the server-persisted flow to the editor (one undo step, not dirty). */
+  /** The live editor flow, used to diff an AI proposal before it is applied. */
+  flow: Flow;
+  /** Applies an accepted flow to the editor (one undo step, already persisted). */
   onApplyFlow: (flow: Flow) => void;
   /** Saves pending editor changes so the AI starts from the latest state. */
   flushPendingChanges: () => Promise<void>;
 };
 
-export function AiPanel({ botId, active, onApplyFlow, flushPendingChanges }: Props) {
+/** An AI edit waiting for the user's decision; nothing is saved until accept. */
+type Proposal = { flow: Flow; appliedOps: number; skippedOps: number };
+
+export function AiPanel({ botId, active, flow, onApplyFlow, flushPendingChanges }: Props) {
   const { t, locale } = useTranslation();
   const qc = useQueryClient();
   const [body, setBody] = useState("");
+  const [proposal, setProposal] = useState<Proposal | null>(null);
+  const [applying, setApplying] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const messages = useQuery({
@@ -47,19 +57,48 @@ export function AiPanel({ botId, active, onApplyFlow, flushPendingChanges }: Pro
       setBody("");
       qc.invalidateQueries({ queryKey: ["ai-messages", botId] });
       if (data.appliedOps > 0) {
-        onApplyFlow(data.flow);
-        toast.success(t.ai.appliedOps(data.appliedOps));
+        // Show the proposed flow with a diff; the user decides whether to keep it.
+        setProposal({
+          flow: data.flow,
+          appliedOps: data.appliedOps,
+          skippedOps: data.skippedOps,
+        });
+      } else if (data.skippedOps > 0) {
+        toast.info(t.ai.skippedOps(data.skippedOps));
       }
-      if (data.skippedOps > 0) toast.info(t.ai.skippedOps(data.skippedOps));
     },
     onError: (e) => toast.error(localizeServerError(e, t)),
   });
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    if (send.isPending) return;
+    if (send.isPending || proposal) return;
     const value = body.trim();
     if (value) send.mutate(value);
+  }
+
+  async function acceptProposal() {
+    if (!proposal || applying) return;
+    setApplying(true);
+    try {
+      // Persist first: accepting is what makes the AI edit real for everyone.
+      await saveBotFlow({ data: { id: botId, flow: proposal.flow } });
+      onApplyFlow(proposal.flow);
+      toast.success(t.ai.appliedOps(proposal.appliedOps));
+      if (proposal.skippedOps > 0) toast.info(t.ai.skippedOps(proposal.skippedOps));
+      setProposal(null);
+      qc.invalidateQueries({ queryKey: ["bot", botId] });
+    } catch (err) {
+      toast.error(localizeServerError(err, t));
+    } finally {
+      setApplying(false);
+    }
+  }
+
+  function rejectProposal() {
+    if (applying) return;
+    setProposal(null);
+    toast.info(t.ai.rejected);
   }
 
   function formatTime(iso: string) {
@@ -115,6 +154,42 @@ export function AiPanel({ botId, active, onApplyFlow, flushPendingChanges }: Pro
                 {t.ai.thinking}
               </div>
             )}
+            {proposal && (
+              <div className="self-stretch rounded-xl border border-primary/40 bg-primary/5 p-3">
+                <p className="flex items-center gap-1.5 text-xs font-semibold">
+                  <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                  {t.ai.proposalTitle}
+                </p>
+                <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+                  {t.ai.proposalHint}
+                </p>
+                <FlowChanges summary={diffFlows(flow, proposal.flow)} />
+                <div className="mt-2.5 flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void acceptProposal()}
+                    disabled={applying}
+                    className="flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground disabled:opacity-50"
+                  >
+                    {applying ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Check className="h-3.5 w-3.5" />
+                    )}
+                    {t.ai.accept}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={rejectProposal}
+                    disabled={applying}
+                    className="flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-semibold hover:bg-secondary disabled:opacity-50"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                    {t.ai.reject}
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -130,7 +205,7 @@ export function AiPanel({ botId, active, onApplyFlow, flushPendingChanges }: Pro
         />
         <button
           type="submit"
-          disabled={send.isPending || !body.trim()}
+          disabled={send.isPending || !!proposal || !body.trim()}
           aria-label={t.ai.send}
           title={t.ai.send}
           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground disabled:opacity-50"

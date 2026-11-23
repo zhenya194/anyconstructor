@@ -870,6 +870,11 @@ export const be: Translation = {
     appliedOps: (count) => `ІІ унёс змен${count === 1 ? "у" : "ы"}: ${count}`,
     skippedOps: (count) =>
       `ІІ прапусціў аперацы${count === 1 ? "ю" : "й"}, якія не мог прымяніць: ${count}`,
+    proposalTitle: "Прапанова ІІ",
+    proposalHint: "Змены не ўжываюцца, пакуль вы іх не прымеце. Паглядзіце, што зменіцца.",
+    accept: "Прыняць",
+    reject: "Адхіліць",
+    rejected: "Змены ІІ адхілены",
   },
   chat: {
     title: "Чат",
@@ -1017,6 +1022,12 @@ export const be: Translation = {
       confirm: "Размясціць",
       hostingVersion: (name) => `Запуск версіі: ${name}`,
       loadError: "Не ўдалося загрузіць блокі версіі",
+      restore: "Аднавіць",
+      restoreTitle: "Аднавіць гэтую версію?",
+      restoreHint:
+        "Бягучы сцэнарый у рэдактары будзе заменены. Адмяніць можна праз Ctrl+Z; змены не публікуюцца да захавання.",
+      restoreConfirm: "Аднавіць",
+      restored: "Версію адноўлена",
     },
     addFirstCommand: "Спачатку дадайце каманду",
     block: "Блок",

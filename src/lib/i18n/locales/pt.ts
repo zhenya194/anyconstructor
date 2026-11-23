@@ -883,6 +883,11 @@ export const pt: Translation = {
     appliedOps: (count: number) => `A IA aplicou ${count} alteraç${count === 1 ? "ão" : "ões"}`,
     skippedOps: (count: number) =>
       `A IA ignorou ${count} operaç${count === 1 ? "ão" : "ões"} que não conseguiu aplicar`,
+    proposalTitle: "Proposta da IA",
+    proposalHint: "Nada é aplicado até você aceitar. Revise o que vai mudar.",
+    accept: "Aceitar",
+    reject: "Rejeitar",
+    rejected: "Alterações da IA rejeitadas",
   },
   chat: {
     title: "Chat",
@@ -1030,6 +1035,12 @@ export const pt: Translation = {
       confirm: "Hospedar",
       hostingVersion: (name) => `Iniciando versão: ${name}`,
       loadError: "Não foi possível carregar os blocos da versão",
+      restore: "Restaurar",
+      restoreTitle: "Restaurar esta versão?",
+      restoreHint:
+        "O fluxo atual do editor será substituído. Desfaça com Ctrl+Z; nada é publicado até ser salvo.",
+      restoreConfirm: "Restaurar",
+      restored: "Versão restaurada",
     },
     addFirstCommand: "Adicione um comando primeiro",
     block: "Bloco",
