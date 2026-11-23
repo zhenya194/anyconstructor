@@ -100,6 +100,82 @@ export function findFreeCell(
   return { c: 0, r: maxUsedRow(taken) + 1 };
 }
 
+/** True when two placed rectangles share at least one cell. */
+function cellsOverlap(
+  a: { pos: Cell; size: Footprint },
+  b: { pos: Cell; size: Footprint },
+): boolean {
+  return (
+    a.pos.c < b.pos.c + b.size.cw &&
+    b.pos.c < a.pos.c + a.size.cw &&
+    a.pos.r < b.pos.r + b.size.ch &&
+    b.pos.r < a.pos.r + a.size.ch
+  );
+}
+
+/**
+ * Exact placement with displacement. `selfId` keeps the cell the user dropped it on,
+ * and every item it lands on is pushed along the drag direction (`from` → `want`),
+ * cascading into anything further along the way. Unlike `findFreeCell`, the dropped
+ * item never snaps to another cell.
+ *
+ * Returns the new cells of the displaced items (including the init card, whose id is
+ * `INIT_SECTION_ID`); the caller writes them back into the layout.
+ */
+export function pushOverlapping(
+  taken: Iterable<PlacedItem>,
+  selfId: string,
+  want: Cell,
+  size: Footprint,
+  from: Cell,
+): { id: string; pos: Cell }[] {
+  const dc = want.c - from.c;
+  const dr = want.r - from.r;
+  const horizontal = Math.abs(dc) >= Math.abs(dr);
+  const dir = Math.sign(horizontal ? dc : dr);
+  if (dir === 0) return [];
+
+  const pending = [...taken]
+    .filter((it) => it.id !== selfId)
+    .map((it) => ({ id: it.id, pos: { ...it.pos }, size: it.size }));
+  const placed: { id: string; pos: Cell; size: Footprint }[] = [{ id: selfId, pos: want, size }];
+  const displaced: { id: string; pos: Cell }[] = [];
+
+  for (let guard = 0; guard < 512; guard++) {
+    // Take the closest blocked item first so blocks cascade instead of piling up.
+    let bestIdx = -1;
+    let bestDist = Infinity;
+    for (let i = 0; i < pending.length; i++) {
+      const it = pending[i]!;
+      if (!placed.some((p) => cellsOverlap(it, p))) continue;
+      const dist = (it.pos.c - want.c) ** 2 + (it.pos.r - want.r) ** 2;
+      if (dist < bestDist) {
+        bestDist = dist;
+        bestIdx = i;
+      }
+    }
+    if (bestIdx < 0) break;
+
+    const it = pending.splice(bestIdx, 1)[0]!;
+    for (let inner = 0; inner < 512; inner++) {
+      const hit = placed.find((p) => cellsOverlap(it, p));
+      if (!hit) break;
+      const next: Cell = horizontal
+        ? { c: dir > 0 ? hit.pos.c + hit.size.cw : hit.pos.c - it.size.cw, r: it.pos.r }
+        : { c: it.pos.c, r: dir > 0 ? hit.pos.r + hit.size.ch : hit.pos.r - it.size.ch };
+      if (next.c < 0 || next.r < 0) {
+        // No room in the drag direction (canvas edge): settle for the nearest free cell.
+        it.pos = findFreeCell([...placed, ...pending], it.pos, it.size, it.id);
+        break;
+      }
+      it.pos = next;
+    }
+    placed.push(it);
+    displaced.push({ id: it.id, pos: { ...it.pos } });
+  }
+  return displaced;
+}
+
 /** First free cell in reading order — auto-layout for items without a saved cell. */
 export function firstFreeCell(taken: Iterable<PlacedItem>, size: Footprint): Cell {
   const busy = busyCells(taken);

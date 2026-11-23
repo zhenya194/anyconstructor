@@ -137,10 +137,18 @@ export function EditorCanvas({
   } | null>(null);
   /** Pointer position that started the current connection drag (click-vs-drag detection). */
   const connectStartRef = useRef<{ x: number; y: number } | null>(null);
+  /** Port the dragged connection is currently snapped to (shown as attached before release). */
+  const [connectTarget, setConnectTarget] = useState<{
+    nodeId: string;
+    pos: { x: number; y: number };
+  } | null>(null);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setConnecting(null);
+      if (e.key === "Escape") {
+        setConnecting(null);
+        setConnectTarget(null);
+      }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -226,6 +234,7 @@ export function EditorCanvas({
         connectNodes(connecting.fromId, connecting.fromPort, nodeId);
       }
       setConnecting(null);
+      setConnectTarget(null);
       return;
     }
     startConnecting(e, nodeId, portType);
@@ -286,14 +295,35 @@ export function EditorCanvas({
     movePan(e);
     if (connecting && planeRef.current) {
       const pr = planeRef.current.getBoundingClientRect();
+      // Snap the strip to a port under the pointer so it reads as attached while dragging.
+      const under = document.elementFromPoint(e.clientX, e.clientY);
+      const portEl = under?.closest<HTMLElement>("[data-port]") ?? null;
+      const cardEl = under?.closest<HTMLElement>("[data-block-id], [data-card-id]") ?? null;
+      const nodeId =
+        portEl?.dataset["nodeId"] ?? cardEl?.dataset["blockId"] ?? cardEl?.dataset["cardId"];
+      const targetPort = portEl ?? cardEl?.querySelector<HTMLElement>("[data-port]") ?? null;
+      let target: { nodeId: string; pos: { x: number; y: number } } | null = null;
+      if (nodeId && nodeId !== connecting.fromId && targetPort) {
+        const r = targetPort.getBoundingClientRect();
+        target = {
+          nodeId,
+          pos: {
+            x: (r.left + r.width / 2 - pr.left) / view.scale,
+            y: (r.top + r.height / 2 - pr.top) / view.scale,
+          },
+        };
+      }
+      setConnectTarget(target);
       setConnecting((prev) =>
         prev
           ? {
               ...prev,
-              currentPos: {
-                x: (e.clientX - pr.left) / view.scale,
-                y: (e.clientY - pr.top) / view.scale,
-              },
+              currentPos: target
+                ? target.pos
+                : {
+                    x: (e.clientX - pr.left) / view.scale,
+                    y: (e.clientY - pr.top) / view.scale,
+                  },
             }
           : null,
       );
@@ -305,6 +335,7 @@ export function EditorCanvas({
   const onMainPointerCancel = (e: ReactPointerEvent<HTMLElement>) => {
     endPan(e);
     if (connecting) setConnecting(null);
+    setConnectTarget(null);
     marqueeRef.current = null;
     setMarquee(null);
     document.body.classList.remove("select-none");
@@ -329,6 +360,7 @@ export function EditorCanvas({
       } else {
         setConnecting(null);
       }
+      setConnectTarget(null);
     }
     const m = marqueeRef.current;
     if (!m) return;
@@ -810,6 +842,7 @@ export function EditorCanvas({
           <ConnectionCurves
             connections={flow.connections ?? []}
             connecting={connecting}
+            connectTarget={connectTarget}
             flow={flow}
             planeRef={planeRef}
             viewScale={view.scale}

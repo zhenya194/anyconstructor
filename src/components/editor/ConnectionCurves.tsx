@@ -82,6 +82,7 @@ export function readPortPosition(
 export function ConnectionCurves({
   connections,
   connecting,
+  connectTarget,
   flow,
   planeRef,
   viewScale,
@@ -94,6 +95,8 @@ export function ConnectionCurves({
     startPos: { x: number; y: number };
     currentPos: { x: number; y: number };
   } | null;
+  /** Port the dragged strip is snapped to; shown as attached before the release. */
+  connectTarget?: { nodeId: string; pos: Point } | null;
   flow: Flow;
   planeRef: RefObject<HTMLDivElement | null>;
   viewScale: number;
@@ -211,23 +214,38 @@ export function ConnectionCurves({
         );
       })}
 
-      {/* Live connecting preview strip. */}
+      {/* Live connecting preview strip: solid and glowing once it snaps to a port. */}
       {connecting && (
-        <path
-          d={getCurvedPath(
-            connecting.startPos.x,
-            connecting.startPos.y,
-            connecting.currentPos.x,
-            connecting.currentPos.y,
+        <>
+          <path
+            d={getCurvedPath(
+              connecting.startPos.x,
+              connecting.startPos.y,
+              connecting.currentPos.x,
+              connecting.currentPos.y,
+            )}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={connectTarget ? 4 : 3}
+            strokeDasharray={connectTarget ? undefined : "6 6"}
+            strokeLinecap="round"
+            markerEnd="url(#conn-arrow)"
+            className={`pointer-events-none transition-all ${
+              connectTarget
+                ? "text-primary drop-shadow-[0_0_4px_var(--color-primary)]"
+                : "text-primary/80"
+            }`}
+          />
+          {connectTarget && (
+            <circle
+              cx={connectTarget.pos.x}
+              cy={connectTarget.pos.y}
+              r={16}
+              className="pointer-events-none fill-primary/25 stroke-primary"
+              strokeWidth={2.5}
+            />
           )}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={3}
-          strokeDasharray="6 6"
-          strokeLinecap="round"
-          markerEnd="url(#conn-arrow)"
-          className="pointer-events-none text-primary"
-        />
+        </>
       )}
     </svg>
   );
