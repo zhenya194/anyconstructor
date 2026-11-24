@@ -1,4 +1,4 @@
-# anyconstructor
+# bot-constructor
 
 Tech stack: TanStack Start (React) + Vite + Tailwind CSS, with SQLite
 (`node:sqlite`) as the only datastore.
