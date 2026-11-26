@@ -20,7 +20,8 @@ const NON_DRAG_TARGET = 'input, textarea, select, button, a, [contenteditable="t
  * by connector lines (see TileGrid's `connectors`).
  *
  * The whole card is the drag handle: pressing anywhere on the card (except on form
- * controls and ports) and moving starts a live drag of the block.
+ * controls and ports) and moving starts a live drag of the block. The card follows the
+ * cursor one-to-one and lands exactly where the pointer lets go of it.
  */
 export function BlockCard({
   b,
@@ -69,9 +70,12 @@ export function BlockCard({
   };
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest(NON_DRAG_TARGET)) return;
+    // Children of a container are auto-stacked and drag nothing on their own: let the press
+    // bubble up so the container card they belong to follows the cursor.
+    if (!dragPayload) return;
     // Keep the parent card from starting its own drag when this card was hit.
     e.stopPropagation();
-    if (!dragPayload || e.button !== 0) return;
+    if (e.button !== 0) return;
     startBlockDrag(e.nativeEvent, dragPayload);
   };
   const headerRow = (

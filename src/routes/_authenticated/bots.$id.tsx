@@ -86,6 +86,7 @@ import {
   pushOverlapping,
   triggerSupportedOn,
   MAX_TRIGGER_TEXT,
+  NODE_GAP,
   nestedBlocks,
   newBlock,
   newInitBlock,
@@ -809,25 +810,8 @@ function Editor() {
   }
 
   /**
-   * Cell where a dragged item lands: its old cell plus the pointer delta, so it stays
-   * exactly where the user sees it instead of snapping to the cursor's cell.
-   */
-  function dragCell(
-    from: Cell,
-    drag: { dx: number; dy: number; scale: number } | null | undefined,
-    fallback: Cell,
-  ): Cell {
-    if (!drag) return fallback;
-    return {
-      c: Math.max(0, from.c + Math.round(drag.dx / drag.scale / CELL_W)),
-      r: Math.max(0, from.r + Math.round(drag.dy / drag.scale / CELL_H)),
-    };
-  }
-
-  /**
-   * Opposite of `dragCell`: the cell the pointer started from, used to derive the
-   * push direction when an item is dragged between different grids (whose cell
-   * coordinate spaces do not line up).
+   * Cell the dragged item came from, used to derive the push direction for the blocks it
+   * lands on (their grid's cell space need not line up with the drop target's).
    */
   function dragFromCell(
     cell: Cell,
@@ -835,8 +819,8 @@ function Editor() {
     fallback: Cell,
   ): Cell {
     if (!drag) return fallback;
-    const dc = Math.round(drag.dx / drag.scale / CELL_W);
-    const dr = Math.round(drag.dy / drag.scale / CELL_H);
+    const dc = drag.dx / drag.scale / CELL_W;
+    const dr = drag.dy / drag.scale / CELL_H;
     if (dc === 0 && dr === 0) return fallback;
     return { c: cell.c - dc, r: cell.r - dr };
   }
@@ -896,7 +880,8 @@ function Editor() {
 
   /**
    * Whole-card drag: after a small movement threshold the source card follows the cursor
-   * live, the grid under it is highlighted, and the drop is applied on release.
+   * one-to-one, the grid under it is highlighted, and on release it lands exactly where the
+   * pointer let go of it — the drop cell carries the sub-cell offset, so nothing snaps away.
    */
   function startBlockDrag(e: ReactPointerEvent | PointerEvent, payload: string) {
     if (e.button !== 0) return;
@@ -905,14 +890,38 @@ function Editor() {
     const scale = view.scale;
     const sourceEl =
       (e.target as HTMLElement | null)?.closest<HTMLElement>("[data-drag-root]") ?? null;
+    const startRect = sourceEl?.getBoundingClientRect() ?? null;
+    // Where the pointer grabbed the card: its corner, not the cursor, decides the drop cell.
+    const grabX = startRect ? startX - startRect.left : 0;
+    const grabY = startRect ? startY - startRect.top : 0;
     let started = false;
+
+    /**
+     * Cell the grabbed corner lands on, with sub-cell precision so the card keeps its exact
+     * pixel spot. `latticeTop` is the offset of the grid's tile lattice from its top edge
+     * (block grids reserve the connector gap above their tiles).
+     */
+    const dropCell = (
+      gridEl: HTMLElement | null,
+      clientX: number,
+      clientY: number,
+      latticeTop: number,
+    ): Cell | null => {
+      if (!gridEl) return null;
+      if (!startRect) return cellAt(gridEl, clientX, clientY);
+      const rect = gridEl.getBoundingClientRect();
+      const thousandth = (n: number) => Math.max(0, Math.round(n * 1000) / 1000);
+      return {
+        c: thousandth((clientX - grabX - rect.left) / scale / CELL_W),
+        r: thousandth((clientY - grabY - rect.top - latticeTop) / scale / CELL_H),
+      };
+    };
 
     const resetSource = () => {
       if (!sourceEl) return;
       sourceEl.style.transform = "";
       sourceEl.style.pointerEvents = "";
       sourceEl.style.zIndex = "";
-      sourceEl.style.opacity = "";
       sourceEl.style.transition = "";
     };
 
@@ -927,7 +936,6 @@ function Editor() {
           // Transparent to hit-testing so the grid beneath the card can be targeted.
           sourceEl.style.pointerEvents = "none";
           sourceEl.style.zIndex = "80";
-          sourceEl.style.opacity = "0.85";
           sourceEl.style.transition = "none";
         }
       }
@@ -954,11 +962,15 @@ function Editor() {
       // Card payloads always travel on the plane; only grid payloads land in a grid.
       const isCard = payload === "moveinitcard" || payload.startsWith("movecard:");
       const target: DropTarget = isCard ? { kind: "plane" } : hit.target;
+      // Block grids put their tiles one connector gap below the grid's own top edge.
+      const latticeTop = target.kind === "plane" ? 0 : NODE_GAP;
       applyDrop(
         payload,
         target,
-        cellAt(hit.gridEl, ev.clientX, ev.clientY),
-        cellAt(planeRef.current, ev.clientX, ev.clientY),
+        dropCell(hit.gridEl, ev.clientX, ev.clientY, latticeTop) ??
+          cellAt(hit.gridEl, ev.clientX, ev.clientY),
+        dropCell(planeRef.current, ev.clientX, ev.clientY, 0) ??
+          cellAt(planeRef.current, ev.clientX, ev.clientY),
         { dx: ev.clientX - startX, dy: ev.clientY - startY, scale },
       );
     };
@@ -1121,8 +1133,9 @@ function Editor() {
 
   /**
    * Moves a block (searched across all commands) into the target grid at `cell`.
-   * The block keeps the exact cell it was dropped on; blocks in the way are pushed
-   * aside along the drag direction instead of the dropped block snapping away.
+   * The block lands exactly on that cell, which is where the pointer released it (it may
+   * carry a sub-cell offset); blocks in the way are pushed aside along the drag direction
+   * instead of the dropped block snapping away.
    * `opts.skipUndo` skips the undo snapshot so live drags can call this on every cell change.
    */
   function moveBlock(
@@ -1132,7 +1145,6 @@ function Editor() {
     opts?: {
       skipUndo?: boolean;
       drag?: { dx: number; dy: number; scale: number } | null;
-      sameGrid?: boolean;
     },
   ) {
     update((f) => {
@@ -1153,11 +1165,14 @@ function Editor() {
         list.push(moving);
         return;
       }
-      const old = f.layout[bid] ?? cell;
-      const want = opts?.sameGrid ? dragCell(old, opts.drag, cell) : cell;
-      const pushFrom = opts?.sameGrid ? old : dragFromCell(cell, opts?.drag, old);
-      const pushed = pushOverlapping(taken, bid, want, blockFootprint(moving, f.layout), pushFrom);
-      f.layout[bid] = want;
+      const pushed = pushOverlapping(
+        taken,
+        bid,
+        cell,
+        blockFootprint(moving, f.layout),
+        dragFromCell(cell, opts?.drag, f.layout[bid] ?? cell),
+      );
+      f.layout[bid] = cell;
       applyPushed(f, pushed);
       list.push(moving);
     }, opts);
@@ -1206,18 +1221,16 @@ function Editor() {
           const res = extractBlockDeep(from.blocks, bid);
           if (!res) return;
           const moving = res.block;
-          const old = f.layout[bid] ?? planeCell;
-          const want = planeCell;
           const pushed = pushOverlapping(
             planeItems(f),
             bid,
-            want,
+            planeCell,
             blockFootprint(moving, f.layout),
-            dragFromCell(want, drag, old),
+            dragFromCell(planeCell, drag, f.layout[bid] ?? planeCell),
           );
           f.standaloneBlocks = f.standaloneBlocks ?? [];
           f.standaloneBlocks.push(moving);
-          f.layout[bid] = want;
+          f.layout[bid] = planeCell;
           applyPushed(f, pushed);
         });
         return;
@@ -1226,10 +1239,7 @@ function Editor() {
         toast.error(t.editor.dropErrors.dragBlockIntoCommand);
         return;
       }
-      moveBlock(bid, target, cell, {
-        drag: drag ?? null,
-        sameGrid: parts[1] === target.cid && !target.parentId,
-      });
+      moveBlock(bid, target, cell, { drag: drag ?? null });
       return;
     }
     if (parts[0] === "movestandalone") {
@@ -1238,16 +1248,14 @@ function Editor() {
         update((f) => {
           const b = (f.standaloneBlocks ?? []).find((x) => x.id === bid);
           if (!b) return;
-          const old = f.layout[bid] ?? planeCell;
-          const want = dragCell(old, drag, planeCell);
           const pushed = pushOverlapping(
             planeItems(f),
             bid,
-            want,
+            planeCell,
             blockFootprint(b, f.layout),
-            old,
+            dragFromCell(planeCell, drag, f.layout[bid] ?? planeCell),
           );
-          f.layout[bid] = want;
+          f.layout[bid] = planeCell;
           applyPushed(f, pushed);
         });
         return;
@@ -1291,11 +1299,15 @@ function Editor() {
         const i = f.init.findIndex((x) => x.id === bid);
         if (i < 0) return;
         const b = f.init[i]!;
-        const old = f.layout[bid] ?? cell;
-        const want = dragCell(old, drag, cell);
-        const pushed = pushOverlapping(initItems(f), bid, want, blockFootprint(b, f.layout), old);
+        const pushed = pushOverlapping(
+          initItems(f),
+          bid,
+          cell,
+          blockFootprint(b, f.layout),
+          dragFromCell(cell, drag, f.layout[bid] ?? cell),
+        );
         f.init.splice(i, 1);
-        f.layout[bid] = want;
+        f.layout[bid] = cell;
         applyPushed(f, pushed);
         f.init.push(b);
       });
@@ -1307,16 +1319,14 @@ function Editor() {
       update((f) => {
         const c = f.commands.find((x) => x.id === cid);
         if (!c) return;
-        const old = f.layout[cid] ?? planeCell;
-        const want = dragCell(old, drag, planeCell);
         const pushed = pushOverlapping(
           planeItems(f),
           cid,
-          want,
+          planeCell,
           commandFootprint(c, f.layout),
-          old,
+          dragFromCell(planeCell, drag, f.layout[cid] ?? planeCell),
         );
-        f.layout[cid] = want;
+        f.layout[cid] = planeCell;
         applyPushed(f, pushed);
       });
       return;
@@ -1324,16 +1334,14 @@ function Editor() {
     if (data === "moveinitcard") {
       if (target.kind !== "plane") return;
       update((f) => {
-        const old = f.initPos;
-        const want = dragCell(old, drag, planeCell);
         const pushed = pushOverlapping(
           planeItems(f),
           INIT_SECTION_ID,
-          want,
+          planeCell,
           initSectionFootprint(f.init, f.layout),
-          old,
+          dragFromCell(planeCell, drag, f.initPos),
         );
-        f.initPos = want;
+        f.initPos = planeCell;
         applyPushed(f, pushed);
       });
     }

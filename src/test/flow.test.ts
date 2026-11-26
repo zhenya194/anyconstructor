@@ -564,6 +564,14 @@ describe("parseFlow", () => {
     expect(l2).toEqual({ c: 1, r: 0 });
   });
 
+  it("keeps sub-cell drop positions across a save", () => {
+    const flow = parseFlow({
+      layout: { c1: { c: 3.25, r: 1.4 } },
+      commands: [{ id: "c1", name: "start", description: "", blocks: [] }],
+    });
+    expect(flow.layout["c1"]).toEqual({ c: 3.25, r: 1.4 });
+  });
+
   it("keeps saved cells and pushes colliding items to the nearest free cell", () => {
     const flow = parseFlow({
       initPos: { c: 20, r: 20 },
@@ -622,6 +630,17 @@ describe("grid placement", () => {
     expect(findFreeCell(taken, { c: 1, r: 0 }, { cw: 1, ch: 1 })).toEqual({ c: 1, r: 1 });
   });
 
+  it("sees blocks parked between cells and keeps a dropped cell as is", () => {
+    const taken = [at("a", 0.4, 0.4)];
+    // A block dropped at a fraction of a cell still occupies the space it covers.
+    expect(isFreeCell(taken, { c: 0.5, r: 0.5 }, { cw: 1, ch: 1 })).toBe(false);
+    expect(isFreeCell(taken, { c: 1.5, r: 0.5 }, { cw: 1, ch: 1 })).toBe(true);
+    expect(findFreeCell(taken, { c: 0.4, r: 0.4 }, { cw: 1, ch: 1 }, "a")).toEqual({
+      c: 0.4,
+      r: 0.4,
+    });
+  });
+
   it("findFreeCell respects multi-cell footprints and never leaves the lattice", () => {
     const taken = [at("a", 0, 0, 2, 2)]; // covers (0,0) (1,0) (0,1) (1,1)
     expect(findFreeCell(taken, { c: 1, r: 1 }, { cw: 1, ch: 1 })).toEqual({ c: 1, r: 2 });
@@ -665,6 +684,14 @@ describe("pushOverlapping", () => {
       { id: "a", pos: { c: 1, r: 0 } },
       { id: "b", pos: { c: 2, r: 0 } },
     ]);
+  });
+
+  it("pushes a neighbour clear of a block parked between cells", () => {
+    const taken = [at("a", 2, 0)];
+    // Dropped at 1.4 of a cell: `a` moves just past the dropped block's right edge.
+    expect(
+      pushOverlapping(taken, "x", { c: 1.4, r: 0 }, { cw: 1, ch: 1 }, { c: 0.9, r: 0 }),
+    ).toEqual([{ id: "a", pos: { c: 2.4, r: 0 } }]);
   });
 
   it("pushes vertically for a vertical drag", () => {

@@ -260,6 +260,10 @@ export type Flow = {
   connections?: Connection[];
 };
 
+/**
+ * Position on a grid, in cell pitches. Values may be fractional: a block dropped by the pointer
+ * keeps its exact pixel spot instead of snapping to the lattice.
+ */
 export type Cell = { c: number; r: number };
 
 /** Visual placement of cards and blocks on the grid: item id → cell. */
