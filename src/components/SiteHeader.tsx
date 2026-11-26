@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { MarketplaceLink } from "@/components/MarketplaceLink";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useTranslation } from "@/lib/i18n";
 
@@ -10,9 +11,7 @@ export function SiteHeader({ signedIn }: { signedIn: boolean }) {
         Bot<span className="text-primary">Forge</span>
       </Link>
       <div className="flex items-center gap-4">
-        <Link to="/marketplace" className="text-sm font-semibold hover:text-primary">
-          {t.landing.marketplace}
-        </Link>
+        <MarketplaceLink />
         <Link to="/pricing" className="text-sm font-semibold hover:text-primary">
           {t.pricing.nav}
         </Link>
