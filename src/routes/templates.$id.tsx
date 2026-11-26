@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { getSessionUser } from "@/lib/auth";
 import { createBotFromPublicTemplate } from "@/lib/bots";
 import { getPublicTemplateDetails } from "@/lib/user-templates";
+import { builtinTemplateRef } from "@/lib/templates";
 import { getBlockMeta, getInitMeta, getTriggerMeta } from "@/components/editor/meta";
 import { SiteHeader } from "@/components/SiteHeader";
 import { localizeServerError, useTranslation } from "@/lib/i18n";
@@ -34,6 +35,8 @@ export const Route = createFileRoute("/templates/$id")({
 function TemplatePage() {
   const { id } = Route.useParams();
   const { t } = useTranslation();
+  const ref = builtinTemplateRef(id);
+  const meta = ref ? t.dashboard.templates[ref.template] : null;
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [signedIn, setSignedIn] = useState(false);
@@ -80,6 +83,8 @@ function TemplatePage() {
   }
 
   const data = template.data;
+  const title = meta?.name ?? data?.name ?? "";
+  const description = meta?.desc ?? data?.description ?? "";
 
   return (
     <div className="min-h-screen">
@@ -115,7 +120,7 @@ function TemplatePage() {
             <header className="mt-6">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="min-w-0">
-                  <h1 className="text-3xl font-bold md:text-4xl">{data.name}</h1>
+                  <h1 className="text-3xl font-bold md:text-4xl">{title}</h1>
                   <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
                     <span
                       className={`inline-flex items-center rounded-md px-1.5 py-0.5 font-medium ${
@@ -139,7 +144,7 @@ function TemplatePage() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => openUseTemplate(data.name)}
+                  onClick={() => openUseTemplate(title)}
                   className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90"
                 >
                   {t.marketplace.useTemplate}
@@ -151,8 +156,8 @@ function TemplatePage() {
               <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
                 {t.marketplace.description}
               </h2>
-              {data.description ? (
-                <p className="mt-2 whitespace-pre-line">{data.description}</p>
+              {description ? (
+                <p className="mt-2 whitespace-pre-line">{description}</p>
               ) : (
                 <p className="mt-2 text-muted-foreground">{t.marketplace.noDescription}</p>
               )}

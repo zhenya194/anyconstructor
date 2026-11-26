@@ -15,6 +15,7 @@ import {
 } from "./roles";
 import {
   CUSTOM_TEMPLATE_PREFIX,
+  builtinTemplateRef,
   isTemplateChoice,
   isTemplateId,
   templateFlow,
@@ -90,7 +91,7 @@ export const createBot = createServerFn({ method: "POST" })
       return {
         name,
         platform: i?.platform === "discord" ? "discord" : "telegram",
-        template: isTemplateChoice(i?.template) ? i.template : "base",
+        template: isTemplateChoice(i?.template) ? i.template : "empty",
       };
     },
   )
@@ -113,6 +114,11 @@ export const createBotFromPublicTemplate = createServerFn({ method: "POST" })
     const db = await import("./db.server");
     const user = db.currentSessionUser();
     if (!user) throw appError("unauthorized");
+    const builtin = builtinTemplateRef(data.templateId);
+    if (builtin) {
+      const flow = parseFlow(templateFlow(builtin.template, builtin.platform));
+      return db.createBot(user.id, data.name, builtin.platform, flow);
+    }
     const saved = db.getPublicTemplate(data.templateId);
     if (!saved) throw appError("templateNotFound");
     const platform = saved.platform === "discord" ? "discord" : "telegram";

@@ -160,9 +160,13 @@ export interface Translation {
     createBot: string;
     templateLabel: string;
     templates: {
+      empty: { name: string; desc: string };
+      base: { name: string; desc: string };
       quiz: { name: string; desc: string };
       support: { name: string; desc: string };
-      base: { name: string; desc: string };
+      faq: { name: string; desc: string };
+      feedback: { name: string; desc: string };
+      orders: { name: string; desc: string };
     };
     myTemplates: string;
     templateCommands: (count: number) => string;

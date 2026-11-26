@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { getSessionUser } from "@/lib/auth";
 import { createBotFromPublicTemplate } from "@/lib/bots";
 import { listMarketplaceTemplates, type SavedTemplate } from "@/lib/user-templates";
+import { builtinTemplateRef } from "@/lib/templates";
 import { SiteHeader } from "@/components/SiteHeader";
 import { localizeServerError, useTranslation } from "@/lib/i18n";
 import {
@@ -68,13 +69,22 @@ function Marketplace() {
 
   const visible = useMemo(() => {
     const query = search.trim().toLowerCase();
-    const list = templates.data ?? [];
+    // Built-in templates are localized client-side; both the card and the search use the shown name.
+    const list = (templates.data ?? []).map((template) => {
+      const ref = builtinTemplateRef(template.id);
+      const meta = ref ? t.dashboard.templates[ref.template] : null;
+      return {
+        ...template,
+        name: meta?.name ?? template.name,
+        description: meta?.desc ?? template.description,
+      };
+    });
     return list.filter((template) => {
       const matchesName = query === "" || template.name.toLowerCase().includes(query);
       const matchesPlatform = platform === "all" || template.platform === platform;
       return matchesName && matchesPlatform;
     });
-  }, [templates.data, search, platform]);
+  }, [templates.data, search, platform, t.dashboard.templates]);
 
   function openTemplate(template: SavedTemplate) {
     if (!signedIn) {

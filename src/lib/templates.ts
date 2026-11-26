@@ -12,17 +12,74 @@ import {
 } from "./flow";
 
 /** Starter scenarios offered in the dashboard when creating a bot. */
-export const TEMPLATE_IDS = ["quiz", "support", "base"] as const;
-export type TemplateId = (typeof TEMPLATE_IDS)[number];
+export const TEMPLATE_IDS = ["empty", "base"] as const;
+
+/** Built-in templates published in the marketplace instead of the create form. */
+export const MARKETPLACE_TEMPLATE_IDS = ["quiz", "support", "faq", "feedback", "orders"] as const;
+
+/** Every built-in template: dashboard starters plus the marketplace catalogue. */
+export const BUILTIN_TEMPLATE_IDS = [...TEMPLATE_IDS, ...MARKETPLACE_TEMPLATE_IDS] as const;
+export type TemplateId = (typeof BUILTIN_TEMPLATE_IDS)[number];
+export type MarketplaceTemplateId = (typeof MARKETPLACE_TEMPLATE_IDS)[number];
 
 export function isTemplateId(value: unknown): value is TemplateId {
-  return typeof value === "string" && (TEMPLATE_IDS as readonly string[]).includes(value);
+  return typeof value === "string" && (BUILTIN_TEMPLATE_IDS as readonly string[]).includes(value);
 }
 
 /** Saved user templates are referenced as `custom:<id>` in the create-bot form. */
 export const CUSTOM_TEMPLATE_PREFIX = "custom:";
 
 export type TemplateChoice = TemplateId | `custom:${string}`;
+
+/**
+ * Built-in marketplace entries are addressed as `builtin:<template>:<platform>`,
+ * so each template can be offered for both Telegram and Discord.
+ */
+export const BUILTIN_TEMPLATE_PREFIX = "builtin:";
+
+export type BuiltinTemplateRef = { template: MarketplaceTemplateId; platform: Platform };
+
+export function builtinTemplateId(template: MarketplaceTemplateId, platform: Platform): string {
+  return `${BUILTIN_TEMPLATE_PREFIX}${template}:${platform}`;
+}
+
+export function builtinTemplateRef(id: string): BuiltinTemplateRef | null {
+  if (!id.startsWith(BUILTIN_TEMPLATE_PREFIX)) return null;
+  const [template, platform, ...rest] = id.slice(BUILTIN_TEMPLATE_PREFIX.length).split(":");
+  if (rest.length > 0 || !template || !platform) return null;
+  if (!(MARKETPLACE_TEMPLATE_IDS as readonly string[]).includes(template)) return null;
+  if (platform !== "telegram" && platform !== "discord") return null;
+  return { template: template as MarketplaceTemplateId, platform };
+}
+
+export type BuiltinMarketplaceEntry = {
+  id: string;
+  template: MarketplaceTemplateId;
+  platform: Platform;
+};
+
+/** One marketplace card per built-in template and platform, in catalogue order. */
+export function builtinMarketplaceTemplates(): BuiltinMarketplaceEntry[] {
+  const entries: BuiltinMarketplaceEntry[] = [];
+  for (const template of MARKETPLACE_TEMPLATE_IDS) {
+    for (const platform of ["telegram", "discord"] as const) {
+      entries.push({ id: builtinTemplateId(template, platform), template, platform });
+    }
+  }
+  return entries;
+}
+
+/** English fallback shown before the UI localizes a built-in template. */
+export const BUILTIN_TEMPLATE_FALLBACK: Record<
+  MarketplaceTemplateId,
+  { name: string; description: string }
+> = {
+  quiz: { name: "Quiz bot", description: "A quiz with questions and answers" },
+  support: { name: "Support bot", description: "Ticket intake with a database" },
+  faq: { name: "FAQ bot", description: "Ready answers to common questions" },
+  feedback: { name: "Feedback bot", description: "Collects feedback into a database" },
+  orders: { name: "Order bot", description: "Catalog, order intake and confirmation" },
+};
 
 export function isCustomTemplate(value: unknown): value is `custom:${string}` {
   return (
@@ -190,6 +247,68 @@ function supportCommands(): CommandBlock[] {
   ];
 }
 
+/** FAQ flow: /start lists the topics and message handlers answer each one. */
+function faqCommands(): CommandBlock[] {
+  return [
+    command("start", "Список вопросов", [
+      message("❓ Частые вопросы. Напишите одно из слов: «доставка», «оплата» или «возврат»."),
+      message(
+        "• доставка — сроки и стоимость доставки\n• оплата — способы оплаты\n• возврат — как вернуть заказ",
+      ),
+    ]),
+    onMessage("доставка", "Сроки доставки", [
+      message("Доставляем за 2–5 рабочих дней. Стоимость — 300 ₽, бесплатно от 3000 ₽."),
+    ]),
+    onMessage("оплата", "Способы оплаты", [
+      message("Принимаем карты, СБП и наличные при получении."),
+    ]),
+    onMessage("возврат", "Возврат заказа", [
+      message("Вернуть заказ можно в течение 14 дней. Напишите номер заказа — оператор поможет."),
+    ]),
+  ];
+}
+
+/** Feedback flow: asks for an opinion and stores it in SQLite. */
+function feedbackCommands(): CommandBlock[] {
+  return [
+    command("start", "Оставить отзыв", [
+      message("💬 Нам важно ваше мнение!"),
+      { id: uid(), type: "ask", text: "Что вы думаете о нашем боте?", variable: "feedback" },
+      {
+        id: uid(),
+        type: "db_insert",
+        table: "feedback",
+        values: [{ column: "message", value: "{feedback}" }],
+      },
+      message("Спасибо за отзыв! Мы обязательно его прочитаем."),
+    ]),
+  ];
+}
+
+/** Order flow: shows a small catalogue and saves the order. */
+function orderCommands(): CommandBlock[] {
+  return [
+    command("start", "Каталог и заказ", [
+      message("🛍️ Каталог:\n• Кофе в зёрнах — 900 ₽\n• Чайный набор — 650 ₽\n• Кружка — 400 ₽"),
+      message("Напишите «заказать», чтобы оформить заказ."),
+    ]),
+    onMessage("заказать", "Оформить заказ", [
+      { id: uid(), type: "ask", text: "Что хотите заказать?", variable: "item" },
+      { id: uid(), type: "ask", text: "Куда доставить?", variable: "address" },
+      {
+        id: uid(),
+        type: "db_insert",
+        table: "orders",
+        values: [
+          { column: "item", value: "{item}" },
+          { column: "address", value: "{address}" },
+        ],
+      },
+      message("Заказ принят: {item} → {address}. Мы свяжемся с вами для подтверждения."),
+    ]),
+  ];
+}
+
 /**
  * Builds the initial flow for a new bot from a template.
  * The layout is filled in later by `parseFlow` when the editor opens the bot.
@@ -198,12 +317,15 @@ export function templateFlow(template: TemplateId, platform: Platform): Flow {
   const init: InitBlock[] = [];
   const commands: CommandBlock[] = [];
 
-  // Discord has no Telegram-style command menu.
-  if (platform === "telegram") {
+  // Discord has no Telegram-style command menu; the empty template has no init blocks at all.
+  if (platform === "telegram" && template !== "empty") {
     init.push({ id: uid(), type: "commands_menu", all: true, commands: [] });
   }
 
   switch (template) {
+    case "empty":
+      // Deliberately blank: no commands, no init blocks.
+      break;
     case "base":
       init.push({
         id: uid(),
@@ -222,6 +344,33 @@ export function templateFlow(template: TemplateId, platform: Platform): Flow {
         tables: [{ name: "tickets", columns: [{ name: "message", type: "text" }] }],
       });
       commands.push(...supportCommands());
+      break;
+    case "faq":
+      commands.push(...faqCommands());
+      break;
+    case "feedback":
+      init.push({
+        id: uid(),
+        type: "db_init",
+        tables: [{ name: "feedback", columns: [{ name: "message", type: "text" }] }],
+      });
+      commands.push(...feedbackCommands());
+      break;
+    case "orders":
+      init.push({
+        id: uid(),
+        type: "db_init",
+        tables: [
+          {
+            name: "orders",
+            columns: [
+              { name: "item", type: "text" },
+              { name: "address", type: "text" },
+            ],
+          },
+        ],
+      });
+      commands.push(...orderCommands());
       break;
   }
 
