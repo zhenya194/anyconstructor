@@ -6,11 +6,12 @@ import { toast } from "sonner";
 import { getSessionUser } from "@/lib/auth";
 import { createBotFromPublicTemplate } from "@/lib/bots";
 import { getPublicTemplateDetails } from "@/lib/user-templates";
-import { builtinTemplateRef } from "@/lib/templates";
+import { builtinTemplateRef, marketplaceTemplatePlatforms } from "@/lib/templates";
+import { PlatformBadges, PlatformPicker } from "@/components/PlatformPicker";
 import { getBlockMeta, getInitMeta, getTriggerMeta } from "@/components/editor/meta";
 import { SiteHeader } from "@/components/SiteHeader";
 import { localizeServerError, useTranslation } from "@/lib/i18n";
-import type { BlockType } from "@/lib/flow";
+import type { BlockType, Platform } from "@/lib/flow";
 import {
   Dialog,
   DialogContent,
@@ -42,6 +43,8 @@ function TemplatePage() {
   const [signedIn, setSignedIn] = useState(false);
   const [creating, setCreating] = useState(false);
   const [botName, setBotName] = useState("");
+  const [selectedPlatform, setSelectedPlatform] = useState<Platform>("telegram");
+  const platforms = marketplaceTemplatePlatforms(id);
 
   const BLOCK_META = getBlockMeta(t);
   const INIT_META = getInitMeta(t);
@@ -60,7 +63,7 @@ function TemplatePage() {
   const create = useMutation({
     mutationFn: async () =>
       createBotFromPublicTemplate({
-        data: { name: botName.trim(), templateId: id },
+        data: { name: botName.trim(), templateId: id, platform: selectedPlatform },
       }),
     onSuccess: (created) => {
       toast.success(t.marketplace.created);
@@ -73,12 +76,13 @@ function TemplatePage() {
     onError: (e) => toast.error(localizeServerError(e, t)),
   });
 
-  function openUseTemplate(name: string) {
+  function openUseTemplate(name: string, platform: string) {
     if (!signedIn) {
       navigate({ to: "/auth" });
       return;
     }
     setBotName(name);
+    setSelectedPlatform(platform === "discord" ? "discord" : "telegram");
     setCreating(true);
   }
 
@@ -122,15 +126,7 @@ function TemplatePage() {
                 <div className="min-w-0">
                   <h1 className="text-3xl font-bold md:text-4xl">{title}</h1>
                   <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
-                    <span
-                      className={`inline-flex items-center rounded-md px-1.5 py-0.5 font-medium ${
-                        data.platform === "discord"
-                          ? "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400"
-                          : "bg-sky-500/10 text-sky-600 dark:text-sky-400"
-                      }`}
-                    >
-                      {data.platform === "discord" ? "Discord" : "Telegram"}
-                    </span>
+                    <PlatformBadges platforms={platforms} />
                     <span className="rounded-md bg-emerald-500/10 px-1.5 py-0.5 font-medium text-emerald-600 dark:text-emerald-400">
                       {t.marketplace.free}
                     </span>
@@ -144,7 +140,7 @@ function TemplatePage() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => openUseTemplate(title)}
+                  onClick={() => openUseTemplate(title, data.platform)}
                   className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90"
                 >
                   {t.marketplace.useTemplate}
@@ -282,6 +278,13 @@ function TemplatePage() {
             autoFocus
             className="rounded-xl border bg-background px-4 py-2.5 text-sm outline-none focus:border-primary"
           />
+          {platforms.length > 1 && (
+            <PlatformPicker
+              label={t.marketplace.platformLabel}
+              value={selectedPlatform}
+              onChange={setSelectedPlatform}
+            />
+          )}
           <DialogFooter className="gap-2">
             <button
               type="button"

@@ -605,6 +605,7 @@ export const en: Translation = {
     showingBots: (count, total) => `Showing ${count} of ${total} projects`,
   },
   marketplace: {
+    platformLabel: "Platform",
     title: "Marketplace",
     subtitle: "Free bot templates shared by the BotForge community. Pick one and start building.",
     searchPlaceholder: "Search templates…",

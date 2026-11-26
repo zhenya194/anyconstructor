@@ -10,6 +10,8 @@ import { deleteUserTemplate, listUserTemplates } from "@/lib/user-templates";
 import { TEMPLATE_IDS, type TemplateChoice } from "@/lib/templates";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { MailButton } from "@/components/MailButton";
+import { MarketplaceLink } from "@/components/MarketplaceLink";
+import { PlatformBadges } from "@/components/PlatformPicker";
 import { localizeServerError, useTranslation } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
@@ -182,6 +184,7 @@ function Dashboard() {
           </Link>
           <div className="flex items-center gap-4 text-sm">
             <span className="hidden text-muted-foreground sm:inline">{user.email}</span>
+            <MarketplaceLink className="rounded-full border px-4 py-2 font-semibold hover:bg-secondary" />
             <MailButton />
             <ThemeToggle />
             <Link
@@ -320,10 +323,8 @@ function Dashboard() {
                                 ? t.dashboard.templatePublic
                                 : t.dashboard.templatePrivate}
                             </span>
-                            <span>
-                              {tpl.platform === "discord" ? "Discord" : "Telegram"} ·{" "}
-                              {t.dashboard.templateCommands(tpl.commandCount)}
-                            </span>
+                            <PlatformBadges platforms={["telegram", "discord"]} />
+                            <span>{t.dashboard.templateCommands(tpl.commandCount)}</span>
                           </span>
                         </button>
                         <button

@@ -6,8 +6,10 @@ import { toast } from "sonner";
 import { getSessionUser } from "@/lib/auth";
 import { createBotFromPublicTemplate } from "@/lib/bots";
 import { listMarketplaceTemplates, type SavedTemplate } from "@/lib/user-templates";
-import { builtinTemplateRef } from "@/lib/templates";
+import { builtinTemplateRef, marketplaceTemplatePlatforms } from "@/lib/templates";
+import { PlatformBadges, PlatformPicker } from "@/components/PlatformPicker";
 import { SiteHeader } from "@/components/SiteHeader";
+import type { Platform } from "@/lib/flow";
 import { localizeServerError, useTranslation } from "@/lib/i18n";
 import {
   Dialog,
@@ -40,6 +42,7 @@ function Marketplace() {
   const [search, setSearch] = useState("");
   const [platform, setPlatform] = useState<PlatformFilter>("all");
   const [selected, setSelected] = useState<SavedTemplate | null>(null);
+  const [selectedPlatform, setSelectedPlatform] = useState<Platform>("telegram");
   const [botName, setBotName] = useState("");
 
   useEffect(() => {
@@ -52,9 +55,9 @@ function Marketplace() {
   });
 
   const create = useMutation({
-    mutationFn: async (template: SavedTemplate) =>
+    mutationFn: async ({ template, platform }: { template: SavedTemplate; platform: Platform }) =>
       createBotFromPublicTemplate({
-        data: { name: botName.trim(), templateId: template.id },
+        data: { name: botName.trim(), templateId: template.id, platform },
       }),
     onSuccess: (created) => {
       toast.success(t.marketplace.created);
@@ -77,14 +80,17 @@ function Marketplace() {
         ...template,
         name: meta?.name ?? template.name,
         description: meta?.desc ?? template.description,
+        platforms: marketplaceTemplatePlatforms(template.id),
       };
     });
     return list.filter((template) => {
       const matchesName = query === "" || template.name.toLowerCase().includes(query);
-      const matchesPlatform = platform === "all" || template.platform === platform;
+      const matchesPlatform = platform === "all" || template.platforms.includes(platform);
       return matchesName && matchesPlatform;
     });
   }, [templates.data, search, platform, t.dashboard.templates]);
+
+  const selectedPlatforms = selected ? marketplaceTemplatePlatforms(selected.id) : [];
 
   function openTemplate(template: SavedTemplate) {
     if (!signedIn) {
@@ -92,6 +98,7 @@ function Marketplace() {
       return;
     }
     setBotName(template.name);
+    setSelectedPlatform(template.platform === "discord" ? "discord" : "telegram");
     setSelected(template);
   }
 
@@ -184,15 +191,7 @@ function Marketplace() {
                   </p>
                 )}
                 <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
-                  <span
-                    className={`inline-flex items-center rounded-md px-1.5 py-0.5 font-medium ${
-                      template.platform === "discord"
-                        ? "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400"
-                        : "bg-sky-500/10 text-sky-600 dark:text-sky-400"
-                    }`}
-                  >
-                    {template.platform === "discord" ? "Discord" : "Telegram"}
-                  </span>
+                  <PlatformBadges platforms={template.platforms} />
                   <span className="rounded-md bg-muted px-1.5 py-0.5 font-medium text-muted-foreground">
                     {t.marketplace.publicLabel}
                   </span>
@@ -239,6 +238,13 @@ function Marketplace() {
             autoFocus
             className="rounded-xl border bg-background px-4 py-2.5 text-sm outline-none focus:border-primary"
           />
+          {selectedPlatforms.length > 1 && (
+            <PlatformPicker
+              label={t.marketplace.platformLabel}
+              value={selectedPlatform}
+              onChange={setSelectedPlatform}
+            />
+          )}
           <DialogFooter className="gap-2">
             <button
               type="button"
@@ -249,7 +255,9 @@ function Marketplace() {
             </button>
             <button
               type="button"
-              onClick={() => selected && create.mutate(selected)}
+              onClick={() =>
+                selected && create.mutate({ template: selected, platform: selectedPlatform })
+              }
               disabled={create.isPending || !botName.trim()}
               className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
             >

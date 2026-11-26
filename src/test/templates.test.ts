@@ -12,6 +12,7 @@ import {
   customTemplateKey,
   isTemplateChoice,
   isTemplateId,
+  marketplaceTemplatePlatforms,
   parseTemplateFeatures,
   templateFlow,
   templateOutline,
@@ -42,6 +43,12 @@ describe("creation templates", () => {
     expect(builtinTemplateRef("quiz")).toBeNull();
     expect(builtinTemplateRef("builtin:quiz:web")).toBeNull();
     expect(builtinTemplateRef("builtin:clinic:telegram")).toBeNull();
+  });
+
+  it("offers user-saved templates for both platforms and built-ins for their own", () => {
+    expect(marketplaceTemplatePlatforms("builtin:quiz:telegram")).toEqual(["telegram"]);
+    expect(marketplaceTemplatePlatforms("builtin:quiz:discord")).toEqual(["discord"]);
+    expect(marketplaceTemplatePlatforms("3f1c9a2e-template")).toEqual(["telegram", "discord"]);
   });
 
   it("separates built-in templates from user-saved ones", () => {

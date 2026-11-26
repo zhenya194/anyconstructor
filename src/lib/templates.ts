@@ -69,6 +69,16 @@ export function builtinMarketplaceTemplates(): BuiltinMarketplaceEntry[] {
   return entries;
 }
 
+/**
+ * Platforms a marketplace entry can start a bot on. Built-in cards are bound to
+ * one platform; user-saved templates fit both, since the flow is filtered to
+ * the target platform when the bot is created.
+ */
+export function marketplaceTemplatePlatforms(id: string): Platform[] {
+  const builtin = builtinTemplateRef(id);
+  return builtin ? [builtin.platform] : ["telegram", "discord"];
+}
+
 /** English fallback shown before the UI localizes a built-in template. */
 export const BUILTIN_TEMPLATE_FALLBACK: Record<
   MarketplaceTemplateId,
