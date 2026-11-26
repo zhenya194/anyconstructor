@@ -587,6 +587,7 @@ export const zh: Translation = {
     showingBots: (count, total) => `显示 ${count} / ${total} 个项目`,
   },
   marketplace: {
+    platformLabel: "平台",
     title: "模板市场",
     subtitle: "来自 BotForge 社区的免费机器人模板。选择一个即可开始创作。",
     searchPlaceholder: "搜索模板…",

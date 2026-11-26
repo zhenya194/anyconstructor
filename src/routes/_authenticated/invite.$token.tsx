@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Users } from "lucide-react";
 import { acceptInvite, getInvite } from "@/lib/bots";
 import { MailButton } from "@/components/MailButton";
+import { MarketplaceLink } from "@/components/MarketplaceLink";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { localizeServerError, useTranslation } from "@/lib/i18n";
 
@@ -59,6 +60,7 @@ function InvitePage() {
             {t.account.backToBots}
           </Link>
           <div className="flex items-center gap-4">
+            <MarketplaceLink className="rounded-full border px-4 py-2 text-sm font-semibold hover:bg-secondary" />
             <MailButton />
             <ThemeToggle />
           </div>

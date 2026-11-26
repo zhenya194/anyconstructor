@@ -607,6 +607,7 @@ export const ja: Translation = {
     showingBots: (count, total) => `${total} 件中 ${count} 件を表示`,
   },
   marketplace: {
+    platformLabel: "プラットフォーム",
     title: "テンプレート市場",
     subtitle:
       "BotForge コミュニティによる無料のボットテンプレート。ひとつ選んですぐに始められます。",

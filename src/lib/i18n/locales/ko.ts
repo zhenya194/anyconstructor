@@ -598,6 +598,7 @@ export const ko: Translation = {
     showingBots: (count, total) => `${total}개 프로젝트 중 ${count}개 표시`,
   },
   marketplace: {
+    platformLabel: "플랫폼",
     title: "마켓플레이스",
     subtitle: "BotForge 커뮤니티가 공유하는 무료 봇 템플릿입니다. 하나를 골라 만들기를 시작하세요.",
     searchPlaceholder: "템플릿 검색…",

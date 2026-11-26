@@ -12,6 +12,7 @@ import {
 } from "@/lib/auth";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { MailButton } from "@/components/MailButton";
+import { MarketplaceLink } from "@/components/MarketplaceLink";
 import {
   Dialog,
   DialogContent,
@@ -143,6 +144,7 @@ function AccountPage() {
             {t.account.backToBots}
           </Link>
           <div className="flex items-center gap-4">
+            <MarketplaceLink className="rounded-full border px-4 py-2 text-sm font-semibold hover:bg-secondary" />
             <MailButton />
             <ThemeToggle />
             <button
