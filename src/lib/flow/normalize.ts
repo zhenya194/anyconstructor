@@ -597,6 +597,11 @@ function normalizeBlock(
   }
 }
 
+/**
+ * A grid cell, clamped to the canvas. Fractional cells are kept (rounded to a thousandth of
+ * a cell, which is well under one pixel) because dropped blocks stay exactly where the
+ * pointer released them instead of snapping to the lattice.
+ */
 function toCell(raw: unknown): Cell | null {
   if (typeof raw !== "object" || raw === null) return null;
   const o = raw as Record<string, unknown>;
@@ -604,7 +609,7 @@ function toCell(raw: unknown): Cell | null {
   const r = o["r"];
   if (typeof c !== "number" || typeof r !== "number") return null;
   if (!Number.isFinite(c) || !Number.isFinite(r)) return null;
-  const clamp = (n: number) => Math.min(1024, Math.max(0, Math.round(n)));
+  const clamp = (n: number) => Math.min(1024, Math.max(0, Math.round(n * 1000) / 1000));
   return { c: clamp(c), r: clamp(r) };
 }
 

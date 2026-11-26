@@ -30,26 +30,35 @@ import {
 /** Pseudo-id of the «Инициализация» card when it acts as a plane obstacle. */
 export const INIT_SECTION_ID = "__init__";
 
-const cellKey = (c: number, r: number) => `${c},${r}`;
-
-/** Cells covered by `taken`, ignoring `selfId`. */
-function busyCells(taken: Iterable<PlacedItem>, selfId?: string): Set<string> {
-  const busy = new Set<string>();
-  for (const it of taken) {
-    if (selfId !== undefined && it.id === selfId) continue;
-    for (let dc = 0; dc < it.size.cw; dc++) {
-      for (let dr = 0; dr < it.size.ch; dr++) busy.add(cellKey(it.pos.c + dc, it.pos.r + dr));
-    }
-  }
-  return busy;
+/** True when two placed rectangles share at least one cell. */
+function cellsOverlap(
+  a: { pos: Cell; size: Footprint },
+  b: { pos: Cell; size: Footprint },
+): boolean {
+  return (
+    a.pos.c < b.pos.c + b.size.cw &&
+    b.pos.c < a.pos.c + a.size.cw &&
+    a.pos.r < b.pos.r + b.size.ch &&
+    b.pos.r < a.pos.r + a.size.ch
+  );
 }
 
-function fits(busy: Set<string>, cell: Cell, size: Footprint): boolean {
+/**
+ * True when `size` at `cell` hits nothing in `taken` (ignoring `selfId`).
+ * Rectangle math keeps the check correct for cells that carry sub-cell precision
+ * (blocks stay exactly where the pointer released them).
+ */
+function fits(
+  taken: Iterable<PlacedItem>,
+  selfId: string | undefined,
+  cell: Cell,
+  size: Footprint,
+): boolean {
   if (cell.c < 0 || cell.r < 0) return false;
-  for (let dc = 0; dc < size.cw; dc++) {
-    for (let dr = 0; dr < size.ch; dr++) {
-      if (busy.has(cellKey(cell.c + dc, cell.r + dr))) return false;
-    }
+  const probe = { pos: cell, size };
+  for (const it of taken) {
+    if (selfId !== undefined && it.id === selfId) continue;
+    if (cellsOverlap(probe, it)) return false;
   }
   return true;
 }
@@ -61,7 +70,7 @@ export function isFreeCell(
   size: Footprint,
   selfId?: string,
 ): boolean {
-  return fits(busyCells(taken, selfId), cell, size);
+  return fits(taken, selfId, cell, size);
 }
 
 /** Bottom row covered by any placed item, for the "fresh row" fallback. */
@@ -78,8 +87,9 @@ export function findFreeCell(
   size: Footprint,
   selfId?: string,
 ): Cell {
-  const busy = busyCells(taken, selfId);
-  if (fits(busy, want, size)) return want;
+  // Materialized once: the ring search probes the same list over and over.
+  const items = [...taken];
+  if (fits(items, selfId, want, size)) return want;
   const dist2 = (x: Cell) => (x.c - want.c) ** 2 + (x.r - want.r) ** 2;
   for (let d = 1; d < 4096; d++) {
     const ring: Cell[] = [];
@@ -93,24 +103,11 @@ export function findFreeCell(
     }
     ring.sort((a, b) => dist2(a) - dist2(b));
     for (const cell of ring) {
-      if (fits(busy, cell, size)) return cell;
+      if (fits(items, selfId, cell, size)) return cell;
     }
   }
   // No free cell within reach: drop onto a fresh row below everything placed so far.
-  return { c: 0, r: maxUsedRow(taken) + 1 };
-}
-
-/** True when two placed rectangles share at least one cell. */
-function cellsOverlap(
-  a: { pos: Cell; size: Footprint },
-  b: { pos: Cell; size: Footprint },
-): boolean {
-  return (
-    a.pos.c < b.pos.c + b.size.cw &&
-    b.pos.c < a.pos.c + a.size.cw &&
-    a.pos.r < b.pos.r + b.size.ch &&
-    b.pos.r < a.pos.r + a.size.ch
-  );
+  return { c: 0, r: maxUsedRow(items) + 1 };
 }
 
 /**
@@ -178,15 +175,15 @@ export function pushOverlapping(
 
 /** First free cell in reading order — auto-layout for items without a saved cell. */
 export function firstFreeCell(taken: Iterable<PlacedItem>, size: Footprint): Cell {
-  const busy = busyCells(taken);
+  const items = [...taken];
   for (let r = 0; r < 256; r++) {
     for (let c = 0; c < 256; c++) {
       const cell = { c, r };
-      if (fits(busy, cell, size)) return cell;
+      if (fits(items, undefined, cell, size)) return cell;
     }
   }
   // Never return an occupied cell: fall back to a fresh row below everything placed.
-  return { c: 0, r: maxUsedRow(taken) + 1 };
+  return { c: 0, r: maxUsedRow(items) + 1 };
 }
 
 /** Item list in placed form, ready for occupancy math. */

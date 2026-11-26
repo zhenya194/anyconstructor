@@ -434,6 +434,8 @@ export function EditorCanvas({
         >
           <section
             data-card
+            data-drag-root=""
+            onPointerDown={(e) => startCardDrag(e, "moveinitcard")}
             {...dropTargetDataset({ kind: "init" })}
             onDragOver={(e) => e.preventDefault()}
             onDrop={(e) =>
@@ -452,8 +454,6 @@ export function EditorCanvas({
             }}
           >
             <div
-              data-drag-root=""
-              onPointerDown={(e) => startCardDrag(e, "moveinitcard")}
               className={`rounded-2xl border border-orange-500/40 bg-orange-500/[0.04] p-4 shadow-sm ${
                 dropTarget?.kind === "init" ? "ring-2 ring-primary" : ""
               }`}
