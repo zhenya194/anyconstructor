@@ -3,8 +3,12 @@ import { describe, expect, it } from "vitest";
 import { generateBotFiles } from "@/lib/codegen";
 import { blockSupportedOn, initBlockSupportedOn, parseFlow, type Platform } from "@/lib/flow";
 import {
+  BUILTIN_TEMPLATE_IDS,
   MAX_TEMPLATE_FEATURES,
+  MARKETPLACE_TEMPLATE_IDS,
   TEMPLATE_IDS,
+  builtinMarketplaceTemplates,
+  builtinTemplateRef,
   customTemplateKey,
   isTemplateChoice,
   isTemplateId,
@@ -16,11 +20,28 @@ import {
 const PLATFORMS: Platform[] = ["telegram", "discord"];
 
 describe("creation templates", () => {
-  it("exposes exactly quiz, support and base", () => {
-    expect([...TEMPLATE_IDS]).toEqual(["quiz", "support", "base"]);
+  it("offers only the empty and base templates in the create form", () => {
+    expect([...TEMPLATE_IDS]).toEqual(["empty", "base"]);
+    expect(isTemplateId("empty")).toBe(true);
     expect(isTemplateId("quiz")).toBe(true);
     expect(isTemplateId("clinic")).toBe(false);
     expect(isTemplateId(undefined)).toBe(false);
+    expect(BUILTIN_TEMPLATE_IDS).toEqual([...TEMPLATE_IDS, ...MARKETPLACE_TEMPLATE_IDS]);
+  });
+
+  it("publishes quiz, support and three more built-in templates in the marketplace", () => {
+    expect([...MARKETPLACE_TEMPLATE_IDS]).toEqual(["quiz", "support", "faq", "feedback", "orders"]);
+    const entries = builtinMarketplaceTemplates();
+    expect(entries).toHaveLength(MARKETPLACE_TEMPLATE_IDS.length * 2);
+    for (const entry of entries) {
+      expect(builtinTemplateRef(entry.id)).toEqual({
+        template: entry.template,
+        platform: entry.platform,
+      });
+    }
+    expect(builtinTemplateRef("quiz")).toBeNull();
+    expect(builtinTemplateRef("builtin:quiz:web")).toBeNull();
+    expect(builtinTemplateRef("builtin:clinic:telegram")).toBeNull();
   });
 
   it("separates built-in templates from user-saved ones", () => {
@@ -33,7 +54,8 @@ describe("creation templates", () => {
   });
 
   for (const platform of PLATFORMS) {
-    for (const id of TEMPLATE_IDS) {
+    for (const id of BUILTIN_TEMPLATE_IDS) {
+      if (id === "empty") continue;
       it(`${id} template (${platform}) parses, fits the platform and generates code`, () => {
         const flow = parseFlow(templateFlow(id, platform));
 
@@ -54,6 +76,16 @@ describe("creation templates", () => {
       });
     }
   }
+
+  it("empty template starts with a completely blank flow", () => {
+    for (const platform of PLATFORMS) {
+      const flow = parseFlow(templateFlow("empty", platform));
+      expect(flow.commands).toEqual([]);
+      expect(flow.init).toEqual([]);
+      const files = generateBotFiles("Empty", flow, "single", platform);
+      expect(files["bot.py"]).toBeDefined();
+    }
+  });
 
   it("base template is almost empty: /start says Hello! plus DB init and menu", () => {
     const flow = parseFlow(templateFlow("base", "telegram"));

@@ -31,7 +31,7 @@ function Dashboard() {
   const { t } = useTranslation();
   const [name, setName] = useState("");
   const [kind, setKind] = useState<"telegram" | "discord">("telegram");
-  const [template, setTemplate] = useState<TemplateChoice>("base");
+  const [template, setTemplate] = useState<TemplateChoice>("empty");
   const [searchQuery, setSearchQuery] = useState("");
   const [filter, setFilter] = useState<ProjectFilter>("all");
   const [renamingId, setRenamingId] = useState<string | null>(null);
@@ -106,8 +106,8 @@ function Dashboard() {
     mutationFn: (templateId: string) => deleteUserTemplate({ data: { id: templateId } }),
     onSuccess: (_result, templateId) => {
       toast.success(t.dashboard.templateDeleted);
-      // The selection falls back to the base template when the chosen one is gone.
-      setTemplate((current) => (current === `custom:${templateId}` ? "base" : current));
+      // The selection falls back to the default empty template when the chosen one is gone.
+      setTemplate((current) => (current === `custom:${templateId}` ? "empty" : current));
       qc.invalidateQueries({ queryKey: ["user-templates"] });
     },
     onError: (e) => toast.error(localizeServerError(e, t)),

@@ -4,8 +4,12 @@ import { appError } from "./errors";
 import type { SavedTemplate } from "./db.server";
 import { parseFlow } from "./flow";
 import {
+  BUILTIN_TEMPLATE_FALLBACK,
   MAX_SAVED_TEMPLATES,
   MAX_TEMPLATE_NAME,
+  builtinMarketplaceTemplates,
+  builtinTemplateRef,
+  templateFlow,
   parseTemplateDescription,
   parseTemplateFeatures,
   parseTemplateVisibility,
@@ -88,11 +92,25 @@ export const saveBotAsTemplate = createServerFn({ method: "POST" })
     );
   });
 
-/** Public templates shown in the marketplace. Browsing needs no account. */
+/** Built-in catalogue entries plus public templates, shown in the marketplace. */
 export const listMarketplaceTemplates = createServerFn({ method: "POST" }).handler(
   async (): Promise<SavedTemplate[]> => {
     const db = await import("./db.server");
-    return db.listPublicTemplates();
+    const builtin = builtinMarketplaceTemplates().map(({ id, template, platform }) => {
+      const flow = parseFlow(templateFlow(template, platform));
+      const meta = BUILTIN_TEMPLATE_FALLBACK[template];
+      return {
+        id,
+        name: meta.name,
+        platform,
+        description: meta.description,
+        features: [],
+        commandCount: flow.commands.length,
+        visibility: "public" as const,
+        created_at: "",
+      };
+    });
+    return [...builtin, ...db.listPublicTemplates()];
   },
 );
 
@@ -110,6 +128,18 @@ export type PublicTemplateDetails = {
 export const getPublicTemplateDetails = createServerFn({ method: "POST" })
   .validator(parseId)
   .handler(async ({ data }): Promise<PublicTemplateDetails | null> => {
+    const builtin = builtinTemplateRef(data.id);
+    if (builtin) {
+      const meta = BUILTIN_TEMPLATE_FALLBACK[builtin.template];
+      return {
+        id: data.id,
+        name: meta.name,
+        platform: builtin.platform,
+        description: meta.description,
+        features: [],
+        outline: templateOutline(parseFlow(templateFlow(builtin.template, builtin.platform))),
+      };
+    }
     const db = await import("./db.server");
     const template = db.getPublicTemplate(data.id);
     if (!template) return null;
