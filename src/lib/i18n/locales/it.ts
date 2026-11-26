@@ -613,6 +613,7 @@ export const it: Translation = {
     showingBots: (count, total) => `Visualizzati ${count} di ${total} progetti`,
   },
   marketplace: {
+    platformLabel: "Piattaforma",
     title: "Marketplace",
     subtitle:
       "Modelli di bot gratuiti condivisi dalla community di BotForge. Scegline uno e inizia a costruire.",

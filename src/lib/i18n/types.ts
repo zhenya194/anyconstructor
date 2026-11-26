@@ -200,6 +200,8 @@ export interface Translation {
     subtitle: string;
     searchPlaceholder: string;
     filterAll: string;
+    /** Label above the Telegram/Discord choice when starting a bot from a template. */
+    platformLabel: string;
     free: string;
     publicLabel: string;
     commands: (count: number) => string;

@@ -611,6 +611,7 @@ export const tr: Translation = {
     showingBots: (count, total) => `${total} projeden ${count} tanesi gösteriliyor`,
   },
   marketplace: {
+    platformLabel: "Platform",
     title: "Pazar yeri",
     subtitle:
       "BotForge topluluğunun paylaştığı ücretsiz bot şablonları. Birini seçin ve oluşturmaya başlayın.",

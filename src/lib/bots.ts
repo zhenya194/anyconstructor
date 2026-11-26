@@ -103,25 +103,36 @@ export const createBot = createServerFn({ method: "POST" })
     return db.createBot(user.id, data.name, data.platform, flow);
   });
 
-/** Creates a bot from a public template of any user (marketplace "Use template"). */
+/**
+ * Creates a bot from a public template of any user (marketplace "Use template").
+ * `platform` lets the user pick Telegram or Discord for user-saved templates;
+ * built-in cards fall back to the platform encoded in their id.
+ */
 export const createBotFromPublicTemplate = createServerFn({ method: "POST" })
-  .validator((input: unknown): { name: string; templateId: string } => {
-    const i = input as { name?: unknown; templateId?: unknown } | null;
-    if (typeof i?.templateId !== "string" || !i.templateId) throw appError("invalidTemplateId");
-    return { name: parseBotName(i.name), templateId: i.templateId };
-  })
+  .validator(
+    (
+      input: unknown,
+    ): { name: string; templateId: string; platform: "telegram" | "discord" | null } => {
+      const i = input as { name?: unknown; templateId?: unknown; platform?: unknown } | null;
+      if (typeof i?.templateId !== "string" || !i.templateId) throw appError("invalidTemplateId");
+      const platform =
+        i?.platform === "discord" ? "discord" : i?.platform === "telegram" ? "telegram" : null;
+      return { name: parseBotName(i.name), templateId: i.templateId, platform };
+    },
+  )
   .handler(async ({ data }): Promise<Bot> => {
     const db = await import("./db.server");
     const user = db.currentSessionUser();
     if (!user) throw appError("unauthorized");
     const builtin = builtinTemplateRef(data.templateId);
     if (builtin) {
-      const flow = parseFlow(templateFlow(builtin.template, builtin.platform));
-      return db.createBot(user.id, data.name, builtin.platform, flow);
+      const platform = data.platform ?? builtin.platform;
+      const flow = parseFlow(templateFlow(builtin.template, platform));
+      return db.createBot(user.id, data.name, platform, flow);
     }
     const saved = db.getPublicTemplate(data.templateId);
     if (!saved) throw appError("templateNotFound");
-    const platform = saved.platform === "discord" ? "discord" : "telegram";
+    const platform = data.platform ?? (saved.platform === "discord" ? "discord" : "telegram");
     return db.createBot(
       user.id,
       data.name,

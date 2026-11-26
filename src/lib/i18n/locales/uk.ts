@@ -609,6 +609,7 @@ export const uk: Translation = {
     showingBots: (count, total) => `Показано ${count} з ${total} проєктів`,
   },
   marketplace: {
+    platformLabel: "Платформа",
     title: "Маркетплейс",
     subtitle:
       "Безкоштовні шаблони ботів від спільноти BotForge. Оберіть шаблон і почніть збирання.",

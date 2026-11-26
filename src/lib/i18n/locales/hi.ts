@@ -606,6 +606,7 @@ export const hi: Translation = {
     showingBots: (count, total) => `${total} में से ${count} प्रोजेक्ट दिख रहे हैं`,
   },
   marketplace: {
+    platformLabel: "प्लेटफ़ॉर्म",
     title: "मार्केटप्लेस",
     subtitle:
       "BotForge समुदाय द्वारा साझा किए गए मुफ़्त बॉट टेम्पलेट। एक चुनें और बनाना शुरू करें।",
