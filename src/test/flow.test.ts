@@ -23,7 +23,6 @@ import {
   normalizeStepName,
   normalizeVariableName,
   parseFlow,
-  pushOverlapping,
   stackedBlocks,
   stackedPixelSize,
   TILE_GAP,
@@ -648,57 +647,6 @@ describe("grid placement", () => {
     expect(cell.c).toBeGreaterThanOrEqual(0);
     expect(cell.r).toBeGreaterThanOrEqual(0);
     expect(isFreeCell(taken, cell, { cw: 1, ch: 1 })).toBe(true);
-  });
-});
-
-describe("pushOverlapping", () => {
-  const at = (id: string, c: number, r: number, cw = 1, ch = 1): PlacedItem => ({
-    id,
-    pos: { c, r },
-    size: { cw, ch },
-  });
-
-  it("leaves a free drop exactly where it was placed", () => {
-    const taken = [at("a", 0, 0)];
-    expect(pushOverlapping(taken, "b", { c: 3, r: 2 }, { cw: 1, ch: 1 }, { c: 2, r: 2 })).toEqual(
-      [],
-    );
-  });
-
-  it("pushes the block under the drop in the drag direction", () => {
-    const taken = [at("a", 0, 0), at("b", 2, 0)];
-    // Dragged left from (3,0) onto (2,0): `b` moves one cell further left.
-    expect(pushOverlapping(taken, "x", { c: 2, r: 0 }, { cw: 1, ch: 1 }, { c: 3, r: 0 })).toEqual([
-      { id: "b", pos: { c: 1, r: 0 } },
-    ]);
-  });
-
-  it("cascades the push into blocks further along", () => {
-    const taken = [at("a", 2, 0), at("b", 3, 0), at("c", 4, 0)];
-    // Dragging `c` left onto `b` shoves `b` into `a`, so both move left.
-    expect(
-      pushOverlapping(taken, "c", { c: 3, r: 0 }, { cw: 1, ch: 1 }, { c: 4, r: 0 }).sort((x, y) =>
-        x.id.localeCompare(y.id),
-      ),
-    ).toEqual([
-      { id: "a", pos: { c: 1, r: 0 } },
-      { id: "b", pos: { c: 2, r: 0 } },
-    ]);
-  });
-
-  it("pushes a neighbour clear of a block parked between cells", () => {
-    const taken = [at("a", 2, 0)];
-    // Dropped at 1.4 of a cell: `a` moves just past the dropped block's right edge.
-    expect(
-      pushOverlapping(taken, "x", { c: 1.4, r: 0 }, { cw: 1, ch: 1 }, { c: 0.9, r: 0 }),
-    ).toEqual([{ id: "a", pos: { c: 2.4, r: 0 } }]);
-  });
-
-  it("pushes vertically for a vertical drag", () => {
-    const taken = [at("a", 0, 1), at("b", 0, 3)];
-    expect(pushOverlapping(taken, "x", { c: 0, r: 3 }, { cw: 1, ch: 1 }, { c: 0, r: 2 })).toEqual([
-      { id: "b", pos: { c: 0, r: 4 } },
-    ]);
   });
 });
 
