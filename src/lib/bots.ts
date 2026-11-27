@@ -39,32 +39,12 @@ export type Bot = {
   permissions?: BotPermissions;
   /** True when the current user is a collaborator rather than the owner. */
   shared?: boolean;
+  /** Revision stamp; changes on every edit and is used for conflict detection. */
+  updated_at: string;
 };
 
 /** List rows without the (potentially huge) flow payload — the dashboard never reads it. */
 export type BotSummary = Omit<Bot, "flow">;
-
-export type BotPlatformFilter = "all" | "telegram" | "discord";
-
-export interface BotFilterOptions {
-  search?: string;
-  platform?: BotPlatformFilter;
-}
-
-export function filterBots<T extends { name: string; platform: string }>(
-  bots: T[],
-  options: BotFilterOptions = {},
-): T[] {
-  const query = options.search?.trim().toLowerCase() ?? "";
-  const platform = options.platform ?? "all";
-
-  return bots.filter((bot) => {
-    const matchesName = query === "" || bot.name.toLowerCase().includes(query);
-    const matchesPlatform =
-      platform === "all" || bot.platform.toLowerCase() === platform.toLowerCase();
-    return matchesName && matchesPlatform;
-  });
-}
 
 function parseId(input: unknown): { id: string } {
   const id = (input as { id?: unknown } | null)?.id;
@@ -203,18 +183,25 @@ export const renameBot = createServerFn({ method: "POST" })
   });
 
 export const saveBotFlow = createServerFn({ method: "POST" })
-  .validator((input: unknown): { id: string; flow: unknown } => {
+  .validator((input: unknown): { id: string; flow: unknown; baseUpdatedAt?: string } => {
     const flow = (input as { flow?: unknown } | null)?.flow;
+    const baseUpdatedAt = (input as { baseUpdatedAt?: unknown } | null)?.baseUpdatedAt;
     checkFlowSize(flow);
-    return { ...parseId(input), flow };
+    return {
+      ...parseId(input),
+      flow,
+      // Optional: when the client sends the revision it loaded, an edit made on
+      // top of another user's save is rejected instead of silently overwriting it.
+      ...(typeof baseUpdatedAt === "string" && baseUpdatedAt ? { baseUpdatedAt } : {}),
+    };
   })
-  .handler(async ({ data }): Promise<{ ok: true }> => {
+  .handler(async ({ data }): Promise<{ ok: true; updatedAt: string }> => {
     const db = await import("./db.server");
     const user = db.currentSessionUser();
     if (!user) throw appError("unauthorized");
     const flow: Flow = parseFlow(data.flow);
-    db.updateBotFlow(user.id, data.id, flow);
-    return { ok: true };
+    const updatedAt = db.updateBotFlow(user.id, data.id, flow, data.baseUpdatedAt);
+    return { ok: true, updatedAt };
   });
 
 export const deleteBot = createServerFn({ method: "POST" })

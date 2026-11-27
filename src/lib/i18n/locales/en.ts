@@ -176,11 +176,12 @@ export const en: Translation = {
   },
   errors: {
     generic: "Something went wrong. Please try again.",
+
+    flowConflict: "This bot was changed by someone else. Reload and reapply your edit.",
     unauthorized: "Not signed in",
     invalidEmail: "Invalid email",
     passwordTooShort: "Password must be at least 6 characters",
     passwordRequired: "Enter a password",
-    emailTaken: "This email is already registered — sign in",
     invalidCredentials: "Incorrect email or password",
     invalidSession: "Invalid session",
     sessionEnded: "Session already ended",
@@ -201,7 +202,6 @@ export const en: Translation = {
     inviteGone: "Invitation not found or already used",
     inviteWrongAccount: "This invitation was sent to a different email address",
     cannotInviteOwner: "You can't invite the bot owner",
-    userNotRegistered: "No account with this email",
     alreadyCollaborator: "This user is already a co-author",
     inviteAlreadySent: "An invitation has already been sent to this user",
     invalidChatType: "Invalid chat type",

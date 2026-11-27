@@ -317,6 +317,13 @@ const MIGRATIONS: string[] = [
   ALTER TABLE bot_templates ADD COLUMN description TEXT NOT NULL DEFAULT '';
   ALTER TABLE bot_templates ADD COLUMN features TEXT NOT NULL DEFAULT '[]';
   `,
+  `
+  -- Revision stamp for optimistic concurrency: two collaborators saving at the
+  -- same time no longer silently overwrite each other (last-write-wins).
+  ALTER TABLE bots ADD COLUMN updated_at TEXT;
+  UPDATE bots SET updated_at = created_at WHERE updated_at IS NULL;
+  CREATE INDEX IF NOT EXISTS idx_bots_updated ON bots(updated_at);
+  `,
 ];
 
 function migrate(database: DatabaseSync): void {
@@ -365,6 +372,7 @@ type BotRow = {
   flow: string;
   is_active: number;
   created_at: string;
+  updated_at: string;
 };
 
 export function hashPassword(password: string): string {
@@ -626,12 +634,17 @@ export function refreshEmailCode(
 }
 
 /**
- * Public origin used in emails. APP_BASE_URL wins; otherwise it is derived from
- * the current request, which is correct behind a reverse proxy as well.
+ * Public origin used in emails. APP_BASE_URL wins. Deriving it from the request
+ * Host header is only a development fallback: behind a misconfigured proxy that
+ * header is attacker-controllable, which would let someone poison the link in
+ * a password-reset mail. Production therefore requires an explicit origin.
  */
 export function appBaseUrl(): string {
   const configured = process.env["APP_BASE_URL"]?.trim();
   if (configured) return configured.replace(/\/+$/, "");
+  if (process.env["NODE_ENV"] === "production") {
+    throw new Error("APP_BASE_URL must be set in production");
+  }
   const host = getRequestHeader("host");
   const forwarded = getRequestHeader("x-forwarded-proto")?.split(",")[0]?.trim();
   const proto = forwarded === "https" ? "https" : "http";
@@ -880,6 +893,7 @@ function toBot(row: BotRow, role: BotRole = "owner", permissions?: BotPermission
     flow: parseFlow(row.flow),
     is_active: row.is_active === 1,
     created_at: row.created_at,
+    updated_at: row.updated_at,
     role,
     permissions: effectivePermissions(role, permissions),
     shared: role !== "owner",
@@ -902,6 +916,7 @@ function toBotSummary(
     username: row.username,
     is_active: row.is_active === 1,
     created_at: row.created_at,
+    updated_at: row.updated_at,
     role,
     permissions: effectivePermissions(role, permissions),
     shared: role !== "owner",
@@ -911,12 +926,12 @@ function toBotSummary(
 export function listBots(userId: string): BotSummary[] {
   const owned = db
     .prepare(
-      "SELECT id, user_id, name, platform, username, is_active, created_at FROM bots WHERE user_id = ? ORDER BY created_at DESC",
+      "SELECT id, user_id, name, platform, username, is_active, created_at, updated_at FROM bots WHERE user_id = ? ORDER BY created_at DESC",
     )
     .all(userId) as BotSummaryRow[];
   const shared = db
     .prepare(
-      `SELECT b.id, b.user_id, b.name, b.platform, b.username, b.is_active, b.created_at,
+      `SELECT b.id, b.user_id, b.name, b.platform, b.username, b.is_active, b.created_at, b.updated_at,
               c.role, c.can_host, c.can_secrets, c.can_invite
        FROM bots b
        JOIN bot_collaborators c ON c.bot_id = b.id
@@ -1002,8 +1017,8 @@ export function createBot(
   const createdAt = new Date().toISOString();
   const parsed = parseFlow(flow);
   db.prepare(
-    "INSERT INTO bots (id, user_id, name, platform, created_at, flow) VALUES (?, ?, ?, ?, ?, ?)",
-  ).run(id, userId, name, platform, createdAt, JSON.stringify(parsed));
+    "INSERT INTO bots (id, user_id, name, platform, created_at, updated_at, flow) VALUES (?, ?, ?, ?, ?, ?, ?)",
+  ).run(id, userId, name, platform, createdAt, createdAt, JSON.stringify(parsed));
   return {
     id,
     user_id: userId,
@@ -1013,6 +1028,7 @@ export function createBot(
     flow: parsed,
     is_active: false,
     created_at: createdAt,
+    updated_at: createdAt,
     role: "owner",
     shared: false,
   };
@@ -1021,18 +1037,45 @@ export function createBot(
 export function updateBotName(userId: string, id: string, name: string): void {
   const { bot } = requireBotCapability(userId, id, "edit");
   if (bot.name === name) return;
-  db.prepare("UPDATE bots SET name = ? WHERE id = ?").run(name, bot.id);
+  db.prepare("UPDATE bots SET name = ?, updated_at = ? WHERE id = ?").run(
+    name,
+    new Date().toISOString(),
+    bot.id,
+  );
   logBotAudit(bot.id, userId, "bot_renamed", name);
 }
 
-export function updateBotFlow(userId: string, id: string, flow: unknown): void {
+/**
+ * Persists a flow edit and returns the new revision stamp. When `baseUpdatedAt`
+ * is given, the write only lands if nobody else saved since that revision;
+ * otherwise it throws `flowConflict` instead of overwriting the other edit.
+ */
+export function updateBotFlow(
+  userId: string,
+  id: string,
+  flow: unknown,
+  baseUpdatedAt?: string,
+): string {
   const { bot } = requireBotCapability(userId, id, "edit");
   const before = parseFlow(bot.flow);
   const after = parseFlow(flow);
-  db.prepare("UPDATE bots SET flow = ? WHERE id = ?").run(JSON.stringify(after), bot.id);
+  const updatedAt = new Date().toISOString();
+  if (baseUpdatedAt !== undefined) {
+    const result = db
+      .prepare("UPDATE bots SET flow = ?, updated_at = ? WHERE id = ? AND updated_at = ?")
+      .run(JSON.stringify(after), updatedAt, bot.id, baseUpdatedAt);
+    if (Number(result.changes) === 0) throw appError("flowConflict");
+  } else {
+    db.prepare("UPDATE bots SET flow = ?, updated_at = ? WHERE id = ?").run(
+      JSON.stringify(after),
+      updatedAt,
+      bot.id,
+    );
+  }
   // Autosave may re-save an unchanged flow; only real content edits go to the journal.
   const summary = summarizeFlowChange(before, after);
   if (summary.changed) logBotAudit(bot.id, userId, "flow_updated", null, summary);
+  return updatedAt;
 }
 
 export function deleteBot(userId: string, id: string): void {
