@@ -1,5 +1,14 @@
 import type { Block, CommandBlock, Flow, InlineButton } from "../flow";
-import { callbackPayload, flowSecretRefs, getCommandBlocks, hasSecretRef } from "../flow";
+import {
+  callbackPayload,
+  flowSecretRefs,
+  getCommandBlocks,
+  hasSecretRef,
+  STARS_AMOUNT_VAR,
+  STARS_CHARGE_VAR,
+  STARS_PAYER_VAR,
+  STARS_PAYLOAD_VAR,
+} from "../flow";
 import {
   API_DEFS,
   API_BODY,
@@ -79,6 +88,8 @@ type Needs = {
   sent: boolean;
   db: boolean;
   fsm: boolean;
+  /** Any Telegram Stars block (invoice or refund). */
+  stars: boolean;
 };
 
 function newNeeds(): Needs {
@@ -96,6 +107,7 @@ function newNeeds(): Needs {
     sent: false,
     db: false,
     fsm: false,
+    stars: false,
   };
 }
 
@@ -152,6 +164,10 @@ function scanNeeds(blocks: Block[], n: Needs): void {
       case "db_delete":
         n.db = true;
         break;
+      case "stars_invoice":
+      case "stars_refund":
+        n.stars = true;
+        break;
     }
   }
 }
@@ -171,13 +187,19 @@ function mergeNeeds(a: Needs, b: Needs): Needs {
     sent: a.sent || b.sent,
     db: a.db || b.db,
     fsm: a.fsm || b.fsm,
+    stars: a.stars || b.stars,
   };
 }
 
 /** aiogram type imports required by the given capabilities. */
-function typeImports(n: Needs, opts: { menu: boolean; callbacks: boolean }): string[] {
+function typeImports(
+  n: Needs,
+  opts: { menu: boolean; callbacks: boolean; payment?: boolean },
+): string[] {
   const types = ["Message"];
   if (opts.callbacks) types.push("CallbackQuery");
+  if (opts.payment) types.push("PreCheckoutQuery");
+  if (n.stars) types.push("LabeledPrice");
   if (n.inline) types.push("InlineKeyboardButton", "InlineKeyboardMarkup");
   if (n.replyKb) types.push("KeyboardButton", "ReplyKeyboardMarkup");
   if (n.removeKb) types.push("ReplyKeyboardRemove");
@@ -354,6 +376,31 @@ function renderBlock(b: Block, level: number, ctx: Ctx, track: boolean): string[
       const call = `await http_request(${args.join(", ")})`;
       return [b.variable.length > 0 ? `${i}uvars[${pyStr(b.variable)}] = ${call}` : `${i}${call}`];
     }
+    case "stars_invoice": {
+      const title = b.title.trim();
+      if (title.length === 0) return [`${i}pass  # укажите название товара`];
+      const description = b.description.trim() || title;
+      // Telegram Stars: one price item, currency XTR, no provider token.
+      return [
+        `${i}${lead}await message.answer_invoice(`,
+        `${i}${INDENT}title=${emitText(title)},`,
+        `${i}${INDENT}description=${emitText(description)},`,
+        `${i}${INDENT}payload=${pyStr(b.payload.trim() || "stars")},`,
+        `${i}${INDENT}currency="XTR",`,
+        `${i}${INDENT}prices=[LabeledPrice(label=${emitText(title)}, amount=${b.amount})],`,
+        `${i})`,
+      ];
+    }
+    case "stars_refund": {
+      const charge = b.chargeVariable.trim() || STARS_CHARGE_VAR;
+      const payer = b.payerVariable.trim() || STARS_PAYER_VAR;
+      return [
+        `${i}_payer = uvars.get(${pyStr(payer)}, "")`,
+        `${i}_charge = uvars.get(${pyStr(charge)}, "")`,
+        `${i}if _payer.isdigit() and _charge:`,
+        `${i}${INDENT}await message.bot.refund_star_payment(user_id=int(_payer), telegram_payment_charge_id=_charge)`,
+      ];
+    }
     case "goto":
       return gotoLines(b.command, level, ctx, "uid");
     case "delay":
@@ -437,6 +484,7 @@ function renderRunnerBody(
   level: number,
   ctx: Ctx,
   uidExpr = "message.from_user.id if message.from_user else 0",
+  payment = false,
 ): string[] {
   const i = INDENT.repeat(level);
   const n = newNeeds();
@@ -444,6 +492,18 @@ function renderRunnerBody(
   return [
     `${i}uid = ${uidExpr}`,
     `${i}uvars = user_vars_of(uid)`,
+    ...(payment
+      ? [
+          // The payment trigger stores the receipt data so refunds and follow-up
+          // blocks can use it as {stars_amount}, {stars_charge_id}, etc.
+          `${i}_paid = message.successful_payment`,
+          `${i}if _paid is not None:`,
+          `${i}${INDENT}uvars[${pyStr(STARS_AMOUNT_VAR)}] = str(_paid.total_amount)`,
+          `${i}${INDENT}uvars[${pyStr(STARS_CHARGE_VAR)}] = _paid.telegram_payment_charge_id`,
+          `${i}${INDENT}uvars[${pyStr(STARS_PAYLOAD_VAR)}] = _paid.invoice_payload`,
+          `${i}${INDENT}uvars[${pyStr(STARS_PAYER_VAR)}] = str(uid)`,
+        ]
+      : []),
     ...(n.sent ? [`${i}sent_msg = None`] : []),
     ...renderBlocks(blocks, level, ctx, n.sent),
   ];
@@ -552,6 +612,22 @@ async def capture_reply(message: Message) -> None:
 async def on_callback(callback: CallbackQuery) -> None:
     await callback.answer()`;
 
+/** Telegram demands a pre-checkout answer within 10 seconds; Stars invoices are always confirmed. */
+const PRE_CHECKOUT_BODY = `
+
+@router.pre_checkout_query()
+async def on_pre_checkout(query: PreCheckoutQuery) -> None:
+    await query.answer(ok=True)`;
+
+/** COMMON_BODY with the pre-checkout handler and its import when the flow sells Stars. */
+function commonBody(withPreCheckout: boolean): string {
+  if (!withPreCheckout) return COMMON_BODY;
+  return COMMON_BODY.replace(
+    "from aiogram.types import CallbackQuery, Message",
+    "from aiogram.types import CallbackQuery, Message, PreCheckoutQuery",
+  ).concat(PRE_CHECKOUT_BODY);
+}
+
 export function generateTelegramFiles(
   botName: string,
   rawFlow: Flow,
@@ -637,7 +713,7 @@ def is_admin(user_id: int) -> bool:
   }
   files["handlers/common.py"] = pythonFile(
     "Ответы на кнопки и сбор ответов пользователя.",
-    COMMON_BODY,
+    commonBody(allNeeds.stars),
   );
 
   const cmdIdx = flow.commands
@@ -649,8 +725,11 @@ def is_admin(user_id: int) -> bool:
   const cbIdx = flow.commands
     .map((c, i) => i)
     .filter((i) => flow.commands[i]!.trigger === "callback");
+  const payIdx = flow.commands
+    .map((c, i) => i)
+    .filter((i) => flow.commands[i]!.trigger === "payment");
 
-  const modNames = [...cmdIdx, ...cbIdx, ...msgIdx].map((i) => modules[i]!);
+  const modNames = [...cmdIdx, ...cbIdx, ...payIdx, ...msgIdx].map((i) => modules[i]!);
   const listeners = stepListenersOf(flow);
   const imports = [
     "from aiogram import Router",
@@ -663,6 +742,8 @@ def is_admin(user_id: int) -> bool:
   const initLines = ["router = Router()"];
   for (const i of cmdIdx) initLines.push(`router.include_router(${modules[i]}.router)`);
   for (const i of cbIdx) initLines.push(`router.include_router(${modules[i]}.router)`);
+  // Payment handlers must precede common (its reply capture eats any incoming message).
+  for (const i of payIdx) initLines.push(`router.include_router(${modules[i]}.router)`);
   initLines.push("router.include_router(common.router)");
   if (listeners.length > 0) initLines.push("router.include_router(steps.router)");
   for (const i of msgIdx) initLines.push(`router.include_router(${modules[i]}.router)`);
@@ -671,7 +752,7 @@ def is_admin(user_id: int) -> bool:
     [...imports, "", ...initLines].join("\n"),
   );
 
-  for (const i of [...cmdIdx, ...cbIdx, ...msgIdx]) {
+  for (const i of [...cmdIdx, ...cbIdx, ...payIdx, ...msgIdx]) {
     const cmd = flow.commands[i]!;
     files[`handlers/${modules[i]}.py`] = moduleFile(cmd, ctx);
   }
@@ -689,11 +770,14 @@ function moduleFile(cmd: CommandBlock, ctx: Ctx): string {
   scanNeeds(cmd.blocks, n);
   const isCmd = cmd.trigger === "command";
   const isCb = cmd.trigger === "callback";
+  const isPay = cmd.trigger === "payment";
   const doc = isCmd
     ? `Команда /${docText(cmd.name)}.`
     : isCb
       ? `Отвечает на нажатие inline-кнопки «${docText(cmd.name)}».`
-      : `Реакция на сообщение «${docText(cmd.name)}».`;
+      : isPay
+        ? "Успешная оплата в Telegram Stars."
+        : `Реакция на сообщение «${docText(cmd.name)}».`;
 
   const lines: string[] = [];
   if (n.delay) lines.push("import asyncio");
@@ -730,12 +814,17 @@ function moduleFile(cmd: CommandBlock, ctx: Ctx): string {
       1,
       ctx,
       "uid if uid is not None else (message.from_user.id if message.from_user else 0)",
+      isPay,
     ),
   );
   lines.push("");
   lines.push("");
   if (isCmd) {
     lines.push(`@router.message(Command(${pyStr(cmd.name)}))`);
+    lines.push("async def handle(message: Message) -> None:");
+    lines.push(`${INDENT}await run(message)`);
+  } else if (isPay) {
+    lines.push("@router.message(F.successful_payment)");
     lines.push("async def handle(message: Message) -> None:");
     lines.push(`${INDENT}await run(message)`);
   } else if (isCb) {
@@ -832,12 +921,19 @@ function singleFile(flow: Flow, allNeeds: Needs, ctx: Ctx, botName: string): str
   const cbIdx = flow.commands
     .map((c, i) => i)
     .filter((i) => flow.commands[i]!.trigger === "callback");
+  const payIdx = flow.commands
+    .map((c, i) => i)
+    .filter((i) => flow.commands[i]!.trigger === "payment");
   const hasDbInit = flow.init.some((b) => b.type === "db_init");
   const needsDb = allNeeds.db || hasDbInit;
 
-  const types = typeImports(allNeeds, { menu: hasMenuBlock(flow), callbacks: true });
+  const types = typeImports(allNeeds, {
+    menu: hasMenuBlock(flow),
+    callbacks: true,
+    payment: allNeeds.stars,
+  });
   const aiogram = ["Bot", "Dispatcher", "Router"];
-  if (msgIdx.length > 0 || cbIdx.length > 0) aiogram.push("F");
+  if (msgIdx.length > 0 || cbIdx.length > 0 || payIdx.length > 0) aiogram.push("F");
 
   const lines: string[] = [];
   lines.push("import asyncio");
@@ -931,10 +1027,11 @@ function singleFile(flow: Flow, allNeeds: Needs, ctx: Ctx, botName: string): str
     const cmd = flow.commands[i]!;
     const isCmd = cmd.trigger === "command";
     const isCb = cmd.trigger === "callback";
+    const isPay = cmd.trigger === "payment";
     lines.push("");
     lines.push("");
     lines.push(
-      `# ${isCmd ? `Команда /${docText(cmd.name)}` : isCb ? `Нажатие кнопки «${docText(cmd.name)}»` : `Реакция на «${docText(cmd.name)}»`}`,
+      `# ${isCmd ? `Команда /${docText(cmd.name)}` : isCb ? `Нажатие кнопки «${docText(cmd.name)}»` : isPay ? "Оплата в Telegram Stars" : `Реакция на «${docText(cmd.name)}»`}`,
     );
     lines.push(`async def run_${ctx.idents[i]}(message: Message, uid: int | None = None) -> None:`);
     lines.push(
@@ -943,12 +1040,17 @@ function singleFile(flow: Flow, allNeeds: Needs, ctx: Ctx, botName: string): str
         1,
         ctx,
         "uid if uid is not None else (message.from_user.id if message.from_user else 0)",
+        isPay,
       ),
     );
     lines.push("");
     lines.push("");
     if (isCmd) {
       lines.push(`@router.message(Command(${pyStr(cmd.name)}))`);
+      lines.push(`async def on_${ctx.idents[i]}(message: Message) -> None:`);
+      lines.push(`${INDENT}await run_${ctx.idents[i]}(message)`);
+    } else if (isPay) {
+      lines.push("@router.message(F.successful_payment)");
       lines.push(`async def on_${ctx.idents[i]}(message: Message) -> None:`);
       lines.push(`${INDENT}await run_${ctx.idents[i]}(message)`);
     } else if (isCb) {
@@ -971,9 +1073,18 @@ function singleFile(flow: Flow, allNeeds: Needs, ctx: Ctx, botName: string): str
 
   for (const i of cmdIdx) emitPair(i);
   for (const i of cbIdx) emitPair(i);
+  for (const i of payIdx) emitPair(i);
 
   lines.push("");
   lines.push("");
+  if (allNeeds.stars) {
+    lines.push("# Подтверждение оплаты в Telegram Stars");
+    lines.push("@router.pre_checkout_query()");
+    lines.push("async def on_pre_checkout(query: PreCheckoutQuery) -> None:");
+    lines.push(`${INDENT}await query.answer(ok=True)`);
+    lines.push("");
+    lines.push("");
+  }
   lines.push("# Ответы на кнопки и сбор ответов пользователя");
   lines.push(
     "@router.message(lambda m: m.from_user is not None and m.from_user.id in PENDING_REPLIES)",

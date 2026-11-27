@@ -401,6 +401,8 @@ function renderDiscordBlock(b: Block, level: number, ctx: Ctx, track: boolean): 
     case "quiz":
     case "reply_keyboard":
     case "remove_keyboard":
+    case "stars_invoice":
+    case "stars_refund":
       return [`${i}pass  # блок не поддерживается в Discord`];
     case "reaction":
       return [

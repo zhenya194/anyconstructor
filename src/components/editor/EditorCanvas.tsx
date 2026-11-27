@@ -170,10 +170,13 @@ export function EditorCanvas({
 
   /**
    * Connects two nodes with a strip that always runs out → in. A command (a trigger) is
-   * always the source, whichever of the two ports the drag started from.
+   * always the source, whichever of the two ports the drag started from. Init blocks are
+   * not part of the strip graph: they all live inside the single «Инициализация» card.
    */
   const connectNodes = (aId: string, aPort: string, bId: string) => {
     if (aId === bId) return;
+    const isInit = (id: string) => flow.init.some((x) => x.id === id);
+    if (isInit(aId) || isInit(bId)) return;
     const isCommand = (id: string) => flow.commands.some((c) => c.id === id);
     let fromId = aId;
     let toId = bId;
@@ -303,7 +306,8 @@ export function EditorCanvas({
         portEl?.dataset["nodeId"] ?? cardEl?.dataset["blockId"] ?? cardEl?.dataset["cardId"];
       const targetPort = portEl ?? cardEl?.querySelector<HTMLElement>("[data-port]") ?? null;
       let target: { nodeId: string; pos: { x: number; y: number } } | null = null;
-      if (nodeId && nodeId !== connecting.fromId && targetPort) {
+      const initNode = nodeId ? flow.init.some((x) => x.id === nodeId) : false;
+      if (nodeId && !initNode && nodeId !== connecting.fromId && targetPort) {
         const r = targetPort.getBoundingClientRect();
         target = {
           nodeId,
@@ -504,6 +508,7 @@ export function EditorCanvas({
                     icon={meta.icon}
                     order={bi + 1}
                     dragPayload={`moveinit:${b.id}`}
+                    ports={false}
                     onDelete={() =>
                       update((f) => {
                         f.init = f.init.filter((x) => x.id !== b.id);
@@ -612,30 +617,34 @@ export function EditorCanvas({
                         </IconBtn>
                       </div>
                     </div>
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      <div className="flex items-center rounded-lg border bg-background pl-3 focus-within:border-primary">
-                        {c.trigger === "command" && (
-                          <span className="text-muted-foreground">/</span>
-                        )}
-                        <input
-                          value={c.name}
-                          placeholder={triggerMeta(c.trigger).hint}
-                          maxLength={c.trigger === "command" ? 32 : MAX_TRIGGER_TEXT}
-                          className="w-full bg-transparent px-1 py-2 text-sm outline-none"
-                          onChange={(e) =>
-                            updateCmd(
-                              c.id,
-                              (x) => {
-                                x.name =
-                                  x.trigger === "command"
-                                    ? normalizeCommand(e.target.value)
-                                    : e.target.value;
-                              },
-                              { coalesce: `cmd:${c.id}` },
-                            )
-                          }
-                        />
-                      </div>
+                    <div
+                      className={`grid gap-2 ${c.trigger === "payment" ? "" : "sm:grid-cols-2"}`}
+                    >
+                      {c.trigger !== "payment" && (
+                        <div className="flex items-center rounded-lg border bg-background pl-3 focus-within:border-primary">
+                          {c.trigger === "command" && (
+                            <span className="text-muted-foreground">/</span>
+                          )}
+                          <input
+                            value={c.name}
+                            placeholder={triggerMeta(c.trigger).hint}
+                            maxLength={c.trigger === "command" ? 32 : MAX_TRIGGER_TEXT}
+                            className="w-full bg-transparent px-1 py-2 text-sm outline-none"
+                            onChange={(e) =>
+                              updateCmd(
+                                c.id,
+                                (x) => {
+                                  x.name =
+                                    x.trigger === "command"
+                                      ? normalizeCommand(e.target.value)
+                                      : e.target.value;
+                                },
+                                { coalesce: `cmd:${c.id}` },
+                              )
+                            }
+                          />
+                        </div>
+                      )}
                       <input
                         value={c.description}
                         placeholder={t.editor.descriptionPlaceholder}

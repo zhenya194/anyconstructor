@@ -36,6 +36,7 @@ export function BlockCard({
   footer,
   nested,
   onPortPointerDown,
+  ports = true,
 }: {
   b: Block | InitBlock;
   order: number;
@@ -52,6 +53,8 @@ export function BlockCard({
   /** Children grid of a container; drawn below the node card, outside its border. */
   nested?: ReactNode;
   onPortPointerDown?: (e: ReactPointerEvent, nodeId: string, portType: "in" | "out") => void;
+  /** Connection ports; init blocks set this to false (they live in one init card, not on strips). */
+  ports?: boolean;
 }) {
   const { selectedIds, toggleSelect, duplicateBlocks, startBlockDrag } = useEditor();
   const { t } = useTranslation();
@@ -115,7 +118,7 @@ export function BlockCard({
   );
   const portClass =
     "absolute z-20 flex h-6 w-6 cursor-crosshair items-center justify-center rounded-full border-2 border-primary bg-background shadow-md transition-all hover:scale-125 hover:bg-primary/20 active:scale-95";
-  const ports = (
+  const portNodes = (
     <>
       <div
         data-port={`${b.id}:in`}
@@ -158,7 +161,7 @@ export function BlockCard({
         }`}
         style={{ width, height }}
       >
-        {ports}
+        {ports && portNodes}
         {headerRow}
         <div className="flex-1 overflow-y-auto p-3">{body}</div>
       </div>
@@ -181,7 +184,7 @@ export function BlockCard({
           selected ? "ring-2 ring-primary border-primary" : ""
         }`}
       >
-        {ports}
+        {ports && portNodes}
         {headerRow}
         {body}
         {footer}

@@ -29,6 +29,9 @@ import {
   MAX_DB_TABLES,
   MAX_POLL_OPTIONS,
   MAX_SELECT_OPTIONS,
+  MAX_STARS_DESCRIPTION,
+  MAX_STARS_PAYLOAD,
+  MAX_STARS_TITLE,
   MAX_USER_ID,
   MAX_VARIABLE_NAME,
   MAX_STEP_NAME,
@@ -46,7 +49,13 @@ import {
   nestedBlocks,
   syncFlowOrder,
 } from "./grid";
-import { clampDelay, DEFAULT_NEW_BLOCK_LABELS, uid, type NewBlockLabels } from "./factory";
+import {
+  clampDelay,
+  clampStarsAmount,
+  DEFAULT_NEW_BLOCK_LABELS,
+  uid,
+  type NewBlockLabels,
+} from "./factory";
 
 const ADMIN_PERMISSION_SET: ReadonlySet<string> = new Set<string>(ADMIN_PERMISSION_KEYS);
 
@@ -153,9 +162,9 @@ const FSM_BLOCK_TYPES: ReadonlySet<string> = new Set([
   "fsm_listen",
 ]);
 
-/** Trigger kinds the palette offers on the given platform (callback_data has no Discord counterpart). */
+/** Trigger kinds the palette offers on the given platform (callback_data and Stars have no Discord counterpart). */
 export function triggerSupportedOn(trigger: TriggerKind, platform: Platform): boolean {
-  return platform === "telegram" || trigger !== "callback";
+  return platform === "telegram" || (trigger !== "callback" && trigger !== "payment");
 }
 
 /** Blocks the palette offers on the given platform (codegen skips the rest). */
@@ -163,11 +172,14 @@ export function blockSupportedOn(type: BlockType, platform: Platform): boolean {
   if (platform === "telegram") {
     return type !== "embed" && type !== "set_role" && type !== "select_menu";
   }
-  // Discord has no reply keyboard, quiz polls, a Telegram-style command menu or dialog steps.
+  // Discord has no reply keyboard, quiz polls, a Telegram-style command menu, dialog
+  // steps or Telegram Stars payments.
   return (
     type !== "reply_keyboard" &&
     type !== "remove_keyboard" &&
     type !== "quiz" &&
+    type !== "stars_invoice" &&
+    type !== "stars_refund" &&
     !FSM_BLOCK_TYPES.has(type)
   );
 }
@@ -197,7 +209,9 @@ export function filterFlowForPlatform(flow: Flow, platform: Platform): Flow {
   // Callback triggers are Telegram-only; loading the flow on Discord drops them
   // (their blocks vanish with the card, like FSM blocks do).
   if (platform === "discord") {
-    clone.commands = clone.commands.filter((c) => c.trigger !== "callback");
+    clone.commands = clone.commands.filter(
+      (c) => c.trigger !== "callback" && c.trigger !== "payment",
+    );
   }
   for (const c of clone.commands) c.blocks = keep(c.blocks);
   clone.init = clone.init.filter((b) => initBlockSupportedOn(b.type, platform));
@@ -497,6 +511,32 @@ function normalizeBlock(
         body: typeof raw["body"] === "string" ? raw["body"] : "",
         variable: normalizeVariableName(typeof raw["variable"] === "string" ? raw["variable"] : ""),
       };
+    case "stars_invoice":
+      return {
+        id,
+        type: "stars_invoice",
+        title: clampText(typeof raw["title"] === "string" ? raw["title"] : "", MAX_STARS_TITLE),
+        description: clampText(
+          typeof raw["description"] === "string" ? raw["description"] : "",
+          MAX_STARS_DESCRIPTION,
+        ),
+        payload: clampText(
+          typeof raw["payload"] === "string" ? raw["payload"] : "",
+          MAX_STARS_PAYLOAD,
+        ),
+        amount: clampStarsAmount(Number(raw["amount"])),
+      };
+    case "stars_refund":
+      return {
+        id,
+        type: "stars_refund",
+        chargeVariable: normalizeVariableName(
+          typeof raw["chargeVariable"] === "string" ? raw["chargeVariable"] : "",
+        ),
+        payerVariable: normalizeVariableName(
+          typeof raw["payerVariable"] === "string" ? raw["payerVariable"] : "",
+        ),
+      };
     case "goto":
       return {
         id,
@@ -708,7 +748,9 @@ export function parseFlow(raw: unknown, labels: NewBlockLabels = DEFAULT_NEW_BLO
             blocks.push(n);
           }
           const trigger: TriggerKind =
-            c.trigger === "message" || c.trigger === "callback" ? c.trigger : "command";
+            c.trigger === "message" || c.trigger === "callback" || c.trigger === "payment"
+              ? c.trigger
+              : "command";
           const rawName = typeof c.name === "string" ? c.name : "";
           let name: string;
           if (trigger === "command") {

@@ -1,5 +1,13 @@
 import type { Block, BlockType, InitBlock, InitBlockType } from "./types";
-import { MIN_POLL_OPTIONS, MAX_POLL_OPTIONS, REACTION_EMOJIS } from "./constants";
+import {
+  MAX_POLL_OPTIONS,
+  MAX_STARS_AMOUNT,
+  MIN_POLL_OPTIONS,
+  MIN_STARS_AMOUNT,
+  REACTION_EMOJIS,
+  STARS_CHARGE_VAR,
+  STARS_PAYER_VAR,
+} from "./constants";
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
 
@@ -55,6 +63,10 @@ export function newBlock(
       return { id, type, target: "bot_last" };
     case "http_request":
       return { id, type, method: "GET", url: "", body: "", variable: "" };
+    case "stars_invoice":
+      return { id, type, title: "", description: "", payload: "", amount: 1 };
+    case "stars_refund":
+      return { id, type, chargeVariable: STARS_CHARGE_VAR, payerVariable: STARS_PAYER_VAR };
     case "goto":
       return { id, type, command: "" };
     case "delay":
@@ -143,6 +155,12 @@ export function normalizeCommand(name: string): string {
 /** Clamps a delay to 1–60 seconds. */
 export function clampDelay(n: number): number {
   return Math.min(60, Math.max(1, Math.round(Number.isFinite(n) ? n : 1)));
+}
+
+/** Clamps a Stars price to a positive integer within the UI cap. */
+export function clampStarsAmount(n: number): number {
+  const v = Math.round(Number.isFinite(n) ? n : MIN_STARS_AMOUNT);
+  return Math.min(MAX_STARS_AMOUNT, Math.max(MIN_STARS_AMOUNT, v));
 }
 
 /** Clamps poll option count to the Telegram limit. */

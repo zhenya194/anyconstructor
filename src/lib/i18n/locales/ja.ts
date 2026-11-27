@@ -397,6 +397,18 @@ export const ja: Translation = {
           ? `メッセージ下のドロップダウン（select menu）。選択した項目は変数「${variable}」に保存されます。Discord のみ。`
           : "メッセージ下のドロップダウン（select menu）。選択した項目は変数に保存されます。Discord のみ。",
     },
+    starsInvoice: {
+      titlePlaceholder: "商品名",
+      descriptionPlaceholder: "商品の説明",
+      payloadPlaceholder: "内部ペイロード（任意）",
+      amountLabel: "価格",
+      hint: "Telegram Stars の請求書を送信します（通貨 XTR）。支払いは自動で確認され、金額・支払い ID・支払者 ID は「Telegram Stars の支払い」トリガー用に保存されます。",
+    },
+    starsRefund: {
+      chargePlaceholder: "支払い ID の変数（既定 stars_charge_id）",
+      payerPlaceholder: "支払者 ID の変数（既定 stars_payer_id）",
+      hint: "支払い済みの Stars を返金します（refundStarPayment）。値は「Telegram Stars の支払い」トリガーが入力します。",
+    },
     discord: {
       embedTitle: "タイトル",
       embedTitlePlaceholder: "埋め込みメッセージのタイトル",
@@ -414,6 +426,9 @@ export const ja: Translation = {
     },
   },
   preview: {
+    starsInvoiceFallback: "Telegram Stars の請求書",
+    starsInvoiceAmount: (amount) => `${amount} ⭐`,
+    starsRefundNote: "Stars の支払いを返金",
     emptyMessage: "空のメッセージ",
     adminsHeader: "管理者",
     idNotSet: "ID 未設定",
@@ -458,6 +473,12 @@ export const ja: Translation = {
     selectVariableNote: (name) => `選択 →「${name}」`,
   },
   simulator: {
+    starsInvoiceNote: (amount) =>
+      `⭐ @ ⭐ の Stars 請求書（サンドボックスでは支払いを再現しません）`.replace(
+        "@",
+        String(amount),
+      ),
+    starsRefundNote: "⭐ Stars の返金（サンドボックスでは支払いを再現しません）",
     initStart: "ボットを初期化中…",
     adminsRegistered: (n) => `登録済みの管理者：${n}`,
     commandsMenuTelegramOnly: "「メニューのコマンド」をスキップ：Telegram のみ",
@@ -1060,6 +1081,8 @@ export const ja: Translation = {
       db_init: "データベース",
     },
     blockMeta: {
+      stars_invoice: "Telegram Stars の請求書",
+      stars_refund: "Stars を返金",
       admin_if: "管理者の場合",
       set_role: "ロールを付与/削除",
       message: "メッセージ",
@@ -1088,6 +1111,7 @@ export const ja: Translation = {
       fsm_reset: "ステップをリセット",
     },
     blockGroups: {
+      stars: "Telegram Stars",
       message: "メッセージ",
       keyboard: "キーボード",
       db: "データベース",
@@ -1095,6 +1119,7 @@ export const ja: Translation = {
       more: "その他",
     },
     triggers: {
+      payment: "Telegram Stars の支払い",
       command: "コマンド",
       message: "メッセージへのリアクション",
       callback: "コールバックボタン",

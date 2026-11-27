@@ -32,6 +32,8 @@ import {
   MessageCircle,
   MousePointerClick,
   ListChecks,
+  Star,
+  Undo2,
 } from "lucide-react";
 import {
   isInitBlock,
@@ -43,7 +45,7 @@ import {
   type TriggerKind,
 } from "@/lib/flow";
 import type { Translation } from "@/lib/i18n";
-export type BlockGroup = "message" | "keyboard" | "db" | "dialog" | "more";
+export type BlockGroup = "message" | "keyboard" | "db" | "stars" | "dialog" | "more";
 
 export function getInitMeta(
   t: Translation,
@@ -160,6 +162,18 @@ export function getBlockMeta(
       group: "more",
     },
     {
+      type: "stars_invoice",
+      label: t.editor.blockMeta.stars_invoice,
+      icon: <Star className="h-4 w-4" />,
+      group: "stars",
+    },
+    {
+      type: "stars_refund",
+      label: t.editor.blockMeta.stars_refund,
+      icon: <Undo2 className="h-4 w-4" />,
+      group: "stars",
+    },
+    {
       type: "db_insert",
       label: t.editor.blockMeta.db_insert,
       icon: <ListPlus className="h-4 w-4" />,
@@ -227,6 +241,7 @@ export function getBlockGroupLabels(t: Translation): Record<BlockGroup, string> 
     message: t.editor.blockGroups.message,
     keyboard: t.editor.blockGroups.keyboard,
     db: t.editor.blockGroups.db,
+    stars: t.editor.blockGroups.stars,
     dialog: t.editor.blockGroups.dialog,
     more: t.editor.blockGroups.more,
   };
@@ -254,20 +269,27 @@ export function getTriggerMeta(
       icon: <MousePointerClick className="h-4 w-4" />,
       hint: t.editor.triggers.callbackHint,
     },
+    {
+      trigger: "payment",
+      label: t.editor.triggers.payment,
+      icon: <Star className="h-4 w-4" />,
+      hint: "",
+    },
   ];
 }
 
 /** Tile accent: init blocks orange, DB command blocks yellow, dialog (FSM) blocks dark green. */
 export function blockTone(b: Block | InitBlock): "orange" | "yellow" | "green" | undefined {
   if (isInitBlock(b)) return "orange";
-  if (b.type.startsWith("db_")) return "yellow";
+  if (b.type.startsWith("db_") || b.type.startsWith("stars_")) return "yellow";
   if (b.type.startsWith("fsm_")) return "green";
   return undefined;
 }
 
 /** Blocks save/download when a command is unnamed or names repeat. */
 export function flowProblem(flow: Flow, t: Translation): string | null {
-  const names = flow.commands.map((c) => c.name.trim());
+  // «Оплата Stars» fires on the payment update itself, so it has no name to validate.
+  const names = flow.commands.filter((c) => c.trigger !== "payment").map((c) => c.name.trim());
   if (names.some((n) => !n)) return t.editor.flowErrors.commandNeedsName;
   if (new Set(names).size !== names.length) return t.editor.flowErrors.duplicateNames;
   return null;

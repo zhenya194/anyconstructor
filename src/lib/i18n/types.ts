@@ -677,6 +677,18 @@ export interface Translation {
       selectedShown: string;
       descHint: string;
     };
+    starsInvoice: {
+      titlePlaceholder: string;
+      descriptionPlaceholder: string;
+      payloadPlaceholder: string;
+      amountLabel: string;
+      hint: string;
+    };
+    starsRefund: {
+      chargePlaceholder: string;
+      payerPlaceholder: string;
+      hint: string;
+    };
     selectMenu: {
       textLabel: string;
       textPlaceholder: string;
@@ -746,6 +758,9 @@ export interface Translation {
     roleIdMissing: string;
     selectMenuCount: (count: number) => string;
     selectVariableNote: (name: string) => string;
+    starsInvoiceFallback: string;
+    starsInvoiceAmount: (amount: number) => string;
+    starsRefundNote: string;
   };
   /** Notes emitted by the in-browser sandbox simulator (journal and feed). */
   simulator: {
@@ -791,6 +806,8 @@ export interface Translation {
     selectPicked: (label: string, variable?: string) => string;
     selectMenuTelegramOnly: string;
     selectMenuNoOptions: string;
+    starsInvoiceNote: (amount: number) => string;
+    starsRefundNote: string;
   };
   editor: {
     backToBots: string;
@@ -1012,6 +1029,8 @@ export interface Translation {
       ask: string;
       set_variable: string;
       http_request: string;
+      stars_invoice: string;
+      stars_refund: string;
       db_insert: string;
       db_get: string;
       db_update: string;
@@ -1027,6 +1046,7 @@ export interface Translation {
       message: string;
       keyboard: string;
       db: string;
+      stars: string;
       dialog: string;
       more: string;
     };
@@ -1035,6 +1055,7 @@ export interface Translation {
       message: string;
       callback: string;
       callbackHint: string;
+      payment: string;
     };
   };
 }
