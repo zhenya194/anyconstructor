@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { appError } from "./errors";
 
 import type { SavedTemplate } from "./db.server";
+import { checkFlowSize } from "./bots";
 import { parseFlow } from "./flow";
 import {
   BUILTIN_TEMPLATE_FALLBACK,
@@ -47,6 +48,7 @@ function parseSaveInput(input: unknown): {
   if (!botId) throw appError("invalidBotId");
   const name = typeof i?.name === "string" ? i.name.trim().slice(0, MAX_TEMPLATE_NAME) : "";
   if (!name) throw appError("templateNameRequired");
+  checkFlowSize(i?.flow);
   return {
     botId,
     name,

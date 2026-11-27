@@ -373,7 +373,9 @@ export const sendAiMessage = createServerFn({ method: "POST" })
       const db = await import("./db.server");
       const user = db.currentSessionUser();
       if (!user) throw appError("unauthorized");
-      const { bot } = db.requireBotAccess(user.id, data.botId);
+      // The assistant proposes flow edits and spends the server's AI credits, so
+      // it is an editing action: viewers must not be able to call it.
+      const { bot } = db.requireBotCapability(user.id, data.botId, "edit");
       // Server-only: fetch/fs/API-key live behind this dynamic import.
       const { generateAiResponse } = await import("./openrouter.server");
 
