@@ -40,6 +40,7 @@ import { MailButton } from "@/components/MailButton";
 import { MarketplaceLink } from "@/components/MarketplaceLink";
 import { localizeServerError, useTranslation } from "@/lib/i18n";
 import { effectivePermissions, type BotPermissions, type BotRole } from "@/lib/roles";
+import { hashString } from "@/lib/utils";
 import {
   Dialog,
   DialogContent,
@@ -315,8 +316,9 @@ function Editor() {
     const data = bot.data as Bot | null | undefined;
     if (!data) return;
     // The client Bot type carries no updatedAt, so use a cheap stable signature of the
-    // server snapshot instead (id + creation time + serialized size). No deep compare.
-    const signature = `${data.id}:${data.created_at}:${JSON.stringify(data.flow)?.length ?? 0}`;
+    // server snapshot instead (id + creation time + content hash). A hash — not the
+    // byte length — so an edit that keeps the size still re-seeds the editor.
+    const signature = `${data.id}:${data.created_at}:${hashString(JSON.stringify(data.flow ?? null))}`;
     const seeded = seededRef.current;
     if (seeded && seeded.id === data.id) {
       // Same bot: keep the local flow when the snapshot is unchanged, or when the
@@ -840,14 +842,14 @@ function Editor() {
     const gridEl = raw.hasAttribute("data-grid")
       ? raw
       : raw.querySelector<HTMLElement>("[data-grid]");
-    const kind = raw.dataset.dropKind;
+    const kind = raw.dataset["dropKind"];
     if (kind === "plane") return { target: { kind: "plane" }, gridEl: planeRef.current };
     if (kind === "init") return { target: { kind: "init" }, gridEl };
     if (kind === "cmd") {
-      const cid = raw.dataset.cid;
+      const cid = raw.dataset["cid"];
       if (!cid) return null;
       return {
-        target: { kind: "cmd", cid, parentId: raw.dataset.parent || null },
+        target: { kind: "cmd", cid, parentId: raw.dataset["parent"] || null },
         gridEl,
       };
     }
@@ -1036,7 +1038,12 @@ function Editor() {
 
   function addBlock(
     type: BlockType,
-    opts?: { cid?: string | null; parentId?: string | null; cell?: Cell; standalone?: boolean },
+    opts?: {
+      cid?: string | null;
+      parentId?: string | null;
+      cell?: Cell | undefined;
+      standalone?: boolean;
+    },
   ) {
     // Defensive gate: the palette only offers platform blocks, and drags/imports may not.
     if (!blockSupportedOn(type, currentPlatform())) return;
@@ -1331,15 +1338,15 @@ function Editor() {
       f.init = parsed.init;
       f.layout = parsed.layout;
       f.initPos = parsed.initPos;
-      f.standaloneBlocks = parsed.standaloneBlocks;
-      f.connections = parsed.connections;
+      f.standaloneBlocks = parsed.standaloneBlocks ?? [];
+      f.connections = parsed.connections ?? [];
     });
     dirtyRef.current = false;
     setDirty(false);
     const botData = bot.data as Bot | undefined;
     seededRef.current = {
       id,
-      signature: `${id}:${botData?.created_at ?? ""}:${JSON.stringify(parsed).length}`,
+      signature: `${id}:${botData?.created_at ?? ""}:${hashString(JSON.stringify(parsed))}`,
     };
     setSelId((s) =>
       s && parsed.commands.some((c) => c.id === s) ? s : (parsed.commands[0]?.id ?? null),
@@ -1358,8 +1365,8 @@ function Editor() {
       f.init = restored.init;
       f.layout = restored.layout;
       f.initPos = restored.initPos;
-      f.standaloneBlocks = restored.standaloneBlocks;
-      f.connections = restored.connections;
+      f.standaloneBlocks = restored.standaloneBlocks ?? [];
+      f.connections = restored.connections ?? [];
     });
     setSelId(restored.commands[0]?.id ?? null);
     clearSelection();
@@ -1542,8 +1549,8 @@ function Editor() {
         f.init = imported.init;
         f.layout = imported.layout;
         f.initPos = imported.initPos;
-        f.standaloneBlocks = imported.standaloneBlocks;
-        f.connections = imported.connections;
+        f.standaloneBlocks = imported.standaloneBlocks ?? [];
+        f.connections = imported.connections ?? [];
       });
       setSelId(imported.commands[0]?.id ?? null);
       clearSelection();

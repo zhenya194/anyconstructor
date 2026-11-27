@@ -86,7 +86,7 @@ export function MailButton() {
 
   function inviteToken(mail: MailItem): string | null {
     if (mail.kind !== "invite") return null;
-    const meta = mail.meta as { token?: unknown } | null;
+    const meta = mail.meta;
     return typeof meta?.token === "string" && meta.token ? meta.token : null;
   }
 

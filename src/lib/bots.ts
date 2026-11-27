@@ -30,7 +30,7 @@ export type Bot = {
   name: string;
   platform: string;
   username: string | null;
-  flow: unknown;
+  flow: Flow;
   is_active: boolean;
   created_at: string;
   /** "owner" for own bots; otherwise the role the owner gave the current user. */

@@ -877,7 +877,7 @@ function toBot(row: BotRow, role: BotRole = "owner", permissions?: BotPermission
     name: row.name,
     platform: row.platform,
     username: row.username,
-    flow: JSON.parse(row.flow) as unknown,
+    flow: parseFlow(row.flow),
     is_active: row.is_active === 1,
     created_at: row.created_at,
     role,
@@ -1000,16 +1000,17 @@ export function createBot(
 ): Bot {
   const id = randomUUID();
   const createdAt = new Date().toISOString();
+  const parsed = parseFlow(flow);
   db.prepare(
     "INSERT INTO bots (id, user_id, name, platform, created_at, flow) VALUES (?, ?, ?, ?, ?, ?)",
-  ).run(id, userId, name, platform, createdAt, JSON.stringify(flow));
+  ).run(id, userId, name, platform, createdAt, JSON.stringify(parsed));
   return {
     id,
     user_id: userId,
     name,
     platform,
     username: null,
-    flow,
+    flow: parsed,
     is_active: false,
     created_at: createdAt,
     role: "owner",

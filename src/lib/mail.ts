@@ -6,15 +6,20 @@ export type Mail = {
   subject: string;
   body: string;
   kind: string;
-  meta: unknown | null;
+  meta: MailMeta;
   read: boolean;
   created_at: string;
 };
 
-function parseMeta(meta: string | null): unknown | null {
+/** JSON metadata attached to an invite mail: the token and the bot name. */
+export type MailMeta = { token: string; botName: string } | null;
+
+function parseMeta(meta: string | null): MailMeta {
   if (!meta) return null;
   try {
-    return JSON.parse(meta) as unknown;
+    const value = JSON.parse(meta) as { token?: unknown; botName?: unknown };
+    if (typeof value.token !== "string" || typeof value.botName !== "string") return null;
+    return { token: value.token, botName: value.botName };
   } catch {
     return null;
   }

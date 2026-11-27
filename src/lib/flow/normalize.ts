@@ -364,18 +364,27 @@ function toMenuEntries(raw: unknown): string[] {
   return out;
 }
 
+/**
+ * Container nesting cap. Input flows come from the client, so an extremely deep
+ * chain of fsm_if/admin_if blocks must be rejected instead of overflowing the
+ * stack while normalizing (or later walking) the tree.
+ */
+const MAX_BLOCK_DEPTH = 50;
+
 /** Nested block lists keep command blocks only; stray init blocks are dropped. */
-function normalizeBlockList(raw: unknown, labels: NewBlockLabels): Block[] {
+function normalizeBlockList(raw: unknown, labels: NewBlockLabels, depth = 0): Block[] {
   if (!Array.isArray(raw)) return [];
   return raw
-    .map((b) => normalizeBlock(b as Record<string, unknown>, labels))
+    .map((b) => normalizeBlock(b as Record<string, unknown>, labels, depth))
     .filter((b): b is Block => b !== null && !isInitBlock(b));
 }
 
 function normalizeBlock(
   raw: Record<string, unknown>,
   labels: NewBlockLabels,
+  depth = 0,
 ): Block | InitBlock | null {
+  if (depth > MAX_BLOCK_DEPTH) return null;
   const id = typeof raw["id"] === "string" ? raw["id"] : uid();
   switch (raw["type"]) {
     case "message":
@@ -509,7 +518,7 @@ function normalizeBlock(
         id,
         type: "fsm_if",
         step: normalizeStepName(typeof raw["step"] === "string" ? raw["step"] : ""),
-        blocks: normalizeBlockList(raw["blocks"], labels),
+        blocks: normalizeBlockList(raw["blocks"], labels, depth + 1),
       };
     case "fsm_listen":
       return {
@@ -517,7 +526,7 @@ function normalizeBlock(
         type: "fsm_listen",
         step: normalizeStepName(typeof raw["step"] === "string" ? raw["step"] : ""),
         variable: normalizeVariableName(typeof raw["variable"] === "string" ? raw["variable"] : ""),
-        blocks: normalizeBlockList(raw["blocks"], labels),
+        blocks: normalizeBlockList(raw["blocks"], labels, depth + 1),
       };
     case "admin":
       return {
@@ -534,7 +543,7 @@ function normalizeBlock(
           typeof raw["permission"] === "string" && ADMIN_PERMISSION_SET.has(raw["permission"])
             ? (raw["permission"] as AdminPermission)
             : "settings",
-        blocks: normalizeBlockList(raw["blocks"], labels),
+        blocks: normalizeBlockList(raw["blocks"], labels, depth + 1),
       };
     case "commands_menu":
       return {
@@ -739,9 +748,10 @@ export function parseFlow(raw: unknown, labels: NewBlockLabels = DEFAULT_NEW_BLO
     }
     b.commands = resolved;
   }
+  const rawFlow = (f ?? {}) as Record<string, unknown>;
   const standaloneBlocks: Block[] = [];
-  if (f && Array.isArray((f as Record<string, unknown>).standaloneBlocks)) {
-    for (const b of (f as Record<string, unknown>).standaloneBlocks as unknown[]) {
+  if (Array.isArray(rawFlow["standaloneBlocks"])) {
+    for (const b of rawFlow["standaloneBlocks"] as unknown[]) {
       const n = normalizeBlock(b as Record<string, unknown>, labels);
       if (n && !isInitBlock(n)) standaloneBlocks.push(n);
     }
@@ -764,23 +774,26 @@ export function parseFlow(raw: unknown, labels: NewBlockLabels = DEFAULT_NEW_BLO
   addBlockIds(standaloneBlocks);
 
   const connections: Connection[] = [];
-  if (f && Array.isArray((f as Record<string, unknown>).connections)) {
-    for (const conn of (f as Record<string, unknown>).connections as unknown[]) {
+  if (Array.isArray(rawFlow["connections"])) {
+    for (const conn of rawFlow["connections"] as unknown[]) {
+      if (!conn || typeof conn !== "object") continue;
+      const cObj = conn as Record<string, unknown>;
+      const fromId = cObj["fromId"];
+      const toId = cObj["toId"];
       if (
-        conn &&
-        typeof conn === "object" &&
-        typeof (conn as Record<string, unknown>).fromId === "string" &&
-        typeof (conn as Record<string, unknown>).toId === "string" &&
-        validIds.has((conn as Record<string, unknown>).fromId as string) &&
-        validIds.has((conn as Record<string, unknown>).toId as string)
+        typeof fromId === "string" &&
+        typeof toId === "string" &&
+        validIds.has(fromId) &&
+        validIds.has(toId)
       ) {
-        const cObj = conn as Record<string, unknown>;
+        const fromPort = cObj["fromPort"];
+        const toPort = cObj["toPort"];
         connections.push({
-          id: typeof cObj.id === "string" ? cObj.id : uid(),
-          fromId: cObj.fromId as string,
-          toId: cObj.toId as string,
-          fromPort: typeof cObj.fromPort === "string" ? cObj.fromPort : undefined,
-          toPort: typeof cObj.toPort === "string" ? cObj.toPort : undefined,
+          id: typeof cObj["id"] === "string" ? cObj["id"] : uid(),
+          fromId,
+          toId,
+          fromPort: typeof fromPort === "string" ? fromPort : undefined,
+          toPort: typeof toPort === "string" ? toPort : undefined,
         });
       }
     }
