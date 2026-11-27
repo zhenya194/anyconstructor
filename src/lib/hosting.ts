@@ -135,11 +135,12 @@ export const getBotHosting = createServerFn({ method: "POST" })
     const db = await import("./db.server");
     const user = db.currentSessionUser();
     if (!user) throw appError("unauthorized");
-    const { bot } = db.requireBotAccess(user.id, data.botId);
+    const access = db.requireBotAccess(user.id, data.botId);
+    const canHost = access.role === "owner" || access.permissions.host;
     const manager = await import("./hosting.server");
     const state = await manager.readHostingState(data.botId);
-    const tokenName = hostingTokenName(bot.platform);
-    const candidates = hostingTokenCandidates(bot.platform);
+    const tokenName = hostingTokenName(access.bot.platform);
+    const candidates = hostingTokenCandidates(access.bot.platform);
     const storedSecrets = db.listBotSecrets(data.botId);
     const hasDbToken = storedSecrets.some((s) => candidates.includes(s.name));
     const hasEnvToken = candidates.some((name) => !!process.env[name]?.trim());
@@ -147,7 +148,9 @@ export const getBotHosting = createServerFn({ method: "POST" })
       ...state,
       tokenName,
       tokenConfigured: hasDbToken || hasEnvToken,
-      logTail: await manager.readHostingLog(data.botId),
+      // Process output can contain the bot token (e.g. Telegram API errors include
+      // it in the URL), so only users allowed to start the bot may read it.
+      logTail: canHost ? await manager.readHostingLog(data.botId) : "",
     });
   });
 

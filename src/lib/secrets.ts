@@ -216,12 +216,14 @@ export const testBotHttpRequest = createServerFn({ method: "POST" })
     const db = await import("./db.server");
     const user = db.currentSessionUser();
     if (!user) throw appError("unauthorized");
-    // Owners test their own bots; collaborators may test too, but never see values.
     db.requireBotAccess(user.id, data.botId);
     db.enforceRateLimit(`http-proxy:${user.id}`, HTTP_PROXY_USER_LIMIT);
 
     const { secretRefs, substituteSecrets } = await import("./flow");
     const refs = [...new Set([...secretRefs(data.url), ...secretRefs(data.body)])];
+    // Secret values are substituted server-side, so an unauthorised caller could
+    // otherwise exfiltrate them by pointing the request at a host they control.
+    if (refs.length > 0) db.requireBotCapability(user.id, data.botId, "secrets");
     const values = refs.length > 0 ? db.getBotSecretValues(data.botId, refs) : {};
     const url = substituteSecrets(data.url, values);
     const body = data.method === "POST" ? substituteSecrets(data.body, values) : "";
