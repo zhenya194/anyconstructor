@@ -247,8 +247,8 @@ export type Connection = {
   id: string;
   fromId: string;
   toId: string;
-  fromPort?: string;
-  toPort?: string;
+  fromPort?: string | undefined;
+  toPort?: string | undefined;
 };
 
 export type Flow = {

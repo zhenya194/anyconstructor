@@ -29,15 +29,17 @@ type ErrorStrings = {
   errorAction: string;
 };
 
+const EN_ERROR_STRINGS: ErrorStrings = {
+  notFoundTitle: "Page not found",
+  notFoundBody: "This page does not exist or you do not have access.",
+  notFoundAction: "Go home",
+  errorTitle: "Something went wrong",
+  errorBody: "An unexpected error occurred. Try reloading.",
+  errorAction: "Try again",
+};
+
 const ERROR_STRINGS: Record<string, ErrorStrings> = {
-  en: {
-    notFoundTitle: "Page not found",
-    notFoundBody: "This page does not exist or you do not have access.",
-    notFoundAction: "Go home",
-    errorTitle: "Something went wrong",
-    errorBody: "An unexpected error occurred. Try reloading.",
-    errorAction: "Try again",
-  },
+  en: EN_ERROR_STRINGS,
   ru: {
     notFoundTitle: "Страница не найдена",
     notFoundBody: "Такой страницы нет или у вас нет доступа.",
@@ -75,10 +77,10 @@ const ERROR_STRINGS: Record<string, ErrorStrings> = {
 function errorStrings(): ErrorStrings {
   try {
     const stored = typeof localStorage === "undefined" ? null : localStorage.getItem("locale");
-    return (stored && ERROR_STRINGS[stored]) || ERROR_STRINGS.en;
+    return (stored ? ERROR_STRINGS[stored] : undefined) ?? EN_ERROR_STRINGS;
   } catch {
     // localStorage unavailable (SSR, privacy mode) — fall back to English.
-    return ERROR_STRINGS.en;
+    return EN_ERROR_STRINGS;
   }
 }
 
