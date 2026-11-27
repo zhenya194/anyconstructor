@@ -43,7 +43,7 @@ function TemplatePage() {
   const [signedIn, setSignedIn] = useState(false);
   const [creating, setCreating] = useState(false);
   const [botName, setBotName] = useState("");
-  const [selectedPlatform, setSelectedPlatform] = useState<Platform>("telegram");
+  const [selectedPlatform, setSelectedPlatform] = useState<Platform | null>(null);
   const platforms = marketplaceTemplatePlatforms(id);
 
   const BLOCK_META = getBlockMeta(t);
@@ -57,15 +57,17 @@ function TemplatePage() {
       .catch(() => setSignedIn(false));
   }, []);
 
+  // The page previews the Telegram layout until the user picks a platform.
+  const previewPlatform = selectedPlatform ?? "telegram";
   const template = useQuery({
-    queryKey: ["public-template", id],
-    queryFn: () => getPublicTemplateDetails({ data: { id } }),
+    queryKey: ["public-template", id, previewPlatform],
+    queryFn: () => getPublicTemplateDetails({ data: { id, platform: previewPlatform } }),
   });
 
   const create = useMutation({
     mutationFn: async () =>
       createBotFromPublicTemplate({
-        data: { name: botName.trim(), templateId: id, platform: selectedPlatform },
+        data: { name: botName.trim(), templateId: id, platform: selectedPlatform! },
       }),
     onSuccess: (created) => {
       toast.success(t.marketplace.created);
@@ -78,13 +80,14 @@ function TemplatePage() {
     onError: (e) => toast.error(localizeServerError(e, t)),
   });
 
-  function openUseTemplate(name: string, platform: string) {
+  function openUseTemplate(name: string) {
     if (!signedIn) {
       navigate({ to: "/auth" });
       return;
     }
     setBotName(name);
-    setSelectedPlatform(platform === "discord" ? "discord" : "telegram");
+    // Both Telegram and Discord fit every template, so the choice is explicit.
+    setSelectedPlatform(null);
     setCreating(true);
   }
 
@@ -142,7 +145,7 @@ function TemplatePage() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => openUseTemplate(title, data.platform)}
+                  onClick={() => openUseTemplate(title)}
                   className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90"
                 >
                   {t.marketplace.useTemplate}
@@ -260,6 +263,7 @@ function TemplatePage() {
           if (!open) {
             setCreating(false);
             setBotName("");
+            setSelectedPlatform(null);
           }
         }}
       >
@@ -280,13 +284,11 @@ function TemplatePage() {
             autoFocus
             className="rounded-xl border bg-background px-4 py-2.5 text-sm outline-none focus:border-primary"
           />
-          {platforms.length > 1 && (
-            <PlatformPicker
-              label={t.marketplace.platformLabel}
-              value={selectedPlatform}
-              onChange={setSelectedPlatform}
-            />
-          )}
+          <PlatformPicker
+            label={t.marketplace.platformLabel}
+            value={selectedPlatform}
+            onChange={setSelectedPlatform}
+          />
           <DialogFooter className="gap-2">
             <button
               type="button"
@@ -297,8 +299,8 @@ function TemplatePage() {
             </button>
             <button
               type="button"
-              onClick={() => create.mutate()}
-              disabled={create.isPending || !botName.trim()}
+              onClick={() => selectedPlatform && create.mutate()}
+              disabled={create.isPending || !botName.trim() || !selectedPlatform}
               className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
             >
               {create.isPending ? t.marketplace.creating : t.marketplace.create}

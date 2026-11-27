@@ -5,14 +5,17 @@ const PLATFORMS = [
   { id: "discord", label: "Discord" },
 ] as const;
 
-/** Two-button platform selector, used when a template fits both bot platforms. */
+/**
+ * Two-button platform selector, used when a template fits both bot platforms.
+ * `null` means nothing is picked yet, so the caller can require an explicit choice.
+ */
 export function PlatformPicker({
   label,
   value,
   onChange,
 }: {
   label: string;
-  value: Platform;
+  value: Platform | null;
   onChange: (platform: Platform) => void;
 }) {
   return (

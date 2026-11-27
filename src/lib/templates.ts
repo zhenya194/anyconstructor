@@ -32,51 +32,50 @@ export const CUSTOM_TEMPLATE_PREFIX = "custom:";
 export type TemplateChoice = TemplateId | `custom:${string}`;
 
 /**
- * Built-in marketplace entries are addressed as `builtin:<template>:<platform>`,
- * so each template can be offered for both Telegram and Discord.
+ * Built-in marketplace entries are addressed as `builtin:<template>`: one card
+ * covers both Telegram and Discord, and the user picks the platform on creation.
  */
 export const BUILTIN_TEMPLATE_PREFIX = "builtin:";
 
-export type BuiltinTemplateRef = { template: MarketplaceTemplateId; platform: Platform };
+export type BuiltinTemplateRef = {
+  template: MarketplaceTemplateId;
+  /** Set only for old `builtin:<template>:<platform>` links. */
+  platform: Platform | null;
+};
 
-export function builtinTemplateId(template: MarketplaceTemplateId, platform: Platform): string {
-  return `${BUILTIN_TEMPLATE_PREFIX}${template}:${platform}`;
+export function builtinTemplateId(template: MarketplaceTemplateId): string {
+  return `${BUILTIN_TEMPLATE_PREFIX}${template}`;
 }
 
 export function builtinTemplateRef(id: string): BuiltinTemplateRef | null {
   if (!id.startsWith(BUILTIN_TEMPLATE_PREFIX)) return null;
   const [template, platform, ...rest] = id.slice(BUILTIN_TEMPLATE_PREFIX.length).split(":");
-  if (rest.length > 0 || !template || !platform) return null;
+  if (rest.length > 0 || !template) return null;
   if (!(MARKETPLACE_TEMPLATE_IDS as readonly string[]).includes(template)) return null;
-  if (platform !== "telegram" && platform !== "discord") return null;
-  return { template: template as MarketplaceTemplateId, platform };
+  if (platform !== undefined && platform !== "telegram" && platform !== "discord") return null;
+  return { template: template as MarketplaceTemplateId, platform: platform ?? null };
 }
 
 export type BuiltinMarketplaceEntry = {
   id: string;
   template: MarketplaceTemplateId;
-  platform: Platform;
 };
 
-/** One marketplace card per built-in template and platform, in catalogue order. */
+/** One marketplace card per built-in template, in catalogue order. */
 export function builtinMarketplaceTemplates(): BuiltinMarketplaceEntry[] {
-  const entries: BuiltinMarketplaceEntry[] = [];
-  for (const template of MARKETPLACE_TEMPLATE_IDS) {
-    for (const platform of ["telegram", "discord"] as const) {
-      entries.push({ id: builtinTemplateId(template, platform), template, platform });
-    }
-  }
-  return entries;
+  return MARKETPLACE_TEMPLATE_IDS.map((template) => ({
+    id: builtinTemplateId(template),
+    template,
+  }));
 }
 
 /**
- * Platforms a marketplace entry can start a bot on. Built-in cards are bound to
- * one platform; user-saved templates fit both, since the flow is filtered to
- * the target platform when the bot is created.
+ * Platforms a marketplace entry can start a bot on. Built-in cards and
+ * user-saved templates fit both, since the flow is fitted to the target
+ * platform when the bot is created.
  */
-export function marketplaceTemplatePlatforms(id: string): Platform[] {
-  const builtin = builtinTemplateRef(id);
-  return builtin ? [builtin.platform] : ["telegram", "discord"];
+export function marketplaceTemplatePlatforms(_id: string): Platform[] {
+  return ["telegram", "discord"];
 }
 
 /** English fallback shown before the UI localizes a built-in template. */

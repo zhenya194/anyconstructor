@@ -33,21 +33,22 @@ describe("creation templates", () => {
   it("publishes quiz, support and three more built-in templates in the marketplace", () => {
     expect([...MARKETPLACE_TEMPLATE_IDS]).toEqual(["quiz", "support", "faq", "feedback", "orders"]);
     const entries = builtinMarketplaceTemplates();
-    expect(entries).toHaveLength(MARKETPLACE_TEMPLATE_IDS.length * 2);
+    expect(entries).toHaveLength(MARKETPLACE_TEMPLATE_IDS.length);
     for (const entry of entries) {
-      expect(builtinTemplateRef(entry.id)).toEqual({
-        template: entry.template,
-        platform: entry.platform,
-      });
+      expect(builtinTemplateRef(entry.id)).toEqual({ template: entry.template, platform: null });
     }
     expect(builtinTemplateRef("quiz")).toBeNull();
     expect(builtinTemplateRef("builtin:quiz:web")).toBeNull();
     expect(builtinTemplateRef("builtin:clinic:telegram")).toBeNull();
+    // Old platform-bound links keep resolving.
+    expect(builtinTemplateRef("builtin:quiz:telegram")).toEqual({
+      template: "quiz",
+      platform: "telegram",
+    });
   });
 
-  it("offers user-saved templates for both platforms and built-ins for their own", () => {
-    expect(marketplaceTemplatePlatforms("builtin:quiz:telegram")).toEqual(["telegram"]);
-    expect(marketplaceTemplatePlatforms("builtin:quiz:discord")).toEqual(["discord"]);
+  it("offers built-in and user-saved templates for both platforms", () => {
+    expect(marketplaceTemplatePlatforms("builtin:quiz")).toEqual(["telegram", "discord"]);
     expect(marketplaceTemplatePlatforms("3f1c9a2e-template")).toEqual(["telegram", "discord"]);
   });
 

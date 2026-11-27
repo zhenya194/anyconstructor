@@ -3,7 +3,7 @@ import { appError } from "./errors";
 
 import type { SavedTemplate } from "./db.server";
 import { checkFlowSize } from "./bots";
-import { parseFlow } from "./flow";
+import { filterFlowForPlatform, parseFlow } from "./flow";
 import {
   BUILTIN_TEMPLATE_FALLBACK,
   MAX_SAVED_TEMPLATES,
@@ -26,6 +26,12 @@ function parseId(input: unknown): { id: string } {
   const id = (input as { id?: unknown } | null)?.id;
   if (typeof id !== "string" || !id) throw appError("invalidTemplateId");
   return { id };
+}
+
+function parseDetailsInput(input: unknown): { id: string; platform: "telegram" | "discord" } {
+  const { id } = parseId(input);
+  const platform = (input as { platform?: unknown } | null)?.platform;
+  return { id, platform: platform === "discord" ? "discord" : "telegram" };
 }
 
 function parseSaveInput(input: unknown): {
@@ -98,13 +104,14 @@ export const saveBotAsTemplate = createServerFn({ method: "POST" })
 export const listMarketplaceTemplates = createServerFn({ method: "POST" }).handler(
   async (): Promise<SavedTemplate[]> => {
     const db = await import("./db.server");
-    const builtin = builtinMarketplaceTemplates().map(({ id, template, platform }) => {
-      const flow = parseFlow(templateFlow(template, platform));
+    const builtin = builtinMarketplaceTemplates().map(({ id, template }) => {
+      // One card per template; the flow preview/count follows the Telegram layout.
+      const flow = parseFlow(templateFlow(template, "telegram"));
       const meta = BUILTIN_TEMPLATE_FALLBACK[template];
       return {
         id,
         name: meta.name,
-        platform,
+        platform: "telegram",
         description: meta.description,
         features: [],
         commandCount: flow.commands.length,
@@ -128,18 +135,19 @@ export type PublicTemplateDetails = {
 
 /** Public template page data; null when the template is private or missing. */
 export const getPublicTemplateDetails = createServerFn({ method: "POST" })
-  .validator(parseId)
+  .validator(parseDetailsInput)
   .handler(async ({ data }): Promise<PublicTemplateDetails | null> => {
     const builtin = builtinTemplateRef(data.id);
     if (builtin) {
       const meta = BUILTIN_TEMPLATE_FALLBACK[builtin.template];
+      const platform = data.platform;
       return {
         id: data.id,
         name: meta.name,
-        platform: builtin.platform,
+        platform,
         description: meta.description,
         features: [],
-        outline: templateOutline(parseFlow(templateFlow(builtin.template, builtin.platform))),
+        outline: templateOutline(parseFlow(templateFlow(builtin.template, platform))),
       };
     }
     const db = await import("./db.server");
@@ -148,10 +156,10 @@ export const getPublicTemplateDetails = createServerFn({ method: "POST" })
     return {
       id: template.id,
       name: template.name,
-      platform: template.platform,
+      platform: data.platform,
       description: template.description,
       features: template.features,
-      outline: templateOutline(parseFlow(template.flow)),
+      outline: templateOutline(filterFlowForPlatform(parseFlow(template.flow), data.platform)),
     };
   });
 

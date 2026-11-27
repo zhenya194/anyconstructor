@@ -85,8 +85,8 @@ export const createBot = createServerFn({ method: "POST" })
 
 /**
  * Creates a bot from a public template of any user (marketplace "Use template").
- * `platform` lets the user pick Telegram or Discord for user-saved templates;
- * built-in cards fall back to the platform encoded in their id.
+ * `platform` lets the user pick Telegram or Discord; old platform-bound
+ * built-in links fall back to the platform encoded in their id.
  */
 export const createBotFromPublicTemplate = createServerFn({ method: "POST" })
   .validator(
@@ -106,7 +106,7 @@ export const createBotFromPublicTemplate = createServerFn({ method: "POST" })
     if (!user) throw appError("unauthorized");
     const builtin = builtinTemplateRef(data.templateId);
     if (builtin) {
-      const platform = data.platform ?? builtin.platform;
+      const platform = data.platform ?? builtin.platform ?? "telegram";
       const flow = parseFlow(templateFlow(builtin.template, platform));
       return db.createBot(user.id, data.name, platform, flow);
     }

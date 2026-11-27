@@ -42,7 +42,7 @@ function Marketplace() {
   const [search, setSearch] = useState("");
   const [platform, setPlatform] = useState<PlatformFilter>("all");
   const [selected, setSelected] = useState<SavedTemplate | null>(null);
-  const [selectedPlatform, setSelectedPlatform] = useState<Platform>("telegram");
+  const [selectedPlatform, setSelectedPlatform] = useState<Platform | null>(null);
   const [botName, setBotName] = useState("");
 
   useEffect(() => {
@@ -92,15 +92,15 @@ function Marketplace() {
     });
   }, [templates.data, search, platform, t.dashboard.templates]);
 
-  const selectedPlatforms = selected ? marketplaceTemplatePlatforms(selected.id) : [];
-
   function openTemplate(template: SavedTemplate) {
     if (!signedIn) {
       navigate({ to: "/auth" });
       return;
     }
     setBotName(template.name);
-    setSelectedPlatform(template.platform === "discord" ? "discord" : "telegram");
+    // Both platforms fit every marketplace entry, so the user must pick one.
+    const targets = marketplaceTemplatePlatforms(template.id);
+    setSelectedPlatform(targets.length === 1 ? targets[0]! : null);
     setSelected(template);
   }
 
@@ -220,6 +220,7 @@ function Marketplace() {
           if (!open) {
             setSelected(null);
             setBotName("");
+            setSelectedPlatform(null);
           }
         }}
       >
@@ -240,13 +241,11 @@ function Marketplace() {
             autoFocus
             className="rounded-xl border bg-background px-4 py-2.5 text-sm outline-none focus:border-primary"
           />
-          {selectedPlatforms.length > 1 && (
-            <PlatformPicker
-              label={t.marketplace.platformLabel}
-              value={selectedPlatform}
-              onChange={setSelectedPlatform}
-            />
-          )}
+          <PlatformPicker
+            label={t.marketplace.platformLabel}
+            value={selectedPlatform}
+            onChange={setSelectedPlatform}
+          />
           <DialogFooter className="gap-2">
             <button
               type="button"
@@ -258,9 +257,11 @@ function Marketplace() {
             <button
               type="button"
               onClick={() =>
-                selected && create.mutate({ template: selected, platform: selectedPlatform })
+                selected &&
+                selectedPlatform &&
+                create.mutate({ template: selected, platform: selectedPlatform })
               }
-              disabled={create.isPending || !botName.trim()}
+              disabled={create.isPending || !botName.trim() || !selectedPlatform}
               className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
             >
               {create.isPending ? t.marketplace.creating : t.marketplace.create}
