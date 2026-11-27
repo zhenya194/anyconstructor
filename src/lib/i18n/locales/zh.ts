@@ -173,11 +173,12 @@ export const zh: Translation = {
   },
   errors: {
     generic: "出了点问题。请重试。",
+
+    flowConflict: "此机器人已被其他用户修改。请刷新后重新应用您的更改。",
     unauthorized: "你尚未登录",
     invalidEmail: "邮箱格式不正确",
     passwordTooShort: "密码至少需要 6 个字符",
     passwordRequired: "请输入密码",
-    emailTaken: "该邮箱已注册——请登录",
     invalidCredentials: "邮箱或密码不正确",
     invalidSession: "会话无效",
     sessionEnded: "会话已结束",
@@ -198,7 +199,6 @@ export const zh: Translation = {
     inviteGone: "未找到邀请或邀请已被使用",
     inviteWrongAccount: "该邀请已发送到其他邮箱",
     cannotInviteOwner: "无法邀请机器人所有者",
-    userNotRegistered: "没有使用此邮箱的账户",
     alreadyCollaborator: "该用户已是协作者",
     inviteAlreadySent: "已向该用户发送邀请",
     invalidChatType: "聊天类型无效",

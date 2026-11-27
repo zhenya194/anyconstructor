@@ -174,11 +174,12 @@ export const be: Translation = {
   },
   errors: {
     generic: "Нешта пайшло не так. Паспрабуйце яшчэ раз.",
+
+    flowConflict: "Бота змяніў іншы карыстальнік. Абнавіце старонку і паўтарыце праўку.",
     unauthorized: "Вы не ўвайшлі",
     invalidEmail: "Няправільны e-mail",
     passwordTooShort: "Пароль павінен змяшчаць не менш за 6 сімвалаў",
     passwordRequired: "Увядзіце пароль",
-    emailTaken: "Гэты e-mail ужо зарэгістраваны — увайдзіце",
     invalidCredentials: "Няправільны e-mail або пароль",
     invalidSession: "Няправільная сесія",
     sessionEnded: "Сесія ўжо скончана",
@@ -199,7 +200,6 @@ export const be: Translation = {
     inviteGone: "Запрашэнне не знойдзена або ўжо выкарыстанае",
     inviteWrongAccount: "Гэтае запрашэнне было адпраўлена на іншы адрас e-mail",
     cannotInviteOwner: "Нельга запрасіць уладальніка бота",
-    userNotRegistered: "Няма акаўнта з гэтым e-mail",
     alreadyCollaborator: "Гэты карыстальнік ужо суаўтар",
     inviteAlreadySent: "Гэтаму карыстальніку ўжо адпраўлена запрашэнне",
     invalidChatType: "Няправільны тып чата",

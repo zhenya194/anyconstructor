@@ -181,11 +181,13 @@ export const pl: Translation = {
   },
   errors: {
     generic: "Coś poszło nie tak. Spróbuj ponownie.",
+
+    flowConflict:
+      "Ten bot został zmieniony przez kogoś innego. Odśwież i ponownie zastosuj zmianę.",
     unauthorized: "Nie zalogowano",
     invalidEmail: "Nieprawidłowy e-mail",
     passwordTooShort: "Hasło musi mieć co najmniej 6 znaków",
     passwordRequired: "Wpisz hasło",
-    emailTaken: "Ten e-mail jest już zarejestrowany — zaloguj się",
     invalidCredentials: "Nieprawidłowy e-mail lub hasło",
     invalidSession: "Nieprawidłowa sesja",
     sessionEnded: "Sesja już została zakończona",
@@ -206,7 +208,6 @@ export const pl: Translation = {
     inviteGone: "Nie znaleziono zaproszenia lub zostało już użyte",
     inviteWrongAccount: "To zaproszenie wysłano na inny adres e-mail",
     cannotInviteOwner: "Nie możesz zaprosić właściciela bota",
-    userNotRegistered: "Brak konta z tym adresem e-mail",
     alreadyCollaborator: "Ten użytkownik jest już współautorem",
     inviteAlreadySent: "Zaproszenie do tego użytkownika zostało już wysłane",
     invalidChatType: "Nieprawidłowy typ czatu",

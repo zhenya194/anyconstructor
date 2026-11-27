@@ -174,11 +174,13 @@ export const ja: Translation = {
   },
   errors: {
     generic: "問題が発生しました。もう一度お試しください。",
+
+    flowConflict:
+      "このボットは他のユーザーによって変更されました。再読み込みして編集をやり直してください。",
     unauthorized: "ログインしていません",
     invalidEmail: "メールアドレスが正しくありません",
     passwordTooShort: "パスワードは6文字以上にしてください",
     passwordRequired: "パスワードを入力してください",
-    emailTaken: "このメールアドレスは登録済みです。ログインしてください",
     invalidCredentials: "メールアドレスまたはパスワードが正しくありません",
     invalidSession: "セッションが無効です",
     sessionEnded: "セッションはすでに終了しています",
@@ -199,7 +201,6 @@ export const ja: Translation = {
     inviteGone: "招待が見つからないか、すでに使用されています",
     inviteWrongAccount: "この招待は別のメールアドレスに送信されています",
     cannotInviteOwner: "ボットのオーナーは招待できません",
-    userNotRegistered: "このメールアドレスのアカウントはありません",
     alreadyCollaborator: "このユーザーはすでに共同編集者です",
     inviteAlreadySent: "このユーザーにはすでに招待を送信しています",
     invalidChatType: "チャットの種類が無効です",

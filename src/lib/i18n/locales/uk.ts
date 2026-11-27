@@ -180,11 +180,12 @@ export const uk: Translation = {
   },
   errors: {
     generic: "Щось пішло не так. Спробуйте ще раз.",
+
+    flowConflict: "Бота змінив інший користувач. Оновіть сторінку та повторіть правку.",
     unauthorized: "Не авторизовано",
     invalidEmail: "Некоректний email",
     passwordTooShort: "Пароль має бути не коротше 6 символів",
     passwordRequired: "Введіть пароль",
-    emailTaken: "Такий email вже зареєстровано — увійдіть",
     invalidCredentials: "Невірний email або пароль",
     invalidSession: "Некоректна сесія",
     sessionEnded: "Сесія вже завершена",
@@ -205,7 +206,6 @@ export const uk: Translation = {
     inviteGone: "Запрошення не знайдено або вже використано",
     inviteWrongAccount: "Це запрошення надіслано на іншу адресу",
     cannotInviteOwner: "Не можна запросити власника бота",
-    userNotRegistered: "Користувача з такою поштою не зареєстровано",
     alreadyCollaborator: "Цей користувач уже співавтор",
     inviteAlreadySent: "Запрошення цьому користувачеві вже надіслано",
     invalidChatType: "Некоректний тип чату",

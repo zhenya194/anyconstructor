@@ -191,11 +191,13 @@ export const de: Translation = {
   },
   errors: {
     generic: "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.",
+
+    flowConflict:
+      "Dieser Bot wurde von jemand anderem geändert. Laden Sie neu und wenden Sie Ihre Änderung erneut an.",
     unauthorized: "Nicht angemeldet",
     invalidEmail: "Ungültige E-Mail",
     passwordTooShort: "Das Passwort muss mindestens 6 Zeichen lang sein",
     passwordRequired: "Geben Sie ein Passwort ein",
-    emailTaken: "Diese E-Mail ist bereits registriert — melden Sie sich an",
     invalidCredentials: "E-Mail oder Passwort ist falsch",
     invalidSession: "Ungültige Sitzung",
     sessionEnded: "Die Sitzung ist bereits beendet",
@@ -216,7 +218,6 @@ export const de: Translation = {
     inviteGone: "Einladung nicht gefunden oder bereits verwendet",
     inviteWrongAccount: "Diese Einladung wurde an eine andere Adresse gesendet",
     cannotInviteOwner: "Der Bot-Besitzer kann nicht eingeladen werden",
-    userNotRegistered: "Kein Konto mit dieser E-Mail",
     alreadyCollaborator: "Diese Person ist bereits Mitautor",
     inviteAlreadySent: "An diese Person wurde bereits eine Einladung gesendet",
     invalidChatType: "Ungültiger Chat-Typ",

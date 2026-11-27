@@ -177,11 +177,13 @@ export const tr: Translation = {
   },
   errors: {
     generic: "Bir sorun oluştu. Lütfen tekrar deneyin.",
+
+    flowConflict:
+      "Bu bot başka biri tarafından değiştirildi. Yenileyip değişikliğinizi tekrar uygulayın.",
     unauthorized: "Giriş yapılmadı",
     invalidEmail: "Geçersiz e-posta",
     passwordTooShort: "Parola en az 6 karakter olmalıdır",
     passwordRequired: "Bir parola girin",
-    emailTaken: "Bu e-posta zaten kayıtlı — giriş yapın",
     invalidCredentials: "E-posta veya parola yanlış",
     invalidSession: "Geçersiz oturum",
     sessionEnded: "Oturum zaten sona erdi",
@@ -202,7 +204,6 @@ export const tr: Translation = {
     inviteGone: "Davet bulunamadı veya zaten kullanıldı",
     inviteWrongAccount: "Bu davet farklı bir e-posta adresine gönderildi",
     cannotInviteOwner: "Botun sahibini davet edemezsiniz",
-    userNotRegistered: "Bu e-posta ile kayıtlı bir hesap yok",
     alreadyCollaborator: "Bu kullanıcı zaten ortak yazar",
     inviteAlreadySent: "Bu kullanıcıya zaten bir davet gönderildi",
     invalidChatType: "Geçersiz sohbet türü",

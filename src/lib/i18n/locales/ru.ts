@@ -176,11 +176,12 @@ export const ru: Translation = {
   },
   errors: {
     generic: "Что-то пошло не так. Попробуйте ещё раз.",
+
+    flowConflict: "Бота изменил другой пользователь. Обновите страницу и повторите правку.",
     unauthorized: "Не авторизован",
     invalidEmail: "Некорректный email",
     passwordTooShort: "Пароль должен быть не короче 6 символов",
     passwordRequired: "Укажите пароль",
-    emailTaken: "Такой email уже зарегистрирован — войдите",
     invalidCredentials: "Неверный email или пароль",
     invalidSession: "Некорректная сессия",
     sessionEnded: "Сессия уже завершена",
@@ -201,7 +202,6 @@ export const ru: Translation = {
     inviteGone: "Приглашение не найдено или уже использовано",
     inviteWrongAccount: "Это приглашение отправлено на другой адрес",
     cannotInviteOwner: "Нельзя пригласить владельца бота",
-    userNotRegistered: "Пользователь с такой почтой не зарегистрирован",
     alreadyCollaborator: "Этот пользователь уже соавтор",
     inviteAlreadySent: "Приглашение этому пользователю уже отправлено",
     invalidChatType: "Некорректный тип чата",

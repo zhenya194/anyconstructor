@@ -178,11 +178,13 @@ export const fr: Translation = {
   },
   errors: {
     generic: "Une erreur est survenue. Veuillez réessayer.",
+
+    flowConflict:
+      "Ce bot a été modifié par quelqu'un d'autre. Rechargez et réappliquez votre modification.",
     unauthorized: "Non connecté",
     invalidEmail: "E-mail invalide",
     passwordTooShort: "Le mot de passe doit contenir au moins 6 caractères",
     passwordRequired: "Saisissez un mot de passe",
-    emailTaken: "Cet e-mail est déjà enregistré — connectez-vous",
     invalidCredentials: "E-mail ou mot de passe incorrect",
     invalidSession: "Session invalide",
     sessionEnded: "Session déjà terminée",
@@ -203,7 +205,6 @@ export const fr: Translation = {
     inviteGone: "Invitation introuvable ou déjà utilisée",
     inviteWrongAccount: "Cette invitation a été envoyée à une autre adresse e-mail",
     cannotInviteOwner: "Vous ne pouvez pas inviter le propriétaire du bot",
-    userNotRegistered: "Aucun compte avec cet e-mail",
     alreadyCollaborator: "Cet utilisateur est déjà coauteur",
     inviteAlreadySent: "Une invitation a déjà été envoyée à cet utilisateur",
     invalidChatType: "Type de chat invalide",
