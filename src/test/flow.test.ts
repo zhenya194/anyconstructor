@@ -26,6 +26,7 @@ import {
   stackedBlocks,
   stackedPixelSize,
   TILE_GAP,
+  triggerSupportedOn,
   TILE_H,
   TILE_W,
   type PlacedItem,
@@ -1050,5 +1051,53 @@ describe("auto-stacked container children", () => {
     expect(flow.layout["if1"]).toEqual({ c: 3, r: 2 });
     expect(flow.layout["m1"]).toBeUndefined();
     expect(flow.layout["m2"]).toBeUndefined();
+  });
+});
+
+describe("Telegram Stars flow support", () => {
+  it("clamps a Stars invoice and keeps the payment trigger without a name", () => {
+    const f = parseFlow({
+      commands: [
+        {
+          id: "pay",
+          trigger: "payment",
+          name: "",
+          description: "",
+          blocks: [
+            {
+              id: "inv",
+              type: "stars_invoice",
+              title: "  Coffee  ",
+              description: "",
+              payload: "",
+              amount: 999999,
+            },
+          ],
+        },
+      ],
+    });
+    expect(f.commands[0]!.trigger).toBe("payment");
+    expect(f.commands[0]!.blocks[0]).toMatchObject({
+      type: "stars_invoice",
+      title: "Coffee",
+      amount: 10000,
+    });
+  });
+
+  it("defaults a refund block to the payment-trigger variables", () => {
+    expect(newBlock("stars_refund")).toMatchObject({
+      type: "stars_refund",
+      chargeVariable: "stars_charge_id",
+      payerVariable: "stars_payer_id",
+    });
+  });
+
+  it("offers Stars blocks and the payment trigger on Telegram only", () => {
+    expect(blockSupportedOn("stars_invoice", "telegram")).toBe(true);
+    expect(blockSupportedOn("stars_refund", "telegram")).toBe(true);
+    expect(blockSupportedOn("stars_invoice", "discord")).toBe(false);
+    expect(blockSupportedOn("stars_refund", "discord")).toBe(false);
+    expect(triggerSupportedOn("payment", "telegram")).toBe(true);
+    expect(triggerSupportedOn("payment", "discord")).toBe(false);
   });
 });

@@ -400,6 +400,18 @@ export const hi: Translation = {
           ? `संदेश के नीचे ड्रॉपडाउन (चयन मेनू)। चुना गया विकल्प “${variable}” वेरिएबल में सहेजा जाता है। केवल Discord।`
           : "संदेश के नीचे ड्रॉपडाउन (चयन मेनू)। चुना गया विकल्प वेरिएबल में सहेजा जाता है। केवल Discord।",
     },
+    starsInvoice: {
+      titlePlaceholder: "उत्पाद का नाम",
+      descriptionPlaceholder: "उत्पाद का विवरण",
+      payloadPlaceholder: "आंतरिक payload (वैकल्पिक)",
+      amountLabel: "कीमत",
+      hint: "Telegram Stars का इनवॉइस भेजता है (मुद्रा XTR)। भुगतान स्वतः पुष्ट होता है; राशि, भुगतान id और भुगतानकर्ता id 「Telegram Stars भुगतान」 ट्रिगर के लिए सहेजे जाते हैं।",
+    },
+    starsRefund: {
+      chargePlaceholder: "भुगतान id वाला वेरिएबल (डिफ़ॉल्ट stars_charge_id)",
+      payerPlaceholder: "भुगतानकर्ता id वाला वेरिएबल (डिफ़ॉल्ट stars_payer_id)",
+      hint: "भुगतान किए गए Stars वापस करता है (refundStarPayment)। मान 「Telegram Stars भुगतान」 ट्रिगर भरता है।",
+    },
     discord: {
       embedTitle: "शीर्षक",
       embedTitlePlaceholder: "एम्बेड संदेश शीर्षक",
@@ -417,6 +429,9 @@ export const hi: Translation = {
     },
   },
   preview: {
+    starsInvoiceFallback: "Telegram Stars इनवॉइस",
+    starsInvoiceAmount: (amount) => `${amount} ⭐`,
+    starsRefundNote: "Stars भुगतान वापस करें",
     emptyMessage: "खाली संदेश",
     adminsHeader: "व्यवस्थापक",
     idNotSet: "आईडी सेट नहीं है",
@@ -463,6 +478,12 @@ export const hi: Translation = {
     selectVariableNote: (name) => `चयन → “${name}”`,
   },
   simulator: {
+    starsInvoiceNote: (amount) =>
+      `⭐ @ ⭐ का Stars इनवॉइस (सैंडबॉक्स में भुगतान नहीं दिखाया जाता)`.replace(
+        "@",
+        String(amount),
+      ),
+    starsRefundNote: "⭐ Stars वापसी (सैंडबॉक्स में भुगतान नहीं दिखाया जाता)",
     initStart: "बॉट प्रारंभ हो रहा है…",
     adminsRegistered: (n) => `पंजीकृत व्यवस्थापक: ${n}`,
     commandsMenuTelegramOnly: "“मेनू में कमांड” छोड़ा गया: केवल Telegram",
@@ -1053,6 +1074,8 @@ export const hi: Translation = {
       db_init: "डेटाबेस",
     },
     blockMeta: {
+      stars_invoice: "Telegram Stars इनवॉइस",
+      stars_refund: "Stars वापस करें",
       admin_if: "यदि व्यवस्थापक",
       set_role: "भूमिका दें/हटाएँ",
       message: "संदेश",
@@ -1081,6 +1104,7 @@ export const hi: Translation = {
       fsm_reset: "चरण रीसेट करें",
     },
     blockGroups: {
+      stars: "Telegram Stars",
       message: "संदेश",
       keyboard: "कीबोर्ड",
       db: "डेटाबेस",
@@ -1088,6 +1112,7 @@ export const hi: Translation = {
       more: "अधिक",
     },
     triggers: {
+      payment: "Telegram Stars भुगतान",
       command: "कमांड",
       message: "संदेश प्रतिक्रिया",
       callback: "कॉलबैक बटन",

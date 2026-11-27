@@ -909,6 +909,14 @@ export class FlowSimulator {
         return;
       }
 
+      case "stars_invoice":
+        this.note(this.msg.starsInvoiceNote(b.amount));
+        return;
+
+      case "stars_refund":
+        this.note(this.msg.starsRefundNote);
+        return;
+
       case "embed": {
         if (this.platform === "telegram") {
           this.note(this.msg.embedTelegramOnly, "warn");

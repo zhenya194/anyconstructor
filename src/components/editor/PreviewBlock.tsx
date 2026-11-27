@@ -19,6 +19,8 @@ import {
   SquarePen,
   Tag,
   UserCheck,
+  Star,
+  Undo2,
   Variable,
   Webhook,
 } from "lucide-react";
@@ -367,6 +369,24 @@ export function PreviewBlock({ b }: { b: Block | InitBlock }) {
                 .map((c) => `${c.column}=${c.value || "…"}`)
                 .join(t.preview.joinAnd)})`
             : ` ${t.preview.allEntries}`}
+        </p>
+      );
+    case "stars_invoice":
+      return (
+        <div className="max-w-[85%] space-y-1 rounded-2xl rounded-tl-sm border border-yellow-500/40 bg-yellow-500/10 px-3 py-2">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-yellow-600 dark:text-yellow-400">
+            <Star className="h-3.5 w-3.5" /> {b.title || t.preview.starsInvoiceFallback}
+          </p>
+          {b.description && <p className="text-xs">{b.description}</p>}
+          <p className="text-[10px] text-muted-foreground">
+            {t.preview.starsInvoiceAmount(b.amount)}
+          </p>
+        </div>
+      );
+    case "stars_refund":
+      return (
+        <p className="flex items-center gap-1 text-[10px] text-muted-foreground">
+          <Undo2 className="h-3 w-3" /> {t.preview.starsRefundNote}
         </p>
       );
     case "embed":

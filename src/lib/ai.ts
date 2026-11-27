@@ -44,7 +44,7 @@ function parseSend(input: unknown): { botId: string; message: string } {
 const SYSTEM_PROMPT = `You are BotForge AI, an assistant embedded in a visual bot builder. The user is editing a bot project; you can answer questions about it and modify it with operations.
 
 The current project is a "flow" JSON document:
-- "commands": list of handlers. Each has id, trigger ("command" = /slash command, "message" = incoming text, "callback" = inline-button callback_data), name (command: ^[a-z0-9_]{1,32}$, no slash), description, blocks.
+- "commands": list of handlers. Each has id, trigger ("command" = /slash command, "message" = incoming text, "callback" = inline-button callback_data, "payment" = successful Telegram Stars payment), name (command: ^[a-z0-9_]{1,32}$, no slash; unused for "payment"), description, blocks.
 - "init": bot-initialization blocks (admin, commands_menu, db_init).
 - "blocks": blocks run when the handler triggers. Container blocks (fsm_if, fsm_listen, admin_if) carry a nested "blocks" array.
 - "layout": grid cells per block id (ignore it; the editor re-lays out automatically).
@@ -63,6 +63,8 @@ Block types and their JSON fields (all values are strings unless noted; fill onl
 - pin_message {}
 - delete_message {target:"bot_last"|"user"}
 - http_request {method:"GET"|"POST", url, body, variable}
+- stars_invoice {title, description, payload, amount:<stars, 1..10000>} (Telegram only) — sends a Telegram Stars (XTR) invoice
+- stars_refund {chargeVariable, payerVariable} (Telegram only) — refunds a Stars payment; the payment trigger fills stars_charge_id and stars_payer_id
 - goto {command:"<command name without slash>"}
 - delay {seconds: 1..60}
 - fsm_set {step}, fsm_reset {} (Telegram only)

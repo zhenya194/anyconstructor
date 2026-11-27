@@ -401,6 +401,18 @@ export const uk: Translation = {
           ? `Випадний список під повідомленням (select menu). Вибраний варіант збережеться у змінну «${variable}». Доступно лише в Discord.`
           : "Випадний список під повідомленням (select menu). Вибраний варіант збережеться у змінну. Доступно лише в Discord.",
     },
+    starsInvoice: {
+      titlePlaceholder: "Назва товару",
+      descriptionPlaceholder: "Опис товару",
+      payloadPlaceholder: "Внутрішній payload (необов'язково)",
+      amountLabel: "Ціна",
+      hint: "Надсилає рахунок у Telegram Stars (валюта XTR). Оплата підтверджується автоматично; сума, id платежу та id платника зберігаються для тригера «Оплата Stars».",
+    },
+    starsRefund: {
+      chargePlaceholder: "Змінна з id платежу (типово stars_charge_id)",
+      payerPlaceholder: "Змінна з id платника (типово stars_payer_id)",
+      hint: "Повертає оплачені зірки (refundStarPayment). Значення заповнює тригер «Оплата Stars».",
+    },
     discord: {
       embedTitle: "Заголовок",
       embedTitlePlaceholder: "Заголовок embed-повідомлення",
@@ -418,6 +430,9 @@ export const uk: Translation = {
     },
   },
   preview: {
+    starsInvoiceFallback: "Рахунок Telegram Stars",
+    starsInvoiceAmount: (amount) => `${amount} ⭐`,
+    starsRefundNote: "повернення оплати в Stars",
     emptyMessage: "Порожнє повідомлення",
     adminsHeader: "Адміністратори",
     idNotSet: "ID не вказано",
@@ -464,6 +479,9 @@ export const uk: Translation = {
     selectVariableNote: (name) => `Вибір → «${name}»`,
   },
   simulator: {
+    starsInvoiceNote: (amount) =>
+      `⭐ Рахунок у Stars на @ ⭐ (оплата в пісочниці не імітується)`.replace("@", String(amount)),
+    starsRefundNote: "⭐ Повернення зірок (оплата в пісочниці не імітується)",
     initStart: "Ініціалізація бота…",
     adminsRegistered: (n) => `Адміністраторів зареєстровано: ${n}`,
     commandsMenuTelegramOnly: "«Команди в меню» пропущено: блок доступний лише в Telegram",
@@ -1059,6 +1077,8 @@ export const uk: Translation = {
       db_init: "База даних",
     },
     blockMeta: {
+      stars_invoice: "Рахунок Stars",
+      stars_refund: "Повернення зірок",
       admin_if: "Якщо адмін",
       set_role: "Видати/забрати роль",
       message: "Повідомлення",
@@ -1087,6 +1107,7 @@ export const uk: Translation = {
       fsm_reset: "Скинути крок",
     },
     blockGroups: {
+      stars: "Telegram Stars",
       message: "Повідомлення",
       keyboard: "Клавіатури",
       db: "База даних",
@@ -1094,6 +1115,7 @@ export const uk: Translation = {
       more: "Ще",
     },
     triggers: {
+      payment: "Оплата Stars",
       command: "Команда",
       message: "Реакція на повідомлення",
       callback: "Кнопка (callback)",
