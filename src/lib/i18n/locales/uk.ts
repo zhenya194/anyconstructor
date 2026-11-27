@@ -193,6 +193,7 @@ export const uk: Translation = {
     wrongPassword: "Невірний пароль",
     invalidLocale: "Непідтримувана мова",
     invalidBotId: "Некоректний id бота",
+    invalidUserId: "Некоректний id користувача",
     botNotFound: "Бот не знайдено",
     botNameRequired: "Введіть назву бота",
     botNameTooLong: (max) => `Назва бота не має перевищувати ${max} символів`,

@@ -186,6 +186,7 @@ export const zh: Translation = {
     wrongPassword: "密码不正确",
     invalidLocale: "不支持该语言",
     invalidBotId: "机器人 ID 无效",
+    invalidUserId: "用户 ID 无效",
     botNotFound: "未找到机器人",
     botNameRequired: "请输入机器人名称",
     botNameTooLong: (max) => `机器人名称不能超过 ${max} 个字符`,

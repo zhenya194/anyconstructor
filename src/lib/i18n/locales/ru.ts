@@ -189,6 +189,7 @@ export const ru: Translation = {
     wrongPassword: "Неверный пароль",
     invalidLocale: "Некорректный язык",
     invalidBotId: "Некорректный id бота",
+    invalidUserId: "Некорректный id пользователя",
     botNotFound: "Бот не найден",
     botNameRequired: "Введите название бота",
     botNameTooLong: (max) => `Название бота не должно превышать ${max} символов`,

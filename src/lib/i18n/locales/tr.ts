@@ -190,6 +190,7 @@ export const tr: Translation = {
     wrongPassword: "Parola yanlış",
     invalidLocale: "Desteklenmeyen dil",
     invalidBotId: "Geçersiz bot kimliği",
+    invalidUserId: "Geçersiz kullanıcı kimliği",
     botNotFound: "Bot bulunamadı",
     botNameRequired: "Bir bot adı girin",
     botNameTooLong: (max) => `Bot adı ${max} karakteri aşamaz`,

@@ -187,6 +187,7 @@ export const be: Translation = {
     wrongPassword: "Няправільны пароль",
     invalidLocale: "Мова не падтрымліваецца",
     invalidBotId: "Няправільны ідэнтыфікатар бота",
+    invalidUserId: "Няправільны ідэнтыфікатар карыстальніка",
     botNotFound: "Бот не знойдзены",
     botNameRequired: "Увядзіце назву бота",
     botNameTooLong: (max) => `Назва бота не можа перавышаць ${max} сімвалаў`,

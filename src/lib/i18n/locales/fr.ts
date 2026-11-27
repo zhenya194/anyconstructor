@@ -191,6 +191,7 @@ export const fr: Translation = {
     wrongPassword: "Mot de passe incorrect",
     invalidLocale: "Langue non prise en charge",
     invalidBotId: "Identifiant du bot invalide",
+    invalidUserId: "Identifiant d’utilisateur invalide",
     botNotFound: "Bot introuvable",
     botNameRequired: "Saisissez un nom de bot",
     botNameTooLong: (max) => `Le nom du bot ne doit pas dépasser ${max} caractères`,

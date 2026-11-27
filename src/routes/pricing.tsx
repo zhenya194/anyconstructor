@@ -26,7 +26,9 @@ function Pricing() {
   const [signedIn, setSignedIn] = useState(false);
 
   useEffect(() => {
-    getSessionUser().then((user) => setSignedIn(!!user));
+    getSessionUser()
+      .then((user) => setSignedIn(!!user))
+      .catch(() => setSignedIn(false));
   }, []);
 
   return (

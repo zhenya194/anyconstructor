@@ -194,6 +194,7 @@ export const hi: Translation = {
     wrongPassword: "गलत पासवर्ड",
     invalidLocale: "असमर्थित भाषा",
     invalidBotId: "अमान्य बॉट आईडी",
+    invalidUserId: "अमान्य उपयोगकर्ता आईडी",
     botNotFound: "बॉट नहीं मिला",
     botNameRequired: "बॉट का नाम दर्ज करें",
     botNameTooLong: (max) => `बॉट का नाम ${max} वर्णों से अधिक नहीं हो सकता`,

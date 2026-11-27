@@ -46,7 +46,9 @@ function Marketplace() {
   const [botName, setBotName] = useState("");
 
   useEffect(() => {
-    getSessionUser().then((user) => setSignedIn(!!user));
+    getSessionUser()
+      .then((user) => setSignedIn(!!user))
+      .catch(() => setSignedIn(false));
   }, []);
 
   const templates = useQuery({

@@ -46,12 +46,16 @@ function AuthPage() {
   const [code, setCode] = useState("");
 
   useEffect(() => {
-    getSessionUser().then((user) => {
-      if (user) {
-        if (user.locale) setLocale(user.locale as Locale);
-        navigate({ to: "/dashboard", replace: true });
-      }
-    });
+    getSessionUser()
+      .then((user) => {
+        if (user) {
+          if (user.locale) setLocale(user.locale as Locale);
+          navigate({ to: "/dashboard", replace: true });
+        }
+      })
+      .catch(() => {
+        // Session probe failed (offline / server error): stay on the auth page.
+      });
   }, [navigate, setLocale]);
 
   function openReset() {
@@ -263,11 +267,21 @@ function AuthPage() {
                 />
                 <span>
                   {t.auth.consentLead ? `${t.auth.consentLead} ` : ""}
-                  <Link to="/terms" target="_blank" className="text-primary hover:underline">
+                  <Link
+                    to="/terms"
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className="text-primary hover:underline"
+                  >
                     {t.auth.consentTerms}
                   </Link>
                   {` ${t.auth.consentConjunction} `}
-                  <Link to="/privacy" target="_blank" className="text-primary hover:underline">
+                  <Link
+                    to="/privacy"
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className="text-primary hover:underline"
+                  >
                     {t.auth.consentPrivacy}
                   </Link>
                   {t.auth.consentSuffix ? ` ${t.auth.consentSuffix}` : ""}
