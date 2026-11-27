@@ -94,9 +94,12 @@ export const sendChatMessage = createServerFn({ method: "POST" })
   .validator(parseSend)
   .handler(async ({ data }): Promise<ChatMessage> => {
     const db = await import("./db.server");
+    const { CHAT_USER_LIMIT } = await import("./auth-rate");
     const user = db.currentSessionUser();
     if (!user) throw appError("unauthorized");
     db.requireBotAccess(user.id, data.botId);
+    // Membership alone does not stop a participant from spamming the table.
+    db.enforceRateLimit(`chat:${user.id}`, CHAT_USER_LIMIT);
     if (data.kind === "direct") {
       if (!data.recipientId || data.recipientId === user.id) {
         throw appError("pickRecipient");

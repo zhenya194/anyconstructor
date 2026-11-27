@@ -10,6 +10,13 @@ void import("./lib/hosting.server")
   .then((m) => m.reconcileHosting())
   .catch((err) => console.error("Failed to start the hosting reconciler", err));
 
+// Email links must not be derived from an attacker-controllable Host header in
+// production, so fail fast when the public origin is missing instead of sending
+// password-reset links built from whatever proxy/header the request carried.
+if (process.env["NODE_ENV"] === "production" && !process.env["APP_BASE_URL"]?.trim()) {
+  throw new Error("APP_BASE_URL must be set in production");
+}
+
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
 };
