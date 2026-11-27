@@ -463,9 +463,12 @@ export const zh: Translation = {
     selectVariableNote: (name) => `选择 →「${name}」`,
   },
   simulator: {
-    starsInvoiceNote: (amount) =>
-      `⭐ 金额为 @ ⭐ 的 Stars 账单（沙盒不会模拟付款）`.replace("@", String(amount)),
-    starsRefundNote: "⭐ Stars 退款（沙盒不会模拟付款）",
+    starsInvoiceNoTitle: "⭐ 未发送账单：请先填写商品名称",
+    starsPayInvoice: (amount) => `支付 ${amount} ⭐`,
+    starsNoPaymentHandler: "⭐ 已收到付款，但流程中没有「Telegram Stars 付款」触发器",
+    starsRefunded: (amount) =>
+      amount === undefined ? "⭐ 已退还 Stars 付款" : `⭐ 已退还 ${amount} ⭐`,
+    starsRefundUnavailable: "⭐ 已跳过退款：没有保存的付款 id 和付款人 id — 请先支付账单",
     initStart: "正在初始化机器人…",
     adminsRegistered: (n) => `已注册管理员：${n}`,
     commandsMenuTelegramOnly: "已跳过「菜单中的命令」：仅限 Telegram",

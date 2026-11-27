@@ -479,9 +479,14 @@ export const tr: Translation = {
     selectVariableNote: (name) => `Seçim → “${name}”`,
   },
   simulator: {
-    starsInvoiceNote: (amount) =>
-      `⭐ @ ⭐ tutarında Stars faturası (ödemeler simüle edilmez)`.replace("@", String(amount)),
-    starsRefundNote: "⭐ Stars iadesi (ödemeler simüle edilmez)",
+    starsInvoiceNoTitle: "⭐ Fatura gönderilmedi: önce ürün adını girin",
+    starsPayInvoice: (amount) => `${amount} ⭐ öde`,
+    starsNoPaymentHandler:
+      "⭐ Ödeme alındı, ancak akışta «Telegram Stars ödemesi» tetikleyicisi yok",
+    starsRefunded: (amount) =>
+      amount === undefined ? "⭐ Stars ödemesi iade edildi" : `⭐ ${amount} ⭐ iade edildi`,
+    starsRefundUnavailable:
+      "⭐ İade atlandı: kayıtlı ödeme ve ödeyen kimliği yok — önce bir fatura ödeyin",
     initStart: "Bot başlatılıyor…",
     adminsRegistered: (n) => `Kayıtlı yöneticiler: ${n}`,
     commandsMenuTelegramOnly: "“Menüdeki komutlar” atlandı: yalnızca Telegram",

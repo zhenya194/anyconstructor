@@ -478,12 +478,14 @@ export const hi: Translation = {
     selectVariableNote: (name) => `चयन → “${name}”`,
   },
   simulator: {
-    starsInvoiceNote: (amount) =>
-      `⭐ @ ⭐ का Stars इनवॉइस (सैंडबॉक्स में भुगतान नहीं दिखाया जाता)`.replace(
-        "@",
-        String(amount),
-      ),
-    starsRefundNote: "⭐ Stars वापसी (सैंडबॉक्स में भुगतान नहीं दिखाया जाता)",
+    starsInvoiceNoTitle: "⭐ इनवॉइस नहीं भेजा गया: पहले उत्पाद का नाम भरें",
+    starsPayInvoice: (amount) => `${amount} ⭐ भुगतान करें`,
+    starsNoPaymentHandler:
+      "⭐ भुगतान मिला, लेकिन फ़्लो में 「Telegram Stars भुगतान」 ट्रिगर नहीं है",
+    starsRefunded: (amount) =>
+      amount === undefined ? "⭐ Stars भुगतान वापस किया गया" : `⭐ ${amount} ⭐ वापस किए गए`,
+    starsRefundUnavailable:
+      "⭐ वापसी छोड़ी गई: सहेजा गया भुगतान id और भुगतानकर्ता id नहीं है — पहले इनवॉइस का भुगतान करें",
     initStart: "बॉट प्रारंभ हो रहा है…",
     adminsRegistered: (n) => `पंजीकृत व्यवस्थापक: ${n}`,
     commandsMenuTelegramOnly: "“मेनू में कमांड” छोड़ा गया: केवल Telegram",

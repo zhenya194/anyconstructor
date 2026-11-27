@@ -4,6 +4,7 @@ import {
   MAX_STARS_AMOUNT,
   MIN_POLL_OPTIONS,
   MIN_STARS_AMOUNT,
+  MAX_STARS_PAYLOAD,
   REACTION_EMOJIS,
   STARS_CHARGE_VAR,
   STARS_PAYER_VAR,
@@ -161,6 +162,23 @@ export function clampDelay(n: number): number {
 export function clampStarsAmount(n: number): number {
   const v = Math.round(Number.isFinite(n) ? n : MIN_STARS_AMOUNT);
   return Math.min(MAX_STARS_AMOUNT, Math.max(MIN_STARS_AMOUNT, v));
+}
+
+/** UTF-8 byte length of a Stars invoice payload (Telegram's limit is bytes, not characters). */
+export function starsPayloadBytes(text: string): number {
+  return new TextEncoder().encode(text).length;
+}
+
+/** Trims a Stars invoice payload to Telegram's 128-byte limit without splitting a character. */
+export function clampStarsPayload(text: string): string {
+  const trimmed = text.trim();
+  if (starsPayloadBytes(trimmed) <= MAX_STARS_PAYLOAD) return trimmed;
+  let out = "";
+  for (const ch of trimmed) {
+    if (starsPayloadBytes(out + ch) > MAX_STARS_PAYLOAD) break;
+    out += ch;
+  }
+  return out;
 }
 
 /** Clamps poll option count to the Telegram limit. */

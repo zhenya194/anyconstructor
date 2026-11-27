@@ -985,6 +985,8 @@ describe("Telegram Stars codegen", () => {
     expect(py).toContain("await query.answer(ok=True)");
     expect(py).toContain("@router.message(F.successful_payment)");
     expect(py).toContain('uvars["stars_charge_id"] = _paid.telegram_payment_charge_id');
+    // Only XTR receipts feed the payment variables.
+    expect(py).toContain('if _paid is not None and _paid.currency == "XTR":');
     // The payment handler must run before the generic reply capture.
     expect(py.indexOf("F.successful_payment")).toBeLessThan(py.indexOf("capture_reply"));
   });

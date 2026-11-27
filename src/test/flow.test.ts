@@ -1084,6 +1084,53 @@ describe("Telegram Stars flow support", () => {
     });
   });
 
+  it("limits the invoice payload to 128 UTF-8 bytes instead of characters", () => {
+    const f = parseFlow({
+      commands: [
+        {
+          id: "buy",
+          trigger: "command",
+          name: "buy",
+          description: "",
+          blocks: [
+            {
+              id: "inv",
+              type: "stars_invoice",
+              title: "Coffee",
+              description: "",
+              payload: "⭐".repeat(100), // 3 bytes each in UTF-8
+              amount: 1,
+            },
+          ],
+        },
+      ],
+    });
+    const block = f.commands[0]!.blocks[0]!;
+    expect(block.type).toBe("stars_invoice");
+    if (block.type !== "stars_invoice") return;
+    expect(new TextEncoder().encode(block.payload).length).toBeLessThanOrEqual(128);
+    expect(block.payload).toHaveLength(42);
+
+    const ascii = parseFlow({
+      commands: [
+        {
+          ...f.commands[0]!,
+          blocks: [
+            {
+              id: "inv2",
+              type: "stars_invoice",
+              title: "Coffee",
+              description: "",
+              payload: "a".repeat(200),
+              amount: 1,
+            },
+          ],
+        },
+      ],
+    }).commands[0]!.blocks[0]!;
+    expect(ascii.type === "stars_invoice" && ascii.payload).toBe("a".repeat(128));
+  });
+
   it("defaults a refund block to the payment-trigger variables", () => {
     expect(newBlock("stars_refund")).toMatchObject({
       type: "stars_refund",

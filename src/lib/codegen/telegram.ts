@@ -497,7 +497,8 @@ function renderRunnerBody(
           // The payment trigger stores the receipt data so refunds and follow-up
           // blocks can use it as {stars_amount}, {stars_charge_id}, etc.
           `${i}_paid = message.successful_payment`,
-          `${i}if _paid is not None:`,
+          // Only Telegram Stars receipts feed the stars_* variables (XTR is the Stars currency).
+          `${i}if _paid is not None and _paid.currency == "XTR":`,
           `${i}${INDENT}uvars[${pyStr(STARS_AMOUNT_VAR)}] = str(_paid.total_amount)`,
           `${i}${INDENT}uvars[${pyStr(STARS_CHARGE_VAR)}] = _paid.telegram_payment_charge_id`,
           `${i}${INDENT}uvars[${pyStr(STARS_PAYLOAD_VAR)}] = _paid.invoice_payload`,

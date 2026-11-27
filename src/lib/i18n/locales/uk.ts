@@ -479,9 +479,13 @@ export const uk: Translation = {
     selectVariableNote: (name) => `Вибір → «${name}»`,
   },
   simulator: {
-    starsInvoiceNote: (amount) =>
-      `⭐ Рахунок у Stars на @ ⭐ (оплата в пісочниці не імітується)`.replace("@", String(amount)),
-    starsRefundNote: "⭐ Повернення зірок (оплата в пісочниці не імітується)",
+    starsInvoiceNoTitle: "⭐ Рахунок не надіслано: спочатку вкажіть назву товару",
+    starsPayInvoice: (amount) => `Сплатити ${amount} ⭐`,
+    starsNoPaymentHandler: "⭐ Оплату отримано, але у схемі немає тригера «Оплата Stars»",
+    starsRefunded: (amount) =>
+      amount === undefined ? "⭐ Оплату в Stars повернено" : `⭐ Повернено ${amount} ⭐`,
+    starsRefundUnavailable:
+      "⭐ Повернення пропущено: немає збережених id платежу та id платника — спочатку сплатіть рахунок",
     initStart: "Ініціалізація бота…",
     adminsRegistered: (n) => `Адміністраторів зареєстровано: ${n}`,
     commandsMenuTelegramOnly: "«Команди в меню» пропущено: блок доступний лише в Telegram",

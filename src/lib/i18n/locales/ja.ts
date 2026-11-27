@@ -473,12 +473,14 @@ export const ja: Translation = {
     selectVariableNote: (name) => `選択 →「${name}」`,
   },
   simulator: {
-    starsInvoiceNote: (amount) =>
-      `⭐ @ ⭐ の Stars 請求書（サンドボックスでは支払いを再現しません）`.replace(
-        "@",
-        String(amount),
-      ),
-    starsRefundNote: "⭐ Stars の返金（サンドボックスでは支払いを再現しません）",
+    starsInvoiceNoTitle: "⭐ 請求書を送信しませんでした：先に商品名を入力してください",
+    starsPayInvoice: (amount) => `${amount} ⭐ を支払う`,
+    starsNoPaymentHandler:
+      "⭐ 支払いを受け取りましたが、フローに「Telegram Stars の支払い」トリガーがありません",
+    starsRefunded: (amount) =>
+      amount === undefined ? "⭐ Stars の支払いを返金しました" : `⭐ ${amount} ⭐ を返金しました`,
+    starsRefundUnavailable:
+      "⭐ 返金をスキップ：保存された支払い ID と支払者 ID がありません — 先に請求書を支払ってください",
     initStart: "ボットを初期化中…",
     adminsRegistered: (n) => `登録済みの管理者：${n}`,
     commandsMenuTelegramOnly: "「メニューのコマンド」をスキップ：Telegram のみ",

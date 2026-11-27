@@ -15,6 +15,8 @@ import {
   RotateCcw,
   SendHorizontal,
   ShieldCheck,
+  Star,
+  Undo2,
   Variable,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -24,6 +26,7 @@ import {
   FlowSimulator,
   type FeedItem,
   type SimButton,
+  type SimInvoice,
   type SimSelect,
 } from "@/lib/simulator/engine";
 import { recordJournalEvent } from "@/lib/simulator/journal";
@@ -160,6 +163,7 @@ export function EditorSandbox({
             onPressButton={(i) => void engine.pressInline(flowRef.current, item.id, i)}
             onVote={(i) => engine.votePoll(item.id, i)}
             onPickSelect={(i) => engine.pressSelect(item.id, i)}
+            onPayInvoice={() => void engine.payInvoice(flowRef.current, item.id)}
           />
         ))}
         {snap.typing && <TypingDots />}
@@ -271,11 +275,13 @@ function FeedRow({
   onPressButton,
   onVote,
   onPickSelect,
+  onPayInvoice,
 }: {
   item: FeedItem;
   onPressButton: (index: number) => void;
   onVote: (index: number) => void;
   onPickSelect: (index: number) => void;
+  onPayInvoice: () => void;
 }) {
   if (item.kind === "user") {
     return (
@@ -326,6 +332,7 @@ function FeedRow({
       )}
       {item.poll && <PollCard poll={item.poll} onVote={onVote} />}
       {item.select && <SelectCard select={item.select} onPick={onPickSelect} />}
+      {item.invoice && <InvoiceCard invoice={item.invoice} onPay={onPayInvoice} />}
       {item.buttons && item.buttons.length > 0 && (
         <div className="grid grid-cols-2 gap-1">
           {item.buttons.map((btn, i) => (
@@ -386,6 +393,41 @@ function InlineButton({ btn, onPress }: { btn: SimButton; onPress: () => void })
     <button type="button" onClick={onPress} className={cls}>
       {btn.label}
     </button>
+  );
+}
+
+/** Telegram Stars invoice card: the tester pays it, and the payment trigger runs. */
+function InvoiceCard({ invoice, onPay }: { invoice: SimInvoice; onPay: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <div className="w-fit min-w-48 max-w-full space-y-1.5 rounded-2xl rounded-tl-sm bg-bubble p-3">
+      <p className="text-xs font-semibold">{invoice.title}</p>
+      {invoice.description && invoice.description !== invoice.title && (
+        <p className="whitespace-pre-wrap text-[11px] text-muted-foreground">
+          {invoice.description}
+        </p>
+      )}
+      {invoice.refunded ? (
+        <p className="flex items-center gap-1 text-[11px] text-amber-600 dark:text-amber-500">
+          <Undo2 className="h-3 w-3 shrink-0" />
+          {t.simulator.starsRefunded(invoice.amount)}
+        </p>
+      ) : invoice.paid ? (
+        <p className="flex items-center gap-1 text-[11px] text-green-600 dark:text-green-500">
+          <Check className="h-3 w-3 shrink-0" />
+          {t.preview.starsInvoiceAmount(invoice.amount)}
+        </p>
+      ) : (
+        <button
+          type="button"
+          onClick={onPay}
+          className="flex items-center gap-1 rounded-lg bg-secondary px-2 py-1.5 text-xs text-primary hover:bg-secondary/70"
+        >
+          <Star className="h-3 w-3 shrink-0" />
+          {t.simulator.starsPayInvoice(invoice.amount)}
+        </button>
+      )}
+    </div>
   );
 }
 

@@ -471,12 +471,13 @@ export const ko: Translation = {
     selectVariableNote: (name) => `선택 → “${name}”`,
   },
   simulator: {
-    starsInvoiceNote: (amount) =>
-      `⭐ @ ⭐ Stars 청구서(샌드박스에서는 결제를 시뮬레이션하지 않음)`.replace(
-        "@",
-        String(amount),
-      ),
-    starsRefundNote: "⭐ Stars 환불(샌드박스에서는 결제를 시뮬레이션하지 않음)",
+    starsInvoiceNoTitle: "⭐ 청구서를 보내지 않았습니다: 먼저 상품명을 입력하세요",
+    starsPayInvoice: (amount) => `${amount} ⭐ 결제`,
+    starsNoPaymentHandler: "⭐ 결제를 받았지만 흐름에 「Telegram Stars 결제」 트리거가 없습니다",
+    starsRefunded: (amount) =>
+      amount === undefined ? "⭐ Stars 결제를 환불했습니다" : `⭐ ${amount} ⭐ 환불됨`,
+    starsRefundUnavailable:
+      "⭐ 환불을 건너뜀: 저장된 결제 id와 결제자 id가 없습니다 — 먼저 청구서를 결제하세요",
     initStart: "봇 초기화 중…",
     adminsRegistered: (n) => `등록된 관리자: ${n}`,
     commandsMenuTelegramOnly: "“메뉴의 명령” 건너뜀: Telegram 전용",

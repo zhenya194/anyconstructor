@@ -806,8 +806,12 @@ export interface Translation {
     selectPicked: (label: string, variable?: string) => string;
     selectMenuTelegramOnly: string;
     selectMenuNoOptions: string;
-    starsInvoiceNote: (amount: number) => string;
-    starsRefundNote: string;
+    starsInvoiceNoTitle: string;
+    starsPayInvoice: (amount: number) => string;
+    starsNoPaymentHandler: string;
+    /** Refund confirmation; the amount is known when the simulated invoice is still in the feed. */
+    starsRefunded: (amount?: number) => string;
+    starsRefundUnavailable: string;
   };
   editor: {
     backToBots: string;

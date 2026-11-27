@@ -496,9 +496,14 @@ export const de: Translation = {
     selectVariableNote: (name) => `Auswahl → „${name}“`,
   },
   simulator: {
-    starsInvoiceNote: (amount) =>
-      `⭐ Stars-Rechnung über @ ⭐ (Zahlungen werden nicht simuliert)`.replace("@", String(amount)),
-    starsRefundNote: "⭐ Stars-Erstattung (Zahlungen werden nicht simuliert)",
+    starsInvoiceNoTitle: "⭐ Rechnung nicht gesendet: Zuerst einen Produktnamen angeben",
+    starsPayInvoice: (amount) => `${amount} ⭐ bezahlen`,
+    starsNoPaymentHandler:
+      "⭐ Zahlung erhalten, aber der Ablauf hat keinen Trigger „Telegram-Stars-Zahlung“",
+    starsRefunded: (amount) =>
+      amount === undefined ? "⭐ Stars-Zahlung erstattet" : `⭐ ${amount} ⭐ erstattet`,
+    starsRefundUnavailable:
+      "⭐ Erstattung übersprungen: keine gespeicherte Zahlungs- und Zahler-ID — zuerst eine Rechnung bezahlen",
     initStart: "Bot wird initialisiert…",
     adminsRegistered: (n) => `Administratoren registriert: ${n}`,
     commandsMenuTelegramOnly: "„Befehle ins Menü“ übersprungen: nur in Telegram verfügbar",

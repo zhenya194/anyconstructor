@@ -482,9 +482,14 @@ export const es: Translation = {
     selectVariableNote: (name) => `Elección → «${name}»`,
   },
   simulator: {
-    starsInvoiceNote: (amount) =>
-      `⭐ Factura de Stars por @ ⭐ (los pagos no se simulan)`.replace("@", String(amount)),
-    starsRefundNote: "⭐ Reembolso de Stars (los pagos no se simulan)",
+    starsInvoiceNoTitle: "⭐ Factura no enviada: primero indica el nombre del producto",
+    starsPayInvoice: (amount) => `Pagar ${amount} ⭐`,
+    starsNoPaymentHandler:
+      "⭐ Pago recibido, pero el flujo no tiene el disparador «Pago con Telegram Stars»",
+    starsRefunded: (amount) =>
+      amount === undefined ? "⭐ Pago con Stars reembolsado" : `⭐ Reembolsados ${amount} ⭐`,
+    starsRefundUnavailable:
+      "⭐ Reembolso omitido: no hay id de pago ni id del pagador guardados — primero paga una factura",
     initStart: "Inicializando el bot…",
     adminsRegistered: (n) => `Administradores registrados: ${n}`,
     commandsMenuTelegramOnly: "«Comandos en el menú» omitido: solo disponible en Telegram",

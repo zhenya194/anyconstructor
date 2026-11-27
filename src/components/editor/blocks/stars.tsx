@@ -1,9 +1,9 @@
 import { useTranslation } from "@/lib/i18n";
 import {
   clampStarsAmount,
+  clampStarsPayload,
   normalizeVariableName,
   MAX_STARS_DESCRIPTION,
-  MAX_STARS_PAYLOAD,
   MAX_STARS_TITLE,
   MIN_STARS_AMOUNT,
   MAX_STARS_AMOUNT,
@@ -42,12 +42,11 @@ export function StarsInvoiceEditor({ b, upd }: BlockEditorProps<StarsInvoiceBloc
       />
       <input
         value={b.payload}
-        maxLength={MAX_STARS_PAYLOAD}
         placeholder={t.blocks.starsInvoice.payloadPlaceholder}
         className={field}
         onChange={(e) =>
           upd((x) => {
-            if (x.type === "stars_invoice") x.payload = e.target.value;
+            if (x.type === "stars_invoice") x.payload = clampStarsPayload(e.target.value);
           })
         }
       />

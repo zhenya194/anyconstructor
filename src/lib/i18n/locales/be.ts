@@ -472,9 +472,13 @@ export const be: Translation = {
     selectVariableNote: (name) => `Выбар → «${name}»`,
   },
   simulator: {
-    starsInvoiceNote: (amount) =>
-      `⭐ Рахунак у Stars на @ ⭐ (аплата ў пясочніцы не імітуецца)`.replace("@", String(amount)),
-    starsRefundNote: "⭐ Вяртанне зорак (аплата ў пясочніцы не імітуецца)",
+    starsInvoiceNoTitle: "⭐ Рахунак не адпраўлены: спачатку ўкажыце назву тавару",
+    starsPayInvoice: (amount) => `Аплаціць ${amount} ⭐`,
+    starsNoPaymentHandler: "⭐ Аплата атрымана, але ў схеме няма трыгера «Аплата Stars»",
+    starsRefunded: (amount) =>
+      amount === undefined ? "⭐ Аплату ў Stars вернута" : `⭐ Вернута ${amount} ⭐`,
+    starsRefundUnavailable:
+      "⭐ Вяртанне прапушчана: няма захаваных id плацяжу і id плацельшчыка — спачатку аплаціце рахунак",
     initStart: "Ініцыялізацыя бота…",
     adminsRegistered: (n) => `Зарэгістраваныя адміністратары: ${n}`,
     commandsMenuTelegramOnly: "«Каманды ў меню» прапушчана: толькі Telegram",

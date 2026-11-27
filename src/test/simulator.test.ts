@@ -279,6 +279,89 @@ describe("FlowSimulator", () => {
     expect(botTexts(engine.getSnapshot())).toContain("ok");
   });
 
+  it("a Stars invoice can be paid and dispatches the payment trigger", async () => {
+    const flow = makeFlow([
+      cmd("buy", "command", [
+        {
+          id: bid(),
+          type: "stars_invoice",
+          title: "Кофе",
+          description: "Вкусный кофе",
+          payload: "coffee",
+          amount: 42,
+        },
+      ]),
+      cmd("", "payment", [
+        { id: bid(), type: "message", text: "Спасибо! {stars_amount} ⭐, payload {stars_payload}" },
+      ]),
+    ]);
+    const engine = freshEngine(flow);
+    await engine.sendText(flow, "/buy");
+    const invoice = engine.getSnapshot().feed.find((f) => f.kind === "bot" && f.invoice);
+    expect(invoice).toBeDefined();
+    expect(invoice!.kind === "bot" && invoice!.invoice?.paid).toBe(false);
+
+    await engine.payInvoice(flow, invoice!.id);
+    const snap = engine.getSnapshot();
+    expect(snap.vars["stars_amount"]).toBe("42");
+    expect(snap.vars["stars_payload"]).toBe("coffee");
+    expect(snap.vars["stars_payer_id"]).toBe("0");
+    expect(snap.vars["stars_charge_id"]).toMatch(/^sim_/);
+    expect(botTexts(snap)).toContain("Спасибо! 42 ⭐, payload coffee");
+    const paid = snap.feed.find((f) => f.id === invoice!.id);
+    expect(paid?.kind === "bot" && paid.invoice?.paid).toBe(true);
+
+    // A paid invoice cannot be paid again: the trigger does not run twice.
+    await engine.payInvoice(flow, invoice!.id);
+    expect(botTexts(engine.getSnapshot()).filter((t) => t.startsWith("Спасибо!"))).toHaveLength(1);
+  });
+
+  it("a Stars refund needs the receipt variables and marks the paid invoice", async () => {
+    const flow = makeFlow([
+      cmd("buy", "command", [
+        {
+          id: bid(),
+          type: "stars_invoice",
+          title: "Кофе",
+          description: "",
+          payload: "coffee",
+          amount: 7,
+        },
+      ]),
+      cmd("", "payment", []),
+      cmd("refund", "command", [
+        {
+          id: bid(),
+          type: "stars_refund",
+          chargeVariable: "stars_charge_id",
+          payerVariable: "stars_payer_id",
+        },
+      ]),
+    ]);
+    const engine = freshEngine(flow);
+    // No payment yet: the refund is skipped with a warning.
+    await engine.sendText(flow, "/refund");
+    expect(
+      engine
+        .getSnapshot()
+        .feed.some(
+          (f) => f.kind === "note" && f.tone === "warn" && f.text.includes("Возврат пропущен"),
+        ),
+    ).toBe(true);
+
+    await engine.sendText(flow, "/buy");
+    const invoice = engine.getSnapshot().feed.find((f) => f.kind === "bot" && f.invoice);
+    await engine.payInvoice(flow, invoice!.id);
+    await engine.sendText(flow, "/refund");
+    const refunded = engine.getSnapshot().feed.find((f) => f.id === invoice!.id);
+    expect(refunded?.kind === "bot" && refunded.invoice?.refunded).toBe(true);
+    expect(
+      engine
+        .getSnapshot()
+        .feed.some((f) => f.kind === "note" && f.text.includes("Возвращено 7 ⭐")),
+    ).toBe(true);
+  });
+
   it("admin_if runs its blocks only for registered administrators", async () => {
     const flow = makeFlow(
       [

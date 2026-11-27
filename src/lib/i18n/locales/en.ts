@@ -477,9 +477,14 @@ export const en: Translation = {
     selectVariableNote: (name) => `Choice → “${name}”`,
   },
   simulator: {
-    starsInvoiceNote: (amount) =>
-      `⭐ Stars invoice for @ ⭐ (payments are not simulated)`.replace("@", String(amount)),
-    starsRefundNote: "⭐ Stars refund (payments are not simulated)",
+    starsInvoiceNoTitle: "⭐ Invoice skipped: set a product name first",
+    starsPayInvoice: (amount) => `Pay ${amount} ⭐`,
+    starsNoPaymentHandler:
+      "⭐ Payment received, but the flow has no «Telegram Stars payment» trigger",
+    starsRefunded: (amount) =>
+      amount === undefined ? "⭐ Stars payment refunded" : `⭐ Refunded ${amount} ⭐`,
+    starsRefundUnavailable:
+      "⭐ Refund skipped: no saved charge id and payer id — pay an invoice first",
     initStart: "Initializing the bot…",
     adminsRegistered: (n) => `Administrators registered: ${n}`,
     commandsMenuTelegramOnly: "“Commands in menu” skipped: Telegram only",

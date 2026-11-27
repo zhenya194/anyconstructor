@@ -30,7 +30,6 @@ import {
   MAX_POLL_OPTIONS,
   MAX_SELECT_OPTIONS,
   MAX_STARS_DESCRIPTION,
-  MAX_STARS_PAYLOAD,
   MAX_STARS_TITLE,
   MAX_USER_ID,
   MAX_VARIABLE_NAME,
@@ -52,6 +51,7 @@ import {
 import {
   clampDelay,
   clampStarsAmount,
+  clampStarsPayload,
   DEFAULT_NEW_BLOCK_LABELS,
   uid,
   type NewBlockLabels,
@@ -520,10 +520,7 @@ function normalizeBlock(
           typeof raw["description"] === "string" ? raw["description"] : "",
           MAX_STARS_DESCRIPTION,
         ),
-        payload: clampText(
-          typeof raw["payload"] === "string" ? raw["payload"] : "",
-          MAX_STARS_PAYLOAD,
-        ),
+        payload: clampStarsPayload(typeof raw["payload"] === "string" ? raw["payload"] : ""),
         amount: clampStarsAmount(Number(raw["amount"])),
       };
     case "stars_refund":

@@ -11,7 +11,15 @@
  *   in-memory SQLite-like store seeded from the flow's `db_init` block.
  */
 import type { AdminPermission, Block, Flow, Platform, TriggerKind } from "../flow";
-import { callbackPayload, getCommandBlocks, hasSecretRef } from "../flow";
+import {
+  callbackPayload,
+  getCommandBlocks,
+  hasSecretRef,
+  STARS_AMOUNT_VAR,
+  STARS_CHARGE_VAR,
+  STARS_PAYER_VAR,
+  STARS_PAYLOAD_VAR,
+} from "../flow";
 import type { SimJournalEvent, SimJournalInput } from "./journal";
 import { ru } from "../i18n/locales/ru";
 import type { Translation } from "../i18n/types";
@@ -37,6 +45,18 @@ export type SimSelect = {
   picked: number | null;
 };
 
+/** Telegram Stars invoice rendered in the feed; the tester can pay it once. */
+export type SimInvoice = {
+  title: string;
+  description: string;
+  amount: number;
+  payload: string;
+  /** Fake telegram_payment_charge_id, filled by the simulated payment (refunds need it). */
+  chargeId: string | null;
+  paid: boolean;
+  refunded: boolean;
+};
+
 export type FeedItem =
   | {
       id: string;
@@ -46,6 +66,7 @@ export type FeedItem =
       poll?: SimPoll;
       embed?: SimEmbed;
       select?: SimSelect;
+      invoice?: SimInvoice;
       pinned: boolean;
       ts: number;
     }
@@ -355,6 +376,44 @@ export class FlowSimulator {
     if (!handled && this.generation === g) {
       this.note(this.msg.silentNoHandler, "warn");
     }
+  }
+
+  /**
+   * The tester pays a simulated Stars invoice. Mirrors the generated bot: the stars_*
+   * receipt variables are filled and the first «Оплата Stars» handler runs (aiogram also
+   * dispatches a successful_payment to the first matching handler only).
+   */
+  async payInvoice(flow: Flow, messageId: string) {
+    const item = this.snap.feed.find((x) => x.id === messageId);
+    if (!item || item.kind !== "bot" || !item.invoice || item.invoice.paid) return;
+    const invoice = item.invoice;
+    const g = this.generation;
+    const chargeId = `sim_${uid()}`;
+    this.journal({ kind: "user", text: `⭐ ${invoice.amount}` });
+    this.patchItem(messageId, (x) =>
+      x.kind === "bot" && x.invoice ? { ...x, invoice: { ...x.invoice, paid: true, chargeId } } : x,
+    );
+    this.setVar(STARS_AMOUNT_VAR, String(invoice.amount));
+    this.setVar(STARS_CHARGE_VAR, chargeId);
+    this.setVar(STARS_PAYLOAD_VAR, invoice.payload);
+    this.setVar(STARS_PAYER_VAR, this.testerId ?? "0");
+    const cmd = flow.commands.find((c) => c.trigger === "payment");
+    if (!cmd) {
+      this.note(this.msg.starsNoPaymentHandler, "warn");
+      return;
+    }
+    const suspend = new Promise<void>((resolve) => {
+      this.suspendResolver = resolve;
+    });
+    const dispatchPromise = this.runCommand(
+      flow,
+      { id: cmd.id, name: cmd.name, trigger: cmd.trigger },
+      getCommandBlocks(cmd, flow),
+      0,
+      g,
+    ).then(() => true);
+    await Promise.race([dispatchPromise, suspend.then(() => true)]);
+    this.suspendResolver = null;
   }
 
   /** A user picks an option in a select menu; the choice is stored like `interaction.data.values`. */
@@ -909,13 +968,46 @@ export class FlowSimulator {
         return;
       }
 
-      case "stars_invoice":
-        this.note(this.msg.starsInvoiceNote(b.amount));
+      case "stars_invoice": {
+        const title = this.fmt(b.title).trim();
+        if (!title) {
+          this.note(this.msg.starsInvoiceNoTitle, "warn");
+          return;
+        }
+        const description = this.fmt(b.description).trim();
+        sendText("", {
+          invoice: {
+            title,
+            description: description || title,
+            amount: b.amount,
+            payload: b.payload.trim() || "stars",
+            chargeId: null,
+            paid: false,
+            refunded: false,
+          },
+        });
         return;
+      }
 
-      case "stars_refund":
-        this.note(this.msg.starsRefundNote);
+      case "stars_refund": {
+        const charge = this.snap.vars[b.chargeVariable.trim() || STARS_CHARGE_VAR] ?? "";
+        const payer = this.snap.vars[b.payerVariable.trim() || STARS_PAYER_VAR] ?? "";
+        if (!/^\d+$/.test(payer) || !charge) {
+          this.note(this.msg.starsRefundUnavailable, "warn");
+          return;
+        }
+        const paid = this.snap.feed.find((x) => x.kind === "bot" && x.invoice?.chargeId === charge);
+        if (paid && paid.kind === "bot" && paid.invoice) {
+          const amount = paid.invoice.amount;
+          this.patchItem(paid.id, (x) =>
+            x.kind === "bot" && x.invoice ? { ...x, invoice: { ...x.invoice, refunded: true } } : x,
+          );
+          this.note(this.msg.starsRefunded(amount), "ok");
+        } else {
+          this.note(this.msg.starsRefunded(), "ok");
+        }
         return;
+      }
 
       case "embed": {
         if (this.platform === "telegram") {
