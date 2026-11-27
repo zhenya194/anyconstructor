@@ -135,23 +135,27 @@ export function EditorCanvas({
     startPos: { x: number; y: number };
     currentPos: { x: number; y: number };
   } | null>(null);
-  /** Pointer position that started the current connection drag (click-vs-drag detection). */
-  const connectStartRef = useRef<{ x: number; y: number } | null>(null);
   /** Port the dragged connection is currently snapped to (shown as attached before release). */
   const [connectTarget, setConnectTarget] = useState<{
     nodeId: string;
     pos: { x: number; y: number };
   } | null>(null);
+  /** Window listeners of the in-flight connection gesture, cleared on release/cancel/unmount. */
+  const connectCleanupRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        connectCleanupRef.current?.();
         setConnecting(null);
         setConnectTarget(null);
       }
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      connectCleanupRef.current?.();
+    };
   }, []);
 
   const addConnection = (fromId: string, toId: string, fromPort?: string, toPort?: string) => {
@@ -170,13 +174,11 @@ export function EditorCanvas({
 
   /**
    * Connects two nodes with a strip that always runs out → in. A command (a trigger) is
-   * always the source, whichever of the two ports the drag started from. Init blocks are
-   * not part of the strip graph: they all live inside the single «Инициализация» card.
+   * always the source, whichever of the two ports the drag started from; every block
+   * (standalone, nested or inside the init card) can be linked from top to bottom.
    */
   const connectNodes = (aId: string, aPort: string, bId: string) => {
     if (aId === bId) return;
-    const isInit = (id: string) => flow.init.some((x) => x.id === id);
-    if (isInit(aId) || isInit(bId)) return;
     const isCommand = (id: string) => flow.commands.some((c) => c.id === id);
     let fromId = aId;
     let toId = bId;
@@ -206,33 +208,115 @@ export function EditorCanvas({
     });
   };
 
-  const startConnecting = (e: ReactPointerEvent, fromId: string, fromPort: string = "out") => {
-    e.stopPropagation();
-    if (!planeRef.current) return;
-    connectStartRef.current = { x: e.clientX, y: e.clientY };
-    // Keep receiving move/up events even when the pointer leaves the port.
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    const pr = planeRef.current.getBoundingClientRect();
-    const portEl = e.currentTarget as HTMLElement;
-    const r = portEl.getBoundingClientRect();
-    const startPos = {
-      x: (r.left + r.width / 2 - pr.left) / view.scale,
-      y: (r.top + r.height / 2 - pr.top) / view.scale,
+  /** Screen point → plane coordinates (undoing the canvas pan and zoom). */
+  const toPlanePoint = (clientX: number, clientY: number) => {
+    const plane = planeRef.current;
+    if (!plane) return { x: 0, y: 0 };
+    const pr = plane.getBoundingClientRect();
+    return { x: (clientX - pr.left) / view.scale, y: (clientY - pr.top) / view.scale };
+  };
+
+  /** Centre of a port element in plane coordinates. */
+  const portPlanePos = (el: HTMLElement) => {
+    const r = el.getBoundingClientRect();
+    return toPlanePoint(r.left + r.width / 2, r.top + r.height / 2);
+  };
+
+  /**
+   * Nearest connectable port to the pointer, measured from the DOM rects instead of
+   * hit-testing: the strip snaps while the cursor is simply near a dot (44 screen px),
+   * so a slightly imprecise release still attaches to the intended port.
+   */
+  const portAt = (clientX: number, clientY: number, fromId: string) => {
+    const plane = planeRef.current;
+    if (!plane) return null;
+    let best: { nodeId: string; pos: { x: number; y: number } } | null = null;
+    let bestDist = Infinity;
+    for (const el of Array.from(plane.querySelectorAll<HTMLElement>("[data-port]"))) {
+      const nodeId = el.dataset["nodeId"];
+      if (!nodeId || nodeId === fromId) continue;
+      const r = el.getBoundingClientRect();
+      const dist = Math.hypot(clientX - (r.left + r.width / 2), clientY - (r.top + r.height / 2));
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = { nodeId, pos: portPlanePos(el) };
+      }
+    }
+    return best && bestDist <= 44 ? best : null;
+  };
+
+  /**
+   * Starts a connection gesture from a port. The pointer is tracked on `window`, so the
+   * strip keeps following the cursor even when it leaves the port/canvas, and a release
+   * near any port completes the link. A plain click keeps the strip in
+   * «click another port to connect» mode.
+   */
+  const beginConnect = (e: ReactPointerEvent, fromId: string, fromPort: string = "out") => {
+    const plane = planeRef.current;
+    if (!plane) return;
+    const startPos = portPlanePos(e.currentTarget as HTMLElement);
+    const startX = e.clientX;
+    const startY = e.clientY;
+    let moved = false;
+    setConnecting({ fromId, fromPort, startPos, currentPos: startPos });
+    setConnectTarget(null);
+    document.body.classList.add("select-none");
+
+    const cleanup = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
+      document.body.classList.remove("select-none");
+      if (connectCleanupRef.current === cleanup) connectCleanupRef.current = null;
     };
-    setConnecting({
-      fromId,
-      fromPort,
-      startPos,
-      currentPos: {
-        x: (e.clientX - pr.left) / view.scale,
-        y: (e.clientY - pr.top) / view.scale,
-      },
-    });
+    const move = (ev: PointerEvent) => {
+      if (!moved && Math.hypot(ev.clientX - startX, ev.clientY - startY) > 4) moved = true;
+      const hit = portAt(ev.clientX, ev.clientY, fromId);
+      setConnectTarget(hit ? { nodeId: hit.nodeId, pos: hit.pos } : null);
+      setConnecting((prev) =>
+        prev
+          ? {
+              ...prev,
+              currentPos: hit ? hit.pos : toPlanePoint(ev.clientX, ev.clientY),
+            }
+          : null,
+      );
+    };
+    const up = (ev: PointerEvent) => {
+      const hit = portAt(ev.clientX, ev.clientY, fromId);
+      if (hit) {
+        cleanup();
+        connectNodes(fromId, fromPort, hit.nodeId);
+        setConnecting(null);
+        setConnectTarget(null);
+        return;
+      }
+      setConnectTarget(null);
+      if (moved) {
+        cleanup();
+        setConnecting(null);
+        return;
+      }
+      // Plain click: keep following the pointer until another port (or Escape) is hit.
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
+    };
+    const cancel = () => {
+      cleanup();
+      setConnecting(null);
+      setConnectTarget(null);
+    };
+    connectCleanupRef.current?.();
+    connectCleanupRef.current = cleanup;
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", cancel);
   };
 
   /** Every port is functional: press one to start a strip, or press another to complete it. */
   const handlePortPointerDown = (e: ReactPointerEvent, nodeId: string, portType: "in" | "out") => {
     if (connecting) {
+      connectCleanupRef.current?.();
       if (connecting.fromId !== nodeId) {
         connectNodes(connecting.fromId, connecting.fromPort, nodeId);
       }
@@ -240,7 +324,7 @@ export function EditorCanvas({
       setConnectTarget(null);
       return;
     }
-    startConnecting(e, nodeId, portType);
+    beginConnect(e, nodeId, portType);
   };
 
   /** Cards (commands, the init card) are dragged by any of their non-interactive parts. */
@@ -286,6 +370,12 @@ export function EditorCanvas({
   const onMainPointerDown = (e: ReactPointerEvent<HTMLElement>) => {
     startPan(e);
     if (e.button !== 0 || !isEmptyPlaneTarget(e.target)) return;
+    // A press on the empty canvas drops any pending «click another port» strip.
+    if (connecting) {
+      connectCleanupRef.current?.();
+      setConnecting(null);
+      setConnectTarget(null);
+    }
     const additive = e.ctrlKey || e.metaKey || e.shiftKey;
     marqueeRef.current = { x0: e.clientX, y0: e.clientY, additive };
     setMarquee({ x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY });
@@ -296,49 +386,14 @@ export function EditorCanvas({
 
   const onMainPointerMove = (e: ReactPointerEvent<HTMLElement>) => {
     movePan(e);
-    if (connecting && planeRef.current) {
-      const pr = planeRef.current.getBoundingClientRect();
-      // Snap the strip to a port under the pointer so it reads as attached while dragging.
-      const under = document.elementFromPoint(e.clientX, e.clientY);
-      const portEl = under?.closest<HTMLElement>("[data-port]") ?? null;
-      const cardEl = under?.closest<HTMLElement>("[data-block-id], [data-card-id]") ?? null;
-      const nodeId =
-        portEl?.dataset["nodeId"] ?? cardEl?.dataset["blockId"] ?? cardEl?.dataset["cardId"];
-      const targetPort = portEl ?? cardEl?.querySelector<HTMLElement>("[data-port]") ?? null;
-      let target: { nodeId: string; pos: { x: number; y: number } } | null = null;
-      const initNode = nodeId ? flow.init.some((x) => x.id === nodeId) : false;
-      if (nodeId && !initNode && nodeId !== connecting.fromId && targetPort) {
-        const r = targetPort.getBoundingClientRect();
-        target = {
-          nodeId,
-          pos: {
-            x: (r.left + r.width / 2 - pr.left) / view.scale,
-            y: (r.top + r.height / 2 - pr.top) / view.scale,
-          },
-        };
-      }
-      setConnectTarget(target);
-      setConnecting((prev) =>
-        prev
-          ? {
-              ...prev,
-              currentPos: target
-                ? target.pos
-                : {
-                    x: (e.clientX - pr.left) / view.scale,
-                    y: (e.clientY - pr.top) / view.scale,
-                  },
-            }
-          : null,
-      );
-    }
     const m = marqueeRef.current;
     if (m) setMarquee({ ...m, x1: e.clientX, y1: e.clientY });
   };
 
   const onMainPointerCancel = (e: ReactPointerEvent<HTMLElement>) => {
     endPan(e);
-    if (connecting) setConnecting(null);
+    connectCleanupRef.current?.();
+    setConnecting(null);
     setConnectTarget(null);
     marqueeRef.current = null;
     setMarquee(null);
@@ -347,25 +402,6 @@ export function EditorCanvas({
 
   const onMainPointerUp = (e: ReactPointerEvent<HTMLElement>) => {
     endPan(e);
-    if (connecting) {
-      const targetEl = document.elementFromPoint(e.clientX, e.clientY);
-      const portEl = targetEl?.closest("[data-port]") as HTMLElement | null;
-      const cardEl = targetEl?.closest("[data-block-id], [data-card-id]") as HTMLElement | null;
-      const toId =
-        portEl?.dataset["nodeId"] ?? cardEl?.dataset["blockId"] ?? cardEl?.dataset["cardId"];
-      const start = connectStartRef.current;
-      const moved = start ? Math.hypot(e.clientX - start.x, e.clientY - start.y) : 0;
-      connectStartRef.current = null;
-      if (toId && toId !== connecting.fromId) {
-        connectNodes(connecting.fromId, connecting.fromPort, toId);
-        setConnecting(null);
-      } else if (moved < 4 && portEl?.dataset["nodeId"] === connecting.fromId) {
-        // Plain click on a port: keep the strip in "click another port to connect" mode.
-      } else {
-        setConnecting(null);
-      }
-      setConnectTarget(null);
-    }
     const m = marqueeRef.current;
     if (!m) return;
     marqueeRef.current = null;
@@ -508,7 +544,6 @@ export function EditorCanvas({
                     icon={meta.icon}
                     order={bi + 1}
                     dragPayload={`moveinit:${b.id}`}
-                    ports={false}
                     onDelete={() =>
                       update((f) => {
                         f.init = f.init.filter((x) => x.id !== b.id);

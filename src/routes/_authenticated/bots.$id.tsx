@@ -834,30 +834,44 @@ function Editor() {
 
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
 
-  /** Innermost drop zone under the pointer; a card resolves to its inner grid for cell math. */
-  function targetAt(
+  /**
+   * Innermost card grid under the pointer, resolved from the elements' DOM rects rather
+   * than from `elementFromPoint`. The dragged card is transformed under the cursor, and
+   * element hit-testing there is unreliable, so geometry keeps the drop target stable no
+   * matter how fast or far the pointer moves. Returns null for the empty plane.
+   */
+  function dropZoneAt(
     clientX: number,
     clientY: number,
   ): { target: DropTarget; gridEl: HTMLElement | null } | null {
-    const raw = document
-      .elementFromPoint(clientX, clientY)
-      ?.closest<HTMLElement>("[data-drop-kind]");
-    if (!raw) return null;
-    const gridEl = raw.hasAttribute("data-grid")
-      ? raw
-      : raw.querySelector<HTMLElement>("[data-grid]");
-    const kind = raw.dataset["dropKind"];
-    if (kind === "plane") return { target: { kind: "plane" }, gridEl: planeRef.current };
-    if (kind === "init") return { target: { kind: "init" }, gridEl };
-    if (kind === "cmd") {
-      const cid = raw.dataset["cid"];
-      if (!cid) return null;
-      return {
-        target: { kind: "cmd", cid, parentId: raw.dataset["parent"] || null },
-        gridEl,
-      };
+    const plane = planeRef.current;
+    if (!plane) return null;
+    let best: HTMLElement | null = null;
+    let bestArea = Infinity;
+    for (const el of Array.from(plane.querySelectorAll<HTMLElement>("[data-drop-kind]"))) {
+      const kind = el.dataset["dropKind"];
+      // Grids decide the drop; the plane itself always accepts the pointer as a fallback.
+      if (kind !== "cmd" && kind !== "init") continue;
+      const r = el.getBoundingClientRect();
+      if (clientX < r.left || clientX > r.right || clientY < r.top || clientY > r.bottom) continue;
+      const area = r.width * r.height;
+      if (area < bestArea) {
+        bestArea = area;
+        best = el;
+      }
     }
-    return null;
+    if (!best) return null;
+    const gridEl = best.hasAttribute("data-grid")
+      ? best
+      : best.querySelector<HTMLElement>("[data-grid]");
+    const kind = best.dataset["dropKind"];
+    if (kind === "init") return { target: { kind: "init" }, gridEl };
+    const cid = best.dataset["cid"];
+    if (!cid) return null;
+    return {
+      target: { kind: "cmd", cid, parentId: best.dataset["parent"] || null },
+      gridEl,
+    };
   }
 
   /**
@@ -876,6 +890,18 @@ function Editor() {
     // Where the pointer grabbed the card: its corner, not the cursor, decides the drop cell.
     const grabX = startRect ? startX - startRect.left : 0;
     const grabY = startRect ? startY - startRect.top : 0;
+    // What kind of thing travels: cards always stay on the plane, init blocks only move
+    // inside the init card, command blocks may enter any command grid (or fall out onto
+    // the plane). Everything else under the pointer is deliberately ignored.
+    const isCard = payload === "moveinitcard" || payload.startsWith("movecard:");
+    const isInitBlock = payload.startsWith("moveinit:");
+    const zoneAt = (clientX: number, clientY: number) => {
+      if (isCard) return null;
+      const zone = dropZoneAt(clientX, clientY);
+      if (!zone) return null;
+      if (isInitBlock) return zone.target.kind === "init" ? zone : null;
+      return zone.target.kind === "cmd" ? zone : null;
+    };
     let started = false;
 
     /**
@@ -924,8 +950,8 @@ function Editor() {
       if (sourceEl) {
         sourceEl.style.transform = `translate(${dx / scale}px, ${dy / scale}px)`;
       }
-      const hit = targetAt(ev.clientX, ev.clientY);
-      setDropTarget(hit?.target ?? null);
+      const zone = zoneAt(ev.clientX, ev.clientY);
+      setDropTarget(zone?.target ?? null);
     };
     const cleanup = () => {
       window.removeEventListener("pointermove", move);
@@ -938,19 +964,24 @@ function Editor() {
       cleanup();
       setDropTarget(null);
       if (!started) return;
-      const hit = targetAt(ev.clientX, ev.clientY);
+      const raw = isCard ? null : dropZoneAt(ev.clientX, ev.clientY);
+      const zone = raw && raw.target.kind === (isInitBlock ? "init" : "cmd") ? raw : null;
       resetSource();
-      if (!hit) return;
-      // Card payloads always travel on the plane; only grid payloads land in a grid.
-      const isCard = payload === "moveinitcard" || payload.startsWith("movecard:");
-      const target: DropTarget = isCard ? { kind: "plane" } : hit.target;
+      // Init blocks live in the init card only: releasing them outside it keeps them put.
+      if (isInitBlock && !zone) return;
+      // A command block dropped onto the init card is left where it was instead of
+      // being ejected onto the plane.
+      if (!isCard && !isInitBlock && raw?.target.kind === "init") return;
+      // Everything not dropped on a card grid lands on the plane (also outside its bounds,
+      // where the cell is simply clamped to >= 0 instead of cancelling the move).
+      const target: DropTarget = zone?.target ?? { kind: "plane" };
       // Block grids put their tiles one connector gap below the grid's own top edge.
       const latticeTop = target.kind === "plane" ? 0 : NODE_GAP;
       applyDrop(
         payload,
         target,
-        dropCell(hit.gridEl, ev.clientX, ev.clientY, latticeTop) ??
-          cellAt(hit.gridEl, ev.clientX, ev.clientY),
+        (zone?.gridEl ? dropCell(zone.gridEl, ev.clientX, ev.clientY, latticeTop) : null) ??
+          cellAt(zone?.gridEl ?? planeRef.current, ev.clientX, ev.clientY),
         dropCell(planeRef.current, ev.clientX, ev.clientY, 0) ??
           cellAt(planeRef.current, ev.clientX, ev.clientY),
       );
