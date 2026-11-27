@@ -176,11 +176,12 @@ export const ko: Translation = {
   },
   errors: {
     generic: "문제가 발생했습니다. 다시 시도해 주세요.",
+
+    flowConflict: "다른 사용자가 이 봇을 수정했습니다. 새로 고친 뒤 변경 사항을 다시 적용하세요.",
     unauthorized: "로그인하지 않았습니다",
     invalidEmail: "잘못된 이메일입니다",
     passwordTooShort: "비밀번호는 6자 이상이어야 합니다",
     passwordRequired: "비밀번호를 입력하세요",
-    emailTaken: "이 이메일은 이미 등록되어 있습니다 — 로그인하세요",
     invalidCredentials: "이메일 또는 비밀번호가 올바르지 않습니다",
     invalidSession: "잘못된 세션입니다",
     sessionEnded: "세션이 이미 종료되었습니다",
@@ -201,7 +202,6 @@ export const ko: Translation = {
     inviteGone: "초대를 찾을 수 없거나 이미 사용되었습니다",
     inviteWrongAccount: "이 초대는 다른 이메일 주소로 전송되었습니다",
     cannotInviteOwner: "봇 소유자는 초대할 수 없습니다",
-    userNotRegistered: "이 이메일로 등록된 계정이 없습니다",
     alreadyCollaborator: "이 사용자는 이미 공동 작성자입니다",
     inviteAlreadySent: "이 사용자에게 이미 초대를 보냈습니다",
     invalidChatType: "잘못된 채팅 유형입니다",

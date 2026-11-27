@@ -459,11 +459,12 @@ export interface Translation {
   errors: {
     /** Fallback shown when a server error has no matching code. */
     generic: string;
+    /** Another collaborator saved the flow while this editor held unsaved edits. */
+    flowConflict: string;
     unauthorized: string;
     invalidEmail: string;
     passwordTooShort: string;
     passwordRequired: string;
-    emailTaken: string;
     invalidCredentials: string;
     invalidSession: string;
     sessionEnded: string;
@@ -484,7 +485,6 @@ export interface Translation {
     inviteGone: string;
     inviteWrongAccount: string;
     cannotInviteOwner: string;
-    userNotRegistered: string;
     alreadyCollaborator: string;
     inviteAlreadySent: string;
     invalidChatType: string;

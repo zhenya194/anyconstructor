@@ -181,11 +181,12 @@ export const hi: Translation = {
   },
   errors: {
     generic: "कुछ गलत हो गया। कृपया फिर कोशिश करें।",
+
+    flowConflict: "इस बॉट को किसी और ने बदला है। पुनः लोड करें और अपना बदलाव फिर से लागू करें।",
     unauthorized: "साइन इन नहीं हैं",
     invalidEmail: "अमान्य ईमेल",
     passwordTooShort: "पासवर्ड कम से कम 6 वर्णों का होना चाहिए",
     passwordRequired: "पासवर्ड दर्ज करें",
-    emailTaken: "यह ईमेल पहले से पंजीकृत है — साइन इन करें",
     invalidCredentials: "ईमेल या पासवर्ड गलत है",
     invalidSession: "अमान्य सत्र",
     sessionEnded: "सत्र पहले ही समाप्त हो चुका है",
@@ -206,7 +207,6 @@ export const hi: Translation = {
     inviteGone: "आमंत्रण नहीं मिला या पहले ही उपयोग हो चुका है",
     inviteWrongAccount: "यह आमंत्रण किसी दूसरे ईमेल पते पर भेजा गया था",
     cannotInviteOwner: "आप बॉट के मालिक को आमंत्रित नहीं कर सकते",
-    userNotRegistered: "इस ईमेल से कोई खाता नहीं है",
     alreadyCollaborator: "यह उपयोगकर्ता पहले से सह-लेखक है",
     inviteAlreadySent: "इस उपयोगकर्ता को पहले ही आमंत्रण भेजा जा चुका है",
     invalidChatType: "अमान्य चैट प्रकार",

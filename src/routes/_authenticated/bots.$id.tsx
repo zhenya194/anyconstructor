@@ -39,6 +39,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { MailButton } from "@/components/MailButton";
 import { MarketplaceLink } from "@/components/MarketplaceLink";
 import { localizeServerError, useTranslation } from "@/lib/i18n";
+import { parseAppError } from "@/lib/errors";
 import { effectivePermissions, type BotPermissions, type BotRole } from "@/lib/roles";
 import { hashString } from "@/lib/utils";
 import {
@@ -221,6 +222,8 @@ function Editor() {
   // snapshot is genuinely new/changed and there are no unsaved edits — otherwise a
   // background refetch (window focus, invalidation after save/rename) wipes them.
   const seededRef = useRef<{ id: string; signature: string } | null>(null);
+  // Revision of the server snapshot the editor's local flow is based on.
+  const revisionRef = useRef<string | null>(null);
   const autoSavingRef = useRef(false);
   const lastAutoErrorRef = useRef<string | null>(null);
   const [selId, setSelId] = useState<string | null>(null);
@@ -335,6 +338,7 @@ function Editor() {
     anchorRef.current = null;
     setSelId(null);
     seededRef.current = { id: data.id, signature };
+    revisionRef.current = data.updated_at;
     setDirty(false);
     dirtyRef.current = false;
   }, [bot.data]);
@@ -1298,7 +1302,15 @@ function Editor() {
       setSaving(true);
     }
     try {
-      await saveBotFlow({ data: { id, flow: current } });
+      const baseUpdatedAt = revisionRef.current;
+      const result = await saveBotFlow({
+        data: {
+          id,
+          flow: current,
+          ...(baseUpdatedAt ? { baseUpdatedAt } : {}),
+        },
+      });
+      revisionRef.current = result.updatedAt;
       // Keep the dirty flag if the user edited while the save was in flight.
       if (flowRef.current === current) {
         dirtyRef.current = false;
@@ -1311,6 +1323,10 @@ function Editor() {
       }
     } catch (err) {
       const msg = localizeServerError(err, t);
+      // Another collaborator saved first: pull their revision so the user can
+      // reapply their local edit on top of it instead of losing either change.
+      if (parseAppError(err)?.code === "flowConflict")
+        void qc.invalidateQueries({ queryKey: ["bot", id] });
       // Avoid spamming the same error toast every 15 seconds.
       if (!auto || lastAutoErrorRef.current !== msg) toast.error(msg);
       lastAutoErrorRef.current = msg;

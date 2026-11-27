@@ -179,11 +179,12 @@ export const es: Translation = {
   },
   errors: {
     generic: "Algo salió mal. Inténtalo de nuevo.",
+
+    flowConflict: "Otra persona cambió este bot. Recarga y vuelve a aplicar tu cambio.",
     unauthorized: "No has iniciado sesión",
     invalidEmail: "Correo no válido",
     passwordTooShort: "La contraseña debe tener al menos 6 caracteres",
     passwordRequired: "Introduce una contraseña",
-    emailTaken: "Este correo ya está registrado — inicia sesión",
     invalidCredentials: "Correo o contraseña incorrectos",
     invalidSession: "Sesión no válida",
     sessionEnded: "La sesión ya ha finalizado",
@@ -204,7 +205,6 @@ export const es: Translation = {
     inviteGone: "Invitación no encontrada o ya utilizada",
     inviteWrongAccount: "Esta invitación se envió a otra dirección",
     cannotInviteOwner: "No puedes invitar al propietario del bot",
-    userNotRegistered: "No hay ninguna cuenta con este correo",
     alreadyCollaborator: "Esta persona ya es colaboradora",
     inviteAlreadySent: "Ya se ha enviado una invitación a esta persona",
     invalidChatType: "Tipo de chat no válido",
