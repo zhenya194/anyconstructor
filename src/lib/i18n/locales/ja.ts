@@ -187,6 +187,7 @@ export const ja: Translation = {
     wrongPassword: "パスワードが正しくありません",
     invalidLocale: "この言語はサポートされていません",
     invalidBotId: "ボット ID が無効です",
+    invalidUserId: "ユーザー ID が無効です",
     botNotFound: "ボットが見つかりません",
     botNameRequired: "ボット名を入力してください",
     botNameTooLong: (max) => `ボット名は${max}文字以内にしてください`,

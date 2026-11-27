@@ -13,7 +13,9 @@ export function LegalPage({ document }: { document: "privacy" | "terms" }) {
   const doc = content[document];
 
   useEffect(() => {
-    getSessionUser().then((user) => setSignedIn(!!user));
+    getSessionUser()
+      .then((user) => setSignedIn(!!user))
+      .catch(() => setSignedIn(false));
   }, []);
 
   return (

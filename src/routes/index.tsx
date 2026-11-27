@@ -76,7 +76,9 @@ function Index() {
   const [demoIndex, setDemoIndex] = useState(0);
   const { t } = useTranslation();
   useEffect(() => {
-    getSessionUser().then((user) => setSignedIn(!!user));
+    getSessionUser()
+      .then((user) => setSignedIn(!!user))
+      .catch(() => setSignedIn(false));
   }, []);
   const demos = t.landing.demoBots;
   const demoCount = demos.length;

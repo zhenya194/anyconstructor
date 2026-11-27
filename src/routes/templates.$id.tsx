@@ -52,7 +52,9 @@ function TemplatePage() {
   const blockLabel = (type: BlockType) => BLOCK_META.find((m) => m.type === type)?.label ?? type;
 
   useEffect(() => {
-    getSessionUser().then((user) => setSignedIn(!!user));
+    getSessionUser()
+      .then((user) => setSignedIn(!!user))
+      .catch(() => setSignedIn(false));
   }, []);
 
   const template = useQuery({

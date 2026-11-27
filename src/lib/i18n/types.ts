@@ -472,6 +472,7 @@ export interface Translation {
     wrongPassword: string;
     invalidLocale: string;
     invalidBotId: string;
+    invalidUserId: string;
     botNotFound: string;
     botNameRequired: string;
     botNameTooLong: (max: number) => string;

@@ -189,6 +189,7 @@ export const ko: Translation = {
     wrongPassword: "비밀번호가 올바르지 않습니다",
     invalidLocale: "지원하지 않는 언어입니다",
     invalidBotId: "잘못된 봇 ID입니다",
+    invalidUserId: "잘못된 사용자 ID입니다",
     botNotFound: "봇을 찾을 수 없습니다",
     botNameRequired: "봇 이름을 입력하세요",
     botNameTooLong: (max) => `봇 이름은 ${max}자를 넘을 수 없습니다`,
