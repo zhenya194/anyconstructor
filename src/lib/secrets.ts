@@ -161,11 +161,19 @@ function isBlockedIp(ip: string): boolean {
   return ip.includes(".") ? isPrivateIpv4(ip) : isPrivateIpv6(ip);
 }
 
+type ResolvedTarget = {
+  url: URL;
+  /** Validated addresses to pin the connection to (DNS rebinding protection). */
+  addresses: { address: string; family: number }[];
+};
+
 /**
  * Resolves `hostname` and throws appError("httpBlockedHost") unless every resolved
  * address is public. IP literals are checked directly. Only http/https URLs are allowed.
+ * The returned addresses are the ones the caller must connect to: re-resolving later
+ * would let an attacker rebind the name to a private IP after this check.
  */
-async function assertPublicHttpUrl(rawUrl: string): Promise<URL> {
+async function assertPublicHttpUrl(rawUrl: string): Promise<ResolvedTarget> {
   let url: URL;
   try {
     url = new URL(rawUrl);
@@ -180,7 +188,7 @@ async function assertPublicHttpUrl(rawUrl: string): Promise<URL> {
   const isIpLiteral = /^[\d.]+$/.test(hostname) || hostname.includes(":");
   if (isIpLiteral) {
     if (isBlockedIp(hostname)) throw appError("httpBlockedHost");
-    return url;
+    return { url, addresses: [{ address: hostname, family: hostname.includes(":") ? 6 : 4 }] };
   }
   if (
     hostname === "localhost" ||
@@ -189,7 +197,7 @@ async function assertPublicHttpUrl(rawUrl: string): Promise<URL> {
   ) {
     throw appError("httpBlockedHost");
   }
-  let addresses: { address: string }[];
+  let addresses: { address: string; family: number }[];
   try {
     const { lookup } = await import("node:dns/promises");
     addresses = await lookup(hostname, { all: true, verbatim: true });
@@ -199,7 +207,76 @@ async function assertPublicHttpUrl(rawUrl: string): Promise<URL> {
   if (addresses.length === 0 || addresses.some((a) => isBlockedIp(a.address))) {
     throw appError("httpBlockedHost");
   }
-  return url;
+  return { url, addresses };
+}
+
+type RawResponse = { status: number; location: string | null; body: string };
+
+/**
+ * One request over node:http(s) with the already-validated address pinned via
+ * `lookup`. Using fetch here would re-resolve the hostname and allow DNS
+ * rebinding (public name at validation time, private IP at connect time).
+ */
+async function requestPinned(
+  target: ResolvedTarget,
+  method: "GET" | "POST",
+  body: string,
+): Promise<RawResponse> {
+  const pinned = target.addresses[0];
+  if (!pinned) throw appError("httpBlockedHost");
+  const isHttps = target.url.protocol === "https:";
+  const { request } = await import(isHttps ? "node:https" : "node:http");
+  const hostname = target.url.hostname.replace(/^\[|\]$/g, "");
+  return new Promise<RawResponse>((resolve, reject) => {
+    const req = request(
+      {
+        protocol: target.url.protocol,
+        hostname,
+        port: target.url.port || (isHttps ? 443 : 80),
+        path: `${target.url.pathname}${target.url.search}`,
+        method,
+        headers: body
+          ? { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body) }
+          : {},
+        // Pin to the address validated above; never let the resolver be consulted again.
+        lookup: (
+          _host: string,
+          options: { all?: boolean },
+          callback: (
+            err: NodeJS.ErrnoException | null,
+            address: string | { address: string; family: number }[],
+            family?: number,
+          ) => void,
+        ) => {
+          if (options?.all) {
+            callback(null, [{ address: pinned.address, family: pinned.family }]);
+          } else {
+            callback(null, pinned.address, pinned.family);
+          }
+        },
+      },
+      (res: import("node:http").IncomingMessage) => {
+        let text = "";
+        res.setEncoding("utf8");
+        res.on("data", (chunk: string) => {
+          // Keep reading to drain the socket, but stop growing the buffer past the cap.
+          if (text.length < MAX_HTTP_RESPONSE_LENGTH) text += chunk;
+        });
+        res.on("end", () =>
+          resolve({
+            status: res.statusCode ?? 0,
+            location: res.headers.location ?? null,
+            body: text.slice(0, MAX_HTTP_RESPONSE_LENGTH),
+          }),
+        );
+        res.on("error", reject);
+      },
+    );
+    req.setTimeout(HTTP_TIMEOUT_MS, () => req.destroy(new Error("request timeout")));
+    req.on("error", reject);
+    if (body) req.write(body);
+    req.end();
+  });
 }
 
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
@@ -231,33 +308,29 @@ export const testBotHttpRequest = createServerFn({ method: "POST" })
     try {
       let currentMethod = data.method;
       let currentBody = body;
-      let currentUrl = (await assertPublicHttpUrl(url)).toString();
+      let target = await assertPublicHttpUrl(url);
       for (let redirect = 0; ; redirect++) {
-        const response = await fetch(currentUrl, {
-          method: currentMethod,
-          redirect: "manual",
-          signal: AbortSignal.timeout(HTTP_TIMEOUT_MS),
-          ...(currentMethod === "POST"
-            ? { body: currentBody, headers: { "Content-Type": "application/json" } }
-            : {}),
-        });
-        const location = response.headers.get("location");
-        if (REDIRECT_STATUSES.has(response.status) && location) {
+        const response = await requestPinned(target, currentMethod, currentBody);
+        if (REDIRECT_STATUSES.has(response.status) && response.location) {
           if (redirect >= MAX_REDIRECTS) {
             return { status: 0, ok: false, body: "", error: "too many redirects" };
           }
           // 301/302/303 convert to GET without a body (fetch/browser semantics).
           const downgrade = response.status !== 307 && response.status !== 308;
-          const nextUrl = new URL(location, currentUrl).toString();
-          currentUrl = (await assertPublicHttpUrl(nextUrl)).toString();
+          const nextUrl = new URL(response.location, target.url).toString();
+          // Each hop is resolved and pinned again, so a redirect cannot escape the guard.
+          target = await assertPublicHttpUrl(nextUrl);
           if (downgrade) {
             currentMethod = "GET";
             currentBody = "";
           }
           continue;
         }
-        const text = (await response.text()).slice(0, MAX_HTTP_RESPONSE_LENGTH);
-        return { status: response.status, ok: response.ok, body: text };
+        return {
+          status: response.status,
+          ok: response.status >= 200 && response.status < 300,
+          body: response.body,
+        };
       }
     } catch (err) {
       if (err instanceof Error && err.message.startsWith("appError:")) {

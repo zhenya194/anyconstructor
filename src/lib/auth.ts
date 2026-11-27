@@ -159,7 +159,19 @@ export const signUp = createServerFn({ method: "POST" })
     db.createMail(user.id, mails.welcomeSubject, mails.welcomeBody(data.name || null), "welcome");
     // The account exists, but the session is created only after the email code
     // is confirmed, proving the address really belongs to the person signing up.
-    return startEmailChallenge(user.id, user.email, user.locale, "signup");
+    try {
+      return await startEmailChallenge(user.id, user.email, user.locale, "signup");
+    } catch (err) {
+      // The mailbox is unreachable (SMTP down / not configured in production).
+      // Roll the fresh account back so the user can retry signup instead of being
+      // stranded on an account they cannot confirm — and can only recover by reset.
+      try {
+        db.deleteUserAccount(user.id);
+      } catch (cleanupErr) {
+        console.error("Failed to roll back signup after email delivery failure", cleanupErr);
+      }
+      throw err;
+    }
   });
 
 export const signIn = createServerFn({ method: "POST" })

@@ -755,6 +755,25 @@ export async function startHosting(opts: StartOptions): Promise<void> {
   void launch(entry, opts);
 }
 
+function isProcessAlive(pid: number): boolean {
+  try {
+    // Signal 0 only probes for existence; it never terminates the process.
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const KILL_GRACE_MS = 300;
+const KILL_POLL_MS = 50;
+const KILL_WAIT_MS = 200;
+
+/**
+ * Terminates a hosted-bot process tree. POSIX gets SIGTERM, then — because a
+ * Python bot may ignore or delay SIGTERM — SIGKILL once the grace period runs
+ * out, so stop/watchdog never leaves the bot running after we reported it dead.
+ */
 function killTree(pid: number): Promise<void> {
   return new Promise((resolve) => {
     if (process.platform === "win32") {
@@ -770,8 +789,26 @@ function killTree(pid: number): Promise<void> {
       process.kill(pid, "SIGTERM");
     } catch {
       // Already gone.
+      resolve();
+      return;
     }
-    setTimeout(resolve, 300);
+    const deadline = Date.now() + KILL_GRACE_MS;
+    const timer = setInterval(() => {
+      if (!isProcessAlive(pid)) {
+        clearInterval(timer);
+        resolve();
+        return;
+      }
+      if (Date.now() < deadline) return;
+      clearInterval(timer);
+      try {
+        process.kill(pid, "SIGKILL");
+      } catch {
+        // Exited between the probe and the kill.
+      }
+      // Give the kernel a moment to reap it before the caller starts a replacement.
+      setTimeout(resolve, KILL_WAIT_MS);
+    }, KILL_POLL_MS);
   });
 }
 
