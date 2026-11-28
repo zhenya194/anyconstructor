@@ -220,6 +220,18 @@ export const saveBotFlow = createServerFn({ method: "POST" })
     if (!user) throw appError("unauthorized");
     const flow: Flow = parseFlow(data.flow);
     const updatedAt = db.updateBotFlow(user.id, data.id, flow, data.baseUpdatedAt);
+    // Fans the saved revision out to every other editor of this bot: they apply
+    // it immediately (or merge it over their unsaved edits) instead of waiting
+    // for a refetch or hitting the conflict guard on their next save.
+    const bus = await import("./realtime/bus.server");
+    bus.broadcast(data.id, {
+      type: "flow",
+      botId: data.id,
+      flow,
+      updatedAt,
+      userId: user.id,
+      userName: user.display_name || user.email,
+    });
     return { ok: true, updatedAt };
   });
 

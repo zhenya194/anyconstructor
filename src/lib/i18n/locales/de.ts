@@ -903,6 +903,12 @@ export const de: Translation = {
     reject: "Ablehnen",
     rejected: "KI-Änderungen abgelehnt",
   },
+  realtime: {
+    live: "Live",
+    online: (count) => `Online: ${count}`,
+    peerSaved: (name) => `${name} hat gespeichert — Änderungen synchronisiert`,
+    merged: (name) => `Änderungen von ${name} zusammengeführt`,
+  },
   chat: {
     title: "Chat",
     teamTab: "Team",

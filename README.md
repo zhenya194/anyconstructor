@@ -22,6 +22,16 @@ mode and promo access — live in the database and are edited in **Admin panel �
 Hosting & monitoring**. The panel also shows live bot status, health checks,
 restarts and recent hosting alerts.
 
+## Realtime collaboration
+
+The editor and team chat are live: `GET /api/realtime?botId=…` keeps one
+Server-Sent Events stream per open bot, and collaborators get chat messages,
+presence, remote cursors and saved flows pushed immediately. Concurrent flow
+edits are merged per block against the last received revision, so two people can
+work in the same project without either change being overwritten. The room bus
+is in-process (single Node server backed by SQLite); a multi-process deployment
+would need a shared pub/sub instead.
+
 ## Docker
 
 Copy `.env.example` to `.env` and fill in whatever you need (all values are

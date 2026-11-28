@@ -31,6 +31,8 @@ export interface EditorContextValue {
   dropTarget: DropTarget | null;
   /** Ids of the blocks in the current multi-selection. */
   selectedIds: ReadonlySet<string>;
+  /** Block id → color of a collaborator who currently has that block selected. */
+  remoteSelections: Record<string, string>;
   /**
    * Selects a block. Plain click selects it alone; `additive` (Ctrl/Cmd+click) toggles it
    * within the current selection.

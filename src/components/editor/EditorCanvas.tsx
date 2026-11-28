@@ -46,6 +46,7 @@ import {
   isContainerBlock,
   uid,
 } from "@/lib/flow";
+import type { PresenceUser } from "@/lib/realtime/protocol";
 import { ConnectionCurves } from "./ConnectionCurves";
 import { dropTargetDataset, sameDropTarget, type DropTarget } from "./constants";
 import { useEditor } from "./EditorContext";
@@ -83,6 +84,7 @@ export function EditorCanvas({
   setOverId,
   platform,
   planeSize,
+  remotePeers,
   readOnly = false,
 }: {
   flow: Flow;
@@ -106,6 +108,8 @@ export function EditorCanvas({
   setOverId: Dispatch<SetStateAction<string | null>>;
   platform: Platform;
   planeSize: { w: number; h: number };
+  /** Collaborators in the room; their cursors are drawn on the plane. */
+  remotePeers: PresenceUser[];
   /** Viewers get a non-interactive, dimmed canvas. */
   readOnly?: boolean;
 }) {
@@ -472,6 +476,31 @@ export function EditorCanvas({
           className="relative cursor-default"
           style={{ width: planeSize.w, height: planeSize.h }}
         >
+          {remotePeers
+            .filter((p) => p.pointer)
+            .map((p) => (
+              <div
+                key={p.id}
+                aria-hidden
+                className="pointer-events-none absolute z-50"
+                style={{ left: p.pointer!.x, top: p.pointer!.y }}
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" style={{ color: p.color }}>
+                  <path
+                    fill="currentColor"
+                    stroke="white"
+                    strokeWidth="1"
+                    d="M4 2.5 20 12l-7.3 1.6L9 21z"
+                  />
+                </svg>
+                <span
+                  className="ml-3 -mt-1 block w-max rounded-md px-1.5 py-0.5 text-[10px] font-semibold leading-tight text-white shadow"
+                  style={{ background: p.color }}
+                >
+                  {p.name}
+                </span>
+              </div>
+            ))}
           <section
             data-card
             data-drag-root=""

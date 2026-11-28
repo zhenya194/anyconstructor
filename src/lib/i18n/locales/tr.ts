@@ -884,6 +884,12 @@ export const tr: Translation = {
     reject: "Reddet",
     rejected: "Yapay zekâ değişiklikleri reddedildi",
   },
+  realtime: {
+    live: "Canlı",
+    online: (count) => `Çevrimiçi: ${count}`,
+    peerSaved: (name) => `${name} kaydetti — değişiklikler eşitlendi`,
+    merged: (name) => `${name} değişiklikleri birleştirildi`,
+  },
   chat: {
     title: "Sohbet",
     teamTab: "Ekip",

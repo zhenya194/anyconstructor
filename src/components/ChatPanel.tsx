@@ -2,8 +2,15 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Send } from "lucide-react";
 import { toast } from "sonner";
-import { listChatMessages, listChatPartners, sendChatMessage, type ChatKind } from "@/lib/chat";
+import {
+  listChatMessages,
+  listChatPartners,
+  sendChatMessage,
+  type ChatKind,
+  type ChatMessageView,
+} from "@/lib/chat";
 import { localizeServerError, useTranslation } from "@/lib/i18n";
+import { subscribeRealtime } from "@/lib/realtime/client";
 import { SlidingTabs } from "@/components/SlidingTabs";
 
 type Props = {
@@ -20,6 +27,10 @@ export function ChatPanel({ botId, active }: Props) {
   const [tab, setTab] = useState<ChatKind>("team");
   const [partnerId, setPartnerId] = useState<string | null>(null);
   const [body, setBody] = useState("");
+  const [live, setLive] = useState(false);
+  // Id of the signed-in user, learned from the stream's `hello` frame; used to
+  // mark pushed messages as "mine" without waiting for a refetch.
+  const myIdRef = useRef<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const isDirect = tab === "direct";
@@ -38,7 +49,9 @@ export function ChatPanel({ botId, active }: Props) {
         data: { botId, kind: tab, recipientId: isDirect ? (partnerId ?? undefined) : undefined },
       }),
     enabled: active && conversationOpen,
-    refetchInterval: 5000,
+    // Messages arrive over the realtime stream; this slow refetch is only a
+    // safety net for a dropped stream (EventSource reconnects on its own).
+    refetchInterval: active ? 120_000 : false,
   });
 
   const list = messages.data ?? [];
@@ -54,6 +67,42 @@ export function ChatPanel({ botId, active }: Props) {
   function invalidate() {
     qc.invalidateQueries({ queryKey: ["chat-messages", botId] });
   }
+
+  // Chats are pushed by the server room: append the message to the open
+  // conversation immediately instead of polling every few seconds.
+  useEffect(() => {
+    if (!active) {
+      setLive(false);
+      return;
+    }
+    return subscribeRealtime(botId, (event) => {
+      if (event.type === "hello") {
+        myIdRef.current = event.self.userId;
+        setLive(true);
+        return;
+      }
+      if (event.type !== "chat") return;
+      const m = event.message;
+      const belongs =
+        m.kind === tab &&
+        (tab !== "direct" || m.author_id === partnerId || m.recipient_id === partnerId);
+      if (!belongs) {
+        // A message in another conversation: refresh lists/unread state lazily.
+        invalidate();
+        return;
+      }
+      qc.setQueryData<ChatMessageView[]>(
+        ["chat-messages", botId, tab, tab === "direct" ? partnerId : null],
+        (prev) => {
+          const list = prev ?? [];
+          if (list.some((x) => x.id === m.id)) return list;
+          return [...list, { ...m, mine: m.author_id === myIdRef.current }];
+        },
+      );
+    });
+    // `invalidate` is stable (closes over qc/botId), so the stream is not reopened.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, botId, tab, partnerId, qc]);
 
   const send = useMutation({
     mutationFn: (text: string) =>
@@ -169,6 +218,14 @@ export function ChatPanel({ botId, active }: Props) {
                 : isDirect && activePartner
                   ? partnerName(activePartner)
                   : t.chat.teamHint}
+            </span>
+            <span className="ml-auto flex shrink-0 items-center gap-1.5" title={t.realtime.live}>
+              <span
+                className={`h-1.5 w-1.5 rounded-full ${
+                  live ? "bg-emerald-500" : "bg-muted-foreground/40"
+                }`}
+              />
+              <span className="text-[10px] uppercase tracking-wide">{t.realtime.live}</span>
             </span>
           </div>
 

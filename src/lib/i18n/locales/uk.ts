@@ -880,6 +880,12 @@ export const uk: Translation = {
     reject: "Відхилити",
     rejected: "Зміни ШІ відхилено",
   },
+  realtime: {
+    live: "Реальний час",
+    online: (count) => `У редакторі: ${count}`,
+    peerSaved: (name) => `${name} зберіг(зберегла) зміни — синхронізовано`,
+    merged: (name) => `Об'єднано правки з ${name}`,
+  },
   chat: {
     title: "Чат",
     teamTab: "Команда",

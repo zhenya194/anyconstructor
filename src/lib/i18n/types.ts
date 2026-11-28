@@ -442,6 +442,13 @@ export interface Translation {
     /** Toast shown after the user dismisses an AI proposal. */
     rejected: string;
   };
+  /** Live collaboration: presence, pushed chat and merged flow edits. */
+  realtime: {
+    live: string;
+    online: (count: number) => string;
+    peerSaved: (name: string) => string;
+    merged: (name: string) => string;
+  };
   chat: {
     title: string;
     teamTab: string;

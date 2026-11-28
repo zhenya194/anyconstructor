@@ -34,6 +34,7 @@ function contextValue(flow: Flow): EditorContextValue {
     startBlockDrag: noop,
     dropTarget: null,
     selectedIds: new Set<string>(),
+    remoteSelections: {},
     toggleSelect: noop,
     replaceSelection: noop,
     clearSelection: noop,
@@ -73,6 +74,7 @@ function renderCanvas(flow: Flow, updaters: ((f: Flow) => Flow | void)[]) {
           setOverId={() => {}}
           platform="telegram"
           planeSize={{ w: 2000, h: 2000 }}
+          remotePeers={[]}
         />
       </EditorContext.Provider>
     </LocaleProvider>,

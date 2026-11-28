@@ -43,6 +43,9 @@ import { hostingCopy } from "@/lib/i18n/hosting-copy";
 import { parseAppError } from "@/lib/errors";
 import { effectivePermissions, type BotPermissions, type BotRole } from "@/lib/roles";
 import { hashString } from "@/lib/utils";
+import { publishPresence, subscribeRealtime } from "@/lib/realtime/client";
+import type { PresenceUser, RealtimeEvent } from "@/lib/realtime/protocol";
+import { mergeFlows } from "@/lib/flow/merge";
 import {
   Dialog,
   DialogContent,
@@ -144,6 +147,9 @@ export const Route = createFileRoute("/_authenticated/bots/$id")({
 
 function Editor() {
   const { id } = Route.useParams();
+  const { user } = Route.useRouteContext() as {
+    user: { id: string; display_name: string | null; email: string };
+  };
   const qc = useQueryClient();
   const { t, locale } = useTranslation();
   const review = reviewCopy(locale);
@@ -159,6 +165,10 @@ function Editor() {
     queryKey: ["bot", id],
     queryFn: () => getBot({ data: { id } }),
   });
+  // Viewers cannot edit, so they neither publish a cursor nor receive merges.
+  const canEditNow = (bot.data as Bot | null | undefined)?.role !== "viewer";
+  /** Other editors of this bot currently connected to the realtime room. */
+  const [peers, setPeers] = useState<PresenceUser[]>([]);
   const [hostingOpen, setHostingOpen] = useState(false);
   const hosting = useQuery({
     queryKey: ["hosting", id],
@@ -235,6 +245,9 @@ function Editor() {
   const seededRef = useRef<{ id: string; signature: string } | null>(null);
   // Revision of the server snapshot the editor's local flow is based on.
   const revisionRef = useRef<string | null>(null);
+  // Server flow the local edits are based on; the common ancestor of the
+  // three-way merge applied when a collaborator saves concurrently.
+  const baseFlowRef = useRef<Flow | null>(null);
   const autoSavingRef = useRef(false);
   const lastAutoErrorRef = useRef<string | null>(null);
   const [selId, setSelId] = useState<string | null>(null);
@@ -280,6 +293,10 @@ function Editor() {
     null,
   );
   const [view, setView] = useState({ x: 0, y: 0, scale: 1 });
+  // Latest camera and pointer, read by the cursor publisher without re-subscribing.
+  const viewRef = useRef(view);
+  viewRef.current = view;
+  const pointerRef = useRef<{ x: number; y: number } | null>(null);
 
   // Re-runs when the editor canvas mounts (it renders only after the bot loads).
   useEffect(() => {
@@ -342,7 +359,9 @@ function Editor() {
     // A flow can carry blocks from the other platform (imported or legacy): drop them
     // so a Telegram bot never shows Discord-only blocks and vice versa.
     const platform: Platform = data.platform === "discord" ? "discord" : "telegram";
-    setFlow(filterFlowForPlatform(parseFlow(data.flow), platform));
+    const seededFlow = filterFlowForPlatform(parseFlow(data.flow), platform);
+    setFlow(seededFlow);
+    baseFlowRef.current = seededFlow;
     undoRef.current = { past: [], future: [] };
     lastUndoTagRef.current = null;
     setSelectedIds(new Set());
@@ -1364,6 +1383,8 @@ function Editor() {
         },
       });
       revisionRef.current = result.updatedAt;
+      // What the server now holds is the common ancestor for the next merge.
+      baseFlowRef.current = current;
       // Keep the dirty flag if the user edited while the save was in flight.
       if (flowRef.current === current) {
         dirtyRef.current = false;
@@ -1412,6 +1433,7 @@ function Editor() {
     });
     dirtyRef.current = false;
     setDirty(false);
+    baseFlowRef.current = parsed;
     const botData = bot.data as Bot | undefined;
     seededRef.current = {
       id,
@@ -1450,6 +1472,85 @@ function Editor() {
     const interval = setInterval(() => void persistFlowRef.current(true), 15_000);
     return () => clearInterval(interval);
   }, []);
+
+  // -------------------------------------------------------------------------
+  // Realtime collaboration: presence, remote cursors and live flow sync
+  // -------------------------------------------------------------------------
+
+  /** Applies a revision another collaborator just saved. */
+  function applyRemoteFlow(event: Extract<RealtimeEvent, { type: "flow" }>) {
+    // Our own save is echoed back into the room; local state is already at it.
+    if (event.userId === user.id) return;
+    const incoming = filterFlowForPlatform(parseFlow(event.flow), currentPlatform());
+    const base = baseFlowRef.current ?? incoming;
+    baseFlowRef.current = incoming;
+    revisionRef.current = event.updatedAt;
+    if (!dirtyRef.current) {
+      // No local edits: adopt their flow live, without touching undo history.
+      flowRef.current = incoming;
+      setFlow(incoming);
+      pruneSelection(incoming);
+      seededRef.current = {
+        id,
+        signature: `${id}:${(bot.data as Bot | undefined)?.created_at ?? ""}:${hashString(JSON.stringify(incoming))}`,
+      };
+      return;
+    }
+    // Unsaved local edits: merge block-by-block over the common base, then push
+    // the merged revision so both editors converge on the same flow.
+    const { flow: merged, conflicts } = mergeFlows(base, flowRef.current, incoming);
+    flowRef.current = merged;
+    setFlow(merged);
+    pruneSelection(merged);
+    window.setTimeout(() => void persistFlowRef.current(true), 700);
+    toast.success(
+      conflicts > 0 ? t.realtime.merged(event.userName) : t.realtime.peerSaved(event.userName),
+    );
+  }
+
+  // Latest handler, so the stream subscription is not recreated on every render.
+  const realtimeHandlerRef = useRef<(event: RealtimeEvent) => void>(() => {});
+  realtimeHandlerRef.current = (event) => {
+    if (event.type === "hello" || event.type === "presence") {
+      setPeers(event.peers.filter((p) => p.userId !== user.id));
+      return;
+    }
+    if (event.type === "cursor") {
+      if (event.peer.userId === user.id) return;
+      setPeers((prev) => [...prev.filter((p) => p.id !== event.peer.id), event.peer]);
+      return;
+    }
+    if (event.type === "flow") applyRemoteFlow(event);
+  };
+
+  useEffect(() => subscribeRealtime(id, (event) => realtimeHandlerRef.current(event)), [id]);
+
+  // Publish this user's cursor and selection; the client throttles the requests.
+  useEffect(() => {
+    if (!canEditNow) return;
+    let last = 0;
+    const onMove = (e: PointerEvent) => {
+      const plane = planeRef.current;
+      if (!plane) return;
+      const now = Date.now();
+      if (now - last < 100) return;
+      last = now;
+      const rect = plane.getBoundingClientRect();
+      const v = viewRef.current;
+      pointerRef.current = {
+        x: Math.round((e.clientX - rect.left) / v.scale),
+        y: Math.round((e.clientY - rect.top) / v.scale),
+      };
+      publishPresence(id, { selection: [...selRef.current], pointer: pointerRef.current });
+    };
+    window.addEventListener("pointermove", onMove);
+    return () => window.removeEventListener("pointermove", onMove);
+  }, [id, canEditNow]);
+
+  useEffect(() => {
+    if (!canEditNow) return;
+    publishPresence(id, { selection: [...selectedIds], pointer: pointerRef.current });
+  }, [id, canEditNow, selectedIds]);
 
   async function downloadCode() {
     const problem = flowProblem(flow, t);
@@ -1728,6 +1829,16 @@ function Editor() {
 
   const templatePreview = templateOutline(flow);
 
+  // One avatar per collaborator even with several tabs open.
+  const onlinePeers = [...new Map(peers.map((p) => [p.userId, p])).values()];
+  // Block id → color of the first collaborator who has it selected.
+  const remoteSelections: Record<string, string> = {};
+  for (const peer of peers) {
+    for (const blockId of peer.selection) {
+      if (!(blockId in remoteSelections)) remoteSelections[blockId] = peer.color;
+    }
+  }
+
   const editorContext: EditorContextValue = {
     flow,
     bot: botView,
@@ -1746,6 +1857,7 @@ function Editor() {
     duplicateBlocks,
     deleteSelection,
     selectAll,
+    remoteSelections,
   };
 
   return (
@@ -1878,6 +1990,29 @@ function Editor() {
                   }
                 }}
               />
+              {onlinePeers.length > 0 && (
+                <div
+                  className="flex items-center -space-x-2"
+                  title={t.realtime.online(onlinePeers.length)}
+                  aria-label={t.realtime.online(onlinePeers.length)}
+                >
+                  {onlinePeers.slice(0, 5).map((peer) => (
+                    <span
+                      key={peer.id}
+                      title={peer.name}
+                      className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-background text-xs font-bold text-white"
+                      style={{ background: peer.color }}
+                    >
+                      {(peer.name[0] ?? "?").toUpperCase()}
+                    </span>
+                  ))}
+                  {onlinePeers.length > 5 && (
+                    <span className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-background bg-secondary text-xs font-semibold text-muted-foreground">
+                      +{onlinePeers.length - 5}
+                    </span>
+                  )}
+                </div>
+              )}
               <button
                 type="button"
                 onClick={() => setDownloadOpen(true)}
@@ -1971,6 +2106,7 @@ function Editor() {
             setOverId={setOverId}
             platform={botView.platform}
             planeSize={planeSize}
+            remotePeers={peers}
             readOnly={!canEdit}
           />
 

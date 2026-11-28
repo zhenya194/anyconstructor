@@ -53,9 +53,12 @@ export function BlockCard({
   nested?: ReactNode;
   onPortPointerDown?: (e: ReactPointerEvent, nodeId: string, portType: "in" | "out") => void;
 }) {
-  const { selectedIds, toggleSelect, duplicateBlocks, startBlockDrag } = useEditor();
+  const { selectedIds, toggleSelect, duplicateBlocks, startBlockDrag, remoteSelections } =
+    useEditor();
   const { t } = useTranslation();
   const selected = selectedIds.has(b.id);
+  // Another collaborator's selection of this block, drawn as their colored ring.
+  const remoteColor = selected ? undefined : remoteSelections[b.id];
   const unpacked = isContainerBlock(b);
   const onSelect = (e: ReactMouseEvent<HTMLDivElement>) => {
     // Never steal clicks from form controls or buttons inside the tile body.
@@ -156,7 +159,7 @@ export function BlockCard({
         className={`relative flex flex-col rounded-xl border bg-background ${
           selected ? "ring-2 ring-primary border-primary" : ""
         }`}
-        style={{ width, height }}
+        style={{ width, height, boxShadow: remoteColor ? `0 0 0 2px ${remoteColor}` : undefined }}
       >
         {portNodes}
         {headerRow}
@@ -180,6 +183,7 @@ export function BlockCard({
         className={`relative rounded-xl border bg-background ${
           selected ? "ring-2 ring-primary border-primary" : ""
         }`}
+        style={remoteColor ? { boxShadow: `0 0 0 2px ${remoteColor}` } : undefined}
       >
         {portNodes}
         {headerRow}

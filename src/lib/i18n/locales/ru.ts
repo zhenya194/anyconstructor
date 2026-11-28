@@ -869,6 +869,12 @@ export const ru: Translation = {
     reject: "Отклонить",
     rejected: "Изменения ИИ отклонены",
   },
+  realtime: {
+    live: "Реальное время",
+    online: (count) => `В редакторе: ${count}`,
+    peerSaved: (name) => `${name} сохранил(а) изменения — синхронизировано`,
+    merged: (name) => `Объединены правки с ${name}`,
+  },
   chat: {
     title: "Чат",
     teamTab: "Команда",

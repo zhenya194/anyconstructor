@@ -875,6 +875,12 @@ export const be: Translation = {
     reject: "Адхіліць",
     rejected: "Змены ІІ адхілены",
   },
+  realtime: {
+    live: "Рэальны час",
+    online: (count) => `У рэдактары: ${count}`,
+    peerSaved: (name) => `${name} захаваў(захавала) змены — сінхранізавана`,
+    merged: (name) => `Аб'яднаны праўкі з ${name}`,
+  },
   chat: {
     title: "Чат",
     teamTab: "Каманда",

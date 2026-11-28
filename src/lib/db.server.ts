@@ -807,6 +807,15 @@ export function currentSessionUser(): SessionUser | null {
   return token ? userByToken(token) : null;
 }
 
+/**
+ * Resolves a session outside the TanStack request context (the raw realtime
+ * endpoint in `src/server.ts` runs before the router, so `getCookie` is not
+ * available there and the cookie has to be read from the header by the caller).
+ */
+export function sessionUserFromToken(token: string | null | undefined): SessionUser | null {
+  return token ? userByToken(token) : null;
+}
+
 export function setSessionCookie(token: string): void {
   setCookie(SESSION_COOKIE, token, {
     httpOnly: true,

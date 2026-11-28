@@ -866,6 +866,12 @@ export const ko: Translation = {
     reject: "거부",
     rejected: "AI 변경 사항을 거부했습니다",
   },
+  realtime: {
+    live: "실시간",
+    online: (count) => `온라인: ${count}`,
+    peerSaved: (name) => `${name}님이 저장했습니다 — 동기화됨`,
+    merged: (name) => `${name}님의 변경 사항을 병합했습니다`,
+  },
   chat: {
     title: "채팅",
     teamTab: "팀",

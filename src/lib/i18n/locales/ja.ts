@@ -882,6 +882,12 @@ export const ja: Translation = {
     reject: "却下",
     rejected: "AI の変更を却下しました",
   },
+  realtime: {
+    live: "リアルタイム",
+    online: (count) => `オンライン: ${count}`,
+    peerSaved: (name) => `${name} が保存しました — 同期済み`,
+    merged: (name) => `${name} の変更をマージしました`,
+  },
   chat: {
     title: "チャット",
     teamTab: "チーム",

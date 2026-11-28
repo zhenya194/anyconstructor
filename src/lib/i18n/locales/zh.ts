@@ -852,6 +852,12 @@ export const zh: Translation = {
     reject: "拒绝",
     rejected: "已拒绝 AI 更改",
   },
+  realtime: {
+    live: "实时",
+    online: (count) => `在线：${count}`,
+    peerSaved: (name) => `${name} 已保存 — 更改已同步`,
+    merged: (name) => `已合并 ${name} 的更改`,
+  },
   chat: {
     title: "聊天",
     teamTab: "团队",

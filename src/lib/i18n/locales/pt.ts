@@ -889,6 +889,12 @@ export const pt: Translation = {
     reject: "Rejeitar",
     rejected: "Alterações da IA rejeitadas",
   },
+  realtime: {
+    live: "Ao vivo",
+    online: (count) => `Online: ${count}`,
+    peerSaved: (name) => `${name} salvou — alterações sincronizadas`,
+    merged: (name) => `Alterações de ${name} mescladas`,
+  },
   chat: {
     title: "Chat",
     teamTab: "Equipe",

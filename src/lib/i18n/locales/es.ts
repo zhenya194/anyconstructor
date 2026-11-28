@@ -885,6 +885,12 @@ export const es: Translation = {
     reject: "Rechazar",
     rejected: "Cambios de la IA rechazados",
   },
+  realtime: {
+    live: "En vivo",
+    online: (count) => `En línea: ${count}`,
+    peerSaved: (name) => `${name} guardó — cambios sincronizados`,
+    merged: (name) => `Cambios de ${name} fusionados`,
+  },
   chat: {
     title: "Chat",
     teamTab: "Equipo",

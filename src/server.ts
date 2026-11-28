@@ -90,6 +90,119 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Realtime stream (Server-Sent Events)
+//
+// One long-lived stream per bot room. Sent events: presence (who is in the
+// editor), chat messages, saved flows and collaborator cursors. Everything the
+// browser *sends* goes through a regular server function, so this endpoint is
+// read-only and only needs the session cookie for authentication.
+// ---------------------------------------------------------------------------
+
+const REALTIME_RE = /^\/api\/realtime\/?$/;
+const SSE_PING_MS = 20_000;
+
+function cookieFromHeader(header: string | null, name: string): string | null {
+  if (!header) return null;
+  for (const part of header.split(";")) {
+    const eq = part.indexOf("=");
+    if (eq === -1) continue;
+    if (part.slice(0, eq).trim() !== name) continue;
+    try {
+      return decodeURIComponent(part.slice(eq + 1).trim());
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+function plainResponse(status: number, message: string): Response {
+  return new Response(message, {
+    status,
+    headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
+  });
+}
+
+async function handleRealtimeRequest(request: Request): Promise<Response | null> {
+  const url = new URL(request.url);
+  if (!REALTIME_RE.test(url.pathname)) return null;
+  if (request.method !== "GET") return plainResponse(405, "Method not allowed");
+
+  const botId = url.searchParams.get("botId");
+  if (!botId) return plainResponse(400, "Missing botId");
+
+  const db = await import("./lib/db.server");
+  const user = db.sessionUserFromToken(cookieFromHeader(request.headers.get("cookie"), "session"));
+  if (!user) return plainResponse(401, "Unauthorized");
+  try {
+    db.requireBotAccess(user.id, botId);
+  } catch {
+    return plainResponse(403, "Forbidden");
+  }
+
+  const bus = await import("./lib/realtime/bus.server");
+  const encoder = new TextEncoder();
+  const name = user.display_name || user.email;
+  let conn: import("./lib/realtime/bus.server").RealtimeConnection | null = null;
+  let heartbeat: ReturnType<typeof setInterval> | null = null;
+
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      let closed = false;
+      const cleanup = () => {
+        if (closed) return;
+        closed = true;
+        if (heartbeat) clearInterval(heartbeat);
+        heartbeat = null;
+        if (conn) bus.closeConnection(conn);
+        conn = null;
+        try {
+          controller.close();
+        } catch {
+          // already closed by the client
+        }
+      };
+      const write = (chunk: string) => {
+        if (closed) return;
+        try {
+          controller.enqueue(encoder.encode(chunk));
+        } catch {
+          cleanup();
+        }
+      };
+
+      // The browser reconnects on its own; 3s keeps recovery quick.
+      write("retry: 3000\n\n");
+      conn = bus.openConnection({
+        botId,
+        userId: user.id,
+        name,
+        send: (event) => write(`data: ${JSON.stringify(event)}\n\n`),
+      });
+      // Comments keep proxies from closing an idle stream.
+      heartbeat = setInterval(() => write(": ping\n\n"), SSE_PING_MS);
+      request.signal.addEventListener("abort", cleanup);
+    },
+    cancel() {
+      if (heartbeat) clearInterval(heartbeat);
+      heartbeat = null;
+      if (conn) bus.closeConnection(conn);
+      conn = null;
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      "content-type": "text/event-stream; charset=utf-8",
+      "cache-control": "no-cache, no-transform",
+      connection: "keep-alive",
+      // nginx buffers proxied responses by default, which would delay events.
+      "x-accel-buffering": "no",
+    },
+  });
+}
+
 // Telegram webhook endpoint: the public URL includes the bot id and a secret,
 // and the request is proxied to that bot's local aiohttp server. Handled here
 // (before the router) so updates never pass through the SSR pipeline.
@@ -106,6 +219,8 @@ async function handleWebhookRequest(request: Request): Promise<Response | null> 
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      const realtimeResponse = await handleRealtimeRequest(request);
+      if (realtimeResponse) return applySecurityHeaders(realtimeResponse, request);
       const webhookResponse = await handleWebhookRequest(request);
       if (webhookResponse) return applySecurityHeaders(webhookResponse, request);
       const handler = await getServerEntry();

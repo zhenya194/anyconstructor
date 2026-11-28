@@ -878,6 +878,12 @@ export const hi: Translation = {
     reject: "अस्वीकार करें",
     rejected: "AI बदलाव अस्वीकार किए गए",
   },
+  realtime: {
+    live: "रीयलटाइम",
+    online: (count) => `ऑनलाइन: ${count}`,
+    peerSaved: (name) => `${name} ने सहेजा — बदलाव सिंक हुए`,
+    merged: (name) => `${name} के बदलाव मर्ज किए गए`,
+  },
   chat: {
     title: "चैट",
     teamTab: "टीम",
