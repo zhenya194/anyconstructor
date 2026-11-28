@@ -1,4 +1,5 @@
 import type { Locale } from "./i18n/types";
+import { templateCopy, type TemplateCopy } from "./template-copy";
 import {
   nestedBlocks,
   uid,
@@ -183,6 +184,17 @@ export function parseTemplateVisibility(value: unknown): TemplateVisibility {
   return value === "public" ? "public" : "private";
 }
 
+/**
+ * Review state of a public template. New submissions start as `pending` and are
+ * invisible in the marketplace until an administrator approves them; private
+ * templates are always `approved` because they never leave the owner's menu.
+ */
+export type TemplateStatus = "pending" | "approved" | "rejected";
+
+export function parseTemplateStatus(value: unknown): TemplateStatus {
+  return value === "pending" || value === "rejected" ? value : "approved";
+}
+
 function message(text: string): Block {
   return { id: uid(), type: "message", text };
 }
@@ -195,116 +207,80 @@ function onMessage(name: string, description: string, blocks: Block[]): CommandB
   return { id: uid(), trigger: "message", name, description, blocks };
 }
 
-const QUIZ_ONE = {
-  question: "Сколько будет 7 × 8?",
-  options: ["48", "54", "56", "64"],
-  correct: 2,
-  explanation: "7 × 8 = 56",
-};
-
-const QUIZ_TWO = {
-  question: "Какой язык выполняется в браузерах?",
-  options: ["Python", "JavaScript", "C++", "Java"],
-  correct: 1,
-  explanation: "JavaScript — язык браузеров.",
-};
-
 /** Quiz flow: real quiz polls on Telegram, reaction-based polls on Discord. */
-function quizCommands(platform: Platform): CommandBlock[] {
-  const poll = (q: typeof QUIZ_ONE): Block =>
+function quizCommands(platform: Platform, copy: TemplateCopy["quiz"]): CommandBlock[] {
+  const [first, second] = copy.questions;
+  const poll = (q: (typeof copy.questions)[number]): Block =>
     platform === "telegram"
       ? { id: uid(), type: "quiz", ...q }
       : { id: uid(), type: "poll", question: q.question, options: q.options };
-  const hint =
-    platform === "telegram"
-      ? "Правильный ответ подсветится сразу."
-      : "Отметьте вариант реакцией 1️⃣–4️⃣.";
+  const hint = platform === "telegram" ? copy.correctHintTelegram : copy.correctHintDiscord;
   return [
-    command("start", "Начать викторину", [
-      message("🧠 Викторина! Первый вопрос:"),
-      poll(QUIZ_ONE),
-      message(`${hint} Напишите «ещё», чтобы продолжить.`),
+    command("start", copy.startDescription, [
+      message(copy.intro),
+      poll(first),
+      message(`${hint} ${copy.continueHint}`),
     ]),
-    onMessage("ещё", "Следующий вопрос", [
-      message("Второй вопрос:"),
-      poll(QUIZ_TWO),
-      message("Это был последний вопрос. Напишите /start, чтобы начать заново."),
+    onMessage(copy.nextTrigger, copy.nextDescription, [
+      message(copy.secondIntro),
+      poll(second),
+      message(copy.finalMessage),
     ]),
   ];
 }
 
 /** Support flow: asks for the problem, saves it to SQLite and offers an operator. */
-function supportCommands(): CommandBlock[] {
+function supportCommands(copy: TemplateCopy["support"]): CommandBlock[] {
   return [
-    command("start", "Начать диалог", [
-      message(
-        "Здравствуйте! С чем вам помочь? Опишите проблему одним сообщением — я сохраню обращение.",
-      ),
-      { id: uid(), type: "ask", text: "Что у вас случилось?", variable: "problem" },
+    command("start", copy.startDescription, [
+      message(copy.greeting),
+      { id: uid(), type: "ask", text: copy.askText, variable: "problem" },
       {
         id: uid(),
         type: "db_insert",
         table: "tickets",
         values: [{ column: "message", value: "{problem}" }],
       },
-      message(
-        "Спасибо! Обращение сохранено. Напишите «оператор», чтобы связаться с живым человеком.",
-      ),
+      message(copy.thanks),
     ]),
-    onMessage("оператор", "Связаться с оператором", [
-      message("Оператор подключится к диалогу в течение 5 минут 🙌"),
-    ]),
+    onMessage(copy.operatorTrigger, copy.operatorDescription, [message(copy.operatorMessage)]),
   ];
 }
 
 /** FAQ flow: /start lists the topics and message handlers answer each one. */
-function faqCommands(): CommandBlock[] {
+function faqCommands(copy: TemplateCopy["faq"]): CommandBlock[] {
   return [
-    command("start", "Список вопросов", [
-      message("❓ Частые вопросы. Напишите одно из слов: «доставка», «оплата» или «возврат»."),
-      message(
-        "• доставка — сроки и стоимость доставки\n• оплата — способы оплаты\n• возврат — как вернуть заказ",
-      ),
-    ]),
-    onMessage("доставка", "Сроки доставки", [
-      message("Доставляем за 2–5 рабочих дней. Стоимость — 300 ₽, бесплатно от 3000 ₽."),
-    ]),
-    onMessage("оплата", "Способы оплаты", [
-      message("Принимаем карты, СБП и наличные при получении."),
-    ]),
-    onMessage("возврат", "Возврат заказа", [
-      message("Вернуть заказ можно в течение 14 дней. Напишите номер заказа — оператор поможет."),
-    ]),
+    command("start", copy.startDescription, [message(copy.intro), message(copy.topics)]),
+    onMessage(copy.deliveryTrigger, copy.deliveryDescription, [message(copy.deliveryAnswer)]),
+    onMessage(copy.paymentTrigger, copy.paymentDescription, [message(copy.paymentAnswer)]),
+    onMessage(copy.refundTrigger, copy.refundDescription, [message(copy.refundAnswer)]),
   ];
 }
 
 /** Feedback flow: asks for an opinion and stores it in SQLite. */
-function feedbackCommands(): CommandBlock[] {
+function feedbackCommands(copy: TemplateCopy["feedback"]): CommandBlock[] {
   return [
-    command("start", "Оставить отзыв", [
-      message("💬 Нам важно ваше мнение!"),
-      { id: uid(), type: "ask", text: "Что вы думаете о нашем боте?", variable: "feedback" },
+    command("start", copy.startDescription, [
+      message(copy.intro),
+      { id: uid(), type: "ask", text: copy.askText, variable: "feedback" },
       {
         id: uid(),
         type: "db_insert",
         table: "feedback",
         values: [{ column: "message", value: "{feedback}" }],
       },
-      message("Спасибо за отзыв! Мы обязательно его прочитаем."),
+      message(copy.thanks),
     ]),
   ];
 }
 
 /** Order flow: shows a small catalogue and saves the order. */
-function orderCommands(): CommandBlock[] {
+function orderCommands(copy: TemplateCopy["orders"]): CommandBlock[] {
   return [
-    command("start", "Каталог и заказ", [
-      message("🛍️ Каталог:\n• Кофе в зёрнах — 900 ₽\n• Чайный набор — 650 ₽\n• Кружка — 400 ₽"),
-      message("Напишите «заказать», чтобы оформить заказ."),
-    ]),
-    onMessage("заказать", "Оформить заказ", [
-      { id: uid(), type: "ask", text: "Что хотите заказать?", variable: "item" },
-      { id: uid(), type: "ask", text: "Куда доставить?", variable: "address" },
+    command("start", copy.startDescription, [message(copy.catalog), message(copy.orderHint)]),
+    onMessage(copy.orderTrigger, copy.orderDescription, [
+      { id: uid(), type: "ask", text: copy.askItem, variable: "item" },
+      { id: uid(), type: "ask", text: copy.askAddress, variable: "address" },
       {
         id: uid(),
         type: "db_insert",
@@ -314,7 +290,7 @@ function orderCommands(): CommandBlock[] {
           { column: "address", value: "{address}" },
         ],
       },
-      message("Заказ принят: {item} → {address}. Мы свяжемся с вами для подтверждения."),
+      message(copy.confirmation),
     ]),
   ];
 }
@@ -341,7 +317,8 @@ export const BASE_TEMPLATE_COPY: Record<Locale, { description: string; greeting:
 /**
  * Builds the initial flow for a new bot from a template.
  * The layout is filled in later by `parseFlow` when the editor opens the bot.
- * `locale` localizes the starter copy (currently the base bot's greeting).
+ * `locale` localizes all starter copy: the base bot's greeting as well as the
+ * questions, answers and order texts of the marketplace templates.
  */
 export function templateFlow(
   template: TemplateId,
@@ -350,6 +327,7 @@ export function templateFlow(
 ): Flow {
   const init: InitBlock[] = [];
   const commands: CommandBlock[] = [];
+  const copy = templateCopy(locale);
 
   // Discord has no Telegram-style command menu; the empty template has no init blocks at all.
   if (platform === "telegram" && template !== "empty") {
@@ -372,7 +350,7 @@ export function templateFlow(
       }
       break;
     case "quiz":
-      commands.push(...quizCommands(platform));
+      commands.push(...quizCommands(platform, copy.quiz));
       break;
     case "support":
       init.push({
@@ -380,10 +358,10 @@ export function templateFlow(
         type: "db_init",
         tables: [{ name: "tickets", columns: [{ name: "message", type: "text" }] }],
       });
-      commands.push(...supportCommands());
+      commands.push(...supportCommands(copy.support));
       break;
     case "faq":
-      commands.push(...faqCommands());
+      commands.push(...faqCommands(copy.faq));
       break;
     case "feedback":
       init.push({
@@ -391,7 +369,7 @@ export function templateFlow(
         type: "db_init",
         tables: [{ name: "feedback", columns: [{ name: "message", type: "text" }] }],
       });
-      commands.push(...feedbackCommands());
+      commands.push(...feedbackCommands(copy.feedback));
       break;
     case "orders":
       init.push({
@@ -407,7 +385,7 @@ export function templateFlow(
           },
         ],
       });
-      commands.push(...orderCommands());
+      commands.push(...orderCommands(copy.orders));
       break;
   }
 

@@ -14,6 +14,7 @@ import { MarketplaceLink } from "@/components/MarketplaceLink";
 import { PlatformBadges } from "@/components/PlatformPicker";
 import { SlidingTabs } from "@/components/SlidingTabs";
 import { localizeServerError, useTranslation } from "@/lib/i18n";
+import { reviewCopy } from "@/lib/i18n/review-copy";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
@@ -32,6 +33,7 @@ function Dashboard() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { t, locale } = useTranslation();
+  const review = reviewCopy(locale);
   const [name, setName] = useState("");
   const [kind, setKind] = useState<"telegram" | "discord">("telegram");
   const [template, setTemplate] = useState<TemplateChoice>("empty");
@@ -160,6 +162,14 @@ function Dashboard() {
           <div className="flex items-center gap-4 text-sm">
             <span className="hidden text-muted-foreground sm:inline">{user.email}</span>
             <MarketplaceLink />
+            {user.is_admin && (
+              <Link
+                to="/admin"
+                className="rounded-full bg-primary/10 px-4 py-2 font-semibold text-primary hover:bg-primary/20"
+              >
+                {review.admin.title}
+              </Link>
+            )}
             <MailButton />
             <ThemeToggle />
             <Link
@@ -278,6 +288,17 @@ function Dashboard() {
                                 ? t.dashboard.templatePublic
                                 : t.dashboard.templatePrivate}
                             </span>
+                            {tpl.visibility === "public" && tpl.status !== "approved" && (
+                              <span
+                                className={`inline-flex items-center rounded-md px-1.5 py-0.5 font-medium ${
+                                  tpl.status === "pending"
+                                    ? "bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                                    : "bg-destructive/10 text-destructive"
+                                }`}
+                              >
+                                {tpl.status === "pending" ? review.pending : review.rejected}
+                              </span>
+                            )}
                             <PlatformBadges platforms={["telegram", "discord"]} />
                             <span>{t.dashboard.templateCommands(tpl.commandCount)}</span>
                           </span>

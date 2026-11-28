@@ -35,7 +35,7 @@ import {
   type BotRole,
   type CollaboratorRole,
 } from "./roles";
-import type { TemplateVisibility } from "./templates";
+import type { TemplateStatus, TemplateVisibility } from "./templates";
 import type { HostingStatus } from "./hosting";
 import { parseFlow } from "./flow";
 import { isResetTokenActive, PASSWORD_RESET_TTL_MS } from "./password-reset";
@@ -324,6 +324,19 @@ const MIGRATIONS: string[] = [
   UPDATE bots SET updated_at = created_at WHERE updated_at IS NULL;
   CREATE INDEX IF NOT EXISTS idx_bots_updated ON bots(updated_at);
   `,
+  `
+  -- The built-in administrator account is flagged here; the account itself is
+  -- seeded from ADMIN_EMAIL/ADMIN_PASSWORD on every server start.
+  ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0;
+  `,
+  `
+  -- Public templates must be reviewed before they reach the marketplace.
+  -- Existing public templates stay live (approved); new submissions start pending.
+  ALTER TABLE bot_templates ADD COLUMN status TEXT NOT NULL DEFAULT 'approved';
+
+  CREATE INDEX IF NOT EXISTS idx_bot_templates_status
+    ON bot_templates(status, created_at);
+  `,
 ];
 
 function migrate(database: DatabaseSync): void {
@@ -349,6 +362,40 @@ function migrate(database: DatabaseSync): void {
 
 migrate(db);
 
+/**
+ * Creates or refreshes the built-in administrator account from
+ * ADMIN_EMAIL/ADMIN_PASSWORD. Idempotent: every server start syncs the password
+ * and keeps the flag, so changing .env is enough to rotate the credentials.
+ * Without both variables the app simply has no administrator.
+ */
+function seedAdminAccount(): void {
+  const email = process.env["ADMIN_EMAIL"]?.trim().toLowerCase();
+  const password = process.env["ADMIN_PASSWORD"];
+  if (!email || !email.includes("@") || !password || password.length < 6) return;
+  const existing = db.prepare("SELECT id FROM users WHERE email = ?").get(email) as
+    { id: string } | undefined;
+  if (existing) {
+    db.prepare("UPDATE users SET is_admin = 1, password_hash = ? WHERE id = ?").run(
+      hashPassword(password),
+      existing.id,
+    );
+    return;
+  }
+  db.prepare(
+    "INSERT INTO users (id, email, password_hash, display_name, locale, plan, created_at, is_admin) VALUES (?, ?, ?, ?, ?, ?, ?, 1)",
+  ).run(
+    randomUUID(),
+    email,
+    hashPassword(password),
+    "Administrator",
+    null,
+    "free",
+    new Date().toISOString(),
+  );
+}
+
+seedAdminAccount();
+
 const SESSION_COOKIE = "session";
 const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
 const SESSION_TTL_MS = SESSION_MAX_AGE * 1000;
@@ -360,6 +407,7 @@ type UserRow = {
   display_name: string | null;
   locale: string | null;
   plan: string;
+  is_admin: number;
   created_at: string;
 };
 
@@ -425,6 +473,7 @@ export function createUser(
     display_name: displayName,
     locale,
     plan: effectivePlan("free", email, process.env["PROMO_PRO_EMAILS"]),
+    is_admin: false,
   };
 }
 
@@ -528,13 +577,14 @@ export function getUserLocale(userId: string): string | null {
 /** Session user by id — used after an email confirmation code resolves the account. */
 export function getUserById(userId: string): SessionUser | null {
   const row = db
-    .prepare("SELECT id, email, display_name, locale, plan FROM users WHERE id = ?")
-    .get(userId) as SessionUser | undefined;
+    .prepare("SELECT id, email, display_name, locale, plan, is_admin FROM users WHERE id = ?")
+    .get(userId) as (Omit<SessionUser, "is_admin"> & { is_admin: number }) | undefined;
   return row
     ? {
         ...row,
         locale: row.locale ?? null,
         plan: effectivePlan(row.plan, row.email, process.env["PROMO_PRO_EMAILS"]),
+        is_admin: row.is_admin === 1,
       }
     : null;
 }
@@ -698,13 +748,13 @@ function userByToken(token: string): SessionUser | null {
   const tokenHash = hashToken(token);
   const row = db
     .prepare(
-      `SELECT u.id, u.email, u.display_name, u.locale, u.plan, s.last_seen
+      `SELECT u.id, u.email, u.display_name, u.locale, u.plan, u.is_admin, s.last_seen
        FROM sessions s
        JOIN users u ON u.id = s.user_id
        WHERE s.token_hash = ? AND s.expires_at > ?`,
     )
     .get(tokenHash, new Date().toISOString()) as
-    (SessionUser & { last_seen: string | null }) | undefined;
+    (Omit<SessionUser, "is_admin"> & { is_admin: number; last_seen: string | null }) | undefined;
   if (!row) return null;
   touchSession(tokenHash, row.last_seen);
   return {
@@ -713,6 +763,7 @@ function userByToken(token: string): SessionUser | null {
     display_name: row.display_name,
     locale: row.locale,
     plan: effectivePlan(row.plan, row.email, process.env["PROMO_PRO_EMAILS"]),
+    is_admin: row.is_admin === 1,
   };
 }
 
@@ -1231,7 +1282,7 @@ export function listBotAudit(botId: string, limit = 200): BotAuditRecord[] {
 // Saved templates (user-made flows reused when creating bots)
 // ---------------------------------------------------------------------------
 
-export type { TemplateVisibility };
+export type { TemplateStatus, TemplateVisibility };
 
 export type SavedTemplate = {
   id: string;
@@ -1245,6 +1296,8 @@ export type SavedTemplate = {
   commandCount: number;
   /** Public templates are listed in the marketplace; private ones only in the owner's menu. */
   visibility: TemplateVisibility;
+  /** Review state; only approved public templates reach the marketplace. */
+  status: TemplateStatus;
   created_at: string;
 };
 
@@ -1255,6 +1308,7 @@ type TemplateRow = {
   platform: string;
   flow: string;
   visibility: string;
+  status: string;
   description: string | null;
   features: string | null;
   created_at: string;
@@ -1291,6 +1345,7 @@ function toSavedTemplate(row: TemplateRow): SavedTemplate {
     features: parseStoredFeatures(row.features),
     commandCount: countFlowCommands(row.flow),
     visibility: row.visibility === "public" ? "public" : "private",
+    status: row.status === "pending" || row.status === "rejected" ? row.status : "approved",
     created_at: row.created_at,
   };
 }
@@ -1350,8 +1405,10 @@ export function createUserTemplate(
 ): SavedTemplate {
   const id = randomUUID();
   const createdAt = new Date().toISOString();
+  // Public templates always enter moderation; private ones never leave the menu.
+  const status: TemplateStatus = visibility === "public" ? "pending" : "approved";
   db.prepare(
-    "INSERT INTO bot_templates (id, user_id, name, platform, flow, visibility, description, features, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    "INSERT INTO bot_templates (id, user_id, name, platform, flow, visibility, status, description, features, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
   ).run(
     id,
     userId,
@@ -1359,6 +1416,7 @@ export function createUserTemplate(
     platform,
     JSON.stringify(flow),
     visibility,
+    status,
     description,
     JSON.stringify(features),
     createdAt,
@@ -1370,24 +1428,29 @@ export function createUserTemplate(
     platform,
     flow: JSON.stringify(flow),
     visibility,
+    status,
     description,
     features: JSON.stringify(features),
     created_at: createdAt,
   });
 }
 
-/** Every public template, newest first — the marketplace catalogue. */
+/** Every approved public template, newest first — the marketplace catalogue. */
 export function listPublicTemplates(): SavedTemplate[] {
   const rows = db
-    .prepare("SELECT * FROM bot_templates WHERE visibility = 'public' ORDER BY created_at DESC")
+    .prepare(
+      "SELECT * FROM bot_templates WHERE visibility = 'public' AND status = 'approved' ORDER BY created_at DESC",
+    )
     .all() as TemplateRow[];
   return rows.map(toSavedTemplate);
 }
 
-/** A public template of any user; null when it is private or missing. */
+/** An approved public template of any user; null when private, pending or missing. */
 export function getPublicTemplate(id: string): TemplateFlowRecord | null {
   const row = db
-    .prepare("SELECT * FROM bot_templates WHERE id = ? AND visibility = 'public'")
+    .prepare(
+      "SELECT * FROM bot_templates WHERE id = ? AND visibility = 'public' AND status = 'approved'",
+    )
     .get(id) as TemplateRow | undefined;
   if (!row) return null;
   let flow: unknown = { commands: [], init: [] };
@@ -1410,6 +1473,61 @@ export function deleteUserTemplate(userId: string, id: string): boolean {
   const result = db
     .prepare("DELETE FROM bot_templates WHERE id = ? AND user_id = ?")
     .run(id, userId);
+  return Number(result.changes) > 0;
+}
+
+// ---------------------------------------------------------------------------
+// Template moderation (administrator review)
+// ---------------------------------------------------------------------------
+
+export type TemplateReview = SavedTemplate & {
+  authorEmail: string;
+  /** Handler names and triggers, enough for a reviewer to judge the content. */
+  commands: { name: string; trigger: string; description: string }[];
+};
+
+function toTemplateReview(row: TemplateRow & { author_email: string }): TemplateReview {
+  let commands: TemplateReview["commands"] = [];
+  try {
+    commands = parseFlow(JSON.parse(row.flow) as unknown).commands.map((command) => ({
+      name: command.name,
+      trigger: command.trigger,
+      description: command.description,
+    }));
+  } catch {
+    // A corrupted flow still shows as a card, just without its commands.
+  }
+  return { ...toSavedTemplate(row), authorEmail: row.author_email, commands };
+}
+
+/** Every submitted public template: pending first, then the reviewed history. */
+export function listTemplatesForReview(): TemplateReview[] {
+  const rows = db
+    .prepare(
+      `SELECT t.*, u.email AS author_email
+       FROM bot_templates t
+       JOIN users u ON u.id = t.user_id
+       WHERE t.visibility = 'public'
+       ORDER BY CASE t.status WHEN 'pending' THEN 0 ELSE 1 END, t.created_at DESC`,
+    )
+    .all() as (TemplateRow & { author_email: string })[];
+  return rows.map(toTemplateReview);
+}
+
+export function countPendingTemplates(): number {
+  const row = db
+    .prepare(
+      "SELECT COUNT(*) AS count FROM bot_templates WHERE visibility = 'public' AND status = 'pending'",
+    )
+    .get() as { count: number };
+  return row.count;
+}
+
+/** Approves or rejects one template; returns false when the id does not exist. */
+export function setTemplateStatus(id: string, status: TemplateStatus): boolean {
+  const result = db
+    .prepare("UPDATE bot_templates SET status = ? WHERE id = ? AND visibility = 'public'")
+    .run(status, id);
   return Number(result.changes) > 0;
 }
 

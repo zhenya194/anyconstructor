@@ -38,6 +38,7 @@ import { MAX_TEMPLATE_DESCRIPTION, templateOutline } from "@/lib/templates";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { MailButton } from "@/components/MailButton";
 import { localizeServerError, useTranslation } from "@/lib/i18n";
+import { reviewCopy } from "@/lib/i18n/review-copy";
 import { parseAppError } from "@/lib/errors";
 import { effectivePermissions, type BotPermissions, type BotRole } from "@/lib/roles";
 import { hashString } from "@/lib/utils";
@@ -143,7 +144,8 @@ export const Route = createFileRoute("/_authenticated/bots/$id")({
 function Editor() {
   const { id } = Route.useParams();
   const qc = useQueryClient();
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
+  const review = reviewCopy(locale);
   const INIT_META = getInitMeta(t);
   const BLOCK_META = getBlockMeta(t);
   const BLOCK_GROUP_LABELS = getBlockGroupLabels(t);
@@ -1632,7 +1634,7 @@ function Editor() {
         .split("\n")
         .map((line) => line.trim())
         .filter(Boolean);
-      await saveBotAsTemplate({
+      const saved = await saveBotAsTemplate({
         data: {
           botId: id,
           name,
@@ -1642,7 +1644,9 @@ function Editor() {
           visibility: templateVisibility,
         },
       });
-      toast.success(t.editor.templateSaved);
+      toast.success(
+        saved.visibility === "public" ? review.submittedForReview : t.editor.templateSaved,
+      );
       setTemplateOpen(false);
       setTemplateName("");
       setTemplateDescription("");
@@ -2083,6 +2087,9 @@ function Editor() {
                   ? t.editor.templatePublicHint
                   : t.editor.templatePrivateHint}
               </p>
+              {templateVisibility === "public" && (
+                <p className="text-xs text-muted-foreground">{review.reviewNote}</p>
+              )}
             </div>
             <div className="space-y-2">
               <div>

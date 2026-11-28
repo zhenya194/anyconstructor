@@ -116,6 +116,7 @@ export const listMarketplaceTemplates = createServerFn({ method: "POST" }).handl
         features: [],
         commandCount: flow.commands.length,
         visibility: "public" as const,
+        status: "approved" as const,
         created_at: "",
       };
     });
@@ -141,13 +142,17 @@ export const getPublicTemplateDetails = createServerFn({ method: "POST" })
     if (builtin) {
       const meta = BUILTIN_TEMPLATE_FALLBACK[builtin.template];
       const platform = data.platform;
+      const db = await import("./db.server");
+      const { userContentLocale } = await import("./server-locale.server");
+      const user = db.currentSessionUser();
+      const locale = userContentLocale(user?.locale);
       return {
         id: data.id,
         name: meta.name,
         platform,
         description: meta.description,
         features: [],
-        outline: templateOutline(parseFlow(templateFlow(builtin.template, platform))),
+        outline: templateOutline(parseFlow(templateFlow(builtin.template, platform, locale))),
       };
     }
     const db = await import("./db.server");

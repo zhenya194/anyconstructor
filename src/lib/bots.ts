@@ -122,7 +122,10 @@ export const createBotFromPublicTemplate = createServerFn({ method: "POST" })
     const builtin = builtinTemplateRef(data.templateId);
     if (builtin) {
       const platform = data.platform ?? builtin.platform ?? "telegram";
-      const flow = parseFlow(templateFlow(builtin.template, platform));
+      const { userContentLocale } = await import("./server-locale.server");
+      const flow = parseFlow(
+        templateFlow(builtin.template, platform, userContentLocale(user.locale)),
+      );
       return db.createBot(user.id, data.name, platform, flow);
     }
     const saved = db.getPublicTemplate(data.templateId);

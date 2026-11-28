@@ -8,6 +8,8 @@ export type SessionUser = {
   locale: string | null;
   /** Subscription plan id; every account starts on "free". */
   plan: string;
+  /** The built-in administrator account seeded from ADMIN_EMAIL/ADMIN_PASSWORD. */
+  is_admin: boolean;
 };
 
 /** One active login shown on the sessions page. */

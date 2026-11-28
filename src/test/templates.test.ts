@@ -140,7 +140,7 @@ describe("creation templates", () => {
   });
 
   it("support template asks for the problem and saves it to the tickets table", () => {
-    const flow = parseFlow(templateFlow("support", "telegram"));
+    const flow = parseFlow(templateFlow("support", "telegram", "ru"));
     const start = flow.commands.find((c) => c.name === "start")!;
     expect(start.blocks.some((b) => b.type === "ask")).toBe(true);
     const insert = start.blocks.find((b) => b.type === "db_insert");
@@ -152,6 +152,22 @@ describe("creation templates", () => {
     const dbInit = flow.init.find((b) => b.type === "db_init");
     expect(dbInit).toMatchObject({ tables: [{ name: "tickets" }] });
     expect(flow.commands.some((c) => c.trigger === "message" && c.name === "оператор")).toBe(true);
+  });
+
+  it("localizes the marketplace template content for the chosen locale", () => {
+    const de = parseFlow(templateFlow("quiz", "telegram", "de"));
+    expect(de.commands.find((c) => c.trigger === "message")?.name).toBe("mehr");
+    expect(de.commands[0]!.description).toBe("Quiz starten");
+
+    const en = parseFlow(templateFlow("faq", "telegram", "en"));
+    expect(en.commands.some((c) => c.trigger === "message" && c.name === "delivery")).toBe(true);
+    expect(en.commands[0]!.description).toBe("List of questions");
+
+    const ja = parseFlow(templateFlow("orders", "telegram", "ja"));
+    expect(ja.commands.some((c) => c.trigger === "message" && c.name === "注文")).toBe(true);
+
+    const fr = parseFlow(templateFlow("feedback", "telegram", "fr"));
+    expect(fr.commands[0]!.description).toBe("Laisser un avis");
   });
 
   it("derives the commands and blocks of a flow for the template page", () => {
