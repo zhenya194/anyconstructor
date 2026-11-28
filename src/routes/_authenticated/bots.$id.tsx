@@ -37,7 +37,6 @@ import { saveBotAsTemplate, type TemplateVisibility } from "@/lib/user-templates
 import { MAX_TEMPLATE_DESCRIPTION, templateOutline } from "@/lib/templates";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { MailButton } from "@/components/MailButton";
-import { MarketplaceLink } from "@/components/MarketplaceLink";
 import { localizeServerError, useTranslation } from "@/lib/i18n";
 import { parseAppError } from "@/lib/errors";
 import { effectivePermissions, type BotPermissions, type BotRole } from "@/lib/roles";
@@ -1820,7 +1819,6 @@ function Editor() {
               </div>
             </div>
             <div className="flex items-center gap-3">
-              <MarketplaceLink className="rounded-full border px-3 py-1.5 text-sm font-semibold hover:bg-secondary" />
               <MailButton />
               <ThemeToggle />
               <DropdownMenu>

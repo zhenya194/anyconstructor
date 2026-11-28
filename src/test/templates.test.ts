@@ -113,6 +113,18 @@ describe("creation templates", () => {
     expect(files["bot.py"]).toContain("init_db()");
   });
 
+  it("localizes the base template greeting and command description", () => {
+    const ru = parseFlow(templateFlow("base", "telegram", "ru"));
+    const start = ru.commands.find((c) => c.name === "start")!;
+    expect(start.description).toBe("Приветствие");
+    expect(start.blocks).toEqual([
+      { id: expect.any(String), type: "message", text: "Привет! Бот готов к работе." },
+    ]);
+
+    const de = parseFlow(templateFlow("base", "telegram", "de"));
+    expect(de.commands[0]!.description).toBe("Begrüßung");
+  });
+
   it("discord base template skips the Telegram command menu", () => {
     const flow = parseFlow(templateFlow("base", "discord"));
     expect(flow.init.some((b) => b.type === "commands_menu")).toBe(false);

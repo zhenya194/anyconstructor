@@ -8,6 +8,7 @@ import { createBotFromPublicTemplate } from "@/lib/bots";
 import { listMarketplaceTemplates, type SavedTemplate } from "@/lib/user-templates";
 import { builtinTemplateRef, marketplaceTemplatePlatforms } from "@/lib/templates";
 import { PlatformBadges, PlatformPicker } from "@/components/PlatformPicker";
+import { SlidingTabs } from "@/components/SlidingTabs";
 import { SiteHeader } from "@/components/SiteHeader";
 import type { Platform } from "@/lib/flow";
 import { localizeServerError, useTranslation } from "@/lib/i18n";
@@ -133,28 +134,17 @@ function Marketplace() {
             )}
           </div>
 
-          <div className="flex shrink-0 gap-1 rounded-xl border bg-card p-1">
-            {(
-              [
-                { id: "all", label: t.marketplace.filterAll },
-                { id: "telegram", label: "Telegram" },
-                { id: "discord", label: "Discord" },
-              ] as const
-            ).map((option) => (
-              <button
-                type="button"
-                key={option.id}
-                onClick={() => setPlatform(option.id)}
-                className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors ${
-                  platform === option.id
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
+          <SlidingTabs
+            className="shrink-0 bg-card"
+            items={[
+              { id: "all", label: t.marketplace.filterAll },
+              { id: "telegram", label: "Telegram" },
+              { id: "discord", label: "Discord" },
+            ]}
+            value={platform}
+            onChange={setPlatform}
+            ariaLabel={t.marketplace.platformLabel}
+          />
         </div>
 
         <div className="mt-8">

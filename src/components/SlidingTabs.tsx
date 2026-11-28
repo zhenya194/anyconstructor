@@ -1,0 +1,99 @@
+import { useLayoutEffect, useRef, useState } from "react";
+import { cn } from "@/lib/utils";
+
+export type SlidingTabItem<T extends string> = {
+  id: T;
+  label: string;
+  /** Optional counter badge shown after the label (dashboard filters). */
+  count?: number;
+};
+
+/**
+ * Segmented control with the blue pill that slides to the active option,
+ * shared by the dashboard filters, the chat tabs and the marketplace platform
+ * pickers so every Telegram/Discord switch behaves the same way.
+ * A `null` value means nothing is picked yet (the pill stays hidden).
+ */
+export function SlidingTabs<T extends string>({
+  items,
+  value,
+  onChange,
+  ariaLabel,
+  stretch = false,
+  size = "md",
+  className,
+}: {
+  items: readonly SlidingTabItem<T>[];
+  value: T | null;
+  onChange: (value: T) => void;
+  ariaLabel?: string;
+  /** Buttons share the row width equally (chat tabs). */
+  stretch?: boolean;
+  size?: "sm" | "md";
+  className?: string;
+}) {
+  const refs = useRef<Partial<Record<T, HTMLButtonElement | null>>>({});
+  const [pill, setPill] = useState({ left: 0, width: 0 });
+  // Labels and counts can change (locale switch, new bots), so the pill re-measures.
+  const signature = items.map((item) => `${item.label}:${item.count ?? ""}`).join("|");
+
+  useLayoutEffect(() => {
+    if (value === null) {
+      setPill({ left: 0, width: 0 });
+      return;
+    }
+    const el = refs.current[value];
+    if (el) setPill({ left: el.offsetLeft, width: el.offsetWidth });
+  }, [value, signature]);
+
+  return (
+    <div
+      className={cn("relative flex rounded-xl border p-1", className)}
+      role="group"
+      aria-label={ariaLabel}
+    >
+      <span
+        aria-hidden
+        className={cn(
+          "pointer-events-none absolute bottom-1 top-1 z-0 rounded-lg bg-primary shadow-xs transition-all duration-300 ease-out",
+          value === null && "opacity-0",
+        )}
+        style={{ left: pill.left, width: pill.width }}
+      />
+      {items.map((item) => {
+        const active = value === item.id;
+        return (
+          <button
+            type="button"
+            key={item.id}
+            ref={(el) => {
+              refs.current[item.id] = el;
+            }}
+            onClick={() => onChange(item.id)}
+            aria-pressed={active}
+            className={cn(
+              "relative z-10 flex items-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors",
+              size === "sm" ? "px-2 py-1.5 text-xs" : "px-3 py-1.5 text-sm",
+              stretch && "min-w-0 flex-1 justify-center",
+              active ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            <span className={cn(stretch && "truncate")}>{item.label}</span>
+            {item.count !== undefined && (
+              <span
+                className={cn(
+                  "rounded-full px-1.5 py-0.5 text-xs",
+                  active
+                    ? "bg-primary-foreground/20 text-primary-foreground"
+                    : "bg-muted text-muted-foreground",
+                )}
+              >
+                {item.count}
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}

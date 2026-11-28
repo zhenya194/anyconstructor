@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { appError } from "./errors";
 
 import type { CodeStyle } from "./codegen";
+import type { Locale } from "./i18n/types";
 import { parseFlow, filterFlowForPlatform, type Flow } from "./flow";
 import {
   invitePermissions,
@@ -65,13 +66,25 @@ export const createBot = createServerFn({ method: "POST" })
   .validator(
     (
       input: unknown,
-    ): { name: string; platform: "telegram" | "discord"; template: TemplateChoice } => {
-      const i = input as { name?: unknown; platform?: unknown; template?: unknown } | null;
+    ): {
+      name: string;
+      platform: "telegram" | "discord";
+      template: TemplateChoice;
+      /** UI language of the creator, so starter copy is localized. */
+      locale: string | null;
+    } => {
+      const i = input as {
+        name?: unknown;
+        platform?: unknown;
+        template?: unknown;
+        locale?: unknown;
+      } | null;
       const name = parseBotName(i?.name);
       return {
         name,
         platform: i?.platform === "discord" ? "discord" : "telegram",
         template: isTemplateChoice(i?.template) ? i.template : "empty",
+        locale: typeof i?.locale === "string" ? i.locale : null,
       };
     },
   )
@@ -79,7 +92,9 @@ export const createBot = createServerFn({ method: "POST" })
     const db = await import("./db.server");
     const user = db.currentSessionUser();
     if (!user) throw appError("unauthorized");
-    const flow = initialFlowFor(db, user.id, data.template, data.platform);
+    const { userContentLocale } = await import("./server-locale.server");
+    const locale = userContentLocale(data.locale ?? user.locale);
+    const flow = initialFlowFor(db, user.id, data.template, data.platform, locale);
     return db.createBot(user.id, data.name, data.platform, flow);
   });
 
@@ -127,8 +142,9 @@ function initialFlowFor(
   userId: string,
   template: TemplateChoice,
   platform: "telegram" | "discord",
+  locale: Locale,
 ): Flow {
-  if (isTemplateId(template)) return parseFlow(templateFlow(template, platform));
+  if (isTemplateId(template)) return parseFlow(templateFlow(template, platform, locale));
   const saved = db.getUserTemplate(userId, template.slice(CUSTOM_TEMPLATE_PREFIX.length));
   if (!saved) throw appError("templateNotFound");
   return filterFlowForPlatform(parseFlow(saved.flow), platform);

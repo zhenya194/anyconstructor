@@ -1,4 +1,5 @@
 import type { Platform } from "@/lib/flow";
+import { SlidingTabs } from "@/components/SlidingTabs";
 
 const PLATFORMS = [
   { id: "telegram", label: "Telegram" },
@@ -6,8 +7,9 @@ const PLATFORMS = [
 ] as const;
 
 /**
- * Two-button platform selector, used when a template fits both bot platforms.
+ * Two-option platform selector, used when a template fits both bot platforms.
  * `null` means nothing is picked yet, so the caller can require an explicit choice.
+ * Renders as the same sliding pill as the dashboard's platform switch.
  */
 export function PlatformPicker({
   label,
@@ -21,23 +23,13 @@ export function PlatformPicker({
   return (
     <div>
       <p className="text-sm font-semibold">{label}</p>
-      <div className="mt-2 grid grid-cols-2 gap-2">
-        {PLATFORMS.map((option) => (
-          <button
-            type="button"
-            key={option.id}
-            onClick={() => onChange(option.id)}
-            aria-pressed={value === option.id}
-            className={`rounded-xl border px-3 py-2 text-sm font-semibold transition-colors ${
-              value === option.id
-                ? "border-primary bg-primary/5 text-primary"
-                : "bg-background hover:bg-secondary"
-            }`}
-          >
-            {option.label}
-          </button>
-        ))}
-      </div>
+      <SlidingTabs
+        className="mt-2"
+        items={PLATFORMS}
+        value={value}
+        onChange={onChange}
+        ariaLabel={label}
+      />
     </div>
   );
 }

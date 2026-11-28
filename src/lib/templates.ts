@@ -1,3 +1,4 @@
+import type { Locale } from "./i18n/types";
 import {
   nestedBlocks,
   uid,
@@ -318,11 +319,35 @@ function orderCommands(): CommandBlock[] {
   ];
 }
 
+/** Localized copy of the "Base bot" starter: its /start description and greeting. */
+export const BASE_TEMPLATE_COPY: Record<Locale, { description: string; greeting: string }> = {
+  ru: { description: "Приветствие", greeting: "Привет! Бот готов к работе." },
+  en: { description: "Greeting", greeting: "Hello!" },
+  de: { description: "Begrüßung", greeting: "Hallo! Der Bot ist einsatzbereit." },
+  es: { description: "Saludo", greeting: "¡Hola! El bot está listo." },
+  uk: { description: "Привітання", greeting: "Привіт! Бот готовий до роботи." },
+  be: { description: "Прывітанне", greeting: "Прывітанне! Бот гатовы да працы." },
+  fr: { description: "Salutation", greeting: "Bonjour ! Le bot est prêt." },
+  it: { description: "Saluto", greeting: "Ciao! Il bot è pronto." },
+  zh: { description: "问候", greeting: "你好！机器人已准备就绪。" },
+  ja: { description: "あいさつ", greeting: "こんにちは！ボットの準備ができました。" },
+  ko: { description: "인사", greeting: "안녕하세요! 봇이 준비되었습니다." },
+  pt: { description: "Saudação", greeting: "Olá! O bot está pronto." },
+  hi: { description: "अभिवादन", greeting: "नमस्ते! बॉट तैयार है।" },
+  tr: { description: "Karşılama", greeting: "Merhaba! Bot kullanıma hazır." },
+  pl: { description: "Powitanie", greeting: "Cześć! Bot jest gotowy." },
+};
+
 /**
  * Builds the initial flow for a new bot from a template.
  * The layout is filled in later by `parseFlow` when the editor opens the bot.
+ * `locale` localizes the starter copy (currently the base bot's greeting).
  */
-export function templateFlow(template: TemplateId, platform: Platform): Flow {
+export function templateFlow(
+  template: TemplateId,
+  platform: Platform,
+  locale: Locale = "en",
+): Flow {
   const init: InitBlock[] = [];
   const commands: CommandBlock[] = [];
 
@@ -341,7 +366,10 @@ export function templateFlow(template: TemplateId, platform: Platform): Flow {
         type: "db_init",
         tables: [{ name: "users", columns: [{ name: "name", type: "text" }] }],
       });
-      commands.push(command("start", "Приветствие", [message("Hello!")]));
+      {
+        const copy = BASE_TEMPLATE_COPY[locale] ?? BASE_TEMPLATE_COPY.en;
+        commands.push(command("start", copy.description, [message(copy.greeting)]));
+      }
       break;
     case "quiz":
       commands.push(...quizCommands(platform));

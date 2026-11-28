@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, useMemo, useRef, useLayoutEffect, type FormEvent } from "react";
+import { useState, useMemo, type FormEvent } from "react";
 import { Search, Trash2, X, Pencil, Check } from "lucide-react";
 import { toast } from "sonner";
 import { signOut } from "@/lib/auth";
@@ -12,6 +12,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { MailButton } from "@/components/MailButton";
 import { MarketplaceLink } from "@/components/MarketplaceLink";
 import { PlatformBadges } from "@/components/PlatformPicker";
+import { SlidingTabs } from "@/components/SlidingTabs";
 import { localizeServerError, useTranslation } from "@/lib/i18n";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
@@ -30,7 +31,7 @@ function Dashboard() {
   const { user } = Route.useRouteContext();
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const [name, setName] = useState("");
   const [kind, setKind] = useState<"telegram" | "discord">("telegram");
   const [template, setTemplate] = useState<TemplateChoice>("empty");
@@ -40,12 +41,6 @@ function Dashboard() {
   const [renamingKind, setRenamingKind] = useState<Project["kind"]>("telegram");
   const [renameValue, setRenameValue] = useState("");
 
-  const filterRefs = useRef<Partial<Record<ProjectFilter, HTMLButtonElement | null>>>({});
-  const [filterPill, setFilterPill] = useState({ left: 0, width: 0 });
-
-  const kindRefs = useRef<Partial<Record<typeof kind, HTMLButtonElement | null>>>({});
-  const [kindPill, setKindPill] = useState({ left: 0, width: 0 });
-
   const bots = useQuery({
     queryKey: ["bots"],
     queryFn: () => listBots(),
@@ -53,7 +48,7 @@ function Dashboard() {
 
   const create = useMutation({
     mutationFn: async () => {
-      await createBot({ data: { name: name.trim(), platform: kind, template } });
+      await createBot({ data: { name: name.trim(), platform: kind, template, locale } });
     },
     onSuccess: () => {
       setName("");
@@ -155,26 +150,6 @@ function Dashboard() {
   const myTemplates = savedTemplates.data ?? [];
   const isLoading = bots.isLoading;
 
-  // Measure the active filter button so the blue pill can slide to it.
-  useLayoutEffect(() => {
-    const el = filterRefs.current[filter];
-    if (el) setFilterPill({ left: el.offsetLeft, width: el.offsetWidth });
-  }, [
-    filter,
-    counts.all,
-    counts.telegram,
-    counts.discord,
-    t.dashboard.filterAll,
-    t.dashboard.filterTelegram,
-    t.dashboard.filterDiscord,
-  ]);
-
-  // Same sliding pill for the project-type toggle in the create form.
-  useLayoutEffect(() => {
-    const el = kindRefs.current[kind];
-    if (el) setKindPill({ left: el.offsetLeft, width: el.offsetWidth });
-  }, [kind]);
-
   return (
     <div className="min-h-screen">
       <header className="border-b">
@@ -184,7 +159,7 @@ function Dashboard() {
           </Link>
           <div className="flex items-center gap-4 text-sm">
             <span className="hidden text-muted-foreground sm:inline">{user.email}</span>
-            <MarketplaceLink className="rounded-full border px-4 py-2 font-semibold hover:bg-secondary" />
+            <MarketplaceLink />
             <MailButton />
             <ThemeToggle />
             <Link
@@ -229,35 +204,15 @@ function Dashboard() {
               required
               className="flex-1 rounded-xl border bg-background px-4 py-3 text-sm outline-none focus:border-primary"
             />
-            <div className="relative flex rounded-xl border p-1">
-              <span
-                aria-hidden
-                className="pointer-events-none absolute bottom-1 top-1 z-0 rounded-lg bg-primary shadow-xs transition-all duration-300 ease-out"
-                style={{ left: kindPill.left, width: kindPill.width }}
-              />
-              {(
-                [
-                  { id: "telegram", label: "Telegram" },
-                  { id: "discord", label: "Discord" },
-                ] as const
-              ).map((option) => (
-                <button
-                  type="button"
-                  key={option.id}
-                  ref={(el) => {
-                    kindRefs.current[option.id] = el;
-                  }}
-                  onClick={() => setKind(option.id)}
-                  className={`relative z-10 rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
-                    kind === option.id
-                      ? "text-primary-foreground"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
+            <SlidingTabs
+              items={[
+                { id: "telegram", label: "Telegram" },
+                { id: "discord", label: "Discord" },
+              ]}
+              value={kind}
+              onChange={setKind}
+              ariaLabel={t.dashboard.botNamePlaceholder}
+            />
             <button
               disabled={create.isPending || !name.trim()}
               className="rounded-xl bg-primary px-6 py-3 font-semibold text-primary-foreground disabled:opacity-50"
@@ -374,48 +329,17 @@ function Dashboard() {
                 )}
               </div>
 
-              <div className="relative flex shrink-0 rounded-xl border bg-card p-1">
-                <span
-                  aria-hidden
-                  className="pointer-events-none absolute bottom-1 top-1 z-0 rounded-lg bg-primary shadow-xs transition-all duration-300 ease-out"
-                  style={{ left: filterPill.left, width: filterPill.width }}
-                />
-                {(
-                  [
-                    { id: "all", label: t.dashboard.filterAll, count: counts.all },
-                    { id: "telegram", label: t.dashboard.filterTelegram, count: counts.telegram },
-                    { id: "discord", label: t.dashboard.filterDiscord, count: counts.discord },
-                  ] as const
-                ).map((f) => {
-                  const active = filter === f.id;
-                  return (
-                    <button
-                      type="button"
-                      key={f.id}
-                      ref={(el) => {
-                        filterRefs.current[f.id] = el;
-                      }}
-                      onClick={() => setFilter(f.id)}
-                      className={`relative z-10 flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors ${
-                        active
-                          ? "text-primary-foreground"
-                          : "text-muted-foreground hover:text-foreground"
-                      }`}
-                    >
-                      <span>{f.label}</span>
-                      <span
-                        className={`rounded-full px-1.5 py-0.5 text-xs ${
-                          active
-                            ? "bg-primary-foreground/20 text-primary-foreground"
-                            : "bg-muted text-muted-foreground"
-                        }`}
-                      >
-                        {f.count}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+              <SlidingTabs
+                className="shrink-0 bg-card"
+                items={[
+                  { id: "all", label: t.dashboard.filterAll, count: counts.all },
+                  { id: "telegram", label: t.dashboard.filterTelegram, count: counts.telegram },
+                  { id: "discord", label: t.dashboard.filterDiscord, count: counts.discord },
+                ]}
+                value={filter}
+                onChange={setFilter}
+                ariaLabel={t.dashboard.filterAll}
+              />
             </div>
 
             {isFiltered && (

@@ -4,7 +4,7 @@ import { ArrowLeft, Send } from "lucide-react";
 import { toast } from "sonner";
 import { listChatMessages, listChatPartners, sendChatMessage, type ChatKind } from "@/lib/chat";
 import { localizeServerError, useTranslation } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
+import { SlidingTabs } from "@/components/SlidingTabs";
 
 type Props = {
   botId: string;
@@ -102,23 +102,16 @@ export function ChatPanel({ botId, active }: Props) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex gap-1 border-b px-3 py-2">
-        {TABS.map((value) => (
-          <button
-            key={value}
-            type="button"
-            onClick={() => setTab(value)}
-            aria-pressed={tab === value}
-            className={cn(
-              "min-w-0 flex-1 rounded-lg px-2 py-1.5 text-sm font-medium whitespace-nowrap transition-colors",
-              tab === value
-                ? "bg-primary text-primary-foreground"
-                : "text-muted-foreground hover:bg-secondary hover:text-foreground",
-            )}
-          >
-            <span className="block truncate">{tabLabel[value]}</span>
-          </button>
-        ))}
+      <div className="border-b px-3 py-2">
+        <SlidingTabs
+          className="w-full"
+          size="sm"
+          stretch
+          items={TABS.map((value) => ({ id: value, label: tabLabel[value] }))}
+          value={tab}
+          onChange={setTab}
+          ariaLabel={t.chat.title}
+        />
       </div>
 
       {isDirect && !partnerId ? (
