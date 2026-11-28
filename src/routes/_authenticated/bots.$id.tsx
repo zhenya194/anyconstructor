@@ -92,7 +92,6 @@ import {
   isInitBlockType,
   triggerSupportedOn,
   MAX_TRIGGER_TEXT,
-  NODE_GAP,
   nestedBlocks,
   newBlock,
   newInitBlock,
@@ -839,6 +838,36 @@ function Editor() {
     };
   }
 
+  /**
+   * Top-left cell of an item dropped at a screen point, keeping the sub-cell offset so
+   * the item lands under the pointer instead of snapping to the cell's corner. `grab`
+   * is the pointer offset inside the dragged item (0 for a new palette item) and
+   * `latticeTop` is the connector gap a block grid reserves above its tiles.
+   */
+  function dropCellAt(
+    el: HTMLElement | null,
+    clientX: number,
+    clientY: number,
+    opts: { grabX?: number; grabY?: number; latticeTop?: number; scale?: number } = {},
+  ): Cell | null {
+    if (!el) return null;
+    const rect = el.getBoundingClientRect();
+    const scale = opts.scale ?? view.scale;
+    const thousandth = (n: number) => Math.round(n * 1000) / 1000;
+    return {
+      c: thousandth((clientX - (opts.grabX ?? 0) - rect.left) / scale / CELL_W),
+      r: thousandth(
+        (clientY - (opts.grabY ?? 0) - rect.top - (opts.latticeTop ?? 0)) / scale / CELL_H,
+      ),
+    };
+  }
+
+  /** Connector gap a grid leaves above its tiles (0 for the plane and for empty grids). */
+  function latticeTopOf(el: HTMLElement | null): number {
+    const top = Number(el?.dataset["latticeTop"]);
+    return Number.isFinite(top) ? top : 0;
+  }
+
   /** Cell at the middle of a grid — where click-added blocks land (not in a row). */
   function centerCell(taken: PlacedItem[]): Cell {
     const { cols, rows } = gridExtent(taken);
@@ -947,12 +976,7 @@ function Editor() {
     ): Cell | null => {
       if (!gridEl) return null;
       if (!startRect) return cellAt(gridEl, clientX, clientY);
-      const rect = gridEl.getBoundingClientRect();
-      const thousandth = (n: number) => Math.max(0, Math.round(n * 1000) / 1000);
-      return {
-        c: thousandth((clientX - grabX - rect.left) / scale / CELL_W),
-        r: thousandth((clientY - grabY - rect.top - latticeTop) / scale / CELL_H),
-      };
+      return dropCellAt(gridEl, clientX, clientY, { grabX, grabY, latticeTop, scale });
     };
 
     const resetSource = () => {
@@ -1006,7 +1030,7 @@ function Editor() {
       // where the cell is simply clamped to >= 0 instead of cancelling the move).
       const target: DropTarget = zone?.target ?? { kind: "plane" };
       // Block grids put their tiles one connector gap below the grid's own top edge.
-      const latticeTop = target.kind === "plane" ? 0 : NODE_GAP;
+      const latticeTop = latticeTopOf(zone?.gridEl ?? null);
       applyDrop(
         payload,
         target,
@@ -1354,8 +1378,10 @@ function Editor() {
     applyDrop(
       e.dataTransfer.getData(DND),
       target,
-      cellAt(gridEl, e.clientX, e.clientY),
-      cellAt(planeRef.current, e.clientX, e.clientY),
+      dropCellAt(gridEl, e.clientX, e.clientY, { latticeTop: latticeTopOf(gridEl) }) ??
+        cellAt(gridEl, e.clientX, e.clientY),
+      dropCellAt(planeRef.current, e.clientX, e.clientY) ??
+        cellAt(planeRef.current, e.clientX, e.clientY),
     );
   }
 

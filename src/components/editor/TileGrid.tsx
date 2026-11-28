@@ -104,6 +104,7 @@ export function TileGrid({
   return (
     <div
       data-grid
+      data-lattice-top={gap}
       {...(target ? dropTargetDataset(target) : {})}
       className={`relative rounded-xl transition-shadow ${active ? "ring-2 ring-primary" : ""}`}
       style={{ width: size.w, height: size.h + gap }}
