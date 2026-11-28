@@ -25,6 +25,40 @@ const flow = (commands: CommandBlock[], init: InitBlock[] = []): Flow => ({
   initPos: { c: 0, r: 0 },
 });
 
+describe("generateBotFiles: webhook mode", () => {
+  it("emits an aiohttp webhook server and polling still cleans an old webhook", () => {
+    const files = generateBotFiles(
+      "demo",
+      flow([cmd("start", [msg("hi")])]),
+      "single",
+      "telegram",
+      {
+        webhook: {
+          port: 41234,
+          secret: "abc123",
+          path: "/webhook/abc123",
+          url: "https://example.com/webhook/abc123",
+        },
+      },
+    );
+    const py = files["bot.py"]!;
+    expect(py).toContain("from aiohttp import web");
+    expect(py).toContain("WEBHOOK_MODE");
+    expect(py).toContain('WEBHOOK_PORT = int(os.getenv("WEBHOOK_PORT", "41234"))');
+    expect(py).toContain("dp.feed_webhook_update(bot, update)");
+    expect(py).toContain("await bot.set_webhook(WEBHOOK_URL");
+    expect(py).toContain("await bot.delete_webhook(drop_pending_updates=False)");
+    expect(files["requirements.txt"]).toContain("aiohttp>=3.10");
+  });
+
+  it("keeps polling as the default without adding aiohttp", () => {
+    const files = generateBotFiles("demo", flow([cmd("start", [msg("hi")])]), "single");
+    expect(files["bot.py"]).toContain('WEBHOOK_MODE = os.getenv("WEBHOOK_MODE", "0")');
+    expect(files["bot.py"]).not.toContain("from aiohttp import web");
+    expect(files["requirements.txt"]).not.toContain("aiohttp");
+  });
+});
+
 describe("generateBotFiles: single style", () => {
   it("packs bot.py, .env, requirements.txt and README", () => {
     const files = generateBotFiles("Мой бот", flow([cmd("start", [msg("Привет!")])]), "single");

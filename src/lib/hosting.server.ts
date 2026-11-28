@@ -20,13 +20,16 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync,
   type WriteStream,
 } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { createServer } from "node:net";
 import path from "node:path";
 
+import { getAppSettings } from "./app-settings.server";
 import { generateBotFiles } from "./codegen";
 import { envValue, secretEnvLines } from "./codegen/shared";
 import { flowSecretRefs, parseFlow, type Flow, type Platform } from "./flow";
@@ -34,7 +37,7 @@ import {
   defaultResourceLimits,
   hostingTokenCandidates,
   hostingTokenName,
-  MAX_RESTART_ATTEMPTS,
+  normalizeHostingMode,
   restartDelayMs,
   type HostingResourceLimits,
   type HostingRuntimeState,
@@ -47,10 +50,6 @@ const BOTS_DIR = path.join(DATA_DIR, "bots");
 const VENV_DIR = path.join(DATA_DIR, "venv");
 const DEPS_MARKER = path.join(VENV_DIR, ".deps-ok");
 const LOG_TAIL_CHARS = 8000;
-/** How often the resource watchdog samples a running bot. */
-const RESOURCE_POLL_MS = positiveInt(process.env["HOSTING_RESOURCE_POLL_MS"], 15_000);
-/** A bot that stays up this long resets its crash-restart counter. */
-const STABLE_RESET_MS = positiveInt(process.env["HOSTING_STABLE_MS"], 60_000);
 /** Pending log lines are written to SQLite at most this often. */
 const LOG_FLUSH_MS = 400;
 const LOG_FLUSH_LINES = 200;
@@ -98,9 +97,28 @@ type ManagedBot = {
   notifiedDown: boolean;
   /** Consecutive crash restarts; persisted so a crash loop cannot survive a reboot. */
   restartAttempts: number;
+  /** Lifetime restarts, shown in the owner/admin monitoring views. */
+  restarts: number;
   restartTimer: NodeJS.Timeout | null;
   stableTimer: NodeJS.Timeout | null;
   watchdogTimer: NodeJS.Timeout | null;
+  healthTimer: NodeJS.Timeout | null;
+  /** Consecutive failed liveness probes and the latest probe result. */
+  healthFailures: number;
+  healthDown: boolean;
+  healthOk: boolean | null;
+  healthCheckedAt: string | null;
+  healthError: string | null;
+  /** Throttles repeat "unhealthy" emails while a bot keeps flapping. */
+  lastHealthAlertAt: number;
+  /** Delivery mode and webhook address (Telegram only). */
+  mode: "polling" | "webhook";
+  webhookSecret: string | null;
+  webhookPort: number | null;
+  /** Public path Telegram posts updates to. */
+  webhookPath: string | null;
+  /** True while a log rotation is running, so writes skip the closed file. */
+  rotatingLog: boolean;
   /** Previous CPU-seconds sample for computing a sustained CPU percentage. */
   cpuSample: { cpuSeconds: number; at: number } | null;
 };
@@ -108,11 +126,6 @@ type ManagedBot = {
 const managed = new Map<string, ManagedBot>();
 let venvSetup: Promise<void> | null = null;
 let reconcilePromise: Promise<void> | null = null;
-
-function positiveInt(raw: string | undefined, fallback: number): number {
-  const value = Number(raw);
-  return Number.isFinite(value) && value > 0 ? Math.floor(value) : fallback;
-}
 
 function botDir(botId: string): string {
   return path.join(BOTS_DIR, botId);
@@ -123,7 +136,7 @@ function logPathOf(botId: string): string {
 }
 
 function basePython(): string {
-  const configured = process.env["ANYCONSTRUCTOR_PYTHON"]?.trim();
+  const configured = getAppSettings().pythonPath.trim();
   if (configured) return configured;
   return process.platform === "win32" ? "python" : "python3";
 }
@@ -135,14 +148,16 @@ function venvPython(): string {
 }
 
 /**
- * Per-bot resource ceilings. A global env override wins; otherwise each
- * platform gets its own defaults (Discord bots need more than Telegram).
+ * Per-bot resource ceilings from the admin settings. Each platform gets its own
+ * defaults (Discord bots need more than Telegram), so an admin only overrides
+ * the values they actually want to tune.
  */
 function resourceLimitsFor(platform: Platform): HostingResourceLimits {
   const defaults = defaultResourceLimits(platform);
+  const hosting = getAppSettings().hosting;
   return {
-    memoryMb: positiveInt(process.env["HOSTING_MEMORY_LIMIT_MB"], defaults.memoryMb),
-    cpuPercent: positiveInt(process.env["HOSTING_CPU_LIMIT_PERCENT"], defaults.cpuPercent),
+    memoryMb: platform === "discord" ? hosting.discordMemoryMb : hosting.telegramMemoryMb,
+    cpuPercent: hosting.cpuPercent || defaults.cpuPercent,
   };
 }
 
@@ -204,15 +219,60 @@ async function flushLogs(entry: ManagedBot, botId: string): Promise<void> {
     // table only needs a bounded history, so do it periodically instead.
     entry.logFlushes++;
     // Also prune on the first flush of a run, so many short runs cannot pile up.
-    if (entry.logFlushes === 1 || entry.logFlushes % 25 === 0) db.pruneBotHostingLogs(botId);
+    if (entry.logFlushes === 1 || entry.logFlushes % 25 === 0) {
+      db.pruneBotHostingLogs(botId, getAppSettings().hosting.logKeepRows);
+    }
   } catch (err) {
     console.error("Failed to persist hosting log", err);
+  }
+}
+
+/**
+ * Rotates hosting.log once it grows past the configured size. Runs async so the
+ * stream can be closed before the file is renamed (required on Windows), then
+ * reopens an empty log for the still-running bot.
+ */
+async function rotateLog(entry: ManagedBot): Promise<void> {
+  if (entry.rotatingLog) return;
+  entry.rotatingLog = true;
+  const file = entry.logPath;
+  const stream = entry.stream;
+  entry.stream = null;
+  try {
+    if (stream) {
+      await new Promise<void>((resolve) => stream.end(resolve));
+    }
+    const keep = getAppSettings().hosting.logRotateFiles;
+    if (keep > 0) {
+      rmSync(`${file}.${keep}`, { force: true });
+      for (let i = keep - 1; i >= 1; i--) {
+        if (existsSync(`${file}.${i}`)) renameSync(`${file}.${i}`, `${file}.${i + 1}`);
+      }
+      if (existsSync(file)) renameSync(file, `${file}.1`);
+    }
+    // The bot may have stopped while the old stream was closing: never reopen a
+    // file for a process that is no longer running.
+    if (entry.stopping || (entry.status !== "starting" && entry.status !== "running")) {
+      return;
+    }
+    entry.stream = createWriteStream(file, { flags: "a" });
+    entry.stream.write(`\n[${new Date().toISOString()}] [hosting] Log rotated.\n`);
+  } catch (err) {
+    console.error("Failed to rotate hosting log", err);
+    if (!entry.stopping && (entry.status === "starting" || entry.status === "running")) {
+      entry.stream = createWriteStream(file, { flags: "a" });
+    }
+  } finally {
+    entry.rotatingLog = false;
   }
 }
 
 /** Appends text to the tail and queues complete lines for SQLite. */
 function writeLog(entry: ManagedBot, botId: string, chunk: string): void {
   entry.stream?.write(chunk);
+  if (entry.stream && entry.stream.bytesWritten >= getAppSettings().hosting.logRotateBytes) {
+    void rotateLog(entry);
+  }
   entry.logTail = (entry.logTail + chunk).slice(-LOG_TAIL_CHARS);
   entry.logPartial += chunk;
   if (entry.logPartial.length > 64_000) entry.logPartial = entry.logPartial.slice(-64_000);
@@ -240,13 +300,26 @@ async function finalizeLogs(entry: ManagedBot, botId: string): Promise<void> {
 
 /**
  * Tells the bot owner (in-app mailbox and real email) that the hosted process
- * stopped with an error. Best-effort: a mail failure must not break hosting.
+ * stopped with an error, and records the alert for monitoring. Best-effort: a
+ * mail failure must not break hosting.
  */
-async function notifyBotDown(entry: ManagedBot, botId: string, reason: string): Promise<void> {
+async function notifyBotDown(
+  entry: ManagedBot,
+  botId: string,
+  reason: string,
+  kind: "down" | "restart_gave_up" | "resource_limit" = "down",
+): Promise<void> {
   if (entry.notifiedDown) return;
   entry.notifiedDown = true;
   try {
     const db = await import("./db.server");
+    db.addBotHostingAlert({
+      botId,
+      userId: entry.userId,
+      kind,
+      severity: "error",
+      message: reason,
+    });
     const user = db.getUserById(entry.userId);
     if (!user) return;
     const { storedContentLocale } = await import("./server-locale.server");
@@ -273,6 +346,46 @@ async function notifyBotDown(entry: ManagedBot, botId: string, reason: string): 
   }
 }
 
+/** Unhealthy/recovered alerts: shorter messages than a full crash report. */
+async function notifyHealth(
+  entry: ManagedBot,
+  botId: string,
+  kind: "unhealthy" | "recovered",
+  reason: string,
+): Promise<void> {
+  try {
+    const db = await import("./db.server");
+    db.addBotHostingAlert({
+      botId,
+      userId: entry.userId,
+      kind,
+      severity: kind === "unhealthy" ? "warning" : "info",
+      message: reason,
+    });
+    const user = db.getUserById(entry.userId);
+    if (!user) return;
+    const { storedContentLocale } = await import("./server-locale.server");
+    const { hostingMail } = await import("./i18n/hosting-mail");
+    const path = `/bots/${botId}`;
+    const mail = hostingMail(
+      storedContentLocale(db.getUserLocale(user.id)),
+      kind,
+      entry.botName,
+      reason.slice(-1200),
+      `${appBaseUrlSafe()}${path}`,
+    );
+    db.createMail(entry.userId, mail.subject, mail.text, "hosting", JSON.stringify({ botId }));
+    const { sendEmail } = await import("./email.server");
+    await sendEmail({ to: user.email, subject: mail.subject, text: mail.text });
+  } catch (err) {
+    console.error("Failed to notify the owner about bot health", err);
+  }
+}
+
+function emptyHealth() {
+  return { ok: null, checkedAt: null, error: null, failures: 0 };
+}
+
 function emptyState(): HostingRuntimeState {
   return {
     status: "stopped",
@@ -281,6 +394,9 @@ function emptyState(): HostingRuntimeState {
     stoppedAt: null,
     lastError: null,
     versionId: null,
+    mode: "polling",
+    restarts: 0,
+    health: emptyHealth(),
   };
 }
 
@@ -298,6 +414,13 @@ async function persist(entry: ManagedBot, botId: string): Promise<void> {
       version_id: entry.versionId,
       desired_running: entry.desiredRunning ? 1 : 0,
       restart_attempts: entry.restartAttempts,
+      mode: entry.mode,
+      webhook_secret: entry.webhookSecret,
+      webhook_port: entry.webhookPort,
+      restarts: entry.restarts,
+      health_ok: entry.healthOk === null ? null : entry.healthOk ? 1 : 0,
+      health_checked_at: entry.healthCheckedAt,
+      health_error: entry.healthError,
       updated_at: new Date().toISOString(),
     });
   } catch (err) {
@@ -358,18 +481,74 @@ function ensureVenv(write: (chunk: string) => void): Promise<void> {
   return venvSetup;
 }
 
+/** Public webhook path served by this app and proxied to the bot process. */
+function webhookPathOf(botId: string, secret: string): string {
+  return `/api/hosting/webhook/${botId}/${secret}`;
+}
+
+/** True when webhook delivery is possible: Telegram + public origin + admin switch. */
+function webhookUsable(platform: Platform): boolean {
+  return platform !== "discord" && getAppSettings().hosting.webhookEnabled && !!appBaseUrlSafe();
+}
+
+/** Asks the OS for a free loopback port (the bot listens there for updates). */
+function allocatePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const server = createServer();
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      const port = typeof address === "object" && address ? address.port : 0;
+      server.close(() => (port ? resolve(port) : reject(new Error("no free port"))));
+    });
+  });
+}
+
+/** Removes the Telegram webhook after a webhook-mode bot stops. */
+async function clearPlatformWebhook(platform: Platform, token: string): Promise<void> {
+  if (platform === "discord") return;
+  try {
+    await fetch(`https://api.telegram.org/bot${token}/deleteWebhook`, {
+      signal: AbortSignal.timeout(8_000),
+    });
+  } catch {
+    // Telegram is unreachable or the token is gone; nothing else to clean up.
+  }
+}
+
 /** Writes the generated project and a .env containing the token plus referenced secrets. */
 function writeProject(opts: StartOptions): void {
   const dir = botDir(opts.botId);
   mkdirSync(dir, { recursive: true });
+  const webhook =
+    opts.mode === "webhook" && opts.webhookPort && opts.webhookSecret
+      ? {
+          port: opts.webhookPort,
+          secret: opts.webhookSecret,
+          path: webhookPathOf(opts.botId, opts.webhookSecret),
+          url: `${appBaseUrlSafe()}${webhookPathOf(opts.botId, opts.webhookSecret)}`,
+        }
+      : undefined;
   const files = generateBotFiles(opts.botName, opts.flow, "single", opts.platform, {
     secretValues: opts.secretValues,
+    ...(webhook ? { webhook } : {}),
   });
   for (const [name, content] of Object.entries(files)) {
     writeFileSync(path.join(dir, name), content, "utf8");
   }
   const envLines = [`${opts.tokenName}=${envValue(opts.token)}`];
   envLines.push(...secretEnvLines(flowSecretRefs(opts.flow), opts.secretValues));
+  if (webhook) {
+    envLines.push(
+      "",
+      "# Режим webhook (выдаётся хостингом BotForge)",
+      "WEBHOOK_MODE=1",
+      `WEBHOOK_PORT=${webhook.port}`,
+      `WEBHOOK_PATH=${webhook.path}`,
+      `WEBHOOK_URL=${webhook.url}`,
+      `WEBHOOK_SECRET=${webhook.secret}`,
+    );
+  }
   writeFileSync(path.join(dir, ".env"), `${envLines.join("\n")}\n`, "utf8");
 }
 
@@ -451,7 +630,7 @@ function startWatchdog(entry: ManagedBot, botId: string): void {
   stopWatchdog(entry);
   const timer = setInterval(() => {
     void checkResources(entry, botId);
-  }, RESOURCE_POLL_MS);
+  }, getAppSettings().hosting.resourcePollMs);
   timer.unref?.();
   entry.watchdogTimer = timer;
 }
@@ -502,9 +681,109 @@ function enforceLimit(entry: ManagedBot, botId: string, reason: string): void {
   entry.restartAttempts = 0;
   writeLog(entry, botId, `\n[hosting] ${reason}\n`);
   void persist(entry, botId);
-  void notifyBotDown(entry, botId, reason);
+  void notifyBotDown(entry, botId, reason, "resource_limit");
   const pid = entry.child?.pid;
   if (pid) void killTree(pid);
+}
+
+// ---------------------------------------------------------------------------
+// Health checks: process alive is not enough — also ask the platform API that
+// the token still works. Repeated failures restart the bot and alert the owner.
+// ---------------------------------------------------------------------------
+
+const HEALTH_ALERT_THROTTLE_MS = 10 * 60_000;
+
+/** Verifies the bot token against the platform API; null = healthy. */
+async function probePlatform(platform: Platform, token: string): Promise<string | null> {
+  const signal = AbortSignal.timeout(8_000);
+  try {
+    if (platform === "telegram") {
+      const res = await fetch(`https://api.telegram.org/bot${token}/getMe`, { signal });
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean;
+        description?: string;
+      } | null;
+      if (res.ok && data?.ok) return null;
+      return `Telegram getMe failed (${res.status})${data?.description ? `: ${data.description}` : ""}`;
+    }
+    const res = await fetch("https://discord.com/api/v10/users/@me", {
+      headers: { Authorization: `Bot ${token}` },
+      signal,
+    });
+    if (res.ok) return null;
+    return `Discord API /users/@me failed (${res.status})`;
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    // Never persist a message that could echo the token back to the UI.
+    return message.split(token).join("***") || "health probe failed";
+  }
+}
+
+function stopHealthChecks(entry: ManagedBot): void {
+  if (entry.healthTimer) {
+    clearInterval(entry.healthTimer);
+    entry.healthTimer = null;
+  }
+}
+
+function startHealthChecks(entry: ManagedBot, botId: string): void {
+  stopHealthChecks(entry);
+  const timer = setInterval(() => {
+    void checkHealth(entry, botId);
+  }, getAppSettings().hosting.healthCheckMs);
+  timer.unref?.();
+  entry.healthTimer = timer;
+}
+
+async function checkHealth(entry: ManagedBot, botId: string): Promise<void> {
+  const pid = entry.child?.pid;
+  if (!pid || entry.stopping || entry.killReason || entry.status !== "running") return;
+  const error = await probePlatform(entry.opts.platform, entry.opts.token);
+  // The bot may have been stopped/restarted while the probe was in flight.
+  if (managed.get(botId) !== entry || entry.child?.pid !== pid) return;
+
+  const now = new Date().toISOString();
+  entry.healthCheckedAt = now;
+  if (!error) {
+    entry.healthOk = true;
+    entry.healthError = null;
+    entry.healthFailures = 0;
+    if (entry.healthDown) {
+      entry.healthDown = false;
+      writeLog(entry, botId, `[hosting] Health check recovered.\n`);
+      void notifyHealth(entry, botId, "recovered", "Health check is passing again.");
+    }
+    void persist(entry, botId);
+    return;
+  }
+
+  entry.healthOk = false;
+  entry.healthError = error;
+  entry.healthFailures += 1;
+  const threshold = getAppSettings().hosting.healthFailureThreshold;
+  if (entry.healthFailures < threshold) {
+    writeLog(
+      entry,
+      botId,
+      `[hosting] Health check failed (${entry.healthFailures}/${threshold}): ${error}\n`,
+    );
+    void persist(entry, botId);
+    return;
+  }
+
+  const reason = `Health check failed ${entry.healthFailures} times: ${error}`;
+  writeLog(entry, botId, `[hosting] ${reason}\n[hosting] Restarting the bot.\n`);
+  entry.healthDown = true;
+  entry.status = "error";
+  entry.lastError = reason;
+  void persist(entry, botId);
+  if (Date.now() - entry.lastHealthAlertAt > HEALTH_ALERT_THROTTLE_MS) {
+    entry.lastHealthAlertAt = Date.now();
+    void notifyHealth(entry, botId, "unhealthy", reason);
+  }
+  // Killing the child makes the normal exit handler schedule the backoff restart.
+  const currentPid = entry.child?.pid;
+  if (currentPid) await killTree(currentPid);
 }
 
 // ---------------------------------------------------------------------------
@@ -522,10 +801,17 @@ export type StartOptions = {
   secretValues: Record<string, string>;
   /** Saved snapshot being hosted; null/undefined = the live (current) flow. */
   versionId?: string | null;
+  /** Long polling (default) or Telegram webhook delivery. */
+  mode?: "polling" | "webhook";
+  /** Internal: both are generated once and reused across restarts/reconciles. */
+  webhookPort?: number | null;
+  webhookSecret?: string | null;
   /** Internal: resume after a server restart (keeps the log file, attempts). */
   resume?: boolean;
   /** Internal: consecutive crash restarts carried over from SQLite. */
   restartAttempts?: number;
+  /** Internal: lifetime restarts carried over from SQLite. */
+  restarts?: number;
 };
 
 function markStable(entry: ManagedBot, botId: string): void {
@@ -536,7 +822,7 @@ function markStable(entry: ManagedBot, botId: string): void {
     if (entry.restartAttempts === 0) return;
     entry.restartAttempts = 0;
     void persist(entry, botId);
-  }, STABLE_RESET_MS);
+  }, getAppSettings().hosting.stableMs);
   entry.stableTimer.unref?.();
 }
 
@@ -544,20 +830,22 @@ function scheduleRestart(entry: ManagedBot, botId: string, reason: string): void
   if (entry.stopping || entry.killReason || entry.restartTimer) return;
   if (!entry.desiredRunning) return;
 
+  const maxAttempts = getAppSettings().hosting.maxRestartAttempts;
   const attempt = entry.restartAttempts;
-  if (attempt >= MAX_RESTART_ATTEMPTS) {
+  if (attempt >= maxAttempts) {
     entry.status = "error";
     entry.lastError = `${reason} (auto-restart gave up after ${attempt} attempts)`;
     entry.desiredRunning = false;
     entry.restartAttempts = 0;
     writeLog(entry, botId, `[hosting] Auto-restart gave up after ${attempt} attempts; stopping.\n`);
     void persist(entry, botId);
-    void notifyBotDown(entry, botId, entry.lastError);
+    void notifyBotDown(entry, botId, entry.lastError, "restart_gave_up");
     return;
   }
 
   const delay = restartDelayMs(attempt);
   entry.restartAttempts = attempt + 1;
+  entry.restarts += 1;
   entry.status = "starting";
   entry.lastError = reason;
   entry.stoppedAt = new Date().toISOString();
@@ -565,7 +853,7 @@ function scheduleRestart(entry: ManagedBot, botId: string, reason: string): void
     entry,
     botId,
     `[hosting] Crashed; restarting in ${Math.round(delay / 1000)}s ` +
-      `(attempt ${attempt + 1}/${MAX_RESTART_ATTEMPTS})…\n`,
+      `(attempt ${attempt + 1}/${maxAttempts})…\n`,
   );
   void persist(entry, botId);
 
@@ -618,6 +906,7 @@ async function launch(entry: ManagedBot, opts: StartOptions): Promise<void> {
       entry.notifiedDown = false;
       void persist(entry, botId);
       startWatchdog(entry, botId);
+      startHealthChecks(entry, botId);
       markStable(entry, botId);
     });
 
@@ -628,6 +917,7 @@ async function launch(entry: ManagedBot, opts: StartOptions): Promise<void> {
       entry.stoppedAt = new Date().toISOString();
       entry.lastError = err.message;
       stopWatchdog(entry);
+      stopHealthChecks(entry);
       write(`[hosting] Failed to start Python: ${err.message}\n`);
       void finalizeLogs(entry, botId);
       if (entry.stopping || entry.killReason) {
@@ -646,6 +936,7 @@ async function launch(entry: ManagedBot, opts: StartOptions): Promise<void> {
       entry.pid = null;
       entry.stoppedAt = new Date().toISOString();
       stopWatchdog(entry);
+      stopHealthChecks(entry);
       if (entry.stableTimer) {
         clearTimeout(entry.stableTimer);
         entry.stableTimer = null;
@@ -698,6 +989,7 @@ async function launch(entry: ManagedBot, opts: StartOptions): Promise<void> {
 
 function clearTimers(entry: ManagedBot): void {
   stopWatchdog(entry);
+  stopHealthChecks(entry);
   if (entry.restartTimer) {
     clearTimeout(entry.restartTimer);
     entry.restartTimer = null;
@@ -716,16 +1008,26 @@ export async function startHosting(opts: StartOptions): Promise<void> {
   const existing = managed.get(opts.botId);
   if (existing) await stopHosting(opts.botId);
 
-  writeProject(opts);
+  // Webhook delivery needs a public HTTPS origin and the admin switch. Asking
+  // for webhook without either safely degrades to long polling.
+  const requested = normalizeHostingMode(opts.mode, opts.platform);
+  const mode: "polling" | "webhook" =
+    requested === "webhook" && webhookUsable(opts.platform) ? "webhook" : "polling";
+  const webhookPort = mode === "webhook" ? (opts.webhookPort ?? (await allocatePort())) : null;
+  const webhookSecret =
+    mode === "webhook" ? (opts.webhookSecret ?? randomUUID().replace(/-/g, "")) : null;
+  const resolved: StartOptions = { ...opts, mode, webhookPort, webhookSecret };
+
+  writeProject(resolved);
   if (!opts.resume) writeFileSync(logPathOf(opts.botId), "", "utf8");
 
   const now = new Date().toISOString();
   const entry: ManagedBot = {
-    userId: opts.userId,
-    botName: opts.botName,
-    versionId: opts.versionId ?? null,
-    opts,
-    limits: resourceLimitsFor(opts.platform),
+    userId: resolved.userId,
+    botName: resolved.botName,
+    versionId: resolved.versionId ?? null,
+    opts: resolved,
+    limits: resourceLimitsFor(resolved.platform),
     runId: randomUUID(),
     child: null,
     stream: null,
@@ -734,7 +1036,7 @@ export async function startHosting(opts: StartOptions): Promise<void> {
     startedAt: now,
     stoppedAt: null,
     lastError: null,
-    logPath: logPathOf(opts.botId),
+    logPath: logPathOf(resolved.botId),
     logTail: "",
     logPartial: "",
     logPending: [],
@@ -744,15 +1046,28 @@ export async function startHosting(opts: StartOptions): Promise<void> {
     desiredRunning: true,
     killReason: null,
     notifiedDown: false,
-    restartAttempts: opts.restartAttempts ?? 0,
+    restartAttempts: resolved.restartAttempts ?? 0,
+    restarts: resolved.restarts ?? 0,
     restartTimer: null,
     stableTimer: null,
     watchdogTimer: null,
+    healthTimer: null,
+    healthFailures: 0,
+    healthDown: false,
+    healthOk: null,
+    healthCheckedAt: null,
+    healthError: null,
+    lastHealthAlertAt: 0,
+    mode,
+    webhookSecret,
+    webhookPort,
+    webhookPath: webhookSecret ? webhookPathOf(resolved.botId, webhookSecret) : null,
+    rotatingLog: false,
     cpuSample: null,
   };
-  managed.set(opts.botId, entry);
-  await persist(entry, opts.botId);
-  void launch(entry, opts);
+  managed.set(resolved.botId, entry);
+  await persist(entry, resolved.botId);
+  void launch(entry, resolved);
 }
 
 function isProcessAlive(pid: number): boolean {
@@ -845,6 +1160,7 @@ export async function stopHosting(botId: string): Promise<void> {
   entry.pid = null;
   entry.stoppedAt = now;
   clearTimers(entry);
+  if (entry.mode === "webhook") void clearPlatformWebhook(entry.opts.platform, entry.opts.token);
   const stream = entry.stream;
   const child = entry.child;
   entry.child = null;
@@ -923,10 +1239,6 @@ function resolveStoredToken(
     const value = stored[name]?.trim();
     if (value) return value;
   }
-  for (const name of candidates) {
-    const value = process.env[name]?.trim();
-    if (value) return value;
-  }
   return null;
 }
 
@@ -994,7 +1306,7 @@ async function reconcileOnce(): Promise<void> {
       });
     };
 
-    if (row.restart_attempts >= MAX_RESTART_ATTEMPTS) {
+    if (row.restart_attempts >= getAppSettings().hosting.maxRestartAttempts) {
       fail("Auto-restart gave up before the server restart; start the bot manually.");
       continue;
     }
@@ -1035,11 +1347,6 @@ async function reconcileOnce(): Promise<void> {
 
     const secretRefs = flowSecretRefs(flow);
     const secretValues = db.getBotSecretValues(bot.id, secretRefs);
-    for (const ref of secretRefs) {
-      if (!secretValues[ref] && process.env[ref]?.trim()) {
-        secretValues[ref] = process.env[ref]!.trim();
-      }
-    }
 
     try {
       await startHosting({
@@ -1052,8 +1359,12 @@ async function reconcileOnce(): Promise<void> {
         token,
         secretValues,
         versionId,
+        mode: normalizeHostingMode(row.mode, platform),
+        webhookPort: row.webhook_port ?? null,
+        webhookSecret: row.webhook_secret ?? null,
         resume: true,
         restartAttempts: row.restart_attempts,
+        restarts: row.restarts ?? 0,
       });
       runningByUser.set(row.user_id, (runningByUser.get(row.user_id) ?? 0) + 1);
       console.log(`[hosting] Resumed bot ${bot.id} (${bot.name}) after server restart`);
@@ -1074,6 +1385,14 @@ export async function readHostingState(botId: string): Promise<HostingRuntimeSta
       stoppedAt: entry.stoppedAt,
       lastError: entry.lastError,
       versionId: entry.versionId,
+      mode: entry.mode,
+      restarts: entry.restarts,
+      health: {
+        ok: entry.healthOk,
+        checkedAt: entry.healthCheckedAt,
+        error: entry.healthError,
+        failures: entry.healthFailures,
+      },
     };
   }
 
@@ -1081,6 +1400,13 @@ export async function readHostingState(botId: string): Promise<HostingRuntimeSta
     const db = await import("./db.server");
     const record = db.getBotHosting(botId);
     if (!record) return emptyState();
+    const mode = normalizeHostingMode(record.mode, "telegram");
+    const health = {
+      ok: record.health_ok === null ? null : record.health_ok === 1,
+      checkedAt: record.health_checked_at ?? null,
+      error: record.health_error ?? null,
+      failures: 0,
+    };
     if (record.status === "running" || record.status === "starting") {
       // The child process cannot outlive this module's in-memory map, so a
       // persisted "running" row without a live entry is stale.
@@ -1100,6 +1426,9 @@ export async function readHostingState(botId: string): Promise<HostingRuntimeSta
         stoppedAt: now,
         lastError: null,
         versionId: record.version_id ?? null,
+        mode,
+        restarts: record.restarts ?? 0,
+        health,
       };
     }
     return {
@@ -1109,6 +1438,9 @@ export async function readHostingState(botId: string): Promise<HostingRuntimeSta
       stoppedAt: record.stopped_at,
       lastError: record.last_error,
       versionId: record.version_id ?? null,
+      mode,
+      restarts: record.restarts ?? 0,
+      health,
     };
   } catch (err) {
     console.error("Failed to read hosting state", err);
@@ -1138,6 +1470,47 @@ export async function readHostingLog(botId: string): Promise<string> {
     return readFileSync(file, "utf8").slice(-LOG_TAIL_CHARS).trim();
   } catch {
     return "";
+  }
+}
+
+/**
+ * Proxies a Telegram webhook update from the public app URL to the bot's local
+ * aiohttp server. The URL secret is the auth check; unknown/stopped bots get a
+ * 404 so the proxy leaks nothing about which bots exist.
+ */
+export async function handleHostingWebhook(
+  request: Request,
+  botId: string,
+  secret: string,
+): Promise<Response> {
+  const entry = managed.get(botId);
+  if (
+    !entry ||
+    entry.mode !== "webhook" ||
+    !entry.webhookPort ||
+    !entry.webhookPath ||
+    entry.webhookSecret !== secret
+  ) {
+    return new Response("Not found", { status: 404 });
+  }
+  if (entry.status !== "running" && entry.status !== "starting") {
+    return new Response("Bot is not running", { status: 503 });
+  }
+  const body = await request.text();
+  if (body.length > 1_000_000) return new Response("Payload too large", { status: 413 });
+  try {
+    const upstream = await fetch(`http://127.0.0.1:${entry.webhookPort}${entry.webhookPath}`, {
+      method: "POST",
+      headers: {
+        "content-type": request.headers.get("content-type") ?? "application/json",
+        "x-telegram-bot-api-secret-token": secret,
+      },
+      body,
+      signal: AbortSignal.timeout(30_000),
+    });
+    return new Response(null, { status: upstream.ok ? 200 : 502 });
+  } catch {
+    return new Response("Bot is unreachable", { status: 502 });
   }
 }
 

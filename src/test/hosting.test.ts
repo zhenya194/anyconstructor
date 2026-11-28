@@ -5,10 +5,12 @@ import {
   defaultResourceLimits,
   hostingTokenCandidates,
   hostingTokenName,
+  normalizeHostingMode,
   normalizeHostingToken,
   restartDelayMs,
   RESTART_MAX_MS,
 } from "../lib/hosting";
+import { DEFAULT_APP_SETTINGS, normalizeAppSettings } from "../lib/app-settings";
 import { effectivePlan, hostedBotLimit, parsePromoEmails } from "../lib/plans";
 
 function errorCode(fn: () => unknown): string | undefined {
@@ -116,6 +118,42 @@ describe("hosting restart backoff", () => {
   it("treats malformed attempt counts as the first retry", () => {
     expect(restartDelayMs(-3)).toBe(2_000);
     expect(restartDelayMs(1.9)).toBe(4_000);
+  });
+});
+
+describe("hosting delivery mode", () => {
+  it("accepts webhook only for Telegram", () => {
+    expect(normalizeHostingMode("webhook", "telegram")).toBe("webhook");
+    expect(normalizeHostingMode("webhook", "discord")).toBe("polling");
+    expect(normalizeHostingMode("polling", "telegram")).toBe("polling");
+    expect(normalizeHostingMode(undefined, "telegram")).toBe("polling");
+    expect(normalizeHostingMode("invalid", "telegram")).toBe("polling");
+  });
+});
+
+describe("app settings", () => {
+  it("falls back to defaults for missing or malformed input", () => {
+    expect(normalizeAppSettings(null)).toEqual(DEFAULT_APP_SETTINGS);
+    expect(normalizeAppSettings({ hosting: "nope" })).toEqual(DEFAULT_APP_SETTINGS);
+  });
+
+  it("keeps valid values and clamps out-of-range numbers", () => {
+    const parsed = normalizeAppSettings({
+      hosting: {
+        telegramMemoryMb: 9999,
+        healthCheckMs: 1,
+        logRotateFiles: 4,
+        webhookEnabled: false,
+      },
+      pythonPath: "  python3.12 ",
+      promoProEmails: " owner@example.com ",
+    });
+    expect(parsed.hosting.telegramMemoryMb).toBe(4096);
+    expect(parsed.hosting.healthCheckMs).toBe(5_000);
+    expect(parsed.hosting.logRotateFiles).toBe(4);
+    expect(parsed.hosting.webhookEnabled).toBe(false);
+    expect(parsed.pythonPath).toBe("python3.12");
+    expect(parsed.promoProEmails).toBe("owner@example.com");
   });
 });
 

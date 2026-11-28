@@ -12,6 +12,27 @@ import { hostedBotLimit } from "./plans";
 
 export type HostingStatus = "stopped" | "starting" | "running" | "error";
 
+/** How updates reach the bot: long polling (default) or a Telegram webhook. */
+export type HostingMode = "polling" | "webhook";
+
+/** Result of the latest platform liveness probe. */
+export type HostingHealth = {
+  ok: boolean | null;
+  checkedAt: string | null;
+  error: string | null;
+  /** Consecutive failed probes; resets on success. */
+  failures: number;
+};
+
+/** One recorded hosting alert (owner notification / monitoring). */
+export type HostingAlert = {
+  id: string;
+  kind: "down" | "unhealthy" | "recovered" | "restart_gave_up" | "resource_limit";
+  severity: "info" | "warning" | "error";
+  message: string;
+  createdAt: string;
+};
+
 /** Status fields produced by the process manager (token/log are added by the server fns). */
 export type HostingRuntimeState = {
   status: HostingStatus;
@@ -21,6 +42,10 @@ export type HostingRuntimeState = {
   lastError: string | null;
   /** Saved version being hosted; null = the live (current) flow. */
   versionId: string | null;
+  mode: HostingMode;
+  /** Lifetime restarts, for the owner-facing status panel. */
+  restarts: number;
+  health: HostingHealth;
 };
 
 export type HostingState = HostingRuntimeState & {
@@ -32,10 +57,9 @@ export type HostingState = HostingRuntimeState & {
   tokenConfigured: boolean;
   /** Last lines of the hosted process output (may be empty). */
   logTail: string;
+  /** Newest hosting alerts (crashes, unhealthy probes, recoveries). */
+  alerts: HostingAlert[];
 };
-
-/** How many consecutive crash restarts before hosting gives up. */
-export const MAX_RESTART_ATTEMPTS = 5;
 
 /** Exponential backoff for a crashed bot: 2s, 4s, 8s… capped at one minute. */
 export const RESTART_BASE_MS = 2_000;
@@ -52,6 +76,11 @@ export type HostingResourceLimits = {
   /** Sustained CPU ceiling as a percent of one core (averaged over a sample window). */
   cpuPercent: number;
 };
+
+/** Requested delivery mode, normalized for a platform (Discord has no webhook mode here). */
+export function normalizeHostingMode(mode: unknown, platform: string): HostingMode {
+  return mode === "webhook" && platform !== "discord" ? "webhook" : "polling";
+}
 
 /**
  * Per-platform defaults. discord.py keeps a gateway connection plus guild
@@ -98,7 +127,13 @@ function parseBotId(input: unknown): { botId: string } {
   return { botId };
 }
 
-type StartInput = { botId: string; flow?: unknown; token?: string; versionId?: string };
+type StartInput = {
+  botId: string;
+  flow?: unknown;
+  token?: string;
+  versionId?: string;
+  mode: "polling" | "webhook";
+};
 
 function parseStart(input: unknown): StartInput {
   const i = input as {
@@ -106,15 +141,32 @@ function parseStart(input: unknown): StartInput {
     flow?: unknown;
     token?: unknown;
     versionId?: unknown;
+    mode?: unknown;
   } | null;
   const { botId } = parseBotId(i);
   const token = normalizeHostingToken(i?.token);
+  const mode = normalizeHostingMode(i?.mode, "telegram");
   // Hosting a saved version ignores the editor flow: the server reads it from
   // the versions table, so an old snapshot runs as it was saved.
   const versionId = typeof i?.versionId === "string" && i.versionId ? i.versionId : undefined;
-  if (versionId) return token === undefined ? { botId, versionId } : { botId, versionId, token };
+  if (versionId) {
+    return token === undefined ? { botId, versionId, mode } : { botId, versionId, token, mode };
+  }
   checkFlowSize(i?.flow);
-  return token === undefined ? { botId, flow: i?.flow } : { botId, flow: i?.flow, token };
+  return token === undefined
+    ? { botId, flow: i?.flow, mode }
+    : { botId, flow: i?.flow, token, mode };
+}
+
+/** Maps persisted alerts to the client-facing shape. */
+function alertsFor(db: typeof import("./db.server"), botId: string): HostingAlert[] {
+  return db.listBotHostingAlerts(botId, 20).map((alert) => ({
+    id: alert.id,
+    kind: alert.kind,
+    severity: alert.severity,
+    message: alert.message,
+    createdAt: alert.created_at,
+  }));
 }
 
 /** Adds the snapshot name of the hosted version to the state payload. */
@@ -126,6 +178,7 @@ function withVersionName(
   return {
     ...state,
     versionName: state.versionId ? db.getBotVersionName(botId, state.versionId) : null,
+    alerts: alertsFor(db, botId),
   };
 }
 
@@ -143,11 +196,10 @@ export const getBotHosting = createServerFn({ method: "POST" })
     const candidates = hostingTokenCandidates(access.bot.platform);
     const storedSecrets = db.listBotSecrets(data.botId);
     const hasDbToken = storedSecrets.some((s) => candidates.includes(s.name));
-    const hasEnvToken = candidates.some((name) => !!process.env[name]?.trim());
     return withVersionName(db, data.botId, {
       ...state,
       tokenName,
-      tokenConfigured: hasDbToken || hasEnvToken,
+      tokenConfigured: hasDbToken,
       // Process output can contain the bot token (e.g. Telegram API errors include
       // it in the URL), so only users allowed to start the bot may read it.
       logTail: canHost ? await manager.readHostingLog(data.botId) : "",
@@ -169,22 +221,13 @@ export const startBotHosting = createServerFn({ method: "POST" })
     // later starts reuse it and the download dialog can see it too.
     if (data.token) db.upsertBotSecret(bot.id, tokenName, data.token);
 
-    // Resolve token: explicit param -> stored secrets -> server environment (.env)
+    // Resolve token: explicit param -> stored encrypted secrets.
     let token = data.token;
     if (!token) {
       const stored = db.getBotSecretValues(bot.id, candidates);
       for (const name of candidates) {
         if (stored[name]?.trim()) {
           token = stored[name]!.trim();
-          break;
-        }
-      }
-    }
-    if (!token) {
-      for (const name of candidates) {
-        const envVal = process.env[name]?.trim();
-        if (envVal) {
-          token = envVal;
           break;
         }
       }
@@ -215,11 +258,6 @@ export const startBotHosting = createServerFn({ method: "POST" })
 
     const secretRefs = flowSecretRefs(flow);
     const secretValues = db.getBotSecretValues(bot.id, secretRefs);
-    for (const ref of secretRefs) {
-      if (!secretValues[ref] && process.env[ref]?.trim()) {
-        secretValues[ref] = process.env[ref]!.trim();
-      }
-    }
 
     await manager.startHosting({
       botId: bot.id,
@@ -231,6 +269,7 @@ export const startBotHosting = createServerFn({ method: "POST" })
       token,
       secretValues,
       versionId,
+      mode: platform === "discord" ? "polling" : data.mode,
     });
 
     const state = await manager.readHostingState(bot.id);
@@ -256,11 +295,10 @@ export const stopBotHosting = createServerFn({ method: "POST" })
     const candidates = hostingTokenCandidates(bot.platform);
     const storedSecrets = db.listBotSecrets(data.botId);
     const hasDbToken = storedSecrets.some((s) => candidates.includes(s.name));
-    const hasEnvToken = candidates.some((name) => !!process.env[name]?.trim());
     return withVersionName(db, data.botId, {
       ...state,
       tokenName,
-      tokenConfigured: hasDbToken || hasEnvToken,
+      tokenConfigured: hasDbToken,
       logTail: await manager.readHostingLog(data.botId),
     });
   });

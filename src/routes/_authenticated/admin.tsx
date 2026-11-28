@@ -1,12 +1,21 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { Check, X } from "lucide-react";
 import { toast } from "sonner";
-import { listTemplateReviews, reviewTemplate, type TemplateReview } from "@/lib/admin";
+import {
+  getHostingAdminData,
+  listTemplateReviews,
+  reviewTemplate,
+  saveHostingSettings,
+  type TemplateReview,
+} from "@/lib/admin";
+import type { AppSettings } from "@/lib/app-settings";
 import { PlatformBadges } from "@/components/PlatformPicker";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useTranslation } from "@/lib/i18n";
 import { reviewCopy } from "@/lib/i18n/review-copy";
+import { hostingCopy, type HostingCopy } from "@/lib/i18n/hosting-copy";
 
 export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({
@@ -44,11 +53,169 @@ function StatusBadge({ status }: { status: TemplateReview["status"] }) {
   );
 }
 
+function NumField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <label className="block text-sm">
+      <span className="text-muted-foreground">{label}</span>
+      <input
+        type="number"
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="mt-1 w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
+      />
+    </label>
+  );
+}
+
+function SettingsForm({
+  settings,
+  copy,
+  saving,
+  onSave,
+}: {
+  settings: AppSettings;
+  copy: HostingCopy;
+  saving: boolean;
+  onSave: (next: AppSettings) => void;
+}) {
+  const [draft, setDraft] = useState<AppSettings>(settings);
+  const setHosting = <K extends keyof AppSettings["hosting"]>(
+    key: K,
+    value: AppSettings["hosting"][K],
+  ) => setDraft((d) => ({ ...d, hosting: { ...d.hosting, [key]: value } }));
+  const a = copy.admin;
+
+  return (
+    <section className="mt-8 rounded-2xl border bg-card p-5">
+      <h2 className="text-xl font-bold">{a.settingsTitle}</h2>
+      <p className="mt-1 text-sm text-muted-foreground">{a.settingsHint}</p>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <NumField
+          label={a.memoryTelegram}
+          value={draft.hosting.telegramMemoryMb}
+          onChange={(v) => setHosting("telegramMemoryMb", v)}
+        />
+        <NumField
+          label={a.memoryDiscord}
+          value={draft.hosting.discordMemoryMb}
+          onChange={(v) => setHosting("discordMemoryMb", v)}
+        />
+        <NumField
+          label={a.cpuPercent}
+          value={draft.hosting.cpuPercent}
+          onChange={(v) => setHosting("cpuPercent", v)}
+        />
+        <NumField
+          label={a.resourcePoll}
+          value={draft.hosting.resourcePollMs}
+          onChange={(v) => setHosting("resourcePollMs", v)}
+        />
+        <NumField
+          label={a.stable}
+          value={draft.hosting.stableMs}
+          onChange={(v) => setHosting("stableMs", v)}
+        />
+        <NumField
+          label={a.maxRestarts}
+          value={draft.hosting.maxRestartAttempts}
+          onChange={(v) => setHosting("maxRestartAttempts", v)}
+        />
+        <NumField
+          label={a.healthCheck}
+          value={draft.hosting.healthCheckMs}
+          onChange={(v) => setHosting("healthCheckMs", v)}
+        />
+        <NumField
+          label={a.healthThreshold}
+          value={draft.hosting.healthFailureThreshold}
+          onChange={(v) => setHosting("healthFailureThreshold", v)}
+        />
+        <NumField
+          label={a.logKeep}
+          value={draft.hosting.logKeepRows}
+          onChange={(v) => setHosting("logKeepRows", v)}
+        />
+        <NumField
+          label={a.logRotate}
+          value={draft.hosting.logRotateBytes}
+          onChange={(v) => setHosting("logRotateBytes", v)}
+        />
+        <NumField
+          label={a.logRotateFiles}
+          value={draft.hosting.logRotateFiles}
+          onChange={(v) => setHosting("logRotateFiles", v)}
+        />
+        <label className="block text-sm">
+          <span className="text-muted-foreground">{a.pythonPath}</span>
+          <input
+            value={draft.pythonPath}
+            onChange={(e) => setDraft((d) => ({ ...d, pythonPath: e.target.value }))}
+            placeholder="python3"
+            className="mt-1 w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
+          />
+          <span className="mt-1 block text-xs text-muted-foreground">{a.pythonHint}</span>
+        </label>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-4 text-sm">
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={draft.hosting.webhookEnabled}
+            onChange={(e) => setHosting("webhookEnabled", e.target.checked)}
+          />
+          {a.webhookEnabled}
+        </label>
+      </div>
+      <label className="mt-3 block text-sm">
+        <span className="text-muted-foreground">{a.promoEmails}</span>
+        <textarea
+          value={draft.promoProEmails}
+          onChange={(e) => setDraft((d) => ({ ...d, promoProEmails: e.target.value }))}
+          rows={2}
+          className="mt-1 w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
+        />
+        <span className="mt-1 block text-xs text-muted-foreground">{a.promoHint}</span>
+      </label>
+      <button
+        type="button"
+        onClick={() => onSave(draft)}
+        disabled={saving}
+        className="mt-4 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+      >
+        {a.save}
+      </button>
+    </section>
+  );
+}
+
 function AdminPanel() {
   const { user } = Route.useRouteContext();
   const { t, locale } = useTranslation();
   const copy = reviewCopy(locale);
+  const hostingText = hostingCopy(locale);
   const qc = useQueryClient();
+
+  const hostingData = useQuery({
+    queryKey: ["hosting-admin"],
+    queryFn: () => getHostingAdminData(),
+  });
+
+  const saveSettings = useMutation({
+    mutationFn: (settings: AppSettings) => saveHostingSettings({ data: settings }),
+    onSuccess: () => {
+      toast.success(hostingText.admin.saved);
+      qc.invalidateQueries({ queryKey: ["hosting-admin"] });
+    },
+    onError: () => toast.error(t.errors.generic),
+  });
 
   const templates = useQuery({
     queryKey: ["template-reviews"],
@@ -189,6 +356,81 @@ function AdminPanel() {
         <p className="mt-4 rounded-xl border bg-card p-3 text-sm text-muted-foreground">
           {copy.admin.hint}
         </p>
+
+        {hostingData.isLoading && (
+          <p className="mt-8 text-muted-foreground">{hostingText.admin.loading}</p>
+        )}
+        {hostingData.data && (
+          <SettingsForm
+            settings={hostingData.data.settings}
+            copy={hostingText}
+            saving={saveSettings.isPending}
+            onSave={(next) => saveSettings.mutate(next)}
+          />
+        )}
+
+        {hostingData.data && (
+          <section className="mt-8 rounded-2xl border bg-card p-5">
+            <h2 className="text-xl font-bold">{hostingText.admin.monitorTitle}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{hostingText.admin.monitorHint}</p>
+            {hostingData.data.hostings.length === 0 ? (
+              <p className="mt-4 text-sm text-muted-foreground">{hostingText.admin.empty}</p>
+            ) : (
+              <div className="mt-4 overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="text-xs uppercase tracking-wide text-muted-foreground">
+                    <tr>
+                      <th className="py-2 pr-3">{hostingText.admin.bot}</th>
+                      <th className="py-2 pr-3">{hostingText.admin.owner}</th>
+                      <th className="py-2 pr-3">{hostingText.admin.status}</th>
+                      <th className="py-2 pr-3">{hostingText.admin.mode}</th>
+                      <th className="py-2 pr-3">{hostingText.admin.health}</th>
+                      <th className="py-2 pr-3">{hostingText.admin.restartsColumn}</th>
+                      <th className="py-2">{hostingText.admin.logs}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {hostingData.data.hostings.map((row) => (
+                      <tr key={row.botId} className="border-t align-top">
+                        <td className="py-2 pr-3 font-medium">{row.botName}</td>
+                        <td className="py-2 pr-3 text-muted-foreground">{row.userEmail}</td>
+                        <td className="py-2 pr-3">{row.status}</td>
+                        <td className="py-2 pr-3">{row.mode}</td>
+                        <td className="py-2 pr-3">
+                          {row.healthOk === null ? "—" : row.healthOk ? "OK" : "FAIL"}
+                          {row.healthError ? (
+                            <span className="block text-xs text-destructive">
+                              {row.healthError}
+                            </span>
+                          ) : null}
+                        </td>
+                        <td className="py-2 pr-3">{row.restarts}</td>
+                        <td className="py-2">{row.logRows}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            <h3 className="mt-6 font-semibold">{hostingText.admin.alertsTitle}</h3>
+            {hostingData.data.alerts.length === 0 ? (
+              <p className="mt-1 text-sm text-muted-foreground">{hostingText.admin.noAlerts}</p>
+            ) : (
+              <ul className="mt-2 space-y-1 text-sm">
+                {hostingData.data.alerts.map((alert) => (
+                  <li key={alert.id} className="flex flex-wrap gap-x-2 border-t py-1.5">
+                    <span className="font-medium">{alert.botName}</span>
+                    <span className="text-muted-foreground">{alert.kind}</span>
+                    <span className="w-full break-words text-muted-foreground">
+                      {alert.message}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
 
         {templates.isLoading && <p className="mt-8 text-muted-foreground">{copy.admin.loading}</p>}
 

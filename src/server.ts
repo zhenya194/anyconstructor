@@ -10,6 +10,12 @@ void import("./lib/hosting.server")
   .then((m) => m.reconcileHosting())
   .catch((err) => console.error("Failed to start the hosting reconciler", err));
 
+// Load admin-editable settings before the first sign-in so plan/promo checks and
+// hosting defaults see persisted values instead of their built-in defaults.
+void import("./lib/app-settings.server")
+  .then((m) => m.getAppSettings())
+  .catch((err) => console.error("Failed to load app settings", err));
+
 // Email links must not be derived from an attacker-controllable Host header in
 // production, so fail fast when the public origin is missing instead of sending
 // password-reset links built from whatever proxy/header the request carried.
@@ -84,9 +90,24 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
+// Telegram webhook endpoint: the public URL includes the bot id and a secret,
+// and the request is proxied to that bot's local aiohttp server. Handled here
+// (before the router) so updates never pass through the SSR pipeline.
+const HOSTING_WEBHOOK_RE = /^\/api\/hosting\/webhook\/([A-Za-z0-9_-]+)\/([A-Za-z0-9]+)\/?$/;
+
+async function handleWebhookRequest(request: Request): Promise<Response | null> {
+  if (request.method !== "POST") return null;
+  const match = HOSTING_WEBHOOK_RE.exec(new URL(request.url).pathname);
+  if (!match) return null;
+  const manager = await import("./lib/hosting.server");
+  return manager.handleHostingWebhook(request, match[1]!, match[2]!);
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      const webhookResponse = await handleWebhookRequest(request);
+      if (webhookResponse) return applySecurityHeaders(webhookResponse, request);
       const handler = await getServerEntry();
       const response = await runWithErrorCapture(() =>
         Promise.resolve(handler.fetch(request, env, ctx)),

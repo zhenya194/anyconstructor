@@ -13,6 +13,15 @@ npm i
 npm run dev
 ```
 
+## Configuration
+
+`.env` holds credentials and deployment essentials only (admin account, SMTP,
+AI key, `APP_BASE_URL`, secret key). Operational settings — hosting memory/CPU
+limits, restart and health-check intervals, log retention/rotation, webhook
+mode and promo access — live in the database and are edited in **Admin panel →
+Hosting & monitoring**. The panel also shows live bot status, health checks,
+restarts and recent hosting alerts.
+
 ## Docker
 
 Copy `.env.example` to `.env` and fill in whatever you need (all values are

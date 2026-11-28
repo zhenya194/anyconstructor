@@ -194,9 +194,10 @@ function mergeNeeds(a: Needs, b: Needs): Needs {
 /** aiogram type imports required by the given capabilities. */
 function typeImports(
   n: Needs,
-  opts: { menu: boolean; callbacks: boolean; payment?: boolean },
+  opts: { menu: boolean; callbacks: boolean; payment?: boolean; webhook?: boolean },
 ): string[] {
   const types = ["Message"];
+  if (opts.webhook) types.push("Update");
   if (opts.callbacks) types.push("CallbackQuery");
   if (opts.payment) types.push("PreCheckoutQuery");
   if (n.stars) types.push("LabeledPrice");
@@ -579,6 +580,23 @@ function requirements(withHttp: boolean): string {
   return [...lines, ""].join("\n");
 }
 
+type WebhookDef = { port: number; secret: string; path: string; url: string };
+
+/**
+ * Webhook settings read from .env. The hosting manager writes these values;
+ * a downloaded project leaves WEBHOOK_MODE=0 and keeps long polling.
+ */
+function webhookConfig(defs: { webhook?: WebhookDef | undefined }): string {
+  const w = defs.webhook;
+  return [
+    `WEBHOOK_MODE = os.getenv("WEBHOOK_MODE", "${w ? "1" : "0"}") == "1"`,
+    `WEBHOOK_PORT = int(os.getenv("WEBHOOK_PORT", "${w?.port ?? 8080}"))`,
+    `WEBHOOK_PATH = os.getenv("WEBHOOK_PATH", ${JSON.stringify(w?.path ?? "/webhook")})`,
+    `WEBHOOK_URL = os.getenv("WEBHOOK_URL", "")`,
+    `WEBHOOK_SECRET = os.getenv("WEBHOOK_SECRET", "")`,
+  ].join("\n");
+}
+
 const STEP_BODY = `USER_STEPS: dict[int, str] = {}
 
 
@@ -633,7 +651,10 @@ export function generateTelegramFiles(
   botName: string,
   rawFlow: Flow,
   style: CodeStyle,
-  opts: { secretValues?: Record<string, string> } = {},
+  opts: {
+    secretValues?: Record<string, string>;
+    webhook?: { port: number; secret: string; path: string; url: string };
+  } = {},
 ): GeneratedFiles {
   const flow: Flow = {
     ...rawFlow,
@@ -659,9 +680,10 @@ export function generateTelegramFiles(
   const needsDb = allNeeds.db || hasDbInit;
 
   const secretNames = flowSecretRefs(flow);
+  const defs = { webhook: opts.webhook };
   const files: GeneratedFiles = {
     ".env": envFile(flow, opts.secretValues),
-    "requirements.txt": requirements(allNeeds.http),
+    "requirements.txt": requirements(allNeeds.http || !!opts.webhook),
     "README.md": readme(
       style === "single" ? "bot.py" : "main.py",
       needsDb,
@@ -671,7 +693,7 @@ export function generateTelegramFiles(
   };
 
   if (style === "single") {
-    files["bot.py"] = singleFile(flow, allNeeds, ctx, botName);
+    files["bot.py"] = singleFile(flow, allNeeds, ctx, botName, opts.webhook);
     return files;
   }
 
@@ -687,6 +709,8 @@ load_dotenv(Path(__file__).with_name(".env"))
 BOT_TOKEN = os.getenv("BOT_TOKEN", "")
 if not BOT_TOKEN:
     raise SystemExit("Укажите BOT_TOKEN в файле .env")
+
+${webhookConfig(defs)}
 
 ${adminDict(flow)}
 
@@ -761,7 +785,12 @@ def is_admin(user_id: int) -> bool:
 
   files["main.py"] = pythonFile(
     "Точка входа: запуск бота.",
-    mainBody(flow, { menu: hasMenuBlock(flow), fromConfig: true, dbInit: hasDbInit }),
+    mainBody(flow, {
+      menu: hasMenuBlock(flow),
+      fromConfig: true,
+      dbInit: hasDbInit,
+      webhook: opts.webhook,
+    }),
   );
   return files;
 }
@@ -884,15 +913,26 @@ function stepsModuleFile(listeners: StepListener[], ctx: Ctx): string {
 
 function mainBody(
   flow: Flow,
-  opts: { menu: boolean; fromConfig: boolean; dbInit: boolean },
+  opts: { menu: boolean; fromConfig: boolean; dbInit: boolean; webhook?: WebhookDef | undefined },
 ): string {
+  const webhook = !!opts.webhook;
   const lines: string[] = [];
   lines.push("import asyncio");
   lines.push("");
+  if (webhook) lines.push("from aiohttp import web");
   lines.push("from aiogram import Bot, Dispatcher");
-  if (opts.menu) lines.push("from aiogram.types import BotCommand");
+  if (opts.menu || webhook) {
+    const types = [opts.menu ? "BotCommand" : null, webhook ? "Update" : null].filter(Boolean);
+    lines.push(`from aiogram.types import ${types.join(", ")}`);
+  }
   lines.push("");
-  if (opts.fromConfig) lines.push("from config import BOT_TOKEN");
+  if (opts.fromConfig) {
+    lines.push(
+      webhook
+        ? "from config import (\n    BOT_TOKEN,\n    WEBHOOK_MODE,\n    WEBHOOK_PORT,\n    WEBHOOK_PATH,\n    WEBHOOK_URL,\n    WEBHOOK_SECRET,\n)"
+        : "from config import BOT_TOKEN",
+    );
+  }
   if (opts.dbInit) lines.push("from db import init_db");
   lines.push("from handlers import router");
   lines.push("");
@@ -904,6 +944,29 @@ function mainBody(
   lines.push(`${INDENT}bot = Bot(BOT_TOKEN)`);
   if (opts.dbInit) lines.push(`${INDENT}init_db()`);
   if (opts.menu) lines.push(...menuSetup(menuCommands(flow)));
+  if (webhook) {
+    lines.push(`${INDENT}if WEBHOOK_MODE:`);
+    lines.push(`${INDENT}${INDENT}app = web.Application()`);
+    lines.push(`${INDENT}${INDENT}async def on_update(request: web.Request) -> web.Response:`);
+    lines.push(`${INDENT}${INDENT}${INDENT}data = await request.json()`);
+    lines.push(
+      `${INDENT}${INDENT}${INDENT}update = Update.model_validate(data, context={"bot": bot})`,
+    );
+    lines.push(`${INDENT}${INDENT}${INDENT}await dp.feed_webhook_update(bot, update)`);
+    lines.push(`${INDENT}${INDENT}${INDENT}return web.Response()`);
+    lines.push(`${INDENT}${INDENT}app.router.add_post(WEBHOOK_PATH, on_update)`);
+    lines.push(`${INDENT}${INDENT}runner = web.AppRunner(app)`);
+    lines.push(`${INDENT}${INDENT}await runner.setup()`);
+    lines.push(`${INDENT}${INDENT}site = web.TCPSite(runner, "127.0.0.1", WEBHOOK_PORT)`);
+    lines.push(`${INDENT}${INDENT}await site.start()`);
+    lines.push(
+      `${INDENT}${INDENT}await bot.set_webhook(WEBHOOK_URL, secret_token=WEBHOOK_SECRET, drop_pending_updates=False)`,
+    );
+    lines.push(`${INDENT}${INDENT}print(f"Webhook listening on 127.0.0.1:{WEBHOOK_PORT}")`);
+    lines.push(`${INDENT}${INDENT}await asyncio.Event().wait()`);
+    lines.push(`${INDENT}${INDENT}return`);
+    lines.push(`${INDENT}await bot.delete_webhook(drop_pending_updates=False)`);
+  }
   lines.push(`${INDENT}await dp.start_polling(bot)`);
   lines.push("");
   lines.push("");
@@ -912,7 +975,13 @@ function mainBody(
   return lines.join("\n");
 }
 
-function singleFile(flow: Flow, allNeeds: Needs, ctx: Ctx, botName: string): string {
+function singleFile(
+  flow: Flow,
+  allNeeds: Needs,
+  ctx: Ctx,
+  botName: string,
+  webhook?: WebhookDef | undefined,
+): string {
   const cmdIdx = flow.commands
     .map((c, i) => i)
     .filter((i) => flow.commands[i]!.trigger === "command");
@@ -932,6 +1001,7 @@ function singleFile(flow: Flow, allNeeds: Needs, ctx: Ctx, botName: string): str
     menu: hasMenuBlock(flow),
     callbacks: true,
     payment: allNeeds.stars,
+    webhook: !!webhook,
   });
   const aiogram = ["Bot", "Dispatcher", "Router"];
   if (msgIdx.length > 0 || cbIdx.length > 0 || payIdx.length > 0) aiogram.push("F");
@@ -943,6 +1013,7 @@ function singleFile(flow: Flow, allNeeds: Needs, ctx: Ctx, botName: string): str
   if (needsDb) lines.push("import sqlite3");
   lines.push("from pathlib import Path");
   lines.push("");
+  if (webhook) lines.push("from aiohttp import web");
   if (allNeeds.http) lines.push("import aiohttp");
   lines.push(`from aiogram import ${aiogram.sort().join(", ")}`);
   if (cmdIdx.length > 0) lines.push("from aiogram.filters import Command");
@@ -954,6 +1025,8 @@ function singleFile(flow: Flow, allNeeds: Needs, ctx: Ctx, botName: string): str
   lines.push('BOT_TOKEN = os.getenv("BOT_TOKEN", "")');
   lines.push("if not BOT_TOKEN:");
   lines.push(`${INDENT}raise SystemExit("Укажите BOT_TOKEN в файле .env")`);
+  lines.push("");
+  lines.push(webhookConfig({ ...(webhook ? { webhook } : {}) }));
   lines.push("");
   lines.push(adminDict(flow));
   lines.push("");
@@ -1127,6 +1200,29 @@ function singleFile(flow: Flow, allNeeds: Needs, ctx: Ctx, botName: string): str
   lines.push(`${INDENT}bot = Bot(BOT_TOKEN)`);
   if (hasDbInit) lines.push(`${INDENT}init_db()`);
   if (hasMenuBlock(flow)) lines.push(...menuSetup(menuCommands(flow)));
+  if (webhook) {
+    lines.push(`${INDENT}if WEBHOOK_MODE:`);
+    lines.push(`${INDENT}${INDENT}app = web.Application()`);
+    lines.push(`${INDENT}${INDENT}async def on_update(request: web.Request) -> web.Response:`);
+    lines.push(`${INDENT}${INDENT}${INDENT}data = await request.json()`);
+    lines.push(
+      `${INDENT}${INDENT}${INDENT}update = Update.model_validate(data, context={"bot": bot})`,
+    );
+    lines.push(`${INDENT}${INDENT}${INDENT}await dp.feed_webhook_update(bot, update)`);
+    lines.push(`${INDENT}${INDENT}${INDENT}return web.Response()`);
+    lines.push(`${INDENT}${INDENT}app.router.add_post(WEBHOOK_PATH, on_update)`);
+    lines.push(`${INDENT}${INDENT}runner = web.AppRunner(app)`);
+    lines.push(`${INDENT}${INDENT}await runner.setup()`);
+    lines.push(`${INDENT}${INDENT}site = web.TCPSite(runner, "127.0.0.1", WEBHOOK_PORT)`);
+    lines.push(`${INDENT}${INDENT}await site.start()`);
+    lines.push(
+      `${INDENT}${INDENT}await bot.set_webhook(WEBHOOK_URL, secret_token=WEBHOOK_SECRET, drop_pending_updates=False)`,
+    );
+    lines.push(`${INDENT}${INDENT}print(f"Webhook listening on 127.0.0.1:{WEBHOOK_PORT}")`);
+    lines.push(`${INDENT}${INDENT}await asyncio.Event().wait()`);
+    lines.push(`${INDENT}${INDENT}return`);
+    lines.push(`${INDENT}await bot.delete_webhook(drop_pending_updates=False)`);
+  }
   lines.push(`${INDENT}await dp.start_polling(bot)`);
   lines.push("");
   lines.push("");

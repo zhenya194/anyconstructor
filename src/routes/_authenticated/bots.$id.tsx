@@ -39,6 +39,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { MailButton } from "@/components/MailButton";
 import { localizeServerError, useTranslation } from "@/lib/i18n";
 import { reviewCopy } from "@/lib/i18n/review-copy";
+import { hostingCopy } from "@/lib/i18n/hosting-copy";
 import { parseAppError } from "@/lib/errors";
 import { effectivePermissions, type BotPermissions, type BotRole } from "@/lib/roles";
 import { hashString } from "@/lib/utils";
@@ -146,6 +147,7 @@ function Editor() {
   const qc = useQueryClient();
   const { t, locale } = useTranslation();
   const review = reviewCopy(locale);
+  const hostingText = hostingCopy(locale);
   const INIT_META = getInitMeta(t);
   const BLOCK_META = getBlockMeta(t);
   const BLOCK_GROUP_LABELS = getBlockGroupLabels(t);
@@ -191,6 +193,14 @@ function Editor() {
   // owner replace it on purpose instead of being asked for it on every start.
   const [tokenEditing, setTokenEditing] = useState(false);
   const [hostingBusy, setHostingBusy] = useState(false);
+  const [hostingMode, setHostingMode] = useState<"polling" | "webhook">("polling");
+
+  /** Opens the dialog with the mode that was used last time. */
+  function openHosting() {
+    setHostingMode((hosting.data as HostingState | undefined)?.mode ?? "polling");
+    setHostingOpen(true);
+  }
+
   const [savingTemplate, setSavingTemplate] = useState(false);
   const [templateOpen, setTemplateOpen] = useState(false);
   const [templateName, setTemplateName] = useState("");
@@ -1485,6 +1495,7 @@ function Editor() {
           flow: target?.versionId ? undefined : flow,
           versionId: target?.versionId ?? undefined,
           token: hostingToken.trim() || undefined,
+          mode: hostingMode,
         },
       });
       toast.success(t.editor.hosting.started);
@@ -1518,14 +1529,14 @@ function Editor() {
       return;
     }
     setHostTarget(target);
-    setHostingOpen(true);
+    openHosting();
   }
 
   function confirmHostVersion() {
     if (!hostConfirm) return;
     setHostTarget(hostConfirm);
     setHostConfirm(null);
-    setHostingOpen(true);
+    openHosting();
   }
 
   async function stopHostedBot() {
@@ -1803,7 +1814,7 @@ function Editor() {
                   {hostingActive ? (
                     <button
                       type="button"
-                      onClick={() => canHost && setHostingOpen(true)}
+                      onClick={() => canHost && openHosting()}
                       disabled={!canHost}
                       className="inline-flex items-center gap-1 font-medium text-emerald-600 hover:underline disabled:no-underline"
                     >
@@ -1812,7 +1823,7 @@ function Editor() {
                   ) : hostingState?.status === "error" ? (
                     <button
                       type="button"
-                      onClick={() => canHost && setHostingOpen(true)}
+                      onClick={() => canHost && openHosting()}
                       disabled={!canHost}
                       className="inline-flex items-center gap-1 font-medium text-destructive hover:underline disabled:no-underline"
                     >
@@ -1882,7 +1893,7 @@ function Editor() {
                     type="button"
                     onClick={() => {
                       if (hostingActive) void stopHostedBot();
-                      else setHostingOpen(true);
+                      else openHosting();
                     }}
                     disabled={hostingBusy}
                     title={hostingActive ? t.editor.hosting.stop : t.editor.hosting.button}
@@ -2214,6 +2225,35 @@ function Editor() {
                 </button>
               )}
             </div>
+            {!isDiscord && (
+              <div className="rounded-xl border p-3 text-xs">
+                <p className="font-semibold">{hostingText.modeLabel}</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {(
+                    [
+                      ["polling", hostingText.modePolling],
+                      ["webhook", hostingText.modeWebhook],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => setHostingMode(value)}
+                      className={`rounded-full border px-3 py-1 font-semibold ${
+                        hostingMode === value
+                          ? "border-primary bg-primary/10 text-primary"
+                          : "hover:bg-secondary"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <p className="mt-2 text-muted-foreground">
+                  {hostingMode === "webhook" ? hostingText.webhookHint : hostingText.pollingHint}
+                </p>
+              </div>
+            )}
             {hostingState && (hostingState.status !== "stopped" || hostingState.lastError) && (
               <div className="rounded-xl border p-3 text-xs">
                 <div className="flex items-center justify-between gap-2">
@@ -2222,10 +2262,40 @@ function Editor() {
                     <span className="text-muted-foreground">PID {hostingState.pid}</span>
                   ) : null}
                 </div>
+                <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground">
+                  <span>
+                    {hostingText.healthLabel}:{" "}
+                    {hostingState.health.ok === null
+                      ? hostingText.healthUnknown
+                      : hostingState.health.ok
+                        ? hostingText.healthOk
+                        : hostingText.healthFailed}
+                  </span>
+                  <span>{hostingText.restarts(hostingState.restarts)}</span>
+                  <span>· {hostingState.mode}</span>
+                </div>
+                {hostingState.health.error && (
+                  <p className="mt-1 break-words text-destructive">{hostingState.health.error}</p>
+                )}
                 {hostingState.lastError && (
                   <pre className="mt-2 max-h-32 overflow-auto whitespace-pre-wrap break-words text-destructive">
                     {hostingState.lastError}
                   </pre>
+                )}
+                <p className="mt-2 font-semibold">{hostingText.alertsTitle}</p>
+                {hostingState.alerts.length === 0 ? (
+                  <p className="mt-1 text-muted-foreground">{hostingText.noAlerts}</p>
+                ) : (
+                  <ul className="mt-1 max-h-28 space-y-1 overflow-auto text-muted-foreground">
+                    {hostingState.alerts.slice(-5).map((alert) => (
+                      <li key={alert.id} className="break-words">
+                        <span className="font-medium text-foreground">
+                          {hostingText.alertKinds[alert.kind] ?? alert.kind}
+                        </span>{" "}
+                        · {alert.message}
+                      </li>
+                    ))}
+                  </ul>
                 )}
                 <p className="mt-2 font-semibold">{t.editor.hosting.logTitle}</p>
                 <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-words text-muted-foreground">

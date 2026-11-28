@@ -40,6 +40,7 @@ import type { HostingStatus } from "./hosting";
 import { parseFlow } from "./flow";
 import { isResetTokenActive, PASSWORD_RESET_TTL_MS } from "./password-reset";
 import { effectivePlan } from "./plans";
+import { getRuntimePromoEmails } from "./runtime-settings";
 import {
   createVerificationCode,
   EMAIL_CODE_ATTEMPT_LIMIT,
@@ -337,6 +338,40 @@ const MIGRATIONS: string[] = [
   CREATE INDEX IF NOT EXISTS idx_bot_templates_status
     ON bot_templates(status, created_at);
   `,
+  `
+  -- Operational bot-hosting knobs moved out of .env into the admin panel.
+  CREATE TABLE IF NOT EXISTS app_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+
+  -- Delivery mode and webhook bookkeeping (Telegram only; Discord stays on the gateway).
+  ALTER TABLE bot_hostings ADD COLUMN mode TEXT NOT NULL DEFAULT 'polling';
+  ALTER TABLE bot_hostings ADD COLUMN webhook_secret TEXT;
+  ALTER TABLE bot_hostings ADD COLUMN webhook_port INTEGER;
+  -- Lifetime restart counter and the latest health-check result for monitoring.
+  ALTER TABLE bot_hostings ADD COLUMN restarts INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE bot_hostings ADD COLUMN health_ok INTEGER;
+  ALTER TABLE bot_hostings ADD COLUMN health_checked_at TEXT;
+  ALTER TABLE bot_hostings ADD COLUMN health_error TEXT;
+
+  -- Hosting alerts shown to the owner and in the admin monitoring view.
+  CREATE TABLE IF NOT EXISTS bot_hosting_alerts (
+    id TEXT PRIMARY KEY,
+    bot_id TEXT NOT NULL REFERENCES bots(id) ON DELETE CASCADE,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,
+    severity TEXT NOT NULL DEFAULT 'error',
+    message TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_bot_hosting_alerts_bot
+    ON bot_hosting_alerts(bot_id, created_at);
+  CREATE INDEX IF NOT EXISTS idx_bot_hosting_alerts_created
+    ON bot_hosting_alerts(created_at);
+  `,
 ];
 
 function migrate(database: DatabaseSync): void {
@@ -472,7 +507,7 @@ export function createUser(
     email,
     display_name: displayName,
     locale,
-    plan: effectivePlan("free", email, process.env["PROMO_PRO_EMAILS"]),
+    plan: effectivePlan("free", email, getRuntimePromoEmails()),
     is_admin: false,
   };
 }
@@ -583,7 +618,7 @@ export function getUserById(userId: string): SessionUser | null {
     ? {
         ...row,
         locale: row.locale ?? null,
-        plan: effectivePlan(row.plan, row.email, process.env["PROMO_PRO_EMAILS"]),
+        plan: effectivePlan(row.plan, row.email, getRuntimePromoEmails()),
         is_admin: row.is_admin === 1,
       }
     : null;
@@ -762,7 +797,7 @@ function userByToken(token: string): SessionUser | null {
     email: row.email,
     display_name: row.display_name,
     locale: row.locale,
-    plan: effectivePlan(row.plan, row.email, process.env["PROMO_PRO_EMAILS"]),
+    plan: effectivePlan(row.plan, row.email, getRuntimePromoEmails()),
     is_admin: row.is_admin === 1,
   };
 }
@@ -2292,6 +2327,16 @@ export type BotHostingRecord = {
   desired_running: number;
   /** Consecutive crash restarts; reset once the bot stayed up long enough. */
   restart_attempts: number;
+  /** Delivery mode; Discord always uses the gateway ("polling"). */
+  mode: string;
+  webhook_secret: string | null;
+  webhook_port: number | null;
+  /** Lifetime restarts (never reset) for the monitoring view. */
+  restarts: number;
+  /** 1/0 = last health probe succeeded, null = not checked yet. */
+  health_ok: number | null;
+  health_checked_at: string | null;
+  health_error: string | null;
   updated_at: string;
 };
 
@@ -2311,8 +2356,9 @@ export function saveBotHosting(record: BotHostingRecord): void {
   db.prepare(
     `INSERT INTO bot_hostings
        (bot_id, user_id, status, pid, started_at, stopped_at, last_error, version_id,
-        desired_running, restart_attempts, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        desired_running, restart_attempts, mode, webhook_secret, webhook_port, restarts,
+        health_ok, health_checked_at, health_error, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(bot_id) DO UPDATE SET
        user_id = excluded.user_id,
        status = excluded.status,
@@ -2323,6 +2369,13 @@ export function saveBotHosting(record: BotHostingRecord): void {
        version_id = excluded.version_id,
        desired_running = excluded.desired_running,
        restart_attempts = excluded.restart_attempts,
+       mode = excluded.mode,
+       webhook_secret = excluded.webhook_secret,
+       webhook_port = excluded.webhook_port,
+       restarts = excluded.restarts,
+       health_ok = excluded.health_ok,
+       health_checked_at = excluded.health_checked_at,
+       health_error = excluded.health_error,
        updated_at = excluded.updated_at`,
   ).run(
     record.bot_id,
@@ -2335,12 +2388,141 @@ export function saveBotHosting(record: BotHostingRecord): void {
     record.version_id ?? null,
     record.desired_running ?? 0,
     record.restart_attempts ?? 0,
+    record.mode ?? "polling",
+    record.webhook_secret ?? null,
+    record.webhook_port ?? null,
+    record.restarts ?? 0,
+    record.health_ok ?? null,
+    record.health_checked_at ?? null,
+    record.health_error ?? null,
     record.updated_at,
   );
 }
 
 export function deleteBotHosting(botId: string): void {
   db.prepare("DELETE FROM bot_hostings WHERE bot_id = ?").run(botId);
+}
+
+// ---------------------------------------------------------------------------
+// Application settings (admin panel; values are validated in app-settings.ts)
+// ---------------------------------------------------------------------------
+
+export function getAppSetting(key: string): string | null {
+  const row = db.prepare("SELECT value FROM app_settings WHERE key = ?").get(key) as
+    { value: string } | undefined;
+  return row?.value ?? null;
+}
+
+export function saveAppSetting(key: string, value: string, updatedAt: string): void {
+  db.prepare(
+    `INSERT INTO app_settings (key, value, updated_at) VALUES (?, ?, ?)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+  ).run(key, value, updatedAt);
+}
+
+// ---------------------------------------------------------------------------
+// Hosting alerts (owner notifications + admin monitoring)
+// ---------------------------------------------------------------------------
+
+export type HostingAlertKind =
+  "down" | "unhealthy" | "recovered" | "restart_gave_up" | "resource_limit";
+
+export type HostingAlertRecord = {
+  id: string;
+  bot_id: string;
+  user_id: string;
+  kind: HostingAlertKind;
+  severity: "info" | "warning" | "error";
+  message: string;
+  created_at: string;
+};
+
+const HOSTING_ALERTS_PER_BOT = 100;
+
+/** Records one alert and keeps only the newest 100 per bot. */
+export function addBotHostingAlert(input: {
+  botId: string;
+  userId: string;
+  kind: HostingAlertKind;
+  severity: "info" | "warning" | "error";
+  message: string;
+}): void {
+  const id = randomUUID();
+  const createdAt = new Date().toISOString();
+  db.prepare(
+    `INSERT INTO bot_hosting_alerts (id, bot_id, user_id, kind, severity, message, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    id,
+    input.botId,
+    input.userId,
+    input.kind,
+    input.severity,
+    input.message.slice(0, 4000),
+    createdAt,
+  );
+  db.prepare(
+    `DELETE FROM bot_hosting_alerts
+     WHERE bot_id = ? AND created_at < (
+       SELECT created_at FROM bot_hosting_alerts WHERE bot_id = ?
+       ORDER BY created_at DESC LIMIT 1 OFFSET ?
+     )`,
+  ).run(input.botId, input.botId, HOSTING_ALERTS_PER_BOT);
+}
+
+/** Newest alerts of one bot, oldest first for display. */
+export function listBotHostingAlerts(botId: string, limit = 20): HostingAlertRecord[] {
+  const rows = db
+    .prepare(
+      `SELECT * FROM bot_hosting_alerts WHERE bot_id = ?
+       ORDER BY created_at DESC, id DESC LIMIT ?`,
+    )
+    .all(botId, Math.max(1, Math.min(200, Math.floor(limit)))) as HostingAlertRecord[];
+  return rows.reverse();
+}
+
+/** Newest alerts across every bot, for the admin monitoring view. */
+export function listRecentHostingAlerts(limit = 50): (HostingAlertRecord & {
+  bot_name: string;
+  user_email: string;
+})[] {
+  return db
+    .prepare(
+      `SELECT a.*, b.name AS bot_name, u.email AS user_email
+       FROM bot_hosting_alerts a
+       LEFT JOIN bots b ON b.id = a.bot_id
+       LEFT JOIN users u ON u.id = a.user_id
+       ORDER BY a.created_at DESC, a.id DESC LIMIT ?`,
+    )
+    .all(Math.max(1, Math.min(500, Math.floor(limit)))) as (HostingAlertRecord & {
+    bot_name: string;
+    user_email: string;
+  })[];
+}
+
+/** Hosting rows plus names/emails and log volume, for the admin monitoring view. */
+export function listBotHostingOverview(): (Omit<BotHostingRecord, "webhook_secret"> & {
+  bot_name: string;
+  user_email: string;
+  log_rows: number;
+})[] {
+  return db
+    .prepare(
+      `SELECT h.bot_id, h.user_id, h.status, h.pid, h.started_at, h.stopped_at, h.last_error,
+              h.version_id, h.desired_running, h.restart_attempts, h.mode, h.webhook_port,
+              h.restarts, h.health_ok, h.health_checked_at, h.health_error, h.updated_at,
+              b.name AS bot_name, u.email AS user_email,
+              (SELECT COUNT(*) FROM bot_hosting_logs l WHERE l.bot_id = h.bot_id) AS log_rows
+       FROM bot_hostings h
+       LEFT JOIN bots b ON b.id = h.bot_id
+       LEFT JOIN users u ON u.id = h.user_id
+       ORDER BY h.updated_at DESC`,
+    )
+    .all() as (Omit<BotHostingRecord, "webhook_secret"> & {
+    bot_name: string;
+    user_email: string;
+    log_rows: number;
+  })[];
 }
 
 // ---------------------------------------------------------------------------

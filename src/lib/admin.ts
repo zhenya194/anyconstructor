@@ -1,9 +1,43 @@
 import { createServerFn } from "@tanstack/react-start";
 import { appError } from "./errors";
+import type { AppSettings } from "./app-settings";
 import type { TemplateReview } from "./db.server";
 import type { TemplateStatus } from "./templates";
 
 export type { TemplateReview };
+
+export type HostingMonitorRow = {
+  botId: string;
+  botName: string;
+  userEmail: string;
+  status: string;
+  pid: number | null;
+  mode: string;
+  restarts: number;
+  restartAttempts: number;
+  healthOk: boolean | null;
+  healthCheckedAt: string | null;
+  healthError: string | null;
+  lastError: string | null;
+  startedAt: string | null;
+  logRows: number;
+};
+
+export type HostingMonitorAlert = {
+  id: string;
+  botName: string;
+  userEmail: string;
+  kind: string;
+  severity: string;
+  message: string;
+  createdAt: string;
+};
+
+export type HostingAdminData = {
+  settings: AppSettings;
+  hostings: HostingMonitorRow[];
+  alerts: HostingMonitorAlert[];
+};
 
 /** Resolves the signed-in administrator or throws a localized error code. */
 async function requireAdmin() {
@@ -38,4 +72,49 @@ export const reviewTemplate = createServerFn({ method: "POST" })
     const status: TemplateStatus = data.decision === "approve" ? "approved" : "rejected";
     if (!db.setTemplateStatus(data.id, status)) throw appError("templateNotFound");
     return { ok: true, status };
+  });
+
+/** Hosting settings, every hosted bot and the newest alerts for the admin panel. */
+export const getHostingAdminData = createServerFn({ method: "POST" }).handler(
+  async (): Promise<HostingAdminData> => {
+    const { db } = await requireAdmin();
+    const { getAppSettings } = await import("./app-settings.server");
+    return {
+      settings: getAppSettings(),
+      hostings: db.listBotHostingOverview().map((row) => ({
+        botId: row.bot_id,
+        botName: row.bot_name ?? row.bot_id,
+        userEmail: row.user_email ?? "—",
+        status: row.status,
+        pid: row.pid,
+        mode: row.mode,
+        restarts: row.restarts ?? 0,
+        restartAttempts: row.restart_attempts ?? 0,
+        healthOk: row.health_ok === null ? null : row.health_ok === 1,
+        healthCheckedAt: row.health_checked_at ?? null,
+        healthError: row.health_error ?? null,
+        lastError: row.last_error ?? null,
+        startedAt: row.started_at ?? null,
+        logRows: row.log_rows ?? 0,
+      })),
+      alerts: db.listRecentHostingAlerts(50).map((alert) => ({
+        id: alert.id,
+        botName: alert.bot_name ?? alert.bot_id,
+        userEmail: alert.user_email ?? "—",
+        kind: alert.kind,
+        severity: alert.severity,
+        message: alert.message,
+        createdAt: alert.created_at,
+      })),
+    };
+  },
+);
+
+/** Replaces the operational settings; values are clamped by app-settings.ts. */
+export const saveHostingSettings = createServerFn({ method: "POST" })
+  .validator((input: unknown): { settings: unknown } => ({ settings: input }))
+  .handler(async ({ data }): Promise<{ settings: AppSettings }> => {
+    await requireAdmin();
+    const { updateAppSettings } = await import("./app-settings.server");
+    return { settings: updateAppSettings(data.settings) };
   });
