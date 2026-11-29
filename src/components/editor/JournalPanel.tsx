@@ -34,6 +34,7 @@ import {
 } from "@/lib/simulator/journal";
 import type { TriggerKind } from "@/lib/flow";
 import { cn } from "@/lib/utils";
+import { SlidingTabs } from "@/components/SlidingTabs";
 import { getBlockMeta, getInitMeta } from "./meta";
 
 type Filter = "all" | "audit" | "runs" | "errors";
@@ -249,6 +250,13 @@ export function JournalPanel({ botId, active }: { botId: string; active: boolean
     { id: "warn", label: t.journal.logsLevelWarnings },
     { id: "info", label: t.journal.logsLevelInfo },
   ];
+  // Views keep their icons in the shared sliding pill, same as the marketplace picker.
+  const viewTabs = views.map(({ id, label, icon: Icon, count }) => ({
+    id,
+    label,
+    icon: <Icon className="h-3.5 w-3.5 shrink-0" />,
+    ...(count ? { count } : {}),
+  }));
 
   const emptyText =
     filter === "audit"
@@ -291,52 +299,28 @@ export function JournalPanel({ botId, active }: { botId: string; active: boolean
         <Stat value={errorCount} label={t.journal.stats.errors} tone="error" />
       </div>
 
-      <div className="grid grid-cols-3 gap-1 border-b px-3 py-2">
-        {views.map((item) => {
-          const Icon = item.icon;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setView(item.id)}
-              aria-pressed={view === item.id}
-              className={cn(
-                "relative flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold transition-colors",
-                view === item.id
-                  ? "bg-primary/10 text-primary"
-                  : "text-muted-foreground hover:bg-secondary hover:text-foreground",
-              )}
-            >
-              <Icon className="h-4 w-4 shrink-0" />
-              <span className="truncate">{item.label}</span>
-              {!!item.count && (
-                <span className="rounded-full bg-red-500/15 px-1.5 text-[10px] font-bold text-red-600 dark:text-red-400">
-                  {item.count}
-                </span>
-              )}
-            </button>
-          );
-        })}
+      <div className="border-b px-3 py-2">
+        <SlidingTabs
+          className="w-full"
+          size="sm"
+          stretch
+          items={viewTabs}
+          value={view}
+          onChange={setView}
+          ariaLabel={t.journal.title}
+        />
       </div>
 
       {view === "events" && (
         <>
-          <div className="flex gap-1 overflow-x-auto border-b px-3 py-2">
-            {filters.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setFilter(item.id)}
-                className={cn(
-                  "shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition-colors",
-                  filter === item.id
-                    ? "border-primary bg-primary/10 text-primary"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {item.label}
-              </button>
-            ))}
+          <div className="border-b px-3 py-2">
+            <SlidingTabs
+              size="sm"
+              items={filters}
+              value={filter}
+              onChange={setFilter}
+              ariaLabel={t.journal.filterAll}
+            />
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto">
@@ -349,7 +333,7 @@ export function JournalPanel({ botId, active }: { botId: string; active: boolean
             ) : (
               eventGroups.map((group) => (
                 <section key={group.key}>
-                  <h3 className="sticky top-0 z-10 border-b bg-background/95 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground backdrop-blur">
+                  <h3 className="sticky top-0 z-10 border-b bg-background/95 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-primary backdrop-blur">
                     {group.label}
                   </h3>
                   {group.rows.map((row) => (
@@ -408,23 +392,13 @@ export function JournalPanel({ botId, active }: { botId: string; active: boolean
                 className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-muted-foreground"
               />
             </label>
-            <div className="flex gap-1 overflow-x-auto">
-              {logFilters.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setLogFilter(item.id)}
-                  className={cn(
-                    "shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors",
-                    logFilter === item.id
-                      ? "border-primary bg-primary/10 text-primary"
-                      : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
+            <SlidingTabs
+              size="sm"
+              items={logFilters}
+              value={logFilter}
+              onChange={setLogFilter}
+              ariaLabel={t.journal.logsStatus}
+            />
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto font-mono text-xs">

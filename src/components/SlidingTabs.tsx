@@ -1,9 +1,11 @@
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 export type SlidingTabItem<T extends string> = {
   id: T;
   label: string;
+  /** Optional icon shown before the label (journal views). */
+  icon?: ReactNode;
   /** Optional counter badge shown after the label (dashboard filters). */
   count?: number;
 };
@@ -94,6 +96,7 @@ export function SlidingTabs<T extends string>({
               active ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground",
             )}
           >
+            {item.icon && <span className="flex shrink-0 items-center">{item.icon}</span>}
             <span className={cn(stretch && "truncate")}>{item.label}</span>
             {item.count !== undefined && (
               <span
