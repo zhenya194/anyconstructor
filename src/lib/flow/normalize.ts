@@ -77,6 +77,29 @@ const INIT_BLOCK_TYPES: ReadonlySet<string> = new Set<InitBlockType>([
   "db_init",
 ]);
 
+/**
+ * Hard ceilings on flow structure. Auto-layout (firstFreeCell/findDropCell) is
+ * super-linear in item count, and parseFlow runs on every save and load of a
+ * single-threaded server, so a hand-crafted flow must not be able to stall it.
+ * Generous for real projects; flows past these bounds are rejected loudly
+ * instead of silently dropped.
+ */
+const MAX_COMMANDS = 300;
+const MAX_INIT_BLOCKS = 100;
+const MAX_STANDALONE_BLOCKS = 300;
+const MAX_TOTAL_BLOCKS = 2000;
+const MAX_CONNECTIONS = 1000;
+
+function countBlocks(blocks: Block[]): number {
+  let total = 0;
+  for (const block of blocks) {
+    total += 1;
+    const nested = nestedBlocks(block);
+    if (nested) total += countBlocks(nested);
+  }
+  return total;
+}
+
 /** True for bot-level init blocks (the «Инициализация» section), false for command blocks. */
 export function isInitBlock(b: Block | InitBlock): b is InitBlock {
   return INIT_BLOCK_TYPES.has(b.type);
@@ -730,6 +753,12 @@ export function parseFlow(raw: unknown, labels: NewBlockLabels = DEFAULT_NEW_BLO
       blocks?: unknown[];
     }[];
   } | null;
+  if (f && Array.isArray(f.init) && f.init.length > MAX_INIT_BLOCKS) {
+    throw appError("flowTooLarge");
+  }
+  if (f && Array.isArray(f.commands) && f.commands.length > MAX_COMMANDS) {
+    throw appError("flowTooLarge");
+  }
   const init: InitBlock[] = [];
   if (f && Array.isArray(f.init)) {
     for (const b of f.init) {
@@ -796,12 +825,27 @@ export function parseFlow(raw: unknown, labels: NewBlockLabels = DEFAULT_NEW_BLO
   }
   const rawFlow = (f ?? {}) as Record<string, unknown>;
   const standaloneBlocks: Block[] = [];
+  if (
+    Array.isArray(rawFlow["standaloneBlocks"]) &&
+    (rawFlow["standaloneBlocks"] as unknown[]).length > MAX_STANDALONE_BLOCKS
+  ) {
+    throw appError("flowTooLarge");
+  }
   if (Array.isArray(rawFlow["standaloneBlocks"])) {
     for (const b of rawFlow["standaloneBlocks"] as unknown[]) {
       const n = normalizeBlock(b as Record<string, unknown>, labels);
       if (n && !isInitBlock(n)) standaloneBlocks.push(n);
     }
   }
+
+  if (init.length > MAX_INIT_BLOCKS || standaloneBlocks.length > MAX_STANDALONE_BLOCKS) {
+    throw appError("flowTooLarge");
+  }
+  const totalBlocks =
+    init.length +
+    standaloneBlocks.reduce((n, block) => n + countBlocks([block]), 0) +
+    commands.reduce((n, command) => n + countBlocks(command.blocks), 0);
+  if (totalBlocks > MAX_TOTAL_BLOCKS) throw appError("flowTooLarge");
 
   const validIds = new Set<string>();
   // Nested container children are connectable too, so their ids must survive a save/load.
@@ -844,6 +888,8 @@ export function parseFlow(raw: unknown, labels: NewBlockLabels = DEFAULT_NEW_BLO
       }
     }
   }
+
+  if (connections.length > MAX_CONNECTIONS) throw appError("flowTooLarge");
 
   const flow: Flow = {
     commands,

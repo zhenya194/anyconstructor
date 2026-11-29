@@ -157,8 +157,13 @@ function isPrivateIpv6(ip: string): boolean {
   return false;
 }
 
-function isBlockedIp(ip: string): boolean {
-  return ip.includes(".") ? isPrivateIpv4(ip) : isPrivateIpv6(ip);
+/**
+ * True when an IP literal must not be contacted. The family check keys off the
+ * colon, not a dot: `::ffff:127.0.0.1` contains dots but is an IPv6 literal, and
+ * routing it to the IPv4 parser (which expects 4 numeric octets) let it through.
+ */
+export function isBlockedIp(ip: string): boolean {
+  return ip.includes(":") ? isPrivateIpv6(ip) : isPrivateIpv4(ip);
 }
 
 type ResolvedTarget = {

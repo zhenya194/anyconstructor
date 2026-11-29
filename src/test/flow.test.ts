@@ -614,6 +614,28 @@ describe("parseFlow", () => {
     expect(flow.layout["gone"]).toBeUndefined();
   });
 
+  it("rejects flows past the structural safety caps", () => {
+    const commands = Array.from({ length: 301 }, (_, i) => ({
+      id: `c${i}`,
+      name: `cmd${i}`,
+      description: "",
+      blocks: [],
+    }));
+    expect(() => parseFlow({ commands })).toThrow(/appError:flowTooLarge/);
+
+    const manyBlocks = Array.from({ length: 2001 }, (_, i) => ({
+      id: `b${i}`,
+      type: "message",
+      text: "x",
+    }));
+    expect(() =>
+      parseFlow({ commands: [{ id: "c1", name: "start", description: "", blocks: manyBlocks }] }),
+    ).toThrow(/appError:flowTooLarge/);
+
+    // A realistically sized flow still parses.
+    expect(parseFlow({ commands: commands.slice(0, 50) }).commands).toHaveLength(50);
+  });
+
   it("keeps initPos and sorts commands by reading order", () => {
     const flow = parseFlow({
       initPos: { c: 2, r: 3 },

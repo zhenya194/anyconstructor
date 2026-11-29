@@ -52,6 +52,9 @@ export const HTTP_PROXY_USER_LIMIT: RateLimitRule = { max: 60, windowMs: 60_000 
 /** Chat messages per user — stops one collaborator flooding the message table. */
 export const CHAT_USER_LIMIT: RateLimitRule = { max: 30, windowMs: 60_000 };
 
+/** AI assistant messages per user — every call spends the server's model credits. */
+export const AI_USER_LIMIT: RateLimitRule = { max: 20, windowMs: 60_000 };
+
 /** Hosting (re)starts per user — protects the server from process-spawn spam. */
 export const HOSTING_START_LIMIT: RateLimitRule = { max: 10, windowMs: 10 * 60_000 };
 

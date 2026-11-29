@@ -12,6 +12,7 @@ import {
   type TriggerKind,
 } from "@/lib/flow";
 import { generateBotFiles } from "@/lib/codegen";
+import { isBlockedIp } from "@/lib/secrets";
 import { FlowSimulator } from "@/lib/simulator/engine";
 
 const cmd = (name: string, blocks: Block[], trigger: TriggerKind = "command"): CommandBlock => ({
@@ -89,6 +90,31 @@ describe("flowSecretRefs", () => {
       ]),
     ]);
     expect(flowSecretRefs(flow)).toEqual(["NESTED"]);
+  });
+});
+
+describe("SSRF address guard", () => {
+  it("blocks private, loopback and link-local IPv4 addresses", () => {
+    for (const ip of ["0.0.0.0", "10.1.2.3", "127.0.0.1", "169.254.169.254", "192.168.1.1"]) {
+      expect(isBlockedIp(ip), ip).toBe(true);
+    }
+    expect(isBlockedIp("8.8.8.8")).toBe(false);
+    expect(isBlockedIp("1.1.1.1")).toBe(false);
+  });
+
+  it("blocks IPv6 loopback, unique-local and link-local addresses", () => {
+    for (const ip of ["::1", "::", "fd00::1", "fe80::1", "ff02::1"]) {
+      expect(isBlockedIp(ip), ip).toBe(true);
+    }
+    expect(isBlockedIp("2001:4860:4860::8888")).toBe(false);
+  });
+
+  it("blocks IPv4-mapped IPv6 literals that point at a private IPv4", () => {
+    // The literal contains dots, so it used to be routed to the IPv4 parser and
+    // slipped through, letting the proxy reach localhost / cloud metadata.
+    expect(isBlockedIp("::ffff:127.0.0.1")).toBe(true);
+    expect(isBlockedIp("::ffff:169.254.169.254")).toBe(true);
+    expect(isBlockedIp("::ffff:8.8.8.8")).toBe(false);
   });
 });
 

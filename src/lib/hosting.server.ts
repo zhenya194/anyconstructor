@@ -1454,6 +1454,43 @@ export async function readHostingLog(botId: string): Promise<string> {
   }
 }
 
+const MAX_WEBHOOK_BYTES = 1_000_000;
+
+/**
+ * Reads a request body without buffering past `max` bytes. `Request.text()`
+ * would happily buffer an unbounded chunked upload from the public internet
+ * before the size check ran; the declared length is only a fast path.
+ */
+async function readBodyBounded(request: Request, max: number): Promise<ArrayBuffer | null> {
+  const declared = Number(request.headers.get("content-length") ?? "");
+  if (Number.isFinite(declared) && declared > max) return null;
+  if (!request.body) return new ArrayBuffer(0);
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > max) {
+        await reader.cancel().catch(() => {});
+        return null;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const out = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return out.buffer;
+}
+
 /**
  * Proxies a Telegram webhook update from the public app URL to the bot's local
  * aiohttp server. The URL secret is the auth check; unknown/stopped bots get a
@@ -1477,8 +1514,8 @@ export async function handleHostingWebhook(
   if (entry.status !== "running" && entry.status !== "starting") {
     return new Response("Bot is not running", { status: 503 });
   }
-  const body = await request.text();
-  if (body.length > 1_000_000) return new Response("Payload too large", { status: 413 });
+  const body = await readBodyBounded(request, MAX_WEBHOOK_BYTES);
+  if (!body) return new Response("Payload too large", { status: 413 });
   try {
     const upstream = await fetch(`http://127.0.0.1:${entry.webhookPort}${entry.webhookPath}`, {
       method: "POST",

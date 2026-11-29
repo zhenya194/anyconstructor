@@ -516,6 +516,18 @@ export const deleteAccount = createServerFn({ method: "POST" })
     const user = requireUser(db.currentSessionUser());
     db.enforceRateLimit(`delete-account:${user.id}`, PASSWORD_CHANGE_LIMIT);
     if (!db.verifyUserPassword(user.id, data.password)) throw appError("wrongPassword");
+    // The database rows cascade away with the account, but the hosted child
+    // processes and their working directories are managed in memory/on disk and
+    // would keep polling the platform forever. Stop and remove them first.
+    const { removeHosting } = await import("./hosting.server");
+    for (const bot of db.listBots(user.id)) {
+      if (bot.user_id !== user.id) continue; // shared bots belong to someone else
+      try {
+        await removeHosting(bot.id);
+      } catch (err) {
+        console.error(`Failed to stop hosted bot ${bot.id} during account deletion`, err);
+      }
+    }
     db.deleteUserAccount(user.id);
     return { ok: true };
   });

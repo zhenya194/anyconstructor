@@ -378,6 +378,10 @@ export const sendAiMessage = createServerFn({ method: "POST" })
       // The assistant proposes flow edits and spends the server's AI credits, so
       // it is an editing action: viewers must not be able to call it.
       const { bot } = db.requireBotCapability(user.id, data.botId, "edit");
+      // Each call is a paid model request on the server's account; cap the rate
+      // so one account cannot run up the bill.
+      const { AI_USER_LIMIT } = await import("./auth-rate");
+      db.enforceRateLimit(`ai:${user.id}`, AI_USER_LIMIT);
       // Server-only: fetch/fs/API-key live behind this dynamic import.
       const { generateAiResponse } = await import("./openrouter.server");
 
