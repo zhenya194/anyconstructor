@@ -71,6 +71,32 @@ export function builtinMarketplaceTemplates(): BuiltinMarketplaceEntry[] {
   }));
 }
 
+/** Marketplace groups; user-published templates always belong to `community`. */
+export const TEMPLATE_CATEGORIES = ["engagement", "support", "commerce", "community"] as const;
+export type TemplateCategory = (typeof TEMPLATE_CATEGORIES)[number];
+
+export function isTemplateCategory(value: unknown): value is TemplateCategory {
+  return typeof value === "string" && (TEMPLATE_CATEGORIES as readonly string[]).includes(value);
+}
+
+/** Category of each built-in marketplace template. */
+export const BUILTIN_TEMPLATE_CATEGORY: Record<MarketplaceTemplateId, TemplateCategory> = {
+  quiz: "engagement",
+  support: "support",
+  faq: "support",
+  feedback: "engagement",
+  orders: "commerce",
+};
+
+/**
+ * Category shown in the marketplace. Built-in cards keep their curated group;
+ * templates saved by users are grouped as community templates.
+ */
+export function marketplaceTemplateCategory(id: string): TemplateCategory {
+  const builtin = builtinTemplateRef(id);
+  return builtin ? BUILTIN_TEMPLATE_CATEGORY[builtin.template] : "community";
+}
+
 /**
  * Platforms a marketplace entry can start a bot on. Built-in cards and
  * user-saved templates fit both, since the flow is fitted to the target

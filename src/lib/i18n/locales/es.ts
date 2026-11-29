@@ -603,6 +603,13 @@ export const es: Translation = {
       "Plantillas de bots gratuitas compartidas por la comunidad de BotForge. Elige una y empieza a crear.",
     searchPlaceholder: "Buscar plantillas…",
     filterAll: "Todas",
+    categoryLabel: "Categoría",
+    categories: {
+      engagement: "Interacción",
+      support: "Soporte",
+      commerce: "Ventas",
+      community: "Comunidad",
+    },
     free: "Gratis",
     publicLabel: "Pública",
     commands: (count) => `${count} comando${count === 1 ? "" : "s"}`,

@@ -171,6 +171,14 @@ export interface Translation {
     subtitle: string;
     searchPlaceholder: string;
     filterAll: string;
+    /** Label above the category filter when browsing templates. */
+    categoryLabel: string;
+    categories: {
+      engagement: string;
+      support: string;
+      commerce: string;
+      community: string;
+    };
     /** Label above the Telegram/Discord choice when starting a bot from a template. */
     platformLabel: string;
     free: string;

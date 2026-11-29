@@ -593,6 +593,13 @@ export const be: Translation = {
       "Бясплатныя шаблоны ботаў ад супольнасці BotForge. Выберыце адзін і пачынайце ствараць.",
     searchPlaceholder: "Пошук шаблонаў…",
     filterAll: "Усе",
+    categoryLabel: "Катэгорыя",
+    categories: {
+      engagement: "Уцягванне",
+      support: "Падтрымка",
+      commerce: "Продажы",
+      community: "Супольнасць",
+    },
     free: "Бясплатна",
     publicLabel: "Публічны",
     commands: (count) => slavicPlural(count, "каманда", "каманды", "каманд"),

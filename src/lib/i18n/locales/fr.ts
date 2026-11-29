@@ -611,6 +611,13 @@ export const fr: Translation = {
       "Modèles de bots gratuits partagés par la communauté BotForge. Choisissez-en un et commencez à construire.",
     searchPlaceholder: "Rechercher des modèles…",
     filterAll: "Tous",
+    categoryLabel: "Catégorie",
+    categories: {
+      engagement: "Engagement",
+      support: "Support",
+      commerce: "Ventes",
+      community: "Communauté",
+    },
     free: "Gratuit",
     publicLabel: "Public",
     commands: (count) => `${count} commande${count <= 1 ? "" : "s"}`,

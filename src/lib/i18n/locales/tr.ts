@@ -603,6 +603,13 @@ export const tr: Translation = {
       "BotForge topluluğunun paylaştığı ücretsiz bot şablonları. Birini seçin ve oluşturmaya başlayın.",
     searchPlaceholder: "Şablonlarda ara…",
     filterAll: "Tümü",
+    categoryLabel: "Kategori",
+    categories: {
+      engagement: "Etkileşim",
+      support: "Destek",
+      commerce: "Satış",
+      community: "Topluluk",
+    },
     free: "Ücretsiz",
     publicLabel: "Herkese açık",
     commands: (count) => `${count} komut`,
