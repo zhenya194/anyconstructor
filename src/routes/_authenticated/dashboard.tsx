@@ -471,15 +471,17 @@ function Dashboard() {
                       >
                         {project.name}
                       </Link>
-                      <button
-                        type="button"
-                        onClick={() => startRename(project)}
-                        title={t.dashboard.rename}
-                        aria-label={t.dashboard.rename}
-                        className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                      </button>
+                      {project.role !== "viewer" && (
+                        <button
+                          type="button"
+                          onClick={() => startRename(project)}
+                          title={t.dashboard.rename}
+                          aria-label={t.dashboard.rename}
+                          className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                      )}
                     </div>
                   )}
                   <div className="mt-0.5 flex flex-wrap items-center gap-2">
