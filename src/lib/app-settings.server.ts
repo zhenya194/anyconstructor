@@ -7,7 +7,6 @@
  */
 import { normalizeAppSettings, type AppSettings } from "./app-settings";
 import { getAppSetting, saveAppSetting } from "./db.server";
-import { setRuntimePromoEmails } from "./runtime-settings";
 
 const KEY = "app";
 
@@ -27,7 +26,6 @@ function load(): AppSettings {
 export function getAppSettings(): AppSettings {
   if (!cached) {
     cached = load();
-    setRuntimePromoEmails(cached.promoProEmails);
   }
   return cached;
 }
@@ -40,7 +38,6 @@ export function updateAppSettings(input: unknown): AppSettings {
   const next = normalizeAppSettings(input);
   saveAppSetting(KEY, JSON.stringify(next), new Date().toISOString());
   cached = next;
-  setRuntimePromoEmails(next.promoProEmails);
   return next;
 }
 

@@ -58,7 +58,6 @@ const en: LegalContent = {
           "create and secure your account and confirm your email address;",
           "save your bots and templates and let you collaborate on them;",
           "host and run the bots you publish on Telegram or Discord;",
-          "process subscriptions and provide paid plans;",
           "detect abuse, spam and security incidents;",
           "answer support requests and send essential service emails (password reset, security notices, welcome mail).",
         ],
@@ -150,43 +149,37 @@ const en: LegalContent = {
         ],
       },
       {
-        heading: "5. Plans and payment",
-        paragraphs: [
-          "BotForge has a free plan and paid plans. Paid plans are billed in advance for the selected period. If you cancel, the plan remains active until the end of the paid period; we do not automatically renew after cancellation. Prices and plan limits are shown on the pricing page and may change with notice.",
-        ],
-      },
-      {
-        heading: "6. Availability and changes",
+        heading: "5. Availability and changes",
         paragraphs: [
           "We work to keep BotForge available but do not guarantee uninterrupted operation. We may change, suspend or discontinue features. If we discontinue the service entirely, we will give reasonable notice so you can export your bots and data.",
         ],
       },
       {
-        heading: "7. Disclaimer",
+        heading: "6. Disclaimer",
         paragraphs: [
           "The service is provided “as is” and “as available”, without warranties of any kind to the extent permitted by law. We do not guarantee that a bot will work on every platform update or that AI-generated changes will be correct.",
         ],
       },
       {
-        heading: "8. Limitation of liability",
+        heading: "7. Limitation of liability",
         paragraphs: [
-          "To the extent permitted by law, we are not liable for indirect, incidental or consequential damages, lost profits or lost data arising from your use of the service. Our total liability is limited to the amount you paid us in the twelve months before the claim.",
+          "To the extent permitted by law, we are not liable for indirect, incidental or consequential damages, lost profits or lost data arising from your use of the service. Our total liability is limited to the maximum extent permitted by law.",
         ],
       },
       {
-        heading: "9. Termination",
+        heading: "8. Termination",
         paragraphs: [
           "You can stop using BotForge and delete your account at any time. We may suspend or terminate accounts that violate these terms, harm other users or expose us to legal risk. Sections that by their nature should survive termination (for example liability limits) remain in effect.",
         ],
       },
       {
-        heading: "10. Changes to these terms",
+        heading: "9. Changes to these terms",
         paragraphs: [
           "We may update these terms. The date at the top shows the latest version. Material changes will be announced by email or in the app before they apply. Continuing to use BotForge after that means you accept the updated terms.",
         ],
       },
       {
-        heading: "11. Contact",
+        heading: "10. Contact",
         paragraphs: ["Questions about these terms? Write to support@botforge.app."],
       },
     ],
@@ -232,7 +225,6 @@ const ru: LegalContent = {
           "создать и защитить аккаунт и подтвердить адрес электронной почты;",
           "сохранять ваших ботов и шаблоны и давать возможность работать над ними вместе;",
           "размещать и запускать ботов, которых вы публикуете в Telegram или Discord;",
-          "обрабатывать подписки и предоставлять платные тарифы;",
           "выявлять спам, злоупотребления и инциденты безопасности;",
           "отвечать на обращения и отправлять служебные письма (сброс пароля, уведомления о безопасности, приветственное письмо).",
         ],
@@ -324,43 +316,37 @@ const ru: LegalContent = {
         ],
       },
       {
-        heading: "5. Тарифы и оплата",
-        paragraphs: [
-          "У BotForge есть бесплатный и платные тарифы. Платные тарифы оплачиваются заранее за выбранный период. При отмене тариф действует до конца оплаченного периода и автоматически не продлевается. Цены и лимиты тарифов указаны на странице тарифов и могут меняться с предварительным уведомлением.",
-        ],
-      },
-      {
-        heading: "6. Доступность и изменения",
+        heading: "5. Доступность и изменения",
         paragraphs: [
           "Мы стараемся поддерживать BotForge в рабочем состоянии, но не гарантируем бесперебойную работу. Мы можем изменять, приостанавливать или прекращать отдельные функции. Если сервис будет закрыт полностью, мы сообщим об этом заранее, чтобы вы могли экспортировать ботов и данные.",
         ],
       },
       {
-        heading: "7. Отказ от гарантий",
+        heading: "6. Отказ от гарантий",
         paragraphs: [
           "Сервис предоставляется «как есть» и «по мере доступности», без гарантий любого рода в пределах, допускаемых законом. Мы не гарантируем, что бот будет работать после каждого обновления платформы или что изменения, сгенерированные ИИ, окажутся корректными.",
         ],
       },
       {
-        heading: "8. Ограничение ответственности",
+        heading: "7. Ограничение ответственности",
         paragraphs: [
-          "В пределах, допускаемых законом, мы не отвечаем за косвенные, случайные или последующие убытки, упущенную выгоду и потерю данных, возникшие из-за использования сервиса. Совокупная ответственность ограничена суммой, которую вы заплатили нам за двенадцать месяцев до предъявления требования.",
+          "В пределах, допускаемых законом, мы не отвечаем за косвенные, случайные или последующие убытки, упущенную выгоду и потерю данных, возникшие из-за использования сервиса. Совокупная ответственность ограничена в максимальной степени, допускаемой законом.",
         ],
       },
       {
-        heading: "9. Прекращение",
+        heading: "8. Прекращение",
         paragraphs: [
           "Вы можете перестать пользоваться BotForge и удалить аккаунт в любой момент. Мы можем приостановить или закрыть аккаунты, которые нарушают эти условия, вредят другим пользователям или создают для нас правовые риски. Положения, которые по смыслу должны действовать после прекращения (например, ограничение ответственности), сохраняют силу.",
         ],
       },
       {
-        heading: "10. Изменения условий",
+        heading: "9. Изменения условий",
         paragraphs: [
           "Мы можем обновлять эти условия. Дата в начале страницы показывает актуальную версию. О существенных изменениях мы сообщим по почте или в приложении до их вступления в силу. Продолжая пользоваться BotForge после этого, вы принимаете обновлённые условия.",
         ],
       },
       {
-        heading: "11. Связаться с нами",
+        heading: "10. Связаться с нами",
         paragraphs: ["Вопросы по условиям? Пишите на support@botforge.app."],
       },
     ],

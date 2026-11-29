@@ -39,8 +39,6 @@ export type HostingCopy = {
     webhookEnabled: string;
     pythonPath: string;
     pythonHint: string;
-    promoEmails: string;
-    promoHint: string;
     monitorTitle: string;
     monitorHint: string;
     empty: string;
@@ -98,8 +96,6 @@ const EN: HostingCopy = {
     webhookEnabled: "Allow Telegram webhook mode",
     pythonPath: "Python interpreter",
     pythonHint: "Empty = auto-detect (python3 / python).",
-    promoEmails: "Pro without payment (emails)",
-    promoHint: "Comma- or space-separated. Accounts get the Pro plan limit.",
     monitorTitle: "Hosted bots",
     monitorHint: "Live status, health checks, restarts and log volume per bot.",
     empty: "No bots have been hosted yet.",
@@ -157,8 +153,6 @@ const RU: HostingCopy = {
     webhookEnabled: "Разрешить webhook для Telegram",
     pythonPath: "Интерпретатор Python",
     pythonHint: "Пусто — автоопределение (python3 / python).",
-    promoEmails: "Pro без оплаты (email)",
-    promoHint: "Через запятую или пробел. Аккаунты получают лимит тарифа Pro.",
     monitorTitle: "Боты на хостинге",
     monitorHint: "Статус, health-check, перезапуски и объём логов по каждому боту.",
     empty: "Пока никто не запускал ботов на хостинге.",

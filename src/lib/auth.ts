@@ -6,8 +6,6 @@ export type SessionUser = {
   email: string;
   display_name: string | null;
   locale: string | null;
-  /** Subscription plan id; every account starts on "free". */
-  plan: string;
   /** The built-in administrator account seeded from ADMIN_EMAIL/ADMIN_PASSWORD. */
   is_admin: boolean;
 };

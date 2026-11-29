@@ -39,8 +39,6 @@ import type { TemplateStatus, TemplateVisibility } from "./templates";
 import type { HostingStatus } from "./hosting";
 import { parseFlow } from "./flow";
 import { isResetTokenActive, PASSWORD_RESET_TTL_MS } from "./password-reset";
-import { effectivePlan } from "./plans";
-import { getRuntimePromoEmails } from "./runtime-settings";
 import {
   createVerificationCode,
   EMAIL_CODE_ATTEMPT_LIMIT,
@@ -372,6 +370,10 @@ const MIGRATIONS: string[] = [
   CREATE INDEX IF NOT EXISTS idx_bot_hosting_alerts_created
     ON bot_hosting_alerts(created_at);
   `,
+  `
+  -- Subscription plans were removed; drop the leftover account column.
+  ALTER TABLE users DROP COLUMN plan;
+  `,
 ];
 
 function migrate(database: DatabaseSync): void {
@@ -417,14 +419,13 @@ function seedAdminAccount(): void {
     return;
   }
   db.prepare(
-    "INSERT INTO users (id, email, password_hash, display_name, locale, plan, created_at, is_admin) VALUES (?, ?, ?, ?, ?, ?, ?, 1)",
+    "INSERT INTO users (id, email, password_hash, display_name, locale, created_at, is_admin) VALUES (?, ?, ?, ?, ?, ?, 1)",
   ).run(
     randomUUID(),
     email,
     hashPassword(password),
     "Administrator",
     null,
-    "free",
     new Date().toISOString(),
   );
 }
@@ -441,7 +442,6 @@ type UserRow = {
   password_hash: string;
   display_name: string | null;
   locale: string | null;
-  plan: string;
   is_admin: number;
   created_at: string;
 };
@@ -500,14 +500,13 @@ export function createUser(
 ): SessionUser {
   const id = randomUUID();
   db.prepare(
-    "INSERT INTO users (id, email, password_hash, display_name, locale, plan, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-  ).run(id, email, hashPassword(password), displayName, locale, "free", new Date().toISOString());
+    "INSERT INTO users (id, email, password_hash, display_name, locale, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+  ).run(id, email, hashPassword(password), displayName, locale, new Date().toISOString());
   return {
     id,
     email,
     display_name: displayName,
     locale,
-    plan: effectivePlan("free", email, getRuntimePromoEmails()),
     is_admin: false,
   };
 }
@@ -612,13 +611,12 @@ export function getUserLocale(userId: string): string | null {
 /** Session user by id — used after an email confirmation code resolves the account. */
 export function getUserById(userId: string): SessionUser | null {
   const row = db
-    .prepare("SELECT id, email, display_name, locale, plan, is_admin FROM users WHERE id = ?")
+    .prepare("SELECT id, email, display_name, locale, is_admin FROM users WHERE id = ?")
     .get(userId) as (Omit<SessionUser, "is_admin"> & { is_admin: number }) | undefined;
   return row
     ? {
         ...row,
         locale: row.locale ?? null,
-        plan: effectivePlan(row.plan, row.email, getRuntimePromoEmails()),
         is_admin: row.is_admin === 1,
       }
     : null;
@@ -783,7 +781,7 @@ function userByToken(token: string): SessionUser | null {
   const tokenHash = hashToken(token);
   const row = db
     .prepare(
-      `SELECT u.id, u.email, u.display_name, u.locale, u.plan, u.is_admin, s.last_seen
+      `SELECT u.id, u.email, u.display_name, u.locale, u.is_admin, s.last_seen
        FROM sessions s
        JOIN users u ON u.id = s.user_id
        WHERE s.token_hash = ? AND s.expires_at > ?`,
@@ -797,7 +795,6 @@ function userByToken(token: string): SessionUser | null {
     email: row.email,
     display_name: row.display_name,
     locale: row.locale,
-    plan: effectivePlan(row.plan, row.email, getRuntimePromoEmails()),
     is_admin: row.is_admin === 1,
   };
 }

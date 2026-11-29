@@ -43,7 +43,6 @@ import {
   type HostingRuntimeState,
   type HostingStatus,
 } from "./hosting";
-import { hostedBotLimit } from "./plans";
 
 const DATA_DIR = path.resolve(process.cwd(), "data", "hosting");
 const BOTS_DIR = path.join(DATA_DIR, "bots");
@@ -1188,18 +1187,6 @@ export async function removeHosting(botId: string): Promise<void> {
   }
 }
 
-/** Running/starting bots of one user; `excludeBotId` lets a restart skip itself. */
-export function countRunningForUser(userId: string, excludeBotId?: string): number {
-  let count = 0;
-  for (const [botId, entry] of managed) {
-    if (botId === excludeBotId) continue;
-    if (entry.userId === userId && (entry.status === "starting" || entry.status === "running")) {
-      count++;
-    }
-  }
-  return count;
-}
-
 // ---------------------------------------------------------------------------
 // Startup reconcile
 // ---------------------------------------------------------------------------
@@ -1316,12 +1303,6 @@ async function reconcileOnce(): Promise<void> {
       fail("The bot no longer exists or the owner lost access.");
       continue;
     }
-    const limit = hostedBotLimit(db.getUserById(row.user_id)?.plan);
-    if ((runningByUser.get(row.user_id) ?? 0) >= limit) {
-      fail(`Hosting limit reached (${limit} bots per user).`);
-      continue;
-    }
-
     const platform: Platform = bot.platform === "discord" ? "discord" : "telegram";
     const token = resolveStoredToken(db, bot.id, platform);
     if (!token) {

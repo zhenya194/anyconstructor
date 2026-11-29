@@ -12,9 +12,6 @@ export function SiteHeader({ signedIn }: { signedIn: boolean }) {
       </Link>
       <div className="flex items-center gap-4">
         <MarketplaceLink />
-        <Link to="/pricing" className="text-sm font-semibold hover:text-primary">
-          {t.pricing.nav}
-        </Link>
         <ThemeToggle />
         <Link
           to={signedIn ? "/dashboard" : "/auth"}

@@ -22,7 +22,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { localizeServerError, useTranslation, LOCALES, type Locale } from "@/lib/i18n";
-import { hostedBotLimit } from "@/lib/plans";
 
 export const Route = createFileRoute("/_authenticated/account")({
   head: () => ({
@@ -160,19 +159,6 @@ function AccountPage() {
       <main className="mx-auto max-w-3xl px-6 py-10">
         <h1 className="text-3xl font-bold">{t.account.accountSettings}</h1>
         <p className="mt-2 text-muted-foreground">{user.email}</p>
-
-        <section className="mt-8 flex items-center justify-between gap-4 rounded-2xl border bg-card p-6">
-          <div>
-            <h2 className="font-semibold">{t.account.plan}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">{t.account.planHint}</p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {t.account.planLimit(hostedBotLimit(user.plan))}
-            </p>
-          </div>
-          <span className="shrink-0 rounded-full bg-primary/10 px-4 py-1.5 text-sm font-semibold text-primary">
-            {user.plan === "pro" ? t.pricing.pro.name : t.pricing.free.name}
-          </span>
-        </section>
 
         <form onSubmit={submitLocale} className="mt-8 space-y-3 rounded-2xl border bg-card p-6">
           <h2 className="font-semibold">{t.account.language}</h2>

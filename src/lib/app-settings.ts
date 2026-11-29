@@ -2,8 +2,8 @@
  * Runtime-tunable application settings.
  *
  * Historically these lived in environment variables (HOSTING_*,
- * ANYCONSTRUCTOR_PYTHON, PROMO_PRO_EMAILS). They are ordinary operational
- * knobs, not deployment secrets, so they are stored in SQLite and edited from
+ * ANYCONSTRUCTOR_PYTHON). They are ordinary operational knobs, not deployment
+ * secrets, so they are stored in SQLite and edited from
  * the admin panel instead. `.env` is now reserved for credentials and the
  * few values that must be known before the database opens.
  *
@@ -42,8 +42,6 @@ export type AppSettings = {
   hosting: HostingSettings;
   /** Python interpreter for the shared bot virtualenv; empty = auto-detect. */
   pythonPath: string;
-  /** Emails that receive the Pro plan without payment (comma/space separated). */
-  promoProEmails: string;
 };
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
@@ -62,7 +60,6 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
     webhookEnabled: true,
   },
   pythonPath: "",
-  promoProEmails: "",
 };
 
 const LIMITS = {
@@ -172,7 +169,5 @@ export function normalizeAppSettings(value: unknown): AppSettings {
       webhookEnabled: bool(hosting["webhookEnabled"], d.webhookEnabled),
     },
     pythonPath: pythonPath.slice(0, 512),
-    promoProEmails:
-      typeof raw["promoProEmails"] === "string" ? raw["promoProEmails"].trim().slice(0, 4000) : "",
   };
 }

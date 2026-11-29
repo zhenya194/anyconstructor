@@ -10,8 +10,8 @@ void import("./lib/hosting.server")
   .then((m) => m.reconcileHosting())
   .catch((err) => console.error("Failed to start the hosting reconciler", err));
 
-// Load admin-editable settings before the first sign-in so plan/promo checks and
-// hosting defaults see persisted values instead of their built-in defaults.
+// Load admin-editable settings at startup so hosting defaults see persisted
+// values instead of their built-in defaults.
 void import("./lib/app-settings.server")
   .then((m) => m.getAppSettings())
   .catch((err) => console.error("Failed to load app settings", err));

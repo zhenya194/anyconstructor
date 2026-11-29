@@ -66,39 +66,10 @@ export interface Translation {
     features: string;
     howItWorks: string;
     marketplace: string;
-    pricing: string;
     dashboard: string;
     privacy: string;
     terms: string;
     rights: string;
-  };
-  /** Pricing page and the plans section on the landing page. */
-  pricing: {
-    nav: string;
-    pageTitle: string;
-    badge: string;
-    title: string;
-    subtitle: string;
-    details: string;
-    free: {
-      name: string;
-      price: string;
-      period: string;
-      desc: string;
-      features: string[];
-      cta: string;
-    };
-    pro: {
-      name: string;
-      price: string;
-      period: string;
-      badge: string;
-      desc: string;
-      features: string[];
-      cta: string;
-      note: string;
-    };
-    footnote: string;
   };
   auth: {
     pageTitle: string;
@@ -227,10 +198,6 @@ export interface Translation {
   account: {
     pageTitle: string;
     backToBots: string;
-    plan: string;
-    planHint: string;
-    /** Simultaneous hosted-bot ceiling of the current plan; receives the limit. */
-    planLimit: (max: number) => string;
     signOut: string;
     accountSettings: string;
     displayName: string;
@@ -543,8 +510,6 @@ export interface Translation {
     hostingTokenRequired: (name: string) => string;
     /** Token contains characters that cannot be written to .env. */
     invalidHostingToken: string;
-    /** Too many bots hosted at once; receives the per-user cap. */
-    hostingLimit: (max: number) => string;
     /** The requested saved version does not exist (anymore) for this bot. */
     versionNotFound: string;
     versionNameRequired: string;

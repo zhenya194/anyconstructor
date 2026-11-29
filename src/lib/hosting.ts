@@ -8,7 +8,6 @@ import { appError } from "./errors";
 import { checkFlowSize } from "./bots";
 import { parseFlow, flowSecretRefs, type Flow } from "./flow";
 import { HOSTING_START_LIMIT } from "./auth-rate";
-import { hostedBotLimit } from "./plans";
 
 export type HostingStatus = "stopped" | "starting" | "running" | "error";
 
@@ -235,11 +234,6 @@ export const startBotHosting = createServerFn({ method: "POST" })
     if (!token) throw appError("hostingTokenRequired", tokenName);
 
     const manager = await import("./hosting.server");
-    // The bot being (re)started does not count against its owner's own limit.
-    const limit = hostedBotLimit(user.plan);
-    if (manager.countRunningForUser(user.id, bot.id) >= limit) {
-      throw appError("hostingLimit", limit);
-    }
     db.enforceRateLimit(`hosting-start:${user.id}`, HOSTING_START_LIMIT);
 
     // A saved version runs exactly as it was snapshotted; the current flow comes

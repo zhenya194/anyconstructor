@@ -31,11 +31,6 @@ export function SiteFooter() {
                 {t.footer.marketplace}
               </Link>
             </li>
-            <li>
-              <Link to="/pricing" className="hover:text-primary">
-                {t.footer.pricing}
-              </Link>
-            </li>
           </ul>
         </nav>
 
