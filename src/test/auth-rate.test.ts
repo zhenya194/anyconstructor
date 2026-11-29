@@ -31,7 +31,25 @@ describe("nextRateDecision", () => {
     const d = nextRateDecision(atCap, NOW + 1000, LOGIN_EMAIL_LIMIT);
     expect(d.blocked).toBe(true);
     expect(d.state).toEqual(atCap);
-    expect(d.retryAfterMs).toBe(LOGIN_EMAIL_LIMIT.windowMs - 1000);
+    expect(d.retryAfterMs).toBe((LOGIN_EMAIL_LIMIT.cooldownMs ?? 0) - 1000);
+  });
+
+  it("starts the 15-second pause when the fifth attempt is recorded", () => {
+    const d = nextRateDecision(
+      { attempts: LOGIN_EMAIL_LIMIT.max - 1, windowStart: NOW - 60_000 },
+      NOW,
+      LOGIN_EMAIL_LIMIT,
+    );
+    expect(d.blocked).toBe(false);
+    expect(d.state).toEqual({ attempts: LOGIN_EMAIL_LIMIT.max, windowStart: NOW });
+  });
+
+  it("resets the streak once the short pause elapses", () => {
+    const atCap = { attempts: LOGIN_EMAIL_LIMIT.max, windowStart: NOW };
+    const after = NOW + (LOGIN_EMAIL_LIMIT.cooldownMs ?? 0);
+    const d = nextRateDecision(atCap, after, LOGIN_EMAIL_LIMIT);
+    expect(d.blocked).toBe(false);
+    expect(d.state).toEqual({ attempts: 1, windowStart: after });
   });
 
   it("resets the window after it expires", () => {

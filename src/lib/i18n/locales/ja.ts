@@ -178,6 +178,8 @@ export const ja: Translation = {
       seconds < 60
         ? `試行回数が多すぎます。${seconds}秒後にお試しください。`
         : `試行回数が多すぎます。${Math.ceil(seconds / 60)}分後にお試しください。`,
+    loginRateLimited: (seconds) =>
+      `連続したログイン試行が多すぎます。${seconds}秒間ログインを停止しました。`,
     invalidMailId: "メール ID が無効です",
     invalidTemplateId: "テンプレート ID が無効です",
     consentRequired: "利用規約とプライバシーポリシーに同意してください",

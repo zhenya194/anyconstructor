@@ -195,6 +195,8 @@ export const de: Translation = {
       seconds < 60
         ? `Zu viele Versuche. Versuchen Sie es in ${seconds} Sek. erneut.`
         : `Zu viele Versuche. Versuchen Sie es in ${Math.ceil(seconds / 60)} Min. erneut.`,
+    loginRateLimited: (seconds) =>
+      `Zu viele Anmeldeversuche hintereinander. Die Anmeldung ist für ${seconds} Sek. pausiert.`,
     invalidMailId: "Ungültige Nachrichten-ID",
     invalidTemplateId: "Ungültige Vorlagen-ID",
     consentRequired: "Bitte akzeptiere die Nutzungsbedingungen und die Datenschutzerklärung",

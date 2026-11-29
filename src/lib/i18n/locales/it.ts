@@ -182,6 +182,8 @@ export const it: Translation = {
       seconds < 60
         ? `Troppi tentativi. Riprova tra ${seconds} s.`
         : `Troppi tentativi. Riprova tra ${Math.ceil(seconds / 60)} min.`,
+    loginRateLimited: (seconds) =>
+      `Troppi tentativi di accesso consecutivi. L'accesso è sospeso per ${seconds} s.`,
     invalidMailId: "ID del messaggio non valido",
     invalidTemplateId: "ID del modello non valido",
     consentRequired: "Accetta i Termini di utilizzo e l'Informativa sulla privacy",

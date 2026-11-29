@@ -184,6 +184,8 @@ export const hi: Translation = {
       seconds < 60
         ? `बहुत अधिक प्रयास। ${seconds} सेकंड में फिर कोशिश करें।`
         : `बहुत अधिक प्रयास। ${Math.ceil(seconds / 60)} मिनट में फिर कोशिश करें।`,
+    loginRateLimited: (seconds) =>
+      `लगातार बहुत अधिक साइन-इन प्रयास। साइन-इन ${seconds} सेकंड के लिए रोका गया है।`,
     invalidMailId: "अमान्य मेल आईडी",
     invalidTemplateId: "अमान्य टेम्पलेट आईडी",
     consentRequired: "कृपया उपयोग की शर्तों और गोपनीयता नीति से सहमत हों",

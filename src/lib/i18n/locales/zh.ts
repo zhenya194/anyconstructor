@@ -176,6 +176,7 @@ export const zh: Translation = {
       seconds < 60
         ? `尝试次数过多。请在 ${seconds} 秒后重试。`
         : `尝试次数过多。请在 ${Math.ceil(seconds / 60)} 分钟后重试。`,
+    loginRateLimited: (seconds) => `连续登录尝试次数过多。登录已暂停 ${seconds} 秒。`,
     invalidMailId: "邮件 ID 无效",
     invalidTemplateId: "模板 ID 无效",
     consentRequired: "请阅读并同意使用条款和隐私政策",

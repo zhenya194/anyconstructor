@@ -180,6 +180,8 @@ export const ru: Translation = {
       seconds < 60
         ? `Слишком много попыток. Попробуйте через ${seconds} сек.`
         : `Слишком много попыток. Попробуйте через ${Math.ceil(seconds / 60)} мин.`,
+    loginRateLimited: (seconds) =>
+      `Слишком много попыток входа подряд. Вход приостановлен на ${seconds} сек.`,
     invalidMailId: "Некорректный id письма",
     invalidTemplateId: "Некорректный id шаблона",
     consentRequired: "Пожалуйста, примите условия использования и политику конфиденциальности",

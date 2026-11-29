@@ -186,6 +186,8 @@ export const pl: Translation = {
       seconds < 60
         ? `Zbyt wiele prób. Spróbuj ponownie za ${seconds} s.`
         : `Zbyt wiele prób. Spróbuj ponownie za ${Math.ceil(seconds / 60)} min.`,
+    loginRateLimited: (seconds) =>
+      `Zbyt wiele prób logowania pod rząd. Logowanie wstrzymane na ${seconds} s.`,
     invalidMailId: "Nieprawidłowy identyfikator wiadomości",
     invalidTemplateId: "Nieprawidłowy identyfikator szablonu",
     consentRequired: "Zaakceptuj Warunki korzystania i Politykę prywatności",

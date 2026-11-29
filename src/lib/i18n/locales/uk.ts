@@ -184,6 +184,8 @@ export const uk: Translation = {
       seconds < 60
         ? `Занадто багато спроб. Спробуйте через ${seconds} с.`
         : `Занадто багато спроб. Спробуйте через ${Math.ceil(seconds / 60)} хв.`,
+    loginRateLimited: (seconds) =>
+      `Занадто багато спроб входу поспіль. Вхід призупинено на ${seconds} с.`,
     invalidMailId: "Некоректний id листа",
     invalidTemplateId: "Некоректний id шаблону",
     consentRequired: "Будь ласка, прийміть умови використання та політику конфіденційності",

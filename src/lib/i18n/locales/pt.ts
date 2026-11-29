@@ -184,6 +184,8 @@ export const pt: Translation = {
       seconds < 60
         ? `Muitas tentativas. Tente novamente em ${seconds} s.`
         : `Muitas tentativas. Tente novamente em ${Math.ceil(seconds / 60)} min.`,
+    loginRateLimited: (seconds) =>
+      `Muitas tentativas de login seguidas. O login está pausado por ${seconds} s.`,
     invalidMailId: "ID de mensagem inválido",
     invalidTemplateId: "ID de modelo inválido",
     consentRequired: "Aceite os Termos de Uso e a Política de Privacidade",

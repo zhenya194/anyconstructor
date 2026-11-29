@@ -181,6 +181,8 @@ export const fr: Translation = {
       seconds < 60
         ? `Trop de tentatives. Réessayez dans ${seconds} s.`
         : `Trop de tentatives. Réessayez dans ${Math.ceil(seconds / 60)} min.`,
+    loginRateLimited: (seconds) =>
+      `Trop de tentatives de connexion d'affilée. La connexion est suspendue pendant ${seconds} s.`,
     invalidMailId: "Identifiant de message invalide",
     invalidTemplateId: "Identifiant de modèle invalide",
     consentRequired:

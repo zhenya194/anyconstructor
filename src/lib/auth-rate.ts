@@ -6,11 +6,19 @@ export type RateLimitRule = {
   max: number;
   /** Window length in milliseconds. */
   windowMs: number;
+  /**
+   * Optional short pause once the cap is hit instead of waiting out the window.
+   * When it elapses the streak resets, so the caller gets a fresh set of attempts.
+   */
+  cooldownMs?: number;
 };
 
 export type RateState = {
   attempts: number;
-  /** Epoch ms when the current window started. */
+  /**
+   * Epoch ms when the current window started — or, for rules with `cooldownMs`,
+   * when the cap was hit, which is what the pause is measured from.
+   */
   windowStart: number;
 };
 
@@ -25,8 +33,16 @@ export type RateDecision = {
 /** Failed sign-ins from one IP. Generous vs. email: NAT/shared IPs must not lock out everyone. 15-minute window. */
 export const LOGIN_IP_LIMIT: RateLimitRule = { max: 15, windowMs: 15 * 60_000 };
 
-/** Failed sign-ins for one account — the actual brute-force guard. 15-minute window. */
-export const LOGIN_EMAIL_LIMIT: RateLimitRule = { max: 5, windowMs: 15 * 60_000 };
+/**
+ * Failed sign-ins for one account: five in a row pause sign-in for 15 seconds
+ * (a short cooldown, not a long lockout). The 15-minute window keeps the streak
+ * counting across slow typists; IP-wide protection still throttles real attacks.
+ */
+export const LOGIN_EMAIL_LIMIT: RateLimitRule = {
+  max: 5,
+  windowMs: 15 * 60_000,
+  cooldownMs: 15_000,
+};
 
 /** Password changes and account deletion for one account. 15-minute window. */
 export const PASSWORD_CHANGE_LIMIT: RateLimitRule = { max: 5, windowMs: 15 * 60_000 };
@@ -73,14 +89,25 @@ export function nextRateDecision(
     return { state: { attempts: 1, windowStart: now }, blocked: false, retryAfterMs: 0 };
   }
   if (state.attempts >= rule.max) {
+    if (rule.cooldownMs !== undefined) {
+      const pauseLeftMs = state.windowStart + rule.cooldownMs - now;
+      if (pauseLeftMs > 0) return { state, blocked: true, retryAfterMs: pauseLeftMs };
+      // The pause has been served: the streak starts over.
+      return { state: { attempts: 1, windowStart: now }, blocked: false, retryAfterMs: 0 };
+    }
     return {
       state,
       blocked: true,
       retryAfterMs: Math.max(0, state.windowStart + rule.windowMs - now),
     };
   }
+  const attempts = state.attempts + 1;
   return {
-    state: { attempts: state.attempts + 1, windowStart: state.windowStart },
+    state: {
+      attempts,
+      // Mark when the cap was hit, so the cooldown is measured from that moment.
+      windowStart: rule.cooldownMs !== undefined && attempts === rule.max ? now : state.windowStart,
+    },
     blocked: false,
     retryAfterMs: 0,
   };

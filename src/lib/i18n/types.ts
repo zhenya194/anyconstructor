@@ -485,6 +485,8 @@ export interface Translation {
     collaboratorNotFound: string;
     /** Rate-limit hit; receives seconds until the window resets. */
     rateLimited: (seconds: number) => string;
+    /** Too many failed sign-ins in a row; the pause length in seconds is passed. */
+    loginRateLimited: (seconds: number) => string;
     invalidMailId: string;
     invalidTemplateId: string;
     /** Generic signup failure — must not reveal whether the email is registered. */

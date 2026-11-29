@@ -2172,11 +2172,11 @@ export function applyRateLimit(
 }
 
 /** Guard helper: throws a coded user-facing error (the client localizes it) when the bucket is over its rule. */
-export function enforceRateLimit(bucket: string, rule: RateLimitRule): void {
+export function enforceRateLimit(bucket: string, rule: RateLimitRule, code = "rateLimited"): void {
   const result = applyRateLimit(bucket, (state, now) => nextRateDecision(state, now, rule));
   if (result.blocked) {
     const seconds = Math.ceil(result.retryAfterMs / 1000);
-    throw appError("rateLimited", seconds);
+    throw appError(code, seconds);
   }
 }
 

@@ -182,6 +182,8 @@ export const es: Translation = {
       seconds < 60
         ? `Demasiados intentos. Vuelve a intentarlo en ${seconds} s.`
         : `Demasiados intentos. Vuelve a intentarlo en ${Math.ceil(seconds / 60)} min.`,
+    loginRateLimited: (seconds) =>
+      `Demasiados intentos de inicio de sesión seguidos. El inicio de sesión está en pausa durante ${seconds} s.`,
     invalidMailId: "ID de correo no válido",
     invalidTemplateId: "ID de plantilla no válido",
     consentRequired: "Acepta los Términos de uso y la Política de privacidad",

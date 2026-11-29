@@ -179,6 +179,8 @@ export const en: Translation = {
       seconds < 60
         ? `Too many attempts. Try again in ${seconds} sec.`
         : `Too many attempts. Try again in ${Math.ceil(seconds / 60)} min.`,
+    loginRateLimited: (seconds) =>
+      `Too many sign-in attempts in a row. Sign-in is paused for ${seconds} sec.`,
     invalidMailId: "Invalid mail id",
     invalidTemplateId: "Invalid template id",
     consentRequired: "Please accept the Terms of Use and Privacy Policy",

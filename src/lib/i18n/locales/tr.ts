@@ -181,6 +181,8 @@ export const tr: Translation = {
       seconds < 60
         ? `Çok fazla deneme. ${seconds} saniye sonra tekrar deneyin.`
         : `Çok fazla deneme. ${Math.ceil(seconds / 60)} dakika sonra tekrar deneyin.`,
+    loginRateLimited: (seconds) =>
+      `Arka arkaya çok fazla giriş denemesi. Giriş ${seconds} saniye duraklatıldı.`,
     invalidMailId: "Geçersiz posta kimliği",
     invalidTemplateId: "Geçersiz şablon kimliği",
     consentRequired: "Lütfen Kullanım Koşulları'nı ve Gizlilik Politikası'nı kabul edin",

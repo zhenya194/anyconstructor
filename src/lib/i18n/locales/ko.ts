@@ -179,6 +179,8 @@ export const ko: Translation = {
       seconds < 60
         ? `시도가 너무 많습니다. ${seconds}초 후에 다시 시도하세요.`
         : `시도가 너무 많습니다. ${Math.ceil(seconds / 60)}분 후에 다시 시도하세요.`,
+    loginRateLimited: (seconds) =>
+      `연속 로그인 시도가 너무 많습니다. ${seconds}초 동안 로그인이 일시 중지됩니다.`,
     invalidMailId: "잘못된 메일 ID입니다",
     invalidTemplateId: "잘못된 템플릿 ID입니다",
     consentRequired: "이용약관 및 개인정보 처리방침에 동의해 주세요",
