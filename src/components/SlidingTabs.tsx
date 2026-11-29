@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
 export type SlidingTabItem<T extends string> = {
@@ -37,14 +37,30 @@ export function SlidingTabs<T extends string>({
   // Labels and counts can change (locale switch, new bots), so the pill re-measures.
   const signature = items.map((item) => `${item.label}:${item.count ?? ""}`).join("|");
 
-  useLayoutEffect(() => {
+  const measure = useCallback(() => {
     if (value === null) {
-      setPill({ left: 0, width: 0 });
+      setPill((prev) => (prev.width === 0 && prev.left === 0 ? prev : { left: 0, width: 0 }));
       return;
     }
     const el = refs.current[value];
-    if (el) setPill({ left: el.offsetLeft, width: el.offsetWidth });
-  }, [value, signature]);
+    if (!el) return;
+    const left = el.offsetLeft;
+    const width = el.offsetWidth;
+    setPill((prev) => (prev.left === left && prev.width === width ? prev : { left, width }));
+  }, [value]);
+
+  useLayoutEffect(() => {
+    measure();
+    // Panels stay mounted while hidden (`display: none`), so the first measurement can
+    // be 0×0. Observing the buttons re-measures once the tab strip becomes visible,
+    // keeping the active pill under its label instead of leaving it invisible.
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    for (const el of Object.values(refs.current) as (HTMLButtonElement | null | undefined)[]) {
+      if (el) observer.observe(el);
+    }
+    return () => observer.disconnect();
+  }, [measure, signature]);
 
   return (
     <div
