@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, useMemo, type FormEvent } from "react";
-import { Search, Trash2, X, Pencil, Check } from "lucide-react";
+import { Check, ChevronDown, Pencil, Search, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { signOut } from "@/lib/auth";
 import { createBot, deleteBot, listBots, renameBot } from "@/lib/bots";
@@ -42,6 +42,7 @@ function Dashboard() {
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renamingKind, setRenamingKind] = useState<Project["kind"]>("telegram");
   const [renameValue, setRenameValue] = useState("");
+  const [templatesOpen, setTemplatesOpen] = useState(true);
 
   const bots = useQuery({
     queryKey: ["bots"],
@@ -255,8 +256,23 @@ function Dashboard() {
             </div>
             {myTemplates.length > 0 && (
               <div className="mt-5">
-                <p className="text-sm font-semibold">{t.dashboard.myTemplates}</p>
-                <div className="mt-2 grid gap-2 sm:grid-cols-3">
+                <button
+                  type="button"
+                  onClick={() => setTemplatesOpen((open) => !open)}
+                  aria-expanded={templatesOpen}
+                  className="flex w-full items-center gap-2 text-left text-sm font-semibold"
+                >
+                  <ChevronDown
+                    className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${
+                      templatesOpen ? "" : "-rotate-90"
+                    }`}
+                  />
+                  {t.dashboard.myTemplates}
+                  <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                    {myTemplates.length}
+                  </span>
+                </button>
+                <div className={`mt-2 grid gap-2 sm:grid-cols-3 ${templatesOpen ? "" : "hidden"}`}>
                   {myTemplates.map((tpl) => {
                     const choice = `custom:${tpl.id}` as const;
                     const active = template === choice;
