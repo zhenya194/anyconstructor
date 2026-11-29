@@ -108,6 +108,7 @@ import {
   type CommandBlock,
   type Flow,
   type InitBlock,
+  type Footprint,
   type InitBlockType,
   type PlacedItem,
   type Platform,
@@ -144,6 +145,23 @@ export const Route = createFileRoute("/_authenticated/bots/$id")({
   }),
   component: Editor,
 });
+
+/**
+ * Cell for an item that is being placed. A drop keeps the release cell (sub-cell precision,
+ * and only a real cover by another item pushes it aside), while an item added by a click
+ * has no release point and takes the nearest free cell to `fallback`.
+ */
+function placementCell(
+  taken: PlacedItem[],
+  drop: Cell | undefined,
+  fallback: Cell,
+  size: Footprint,
+  selfId: string,
+): Cell {
+  return drop
+    ? findDropCell(taken, drop, size, selfId)
+    : findFreeCell(taken, fallback, size, selfId);
+}
 
 function Editor() {
   const { id } = Route.useParams();
@@ -1116,9 +1134,10 @@ function Editor() {
       blocks: [],
     };
     update((f) => {
-      f.layout[c.id] = findFreeCell(
+      f.layout[c.id] = placementCell(
         planeItems(f),
-        cell ?? viewCenterCell(),
+        cell,
+        viewCenterCell(),
         commandFootprint(c, f.layout),
         c.id,
       );
@@ -1147,9 +1166,10 @@ function Editor() {
         f.standaloneBlocks = f.standaloneBlocks ?? [];
         f.standaloneBlocks.push(block);
         const taken = planeItems(f);
-        f.layout[block.id] = findFreeCell(
+        f.layout[block.id] = placementCell(
           taken,
-          opts.cell ?? centerCell(taken),
+          opts.cell,
+          centerCell(taken),
           blockFootprint(block, f.layout),
           block.id,
         );
@@ -1178,9 +1198,10 @@ function Editor() {
         list.push(block);
         return;
       }
-      f.layout[block.id] = findFreeCell(
+      f.layout[block.id] = placementCell(
         taken,
-        opts?.cell ?? centerCell(taken),
+        opts?.cell,
+        centerCell(taken),
         blockFootprint(block, f.layout),
         block.id,
       );
@@ -1194,9 +1215,10 @@ function Editor() {
     update((f) => {
       const block = newInitBlock(type);
       const taken = initItems(f);
-      f.layout[block.id] = findFreeCell(
+      f.layout[block.id] = placementCell(
         taken,
-        cell ?? centerCell(taken),
+        cell,
+        centerCell(taken),
         blockFootprint(block, f.layout),
         block.id,
       );
