@@ -42,7 +42,7 @@ export function PreviewBlock({ b }: { b: Block | InitBlock }) {
           {b.admins.map((a, i) => (
             <div key={i} className="text-xs">
               <p className="font-medium">{a.userId ? `ID ${a.userId}` : t.preview.idNotSet}</p>
-              <p className="text-[10px] text-muted-foreground">
+              <p className="text-[11px] text-muted-foreground">
                 {a.permissions.length > 0
                   ? a.permissions.map((k) => t.editor.adminPermissions[k]).join(" · ")
                   : t.preview.noPermissions}
@@ -64,12 +64,12 @@ export function PreviewBlock({ b }: { b: Block | InitBlock }) {
           </p>
           <div className="space-y-2 border-l-2 border-dashed border-orange-500/40 pl-3">
             {b.blocks.length === 0 ? (
-              <p className="text-[10px] text-muted-foreground">{t.preview.noBlocks}</p>
+              <p className="text-[11px] text-muted-foreground">{t.preview.noBlocks}</p>
             ) : (
               b.blocks.map((x) => <PreviewBlock key={x.id} b={x} />)
             )}
           </div>
-          <p className="text-[10px] text-muted-foreground">{t.preview.nonAdminSkips}</p>
+          <p className="text-[11px] text-muted-foreground">{t.preview.nonAdminSkips}</p>
         </div>
       );
     case "fsm_set":
@@ -97,7 +97,7 @@ export function PreviewBlock({ b }: { b: Block | InitBlock }) {
           </p>
           <div className="space-y-2 border-l-2 border-dashed border-green-800/40 pl-3">
             {b.blocks.length === 0 ? (
-              <p className="text-[10px] text-muted-foreground">{t.preview.noBlocks}</p>
+              <p className="text-[11px] text-muted-foreground">{t.preview.noBlocks}</p>
             ) : (
               b.blocks.map((x) => <PreviewBlock key={x.id} b={x} />)
             )}
@@ -112,13 +112,13 @@ export function PreviewBlock({ b }: { b: Block | InitBlock }) {
             {b.step || t.preview.notSet}
           </p>
           {b.variable && (
-            <p className="text-[10px] text-muted-foreground">
+            <p className="text-[11px] text-muted-foreground">
               {t.preview.textLabel} → {b.variable}
             </p>
           )}
           <div className="space-y-2 border-l-2 border-dashed border-green-800/40 pl-3">
             {b.blocks.length === 0 ? (
-              <p className="text-[10px] text-muted-foreground">{t.preview.noBlocks}</p>
+              <p className="text-[11px] text-muted-foreground">{t.preview.noBlocks}</p>
             ) : (
               b.blocks.map((x) => <PreviewBlock key={x.id} b={x} />)
             )}
@@ -167,7 +167,7 @@ export function PreviewBlock({ b }: { b: Block | InitBlock }) {
             </span>
             <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
           </p>
-          <p className="text-[10px] text-muted-foreground">
+          <p className="text-[11px] text-muted-foreground">
             {t.preview.selectMenuCount(b.options.length)}
             {b.variable ? ` → «${b.variable}»` : ""}
           </p>
@@ -207,7 +207,7 @@ export function PreviewBlock({ b }: { b: Block | InitBlock }) {
               </div>
             ))}
           </div>
-          {b.explanation && <p className="text-[10px] text-muted-foreground">{b.explanation}</p>}
+          {b.explanation && <p className="text-[11px] text-muted-foreground">{b.explanation}</p>}
         </div>
       );
     case "reaction":
@@ -221,7 +221,7 @@ export function PreviewBlock({ b }: { b: Block | InitBlock }) {
       return (
         <div className="max-w-[85%] space-y-1">
           <p className={bubble}>{b.text || empty}</p>
-          <p className="flex items-center gap-1 text-[10px] text-muted-foreground">
+          <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
             <MessageCircleQuestion className="h-3 w-3" /> {t.preview.askSaves}
             {b.variable ? ` ${t.preview.intoVariable(b.variable)}` : ""}
           </p>
@@ -229,33 +229,33 @@ export function PreviewBlock({ b }: { b: Block | InitBlock }) {
       );
     case "set_variable":
       return (
-        <p className="flex items-center gap-1 text-[10px] text-muted-foreground">
+        <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
           <Variable className="h-3 w-3" /> {b.variable || "…"} = {b.value || "…"}
         </p>
       );
     case "pin_message":
       return (
-        <p className="flex items-center gap-1 text-[10px] text-muted-foreground">
+        <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
           <Pin className="h-3 w-3" /> {t.preview.pinNote}
         </p>
       );
     case "delete_message":
       return (
-        <p className="flex items-center gap-1 text-[10px] text-muted-foreground">
+        <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
           <MessageSquareX className="h-3 w-3" /> {t.preview.deletePrefix}{" "}
           {b.target === "user" ? t.preview.deleteUserMessage : t.preview.deleteBotMessage}
         </p>
       );
     case "http_request":
       return (
-        <p className="flex items-center gap-1 text-[10px] text-muted-foreground">
+        <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
           <Webhook className="h-3 w-3" /> {b.method} {b.url || "…"}
           {b.variable ? ` → «${b.variable}»` : ""}
         </p>
       );
     case "goto":
       return (
-        <p className="flex items-center gap-1 text-[10px] text-muted-foreground">
+        <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
           <CornerDownRight className="h-3 w-3" /> {t.preview.gotoPrefix} /{b.command || "…"}
         </p>
       );
@@ -283,17 +283,17 @@ export function PreviewBlock({ b }: { b: Block | InitBlock }) {
               </div>
             ))}
             {b.placeholder && (
-              <p className="px-2 pb-0.5 text-[10px] text-muted-foreground">{b.placeholder}</p>
+              <p className="px-2 pb-0.5 text-[11px] text-muted-foreground">{b.placeholder}</p>
             )}
           </div>
-          <p className="text-[10px] text-muted-foreground">{t.preview.keyboardNote(b.oneTime)}</p>
+          <p className="text-[11px] text-muted-foreground">{t.preview.keyboardNote(b.oneTime)}</p>
         </div>
       );
     case "remove_keyboard":
       return (
         <div className="max-w-[85%] space-y-1">
           {b.text && <p className={bubble}>{b.text}</p>}
-          <p className="flex items-center gap-1 text-[10px] text-muted-foreground">
+          <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
             <KeyboardOff className="h-3 w-3" /> {t.preview.keyboardHidden}
           </p>
         </div>
@@ -305,7 +305,7 @@ export function PreviewBlock({ b }: { b: Block | InitBlock }) {
             <Database className="h-3.5 w-3.5" /> {t.preview.dbTables}
           </p>
           {b.tables.length === 0 && (
-            <p className="text-[10px] text-muted-foreground">{t.preview.tablesNotSet}</p>
+            <p className="text-[11px] text-muted-foreground">{t.preview.tablesNotSet}</p>
           )}
           {b.tables.map((tbl, i) => (
             <p key={i} className="truncate text-xs">
@@ -322,7 +322,7 @@ export function PreviewBlock({ b }: { b: Block | InitBlock }) {
       );
     case "db_insert":
       return (
-        <p className="flex items-center gap-1 text-[10px] text-yellow-600 dark:text-yellow-400">
+        <p className="flex items-center gap-1 text-[11px] text-yellow-600 dark:text-yellow-400">
           <ListPlus className="h-3 w-3" /> {t.preview.dbInsertPrefix} {b.table || "…"}:{" "}
           {b.values
             .filter((v) => v.column)
@@ -332,7 +332,7 @@ export function PreviewBlock({ b }: { b: Block | InitBlock }) {
       );
     case "db_get":
       return (
-        <p className="flex items-center gap-1 text-[10px] text-yellow-600 dark:text-yellow-400">
+        <p className="flex items-center gap-1 text-[11px] text-yellow-600 dark:text-yellow-400">
           <Search className="h-3 w-3" /> {t.preview.dbGetPrefix} {b.table || "…"}.{b.column || "*"}
           {b.conditions.some((c) => c.column)
             ? ` (${b.conditions
@@ -345,7 +345,7 @@ export function PreviewBlock({ b }: { b: Block | InitBlock }) {
       );
     case "db_update":
       return (
-        <p className="flex items-center gap-1 text-[10px] text-yellow-600 dark:text-yellow-400">
+        <p className="flex items-center gap-1 text-[11px] text-yellow-600 dark:text-yellow-400">
           <SquarePen className="h-3 w-3" /> {b.table || "…"}:{" "}
           {b.values
             .filter((v) => v.column)
@@ -361,7 +361,7 @@ export function PreviewBlock({ b }: { b: Block | InitBlock }) {
       );
     case "db_delete":
       return (
-        <p className="flex items-center gap-1 text-[10px] text-yellow-600 dark:text-yellow-400">
+        <p className="flex items-center gap-1 text-[11px] text-yellow-600 dark:text-yellow-400">
           <Eraser className="h-3 w-3" /> {t.preview.dbDeletePrefix} {b.table || "…"}
           {b.conditions.some((c) => c.column)
             ? ` (${b.conditions
@@ -378,14 +378,14 @@ export function PreviewBlock({ b }: { b: Block | InitBlock }) {
             <Star className="h-3.5 w-3.5" /> {b.title || t.preview.starsInvoiceFallback}
           </p>
           {b.description && <p className="text-xs">{b.description}</p>}
-          <p className="text-[10px] text-muted-foreground">
+          <p className="text-[11px] text-muted-foreground">
             {t.preview.starsInvoiceAmount(b.amount)}
           </p>
         </div>
       );
     case "stars_refund":
       return (
-        <p className="flex items-center gap-1 text-[10px] text-muted-foreground">
+        <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
           <Undo2 className="h-3 w-3" /> {t.preview.starsRefundNote}
         </p>
       );
@@ -408,7 +408,7 @@ export function PreviewBlock({ b }: { b: Block | InitBlock }) {
       );
     case "set_role":
       return (
-        <p className="flex items-center gap-1 text-[10px] text-muted-foreground">
+        <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
           <Tag className="h-3 w-3" />
           {b.action === "give" ? t.blocks.discord.give : t.blocks.discord.remove}:{" "}
           {b.roleId || t.preview.roleIdMissing}

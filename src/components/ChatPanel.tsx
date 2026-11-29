@@ -225,7 +225,7 @@ export function ChatPanel({ botId, active }: Props) {
                   live ? "bg-emerald-500" : "bg-muted-foreground/40"
                 }`}
               />
-              <span className="text-[10px] uppercase tracking-wide">{t.realtime.live}</span>
+              <span className="text-[11px] uppercase tracking-wide">{t.realtime.live}</span>
             </span>
           </div>
 
@@ -242,7 +242,7 @@ export function ChatPanel({ botId, active }: Props) {
                     className={`flex flex-col ${m.mine ? "items-end" : "items-start"}`}
                   >
                     {!m.mine && tab !== "note" && (
-                      <span className="mb-0.5 px-1 text-[11px] font-medium text-muted-foreground">
+                      <span className="mb-0.5 px-1 text-xs font-medium text-muted-foreground">
                         {m.author_name}
                       </span>
                     )}
@@ -255,7 +255,7 @@ export function ChatPanel({ botId, active }: Props) {
                     >
                       {m.body}
                     </div>
-                    <span className="mt-0.5 px-1 text-[10px] text-muted-foreground">
+                    <span className="mt-0.5 px-1 text-[11px] text-muted-foreground">
                       {formatTime(m.created_at)}
                     </span>
                   </div>

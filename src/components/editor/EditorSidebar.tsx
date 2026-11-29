@@ -93,7 +93,7 @@ export function EditorSidebar({
       </div>
       <div className="p-2 pb-0">
         <div
-          className="flex flex-wrap gap-1 rounded-xl border bg-secondary/60 p-1"
+          className="grid grid-cols-2 gap-1 rounded-xl border bg-secondary/60 p-1"
           role="tablist"
           aria-label={t.editor.sandbox.title}
         >
@@ -117,14 +117,14 @@ export function EditorSidebar({
               onClick={() => setTab(id)}
               title={label}
               className={cn(
-                "flex items-center justify-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors",
+                "flex min-w-0 items-center gap-1.5 rounded-lg px-2.5 py-2 text-left text-xs font-semibold transition-colors",
                 tab === id
                   ? "bg-background text-foreground shadow-sm"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
               <Icon className="h-3.5 w-3.5 shrink-0" />
-              <span>{label}</span>
+              <span className="truncate">{label}</span>
             </button>
           ))}
         </div>

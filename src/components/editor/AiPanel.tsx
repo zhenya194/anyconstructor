@@ -142,7 +142,7 @@ export function AiPanel({ botId, active, flow, onApplyFlow, flushPendingChanges 
                   >
                     {m.content}
                   </div>
-                  <span className="mt-0.5 px-1 text-[10px] text-muted-foreground">
+                  <span className="mt-0.5 px-1 text-[11px] text-muted-foreground">
                     {formatTime(m.created_at)}
                   </span>
                 </div>
@@ -160,7 +160,7 @@ export function AiPanel({ botId, active, flow, onApplyFlow, flushPendingChanges 
                   <Sparkles className="h-3.5 w-3.5 shrink-0" />
                   {t.ai.proposalTitle}
                 </p>
-                <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+                <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
                   {t.ai.proposalHint}
                 </p>
                 <FlowChanges summary={diffFlows(flow, proposal.flow)} />
