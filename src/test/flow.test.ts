@@ -572,6 +572,16 @@ describe("parseFlow", () => {
     expect(flow.layout["c1"]).toEqual({ c: 3.25, r: 1.4 });
   });
 
+  it("keeps the drop cells of standalone blocks on the plane across a save", () => {
+    const flow = parseFlow({
+      initPos: { c: 0, r: 0 },
+      layout: { s1: { c: 6.5, r: 3.2 } },
+      standaloneBlocks: [{ id: "s1", type: "message", text: "hi" }],
+    });
+    expect(flow.standaloneBlocks?.[0]?.id).toBe("s1");
+    expect(flow.layout["s1"]).toEqual({ c: 6.5, r: 3.2 });
+  });
+
   it("keeps saved cells and pushes colliding items to the nearest free cell", () => {
     const flow = parseFlow({
       initPos: { c: 20, r: 20 },

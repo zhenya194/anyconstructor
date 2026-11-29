@@ -693,11 +693,14 @@ function placeBlocks(blocks: Block[], layout: Layout): void {
 
 /** Assigns cells to unplaced items, resolves collisions, drops stale ids and sorts by cell. */
 function normalizeLayout(f: Flow): void {
+  const standalone = f.standaloneBlocks ?? [];
   const known = new Set<string>([INIT_SECTION_ID]);
   // Nested children are excluded on purpose: their layout entries are stale and get dropped.
   for (const c of f.commands) known.add(c.id);
   for (const b of f.init) known.add(b.id);
   for (const c of f.commands) for (const b of c.blocks) known.add(b.id);
+  // Standalone blocks live on the plane and keep their own cell like commands do.
+  for (const b of standalone) known.add(b.id);
   for (const id of Object.keys(f.layout)) if (!known.has(id)) delete f.layout[id];
 
   for (const c of f.commands) placeBlocks(c.blocks, f.layout);
@@ -706,6 +709,7 @@ function normalizeLayout(f: Flow): void {
   const initSize = initSectionFootprint(f.init, f.layout);
   const taken: PlacedItem[] = [{ id: INIT_SECTION_ID, pos: f.initPos, size: initSize }];
   placeList(f.commands, f.layout, (c) => commandFootprint(c, f.layout), taken);
+  placeList(standalone, f.layout, (b) => blockFootprint(b, f.layout), taken);
 
   syncFlowOrder(f);
 }
