@@ -110,6 +110,41 @@ export function findFreeCell(
   return { c: 0, r: maxUsedRow(items) + 1 };
 }
 
+/**
+ * Share of an item's footprint a drop must cover on both axes before it counts as
+ * landing on top of it. Tiles are narrower than the lattice pitch, so a dropped tile
+ * can graze a neighbour's cell rectangle by those few pixels — that is not a reason to
+ * move it away from where the pointer released it.
+ */
+const DROP_OVERLAP_SHARE = 0.5;
+
+/**
+ * Cell for an item the user dropped: the exact release cell unless it really covers
+ * another item, in which case the nearest free cell of `findFreeCell` is used. Keeps
+ * dropped blocks and cards where the pointer left them instead of snapping them a whole
+ * tile away over a sub-cell overlap.
+ */
+export function findDropCell(
+  taken: Iterable<PlacedItem>,
+  want: Cell,
+  size: Footprint,
+  selfId?: string,
+): Cell {
+  const items = [...taken];
+  const cell = { c: Math.max(0, want.c), r: Math.max(0, want.r) };
+  if (fits(items, selfId, cell, size)) return cell;
+  const covered = items.some((it) => {
+    if (selfId !== undefined && it.id === selfId) return false;
+    const overlapC = Math.min(cell.c + size.cw, it.pos.c + it.size.cw) - Math.max(cell.c, it.pos.c);
+    const overlapR = Math.min(cell.r + size.ch, it.pos.r + it.size.ch) - Math.max(cell.r, it.pos.r);
+    return (
+      overlapC >= Math.min(size.cw, it.size.cw) * DROP_OVERLAP_SHARE &&
+      overlapR >= Math.min(size.ch, it.size.ch) * DROP_OVERLAP_SHARE
+    );
+  });
+  return covered ? findFreeCell(items, cell, size, selfId) : cell;
+}
+
 /** First free cell in reading order — auto-layout for items without a saved cell. */
 export function firstFreeCell(taken: Iterable<PlacedItem>, size: Footprint): Cell {
   const items = [...taken];

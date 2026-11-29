@@ -10,6 +10,7 @@ import {
   clampDelay,
   clampPollOptionCount,
   clampQuizCorrect,
+  findDropCell,
   findFreeCell,
   firstFreeCell,
   initBlockSupportedOn,
@@ -582,6 +583,19 @@ describe("parseFlow", () => {
     expect(flow.layout["s1"]).toEqual({ c: 6.5, r: 3.2 });
   });
 
+  it("keeps a saved card that only grazes a neighbour instead of snapping it", () => {
+    const flow = parseFlow({
+      initPos: { c: 20, r: 20 },
+      layout: { c1: { c: 0, r: 0 }, c2: { c: 1.95, r: 0.05 } },
+      commands: [
+        { id: "c1", name: "start", description: "", blocks: [] },
+        { id: "c2", name: "help", description: "", blocks: [] },
+      ],
+    });
+    expect(flow.layout["c1"]).toEqual({ c: 0, r: 0 });
+    expect(flow.layout["c2"]).toEqual({ c: 1.95, r: 0.05 });
+  });
+
   it("keeps saved cells and pushes colliding items to the nearest free cell", () => {
     const flow = parseFlow({
       initPos: { c: 20, r: 20 },
@@ -649,6 +663,26 @@ describe("grid placement", () => {
       c: 0.4,
       r: 0.4,
     });
+  });
+
+  it("findDropCell keeps a drop that only grazes a neighbour's cell", () => {
+    const taken = [at("a", 0, 0), at("b", 1, 0)];
+    // Tiles are narrower than the cell pitch, so releasing a block a few pixels into the
+    // neighbour's cell must not move it a whole tile away.
+    expect(findDropCell(taken, { c: 0.05, r: 0.9 }, { cw: 1, ch: 1 })).toEqual({
+      c: 0.05,
+      r: 0.9,
+    });
+  });
+
+  it("findDropCell moves a drop that really covers another block", () => {
+    const taken = [at("a", 0, 0)];
+    expect(findDropCell(taken, { c: 0.2, r: 0.2 }, { cw: 1, ch: 1 })).not.toEqual({
+      c: 0.2,
+      r: 0.2,
+    });
+    // Outside the lattice is clamped, not pushed to a far free cell.
+    expect(findDropCell([], { c: -1, r: -1 }, { cw: 1, ch: 1 })).toEqual({ c: 0, r: 0 });
   });
 
   it("findFreeCell respects multi-cell footprints and never leaves the lattice", () => {

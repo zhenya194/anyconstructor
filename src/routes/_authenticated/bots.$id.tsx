@@ -81,6 +81,7 @@ import {
   collectBlocksDeep,
   findBlockLocation,
   snapshotBlocks,
+  findDropCell,
   findFreeCell,
   gridExtent,
   gridPixelSize,
@@ -855,11 +856,11 @@ function Editor() {
     const rect = el.getBoundingClientRect();
     const scale = opts.scale ?? view.scale;
     const thousandth = (n: number) => Math.round(n * 1000) / 1000;
+    // Client coordinates are screen px, the lattice offset is layout px: scale it too.
+    const latticeTop = (opts.latticeTop ?? 0) / CELL_H;
     return {
       c: thousandth((clientX - (opts.grabX ?? 0) - rect.left) / scale / CELL_W),
-      r: thousandth(
-        (clientY - (opts.grabY ?? 0) - rect.top - (opts.latticeTop ?? 0)) / scale / CELL_H,
-      ),
+      r: thousandth((clientY - (opts.grabY ?? 0) - rect.top) / scale / CELL_H - latticeTop),
     };
   }
 
@@ -1228,7 +1229,8 @@ function Editor() {
         list.push(moving);
         return;
       }
-      f.layout[bid] = findFreeCell(taken, cell, blockFootprint(moving, f.layout), bid);
+      // The release cell wins: a block only moves when it is dropped onto another one.
+      f.layout[bid] = findDropCell(taken, cell, blockFootprint(moving, f.layout), bid);
       list.push(moving);
     });
   }
@@ -1283,7 +1285,7 @@ function Editor() {
           const moving = res.block;
           f.standaloneBlocks = f.standaloneBlocks ?? [];
           f.standaloneBlocks.push(moving);
-          f.layout[bid] = findFreeCell(
+          f.layout[bid] = findDropCell(
             planeItems(f),
             planeCell,
             blockFootprint(moving, f.layout),
@@ -1305,7 +1307,7 @@ function Editor() {
         update((f) => {
           const b = (f.standaloneBlocks ?? []).find((x) => x.id === bid);
           if (!b) return;
-          f.layout[bid] = findFreeCell(planeItems(f), planeCell, blockFootprint(b, f.layout), bid);
+          f.layout[bid] = findDropCell(planeItems(f), planeCell, blockFootprint(b, f.layout), bid);
         });
         return;
       }
@@ -1323,7 +1325,7 @@ function Editor() {
             list.push(moving);
             return;
           }
-          f.layout[bid] = findFreeCell(taken, cell, blockFootprint(moving, f.layout), bid);
+          f.layout[bid] = findDropCell(taken, cell, blockFootprint(moving, f.layout), bid);
           list.push(moving);
         });
         return;
@@ -1340,7 +1342,7 @@ function Editor() {
         const i = f.init.findIndex((x) => x.id === bid);
         if (i < 0) return;
         const b = f.init[i]!;
-        const placed = findFreeCell(initItems(f), cell, blockFootprint(b, f.layout), bid);
+        const placed = findDropCell(initItems(f), cell, blockFootprint(b, f.layout), bid);
         f.init.splice(i, 1);
         f.layout[bid] = placed;
         f.init.push(b);
@@ -1353,14 +1355,14 @@ function Editor() {
       update((f) => {
         const c = f.commands.find((x) => x.id === cid);
         if (!c) return;
-        f.layout[cid] = findFreeCell(planeItems(f), planeCell, commandFootprint(c, f.layout), cid);
+        f.layout[cid] = findDropCell(planeItems(f), planeCell, commandFootprint(c, f.layout), cid);
       });
       return;
     }
     if (data === "moveinitcard") {
       if (target.kind !== "plane") return;
       update((f) => {
-        f.initPos = findFreeCell(
+        f.initPos = findDropCell(
           planeItems(f),
           planeCell,
           initSectionFootprint(f.init, f.layout),

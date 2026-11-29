@@ -41,7 +41,7 @@ import {
 import {
   blockFootprint,
   commandFootprint,
-  findFreeCell,
+  findDropCell,
   firstFreeCell,
   INIT_SECTION_ID,
   initSectionFootprint,
@@ -669,7 +669,10 @@ function toLayout(raw: unknown): Layout {
   return out;
 }
 
-/** Gives every item a cell: saved ones win (collisions pushed aside), missing ones fill in reading order. */
+/**
+ * Gives every item a cell: saved ones are kept where the user dropped them (only a real
+ * cover pushes them aside), missing ones fill in reading order.
+ */
 function placeList<T extends { id: string }>(
   items: T[],
   layout: Layout,
@@ -679,7 +682,7 @@ function placeList<T extends { id: string }>(
   for (const it of items) {
     const size = sizeOf(it);
     const want = layout[it.id] ?? firstFreeCell(taken, size);
-    const pos = findFreeCell(taken, want, size);
+    const pos = findDropCell(taken, want, size);
     layout[it.id] = pos;
     taken.push({ id: it.id, pos, size });
   }
