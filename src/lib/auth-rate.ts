@@ -30,8 +30,15 @@ export type RateDecision = {
   retryAfterMs: number;
 };
 
-/** Failed sign-ins from one IP. Generous vs. email: NAT/shared IPs must not lock out everyone. 15-minute window. */
-export const LOGIN_IP_LIMIT: RateLimitRule = { max: 15, windowMs: 15 * 60_000 };
+/**
+ * Failed sign-ins from one IP: ten in a row pause sign-in for 15 seconds.
+ * Looser than the per-account rule — NAT/shared IPs must not lock out everyone.
+ */
+export const LOGIN_IP_LIMIT: RateLimitRule = {
+  max: 10,
+  windowMs: 15 * 60_000,
+  cooldownMs: 15_000,
+};
 
 /**
  * Failed sign-ins for one account: five in a row pause sign-in for 15 seconds

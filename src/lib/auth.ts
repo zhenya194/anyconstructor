@@ -181,7 +181,7 @@ export const signIn = createServerFn({ method: "POST" })
     const { LOGIN_EMAIL_LIMIT, LOGIN_IP_LIMIT } = await import("./auth-rate");
     const ip = db.clientIp();
     // Check both buckets first so a blocked account/IP never reaches password verify.
-    db.enforceRateLimit(`login:ip:${ip}`, LOGIN_IP_LIMIT);
+    db.enforceRateLimit(`login:ip:${ip}`, LOGIN_IP_LIMIT, "loginRateLimited");
     // Five failed attempts in a row pause sign-in for a short cooldown.
     db.enforceRateLimit(`login:email:${data.email}`, LOGIN_EMAIL_LIMIT, "loginRateLimited");
     const user = db.findUserByEmail(data.email);

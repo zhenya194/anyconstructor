@@ -65,6 +65,7 @@ describe("nextRateDecision", () => {
 
   it("uses independent rules for IP vs email vs signup", () => {
     expect(LOGIN_IP_LIMIT.max).toBeGreaterThan(LOGIN_EMAIL_LIMIT.max);
+    expect(LOGIN_IP_LIMIT.cooldownMs).toBe(15_000);
     expect(SIGNUP_IP_LIMIT.windowMs).toBeGreaterThan(LOGIN_EMAIL_LIMIT.windowMs);
     const ipBlocked = nextRateDecision(
       { attempts: LOGIN_IP_LIMIT.max, windowStart: NOW },
