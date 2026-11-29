@@ -266,7 +266,8 @@ function Editor() {
     const startX = e.clientX;
     const startW = sideW;
     const move = (ev: PointerEvent) => {
-      setSideW(Math.min(SIDE_W_MAX, Math.max(SIDE_W_MIN, startW + ev.clientX - startX)));
+      // The panel sits on the right: dragging the left-edge grip left widens it.
+      setSideW(Math.min(SIDE_W_MAX, Math.max(SIDE_W_MIN, startW - (ev.clientX - startX))));
     };
     const up = () => {
       window.removeEventListener("pointermove", move);
