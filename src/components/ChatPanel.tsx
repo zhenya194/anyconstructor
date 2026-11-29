@@ -219,13 +219,17 @@ export function ChatPanel({ botId, active }: Props) {
                   ? partnerName(activePartner)
                   : t.chat.teamHint}
             </span>
-            <span className="ml-auto flex shrink-0 items-center gap-1.5" title={t.realtime.live}>
+            <span
+              className="ml-auto flex shrink-0 items-center gap-1.5"
+              title={t.realtime.live}
+              aria-label={t.realtime.live}
+              role="img"
+            >
               <span
                 className={`h-1.5 w-1.5 rounded-full ${
                   live ? "bg-emerald-500" : "bg-muted-foreground/40"
                 }`}
               />
-              <span className="text-[11px] uppercase tracking-wide">{t.realtime.live}</span>
             </span>
           </div>
 
