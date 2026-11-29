@@ -599,6 +599,13 @@ export const ja: Translation = {
       "BotForge コミュニティによる無料のボットテンプレート。ひとつ選んですぐに始められます。",
     searchPlaceholder: "テンプレートを検索…",
     filterAll: "すべて",
+    categoryLabel: "カテゴリ",
+    categories: {
+      engagement: "エンゲージメント",
+      support: "サポート",
+      commerce: "販売",
+      community: "コミュニティ",
+    },
     free: "無料",
     publicLabel: "公開",
     commands: (count) => `${count} コマンド`,

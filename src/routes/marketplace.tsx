@@ -10,7 +10,13 @@ import {
   saveMarketplaceTemplate,
   type SavedTemplate,
 } from "@/lib/user-templates";
-import { builtinTemplateRef, marketplaceTemplatePlatforms } from "@/lib/templates";
+import {
+  TEMPLATE_CATEGORIES,
+  builtinTemplateRef,
+  marketplaceTemplateCategory,
+  marketplaceTemplatePlatforms,
+  type TemplateCategory,
+} from "@/lib/templates";
 import { PlatformBadges, PlatformPicker } from "@/components/PlatformPicker";
 import { SlidingTabs } from "@/components/SlidingTabs";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -38,6 +44,7 @@ export const Route = createFileRoute("/marketplace")({
 });
 
 type PlatformFilter = "all" | "telegram" | "discord";
+type CategoryFilter = "all" | TemplateCategory;
 
 function Marketplace() {
   const { t } = useTranslation();
@@ -46,6 +53,7 @@ function Marketplace() {
   const [signedIn, setSignedIn] = useState(false);
   const [search, setSearch] = useState("");
   const [platform, setPlatform] = useState<PlatformFilter>("all");
+  const [category, setCategory] = useState<CategoryFilter>("all");
   const [selected, setSelected] = useState<SavedTemplate | null>(null);
   const [selectedPlatform, setSelectedPlatform] = useState<Platform | null>(null);
   const [botName, setBotName] = useState("");
@@ -113,14 +121,16 @@ function Marketplace() {
         name: meta?.name ?? template.name,
         description: meta?.desc ?? template.description,
         platforms: marketplaceTemplatePlatforms(template.id),
+        category: marketplaceTemplateCategory(template.id),
       };
     });
     return list.filter((template) => {
       const matchesName = query === "" || template.name.toLowerCase().includes(query);
       const matchesPlatform = platform === "all" || template.platforms.includes(platform);
-      return matchesName && matchesPlatform;
+      const matchesCategory = category === "all" || template.category === category;
+      return matchesName && matchesPlatform && matchesCategory;
     });
-  }, [templates.data, search, platform, t.dashboard.templates]);
+  }, [templates.data, search, platform, category, t.dashboard.templates]);
 
   function openTemplate(template: SavedTemplate) {
     if (!signedIn) {
@@ -176,6 +186,22 @@ function Marketplace() {
           />
         </div>
 
+        <div className="mt-3 overflow-x-auto pb-1">
+          <SlidingTabs
+            className="w-max bg-card"
+            items={[
+              { id: "all", label: t.marketplace.filterAll },
+              ...TEMPLATE_CATEGORIES.map((id) => ({
+                id,
+                label: t.marketplace.categories[id],
+              })),
+            ]}
+            value={category}
+            onChange={setCategory}
+            ariaLabel={t.marketplace.categoryLabel}
+          />
+        </div>
+
         <div className="mt-8">
           {templates.isLoading && <p className="text-muted-foreground">{t.marketplace.loading}</p>}
           {!templates.isLoading && (templates.data ?? []).length === 0 && (
@@ -213,6 +239,9 @@ function Marketplace() {
                 )}
                 <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
                   <PlatformBadges platforms={template.platforms} />
+                  <span className="rounded-md bg-primary/10 px-1.5 py-0.5 font-medium text-primary">
+                    {t.marketplace.categories[template.category]}
+                  </span>
                   <span className="rounded-md bg-muted px-1.5 py-0.5 font-medium text-muted-foreground">
                     {t.marketplace.publicLabel}
                   </span>

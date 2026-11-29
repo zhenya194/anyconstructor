@@ -575,6 +575,13 @@ export const zh: Translation = {
     subtitle: "来自 BotForge 社区的免费机器人模板。选择一个即可开始创作。",
     searchPlaceholder: "搜索模板…",
     filterAll: "全部",
+    categoryLabel: "分类",
+    categories: {
+      engagement: "互动",
+      support: "支持",
+      commerce: "销售",
+      community: "社区",
+    },
     free: "免费",
     publicLabel: "公开",
     commands: (count) => `${count} 个命令`,

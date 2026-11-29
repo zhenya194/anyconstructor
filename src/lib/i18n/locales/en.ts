@@ -595,6 +595,13 @@ export const en: Translation = {
     subtitle: "Free bot templates shared by the BotForge community. Pick one and start building.",
     searchPlaceholder: "Search templates…",
     filterAll: "All",
+    categoryLabel: "Category",
+    categories: {
+      engagement: "Engagement",
+      support: "Support",
+      commerce: "Sales",
+      community: "Community",
+    },
     free: "Free",
     publicLabel: "Public",
     commands: (count) => `${count} command${count === 1 ? "" : "s"}`,

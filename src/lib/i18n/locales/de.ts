@@ -619,6 +619,13 @@ export const de: Translation = {
       "Kostenlose Bot-Vorlagen aus der BotForge-Community. Wählen Sie eine und legen Sie los.",
     searchPlaceholder: "Vorlagen durchsuchen…",
     filterAll: "Alle",
+    categoryLabel: "Kategorie",
+    categories: {
+      engagement: "Interaktion",
+      support: "Support",
+      commerce: "Verkauf",
+      community: "Community",
+    },
     free: "Kostenlos",
     publicLabel: "Öffentlich",
     commands: (count) => `${count} Befehl${count === 1 ? "" : "e"}`,

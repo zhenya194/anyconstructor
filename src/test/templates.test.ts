@@ -6,9 +6,12 @@ import {
   BUILTIN_TEMPLATE_IDS,
   MAX_TEMPLATE_FEATURES,
   MARKETPLACE_TEMPLATE_IDS,
+  TEMPLATE_CATEGORIES,
   TEMPLATE_IDS,
   builtinMarketplaceTemplates,
+  builtinTemplateId,
   builtinTemplateRef,
+  marketplaceTemplateCategory,
   customTemplateKey,
   isTemplateChoice,
   isTemplateId,
@@ -45,6 +48,18 @@ describe("creation templates", () => {
       template: "quiz",
       platform: "telegram",
     });
+  });
+
+  it("puts every marketplace template into a category", () => {
+    for (const template of MARKETPLACE_TEMPLATE_IDS) {
+      const category = marketplaceTemplateCategory(builtinTemplateId(template));
+      expect(TEMPLATE_CATEGORIES).toContain(category);
+    }
+    expect(marketplaceTemplateCategory(builtinTemplateId("quiz"))).toBe("engagement");
+    expect(marketplaceTemplateCategory(builtinTemplateId("faq"))).toBe("support");
+    expect(marketplaceTemplateCategory(builtinTemplateId("orders"))).toBe("commerce");
+    // User-saved public templates are grouped as community templates.
+    expect(marketplaceTemplateCategory("3f1c9a2e-template")).toBe("community");
   });
 
   it("offers built-in and user-saved templates for both platforms", () => {

@@ -597,6 +597,13 @@ export const hi: Translation = {
       "BotForge समुदाय द्वारा साझा किए गए मुफ़्त बॉट टेम्पलेट। एक चुनें और बनाना शुरू करें।",
     searchPlaceholder: "टेम्पलेट खोजें…",
     filterAll: "सभी",
+    categoryLabel: "श्रेणी",
+    categories: {
+      engagement: "सहभागिता",
+      support: "सहायता",
+      commerce: "बिक्री",
+      community: "समुदाय",
+    },
     free: "मुफ़्त",
     publicLabel: "सार्वजनिक",
     commands: (count) => `${count} कमांड`,

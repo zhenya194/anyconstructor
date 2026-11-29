@@ -587,6 +587,13 @@ export const ko: Translation = {
     subtitle: "BotForge 커뮤니티가 공유하는 무료 봇 템플릿입니다. 하나를 골라 만들기를 시작하세요.",
     searchPlaceholder: "템플릿 검색…",
     filterAll: "전체",
+    categoryLabel: "카테고리",
+    categories: {
+      engagement: "참여",
+      support: "지원",
+      commerce: "판매",
+      community: "커뮤니티",
+    },
     free: "무료",
     publicLabel: "공개",
     commands: (count) => `명령 ${count}개`,

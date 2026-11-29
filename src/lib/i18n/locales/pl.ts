@@ -603,6 +603,13 @@ export const pl: Translation = {
       "Darmowe szablony botów udostępniane przez społeczność BotForge. Wybierz jeden i zacznij tworzyć.",
     searchPlaceholder: "Szukaj szablonów…",
     filterAll: "Wszystkie",
+    categoryLabel: "Kategoria",
+    categories: {
+      engagement: "Zaangażowanie",
+      support: "Wsparcie",
+      commerce: "Sprzedaż",
+      community: "Społeczność",
+    },
     free: "Darmowy",
     publicLabel: "Publiczny",
     commands: (count) => polishPlural(count, "komenda", "komendy", "komend"),

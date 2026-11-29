@@ -590,6 +590,13 @@ export const ru: Translation = {
     subtitle: "Бесплатные шаблоны ботов от сообщества BotForge. Выберите шаблон и начните сборку.",
     searchPlaceholder: "Поиск шаблонов…",
     filterAll: "Все",
+    categoryLabel: "Категория",
+    categories: {
+      engagement: "Вовлечение",
+      support: "Поддержка",
+      commerce: "Продажи",
+      community: "Сообщество",
+    },
     free: "Бесплатно",
     publicLabel: "Публичный",
     commands: (count) => slavicPlural(count, "команда", "команды", "команд"),
