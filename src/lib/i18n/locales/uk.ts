@@ -1,4 +1,5 @@
 import type { Translation } from "../types";
+import { slavicPlural } from "../plural";
 
 export const uk: Translation = {
   landing: {
@@ -568,7 +569,7 @@ export const uk: Translation = {
     templatePublic: "Публічний",
     templatePrivate: "Приватний",
     myTemplates: "Мої шаблони",
-    templateCommands: (count) => `${count} команд`,
+    templateCommands: (count) => slavicPlural(count, "команда", "команди", "команд"),
     deleteTemplate: "Видалити шаблон",
     deleteTemplateConfirm: "Видалити цей шаблон?",
     deleteBotConfirm: "Видалити цього бота? Він зникне у всіх співавторів.",
@@ -601,8 +602,11 @@ export const uk: Translation = {
     filterAll: "Усі",
     free: "Безкоштовно",
     publicLabel: "Публічний",
-    commands: (count) => `${count} команд`,
-    useTemplate: "Використати шаблон",
+    commands: (count) => slavicPlural(count, "команда", "команди", "команд"),
+    useTemplate: "Використати",
+    saveTemplate: "Зберегти",
+    templateSaved: "Шаблон збережено в особистому кабінеті",
+    createFromTemplate: "Створити бота зі шаблону",
     empty: "Публічних шаблонів ще немає. Збережіть свого бота як шаблон і станьте першим.",
     noResults: "Шаблони не знайдено. Спробуйте змінити запит.",
     loading: "Завантаження…",

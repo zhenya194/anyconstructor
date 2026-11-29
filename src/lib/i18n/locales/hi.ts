@@ -600,7 +600,10 @@ export const hi: Translation = {
     free: "मुफ़्त",
     publicLabel: "सार्वजनिक",
     commands: (count) => `${count} कमांड`,
-    useTemplate: "टेम्पलेट उपयोग करें",
+    useTemplate: "उपयोग करें",
+    saveTemplate: "सहेजें",
+    templateSaved: "टेम्पलेट डैशबोर्ड में सहेजा गया",
+    createFromTemplate: "टेम्पलेट से बॉट बनाएँ",
     empty:
       "अभी कोई सार्वजनिक टेम्पलेट नहीं है। पहला प्रकाशित करने के लिए अपने बॉट को टेम्पलेट के रूप में सहेजें।",
     noResults: "कोई टेम्पलेट नहीं मिला। दूसरी खोज आज़माएँ।",

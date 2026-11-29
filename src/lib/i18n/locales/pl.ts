@@ -1,4 +1,5 @@
 import type { Translation } from "../types";
+import { polishPlural } from "../plural";
 
 export const pl: Translation = {
   landing: {
@@ -571,7 +572,7 @@ export const pl: Translation = {
     templatePublic: "Publiczny",
     templatePrivate: "Prywatny",
     myTemplates: "Moje szablony",
-    templateCommands: (count) => `${count} komend`,
+    templateCommands: (count) => polishPlural(count, "komenda", "komendy", "komend"),
     deleteTemplate: "Usuń szablon",
     deleteTemplateConfirm: "Usunąć ten szablon?",
     deleteBotConfirm: "Usunąć tego bota? Zniknie u wszystkich współautorów.",
@@ -604,8 +605,11 @@ export const pl: Translation = {
     filterAll: "Wszystkie",
     free: "Darmowy",
     publicLabel: "Publiczny",
-    commands: (count) => `${count} komend`,
-    useTemplate: "Użyj szablonu",
+    commands: (count) => polishPlural(count, "komenda", "komendy", "komend"),
+    useTemplate: "Użyj",
+    saveTemplate: "Zapisz",
+    templateSaved: "Szablon zapisany w panelu",
+    createFromTemplate: "Utwórz bota z szablonu",
     empty:
       "Nie ma jeszcze publicznych szablonów. Zapisz swojego bota jako szablon, aby opublikować pierwszy.",
     noResults: "Nie znaleziono szablonów. Spróbuj innego wyszukiwania.",

@@ -168,6 +168,73 @@ export const getPublicTemplateDetails = createServerFn({ method: "POST" })
     };
   });
 
+function parseSaveMarketplaceInput(input: unknown): {
+  templateId: string;
+  name: string;
+  description: string;
+  features: string[];
+} {
+  const i = input as {
+    templateId?: unknown;
+    name?: unknown;
+    description?: unknown;
+    features?: unknown;
+  } | null;
+  const templateId = typeof i?.templateId === "string" ? i.templateId : "";
+  if (!templateId) throw appError("invalidTemplateId");
+  return {
+    templateId,
+    name: typeof i?.name === "string" ? i.name.trim().slice(0, MAX_TEMPLATE_NAME) : "",
+    description: parseTemplateDescription(i?.description),
+    features: parseTemplateFeatures(i?.features),
+  };
+}
+
+/**
+ * Copies a marketplace template (built-in or public) into the user's own
+ * templates, so it appears in the dashboard's «Мои шаблоны» picker.
+ * Built-in cards cover both platforms; the copy keeps the Telegram layout
+ * because the flow is fitted to the target platform when a bot is created.
+ */
+export const saveMarketplaceTemplate = createServerFn({ method: "POST" })
+  .validator(parseSaveMarketplaceInput)
+  .handler(async ({ data }): Promise<SavedTemplate> => {
+    const db = await import("./db.server");
+    const user = db.currentSessionUser();
+    if (!user) throw appError("unauthorized");
+    if (db.countUserTemplates(user.id) >= MAX_SAVED_TEMPLATES) {
+      throw appError("templateLimitReached", MAX_SAVED_TEMPLATES);
+    }
+    const builtin = builtinTemplateRef(data.templateId);
+    if (builtin) {
+      const meta = BUILTIN_TEMPLATE_FALLBACK[builtin.template];
+      const { userContentLocale } = await import("./server-locale.server");
+      const locale = userContentLocale(user.locale);
+      const flow = parseFlow(templateFlow(builtin.template, "telegram", locale));
+      return db.createUserTemplate(
+        user.id,
+        data.name || meta.name,
+        "telegram",
+        flow,
+        "private",
+        data.description || meta.description,
+        data.features,
+      );
+    }
+    const saved = db.getPublicTemplate(data.templateId);
+    if (!saved) throw appError("templateNotFound");
+    const platform = saved.platform === "discord" ? "discord" : "telegram";
+    return db.createUserTemplate(
+      user.id,
+      data.name || saved.name,
+      platform,
+      filterFlowForPlatform(parseFlow(saved.flow), platform),
+      "private",
+      data.description || saved.description,
+      data.features.length > 0 ? data.features : saved.features,
+    );
+  });
+
 export const deleteUserTemplate = createServerFn({ method: "POST" })
   .validator(parseId)
   .handler(async ({ data }): Promise<{ ok: true }> => {

@@ -5,7 +5,11 @@ import { Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { getSessionUser } from "@/lib/auth";
 import { createBotFromPublicTemplate } from "@/lib/bots";
-import { listMarketplaceTemplates, type SavedTemplate } from "@/lib/user-templates";
+import {
+  listMarketplaceTemplates,
+  saveMarketplaceTemplate,
+  type SavedTemplate,
+} from "@/lib/user-templates";
 import { builtinTemplateRef, marketplaceTemplatePlatforms } from "@/lib/templates";
 import { PlatformBadges, PlatformPicker } from "@/components/PlatformPicker";
 import { SlidingTabs } from "@/components/SlidingTabs";
@@ -72,6 +76,31 @@ function Marketplace() {
     },
     onError: (e) => toast.error(localizeServerError(e, t)),
   });
+
+  const saveTemplate = useMutation({
+    mutationFn: (template: SavedTemplate) =>
+      saveMarketplaceTemplate({
+        data: {
+          templateId: template.id,
+          name: template.name,
+          description: template.description,
+          features: [],
+        },
+      }),
+    onSuccess: () => {
+      toast.success(t.marketplace.templateSaved);
+      qc.invalidateQueries({ queryKey: ["user-templates"] });
+    },
+    onError: (e) => toast.error(localizeServerError(e, t)),
+  });
+
+  function saveToDashboard(template: SavedTemplate) {
+    if (!signedIn) {
+      navigate({ to: "/auth" });
+      return;
+    }
+    saveTemplate.mutate(template);
+  }
 
   const visible = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -191,13 +220,23 @@ function Marketplace() {
                     · {t.marketplace.commands(template.commandCount)}
                   </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => openTemplate(template)}
-                  className="mt-5 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90"
-                >
-                  {t.marketplace.useTemplate}
-                </button>
+                <div className="mt-5 flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => openTemplate(template)}
+                    className="flex-1 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90"
+                  >
+                    {t.marketplace.useTemplate}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => saveToDashboard(template)}
+                    disabled={saveTemplate.isPending && saveTemplate.variables?.id === template.id}
+                    className="shrink-0 rounded-xl border px-4 py-2 text-sm font-semibold hover:bg-secondary disabled:opacity-50"
+                  >
+                    {t.marketplace.saveTemplate}
+                  </button>
+                </div>
               </div>
             ))}
           </div>
@@ -216,7 +255,7 @@ function Marketplace() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{t.marketplace.useTemplate}</DialogTitle>
+            <DialogTitle>{t.marketplace.createFromTemplate}</DialogTitle>
             <DialogDescription>{t.marketplace.createHint}</DialogDescription>
           </DialogHeader>
           <label htmlFor="marketplace-bot-name" className="text-sm font-semibold">

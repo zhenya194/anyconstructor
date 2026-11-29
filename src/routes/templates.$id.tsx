@@ -269,7 +269,7 @@ function TemplatePage() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{t.marketplace.useTemplate}</DialogTitle>
+            <DialogTitle>{t.marketplace.createFromTemplate}</DialogTitle>
             <DialogDescription>{t.marketplace.createHint}</DialogDescription>
           </DialogHeader>
           <label htmlFor="template-bot-name" className="text-sm font-semibold">

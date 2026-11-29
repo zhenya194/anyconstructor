@@ -622,7 +622,10 @@ export const de: Translation = {
     free: "Kostenlos",
     publicLabel: "Öffentlich",
     commands: (count) => `${count} Befehl${count === 1 ? "" : "e"}`,
-    useTemplate: "Vorlage verwenden",
+    useTemplate: "Verwenden",
+    saveTemplate: "Speichern",
+    templateSaved: "Vorlage im Dashboard gespeichert",
+    createFromTemplate: "Bot aus Vorlage erstellen",
     empty:
       "Noch keine öffentlichen Vorlagen. Speichern Sie Ihren Bot als Vorlage und veröffentlichen Sie die erste.",
     noResults: "Keine Vorlagen gefunden. Versuchen Sie eine andere Suche.",

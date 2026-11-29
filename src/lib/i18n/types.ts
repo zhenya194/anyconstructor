@@ -177,6 +177,11 @@ export interface Translation {
     publicLabel: string;
     commands: (count: number) => string;
     useTemplate: string;
+    /** Copies the template into the user's own templates (dashboard). */
+    saveTemplate: string;
+    templateSaved: string;
+    /** Dialog title when starting a bot from a template. */
+    createFromTemplate: string;
     empty: string;
     noResults: string;
     loading: string;

@@ -602,7 +602,10 @@ export const ja: Translation = {
     free: "無料",
     publicLabel: "公開",
     commands: (count) => `${count} コマンド`,
-    useTemplate: "テンプレートを使う",
+    useTemplate: "使う",
+    saveTemplate: "保存",
+    templateSaved: "テンプレートをダッシュボードに保存しました",
+    createFromTemplate: "テンプレートからボットを作成",
     empty:
       "公開テンプレートはまだありません。ボットをテンプレートとして保存して、最初の1件を公開しましょう。",
     noResults: "テンプレートが見つかりません。別のキーワードでお試しください。",
