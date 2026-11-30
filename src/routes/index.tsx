@@ -19,6 +19,9 @@ export const Route = createFileRoute("/")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
+  // Resolve the session before the first render: otherwise the header briefly
+  // shows «Sign in» to a signed-in visitor before a client effect flips it.
+  beforeLoad: async () => ({ user: await getSessionUser().catch(() => null) }),
   component: Index,
 });
 
@@ -71,14 +74,9 @@ function MiniBotCard({ bot, subtitle }: { bot: DemoBot; subtitle: string }) {
 }
 
 function Index() {
-  const [signedIn, setSignedIn] = useState(false);
+  const { user } = Route.useRouteContext();
   const [demoIndex, setDemoIndex] = useState(0);
   const { t } = useTranslation();
-  useEffect(() => {
-    getSessionUser()
-      .then((user) => setSignedIn(!!user))
-      .catch(() => setSignedIn(false));
-  }, []);
   const demos = t.landing.demoBots;
   const demoCount = demos.length;
   useEffect(() => {
@@ -89,7 +87,7 @@ function Index() {
   }, [demoCount]);
   return (
     <div className="min-h-screen">
-      <SiteHeader signedIn={signedIn} />
+      <SiteHeader signedIn={!!user} />
 
       <section className="bg-glow">
         <div className="mx-auto grid max-w-6xl items-center gap-12 px-6 py-20 md:grid-cols-2 md:py-28">
