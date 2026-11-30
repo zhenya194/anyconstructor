@@ -1,22 +1,19 @@
 import { Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
-import { getSessionUser } from "@/lib/auth";
 import { getLegalContent } from "@/lib/legal";
 import { useTranslation } from "@/lib/i18n";
 
-export function LegalPage({ document }: { document: "privacy" | "terms" }) {
+export function LegalPage({
+  document,
+  signedIn,
+}: {
+  document: "privacy" | "terms";
+  signedIn: boolean;
+}) {
   const { locale } = useTranslation();
-  const [signedIn, setSignedIn] = useState(false);
   const content = getLegalContent(locale);
   const doc = content[document];
-
-  useEffect(() => {
-    getSessionUser()
-      .then((user) => setSignedIn(!!user))
-      .catch(() => setSignedIn(false));
-  }, []);
 
   return (
     <div className="min-h-screen">

@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { getSessionUser } from "@/lib/auth";
@@ -40,6 +40,9 @@ export const Route = createFileRoute("/marketplace")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
+  // Resolve the session before the first render: otherwise the header briefly
+  // shows «Sign in» to a signed-in visitor before a client effect flips it.
+  beforeLoad: async () => ({ user: await getSessionUser().catch(() => null) }),
   component: Marketplace,
 });
 
@@ -50,19 +53,14 @@ function Marketplace() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const [signedIn, setSignedIn] = useState(false);
+  const { user } = Route.useRouteContext();
+  const signedIn = !!user;
   const [search, setSearch] = useState("");
   const [platform, setPlatform] = useState<PlatformFilter>("all");
   const [category, setCategory] = useState<CategoryFilter>("all");
   const [selected, setSelected] = useState<SavedTemplate | null>(null);
   const [selectedPlatform, setSelectedPlatform] = useState<Platform | null>(null);
   const [botName, setBotName] = useState("");
-
-  useEffect(() => {
-    getSessionUser()
-      .then((user) => setSignedIn(!!user))
-      .catch(() => setSignedIn(false));
-  }, []);
 
   const templates = useQuery({
     queryKey: ["marketplace-templates"],

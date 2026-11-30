@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ArrowLeft, Check } from "lucide-react";
 import { toast } from "sonner";
 import { getSessionUser } from "@/lib/auth";
@@ -30,6 +30,9 @@ export const Route = createFileRoute("/templates/$id")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
+  // Resolve the session before the first render: otherwise the header briefly
+  // shows «Sign in» to a signed-in visitor before a client effect flips it.
+  beforeLoad: async () => ({ user: await getSessionUser().catch(() => null) }),
   component: TemplatePage,
 });
 
@@ -40,7 +43,8 @@ function TemplatePage() {
   const meta = ref ? t.dashboard.templates[ref.template] : null;
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const [signedIn, setSignedIn] = useState(false);
+  const { user } = Route.useRouteContext();
+  const signedIn = !!user;
   const [creating, setCreating] = useState(false);
   const [botName, setBotName] = useState("");
   const [selectedPlatform, setSelectedPlatform] = useState<Platform | null>(null);
@@ -50,12 +54,6 @@ function TemplatePage() {
   const INIT_META = getInitMeta(t);
   const TRIGGER_META = getTriggerMeta(t);
   const blockLabel = (type: BlockType) => BLOCK_META.find((m) => m.type === type)?.label ?? type;
-
-  useEffect(() => {
-    getSessionUser()
-      .then((user) => setSignedIn(!!user))
-      .catch(() => setSignedIn(false));
-  }, []);
 
   // The page previews the Telegram layout until the user picks a platform.
   const previewPlatform = selectedPlatform ?? "telegram";
