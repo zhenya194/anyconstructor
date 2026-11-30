@@ -157,9 +157,10 @@ function placementCell(
   fallback: Cell,
   size: Footprint,
   selfId: string,
+  px: { w: number; h: number },
 ): Cell {
   return drop
-    ? findDropCell(taken, drop, size, selfId)
+    ? findDropCell(taken, drop, size, selfId, px)
     : findFreeCell(taken, fallback, size, selfId);
 }
 
@@ -1083,9 +1084,24 @@ function Editor() {
   /** The plane's placed items: the init section, standalone blocks plus every command card. */
   function planeItems(f: Flow): PlacedItem[] {
     return [
-      { id: "__init__", pos: f.initPos, size: initSectionFootprint(f.init, f.layout) },
-      ...placedItems(f.commands, f.layout, (c) => commandFootprint(c, f.layout)),
-      ...placedItems(f.standaloneBlocks ?? [], f.layout, (b) => blockFootprint(b, f.layout)),
+      {
+        id: "__init__",
+        pos: f.initPos,
+        size: initSectionFootprint(f.init, f.layout),
+        px: initSectionPixelSize(f.init, f.layout),
+      },
+      ...placedItems(
+        f.commands,
+        f.layout,
+        (c) => commandFootprint(c, f.layout),
+        (c) => commandPixelSize(c, f.layout),
+      ),
+      ...placedItems(
+        f.standaloneBlocks ?? [],
+        f.layout,
+        (b) => blockFootprint(b, f.layout),
+        (b) => blockPixelSize(b, f.layout),
+      ),
     ];
   }
 
@@ -1106,12 +1122,22 @@ function Editor() {
     }
     return {
       list,
-      taken: placedItems(list ?? [], f.layout, (x) => blockFootprint(x, f.layout)),
+      taken: placedItems(
+        list ?? [],
+        f.layout,
+        (x) => blockFootprint(x, f.layout),
+        (x) => blockPixelSize(x, f.layout),
+      ),
     };
   }
 
   function initItems(f: Flow): PlacedItem[] {
-    return placedItems(f.init, f.layout, (x) => blockFootprint(x, f.layout));
+    return placedItems(
+      f.init,
+      f.layout,
+      (x) => blockFootprint(x, f.layout),
+      (x) => blockPixelSize(x, f.layout),
+    );
   }
 
   function currentPlatform(): Platform {
@@ -1140,6 +1166,7 @@ function Editor() {
         viewCenterCell(),
         commandFootprint(c, f.layout),
         c.id,
+        commandPixelSize(c, f.layout),
       );
       f.commands.push(c);
     });
@@ -1172,6 +1199,7 @@ function Editor() {
           centerCell(taken),
           blockFootprint(block, f.layout),
           block.id,
+          blockPixelSize(block, f.layout),
         );
       });
       return;
@@ -1204,6 +1232,7 @@ function Editor() {
         centerCell(taken),
         blockFootprint(block, f.layout),
         block.id,
+        blockPixelSize(block, f.layout),
       );
       list.push(block);
     });
@@ -1221,6 +1250,7 @@ function Editor() {
         centerCell(taken),
         blockFootprint(block, f.layout),
         block.id,
+        blockPixelSize(block, f.layout),
       );
       f.init.push(block);
     });
@@ -1252,7 +1282,13 @@ function Editor() {
         return;
       }
       // The release cell wins: a block only moves when it is dropped onto another one.
-      f.layout[bid] = findDropCell(taken, cell, blockFootprint(moving, f.layout), bid);
+      f.layout[bid] = findDropCell(
+        taken,
+        cell,
+        blockFootprint(moving, f.layout),
+        bid,
+        blockPixelSize(moving, f.layout),
+      );
       list.push(moving);
     });
   }
@@ -1312,6 +1348,7 @@ function Editor() {
             planeCell,
             blockFootprint(moving, f.layout),
             bid,
+            blockPixelSize(moving, f.layout),
           );
         });
         return;
@@ -1329,7 +1366,13 @@ function Editor() {
         update((f) => {
           const b = (f.standaloneBlocks ?? []).find((x) => x.id === bid);
           if (!b) return;
-          f.layout[bid] = findDropCell(planeItems(f), planeCell, blockFootprint(b, f.layout), bid);
+          f.layout[bid] = findDropCell(
+            planeItems(f),
+            planeCell,
+            blockFootprint(b, f.layout),
+            bid,
+            blockPixelSize(b, f.layout),
+          );
         });
         return;
       }
@@ -1347,7 +1390,13 @@ function Editor() {
             list.push(moving);
             return;
           }
-          f.layout[bid] = findDropCell(taken, cell, blockFootprint(moving, f.layout), bid);
+          f.layout[bid] = findDropCell(
+            taken,
+            cell,
+            blockFootprint(moving, f.layout),
+            bid,
+            blockPixelSize(moving, f.layout),
+          );
           list.push(moving);
         });
         return;
@@ -1364,7 +1413,13 @@ function Editor() {
         const i = f.init.findIndex((x) => x.id === bid);
         if (i < 0) return;
         const b = f.init[i]!;
-        const placed = findDropCell(initItems(f), cell, blockFootprint(b, f.layout), bid);
+        const placed = findDropCell(
+          initItems(f),
+          cell,
+          blockFootprint(b, f.layout),
+          bid,
+          blockPixelSize(b, f.layout),
+        );
         f.init.splice(i, 1);
         f.layout[bid] = placed;
         f.init.push(b);
@@ -1377,7 +1432,13 @@ function Editor() {
       update((f) => {
         const c = f.commands.find((x) => x.id === cid);
         if (!c) return;
-        f.layout[cid] = findDropCell(planeItems(f), planeCell, commandFootprint(c, f.layout), cid);
+        f.layout[cid] = findDropCell(
+          planeItems(f),
+          planeCell,
+          commandFootprint(c, f.layout),
+          cid,
+          commandPixelSize(c, f.layout),
+        );
       });
       return;
     }
@@ -1389,6 +1450,7 @@ function Editor() {
           planeCell,
           initSectionFootprint(f.init, f.layout),
           INIT_SECTION_ID,
+          initSectionPixelSize(f.init, f.layout),
         );
       });
     }

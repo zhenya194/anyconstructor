@@ -40,11 +40,14 @@ import {
 } from "./constants";
 import {
   blockFootprint,
+  blockPixelSize,
   commandFootprint,
+  commandPixelSize,
   findDropCell,
   firstFreeCell,
   INIT_SECTION_ID,
   initSectionFootprint,
+  initSectionPixelSize,
   nestedBlocks,
   syncFlowOrder,
 } from "./grid";
@@ -701,20 +704,28 @@ function placeList<T extends { id: string }>(
   layout: Layout,
   sizeOf: (x: T) => Footprint,
   taken: PlacedItem[],
+  pxOf: (x: T) => { w: number; h: number },
 ): void {
   for (const it of items) {
     const size = sizeOf(it);
+    const px = pxOf(it);
     const want = layout[it.id] ?? firstFreeCell(taken, size);
-    const pos = findDropCell(taken, want, size);
+    const pos = findDropCell(taken, want, size, undefined, px);
     layout[it.id] = pos;
-    taken.push({ id: it.id, pos, size });
+    taken.push({ id: it.id, pos, size, px });
   }
 }
 
 function placeBlocks(blocks: Block[], layout: Layout): void {
   // Container-block children are not placed on the cell lattice — they are
   // auto-stacked vertically, so only top-level blocks get cells.
-  placeList(blocks, layout, (x) => blockFootprint(x, layout), []);
+  placeList(
+    blocks,
+    layout,
+    (x) => blockFootprint(x, layout),
+    [],
+    (x) => blockPixelSize(x, layout),
+  );
 }
 
 /** Assigns cells to unplaced items, resolves collisions, drops stale ids and sorts by cell. */
@@ -730,12 +741,37 @@ function normalizeLayout(f: Flow): void {
   for (const id of Object.keys(f.layout)) if (!known.has(id)) delete f.layout[id];
 
   for (const c of f.commands) placeBlocks(c.blocks, f.layout);
-  placeList(f.init, f.layout, () => ({ cw: 1, ch: 1 }), []);
+  placeList(
+    f.init,
+    f.layout,
+    () => ({ cw: 1, ch: 1 }),
+    [],
+    (x) => blockPixelSize(x, f.layout),
+  );
 
   const initSize = initSectionFootprint(f.init, f.layout);
-  const taken: PlacedItem[] = [{ id: INIT_SECTION_ID, pos: f.initPos, size: initSize }];
-  placeList(f.commands, f.layout, (c) => commandFootprint(c, f.layout), taken);
-  placeList(standalone, f.layout, (b) => blockFootprint(b, f.layout), taken);
+  const taken: PlacedItem[] = [
+    {
+      id: INIT_SECTION_ID,
+      pos: f.initPos,
+      size: initSize,
+      px: initSectionPixelSize(f.init, f.layout),
+    },
+  ];
+  placeList(
+    f.commands,
+    f.layout,
+    (c) => commandFootprint(c, f.layout),
+    taken,
+    (c) => commandPixelSize(c, f.layout),
+  );
+  placeList(
+    standalone,
+    f.layout,
+    (b) => blockFootprint(b, f.layout),
+    taken,
+    (b) => blockPixelSize(b, f.layout),
+  );
 
   syncFlowOrder(f);
 }

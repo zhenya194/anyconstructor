@@ -299,8 +299,11 @@ export type Cell = { c: number; r: number };
 /** Visual placement of cards and blocks on the grid: item id → cell. */
 export type Layout = Record<string, Cell>;
 
-/** A block tile as it sits on its container's grid. */
-export type PlacedItem = { id: string; pos: Cell; size: Footprint };
+/**
+ * A block tile as it sits on its container's grid. `px` is its rendered size when known;
+ * drop collision checks use it because a card's cell footprint rounds up to whole cells.
+ */
+export type PlacedItem = { id: string; pos: Cell; size: Footprint; px?: { w: number; h: number } };
 
 /** How many cells an item covers. */
 export type Footprint = { cw: number; ch: number };
