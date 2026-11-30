@@ -817,6 +817,7 @@ export function EditorCanvas({
                   layout={flow.layout}
                   target={{ kind: "cmd", cid: c.id, parentId: null }}
                   connectors
+                  connectorLines={false}
                   onDropCell={(e, el) =>
                     onDropToGrid(e, el, { kind: "cmd", cid: c.id, parentId: null })
                   }

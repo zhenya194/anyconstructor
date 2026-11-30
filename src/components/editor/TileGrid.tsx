@@ -70,6 +70,7 @@ export function TileGrid({
   target,
   stack,
   connectors,
+  connectorLines,
 }: {
   items: (Block | InitBlock)[];
   layout: Layout;
@@ -82,12 +83,18 @@ export function TileGrid({
   stack?: boolean;
   /** Reserve a gap above the tiles and draw connector lines from the parent node into it. */
   connectors?: boolean;
+  /**
+   * Draw the connector lines inside the gap. Defaults to `connectors`; a command card turns
+   * them off because its blocks are just ordered steps, not nodes linked by a connection.
+   */
+  connectorLines?: boolean;
 }) {
   const { dropTarget } = useEditor();
   const active = sameDropTarget(target, dropTarget);
   // Only reserve the connector gap when there is something to connect to, so an
   // empty grid keeps the exact size the card math expects.
   const gap = connectors && items.length > 0 ? NODE_GAP : 0;
+  const drawConnectors = connectorLines ?? connectors;
   const placed = stack ? null : placedItems(items, layout, (x) => blockFootprint(x, layout));
   const stacked = stack ? stackedBlocks(items, layout) : null;
   const size = stack ? stackedPixelSize(items, layout) : gridPixelSize(gridExtent(placed ?? []));
@@ -115,7 +122,7 @@ export function TileGrid({
         onDropCell(e, e.currentTarget as HTMLElement);
       }}
     >
-      {connectors && (
+      {drawConnectors && (
         <Connectors
           width={size.w}
           height={size.h + gap}
