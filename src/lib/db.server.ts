@@ -376,6 +376,29 @@ const MIGRATIONS: string[] = [
   `,
 ];
 
+/**
+ * Databases migrated before commit f0261a9 dropped the mcp_tokens migration
+ * entry instead of keeping it as a no-op. That removed an element from the
+ * middle of MIGRATIONS, so every later migration shifted down one version while
+ * the stored schema_migrations numbers stayed put. The only migration swallowed
+ * by the shift is the template description/features one: those databases already
+ * had version 22 stamped, so the new SQL at that slot never ran. Add the columns
+ * here for them; fresh databases already have them and this is a no-op.
+ */
+function repairTemplateColumns(database: DatabaseSync): void {
+  const columns = new Set(
+    (database.prepare("PRAGMA table_info(bot_templates)").all() as { name: string }[]).map(
+      (column) => column.name,
+    ),
+  );
+  if (!columns.has("description")) {
+    database.exec("ALTER TABLE bot_templates ADD COLUMN description TEXT NOT NULL DEFAULT ''");
+  }
+  if (!columns.has("features")) {
+    database.exec("ALTER TABLE bot_templates ADD COLUMN features TEXT NOT NULL DEFAULT '[]'");
+  }
+}
+
 function migrate(database: DatabaseSync): void {
   database.exec(`
     CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -395,6 +418,7 @@ function migrate(database: DatabaseSync): void {
       .prepare("INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)")
       .run(version, new Date().toISOString());
   }
+  repairTemplateColumns(database);
 }
 
 migrate(db);
