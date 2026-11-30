@@ -47,6 +47,5 @@ tsc-now.txt
 tsc-without-mine.txt
 vitest-out.txt
 
-
 # Local env
 .env
