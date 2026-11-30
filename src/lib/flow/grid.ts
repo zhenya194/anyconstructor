@@ -63,6 +63,11 @@ function fits(
   return true;
 }
 
+/** Rendered pixel size of a placed item: its real size when known, else its cell rect. */
+function itemPixelSize(it: PlacedItem): { w: number; h: number } {
+  return it.px ?? { w: it.size.cw * CELL_W - TILE_GAP, h: it.size.ch * CELL_H - TILE_GAP };
+}
+
 /** True when `size` at `cell` covers no taken cell (ignoring `selfId`). */
 export function isFreeCell(
   taken: Iterable<PlacedItem>,
@@ -118,31 +123,73 @@ export function findFreeCell(
  */
 const DROP_OVERLAP_SHARE = 0.5;
 
+/** True when the box of `drop` at `at` really covers another item's rendered box. */
+function coversItem(
+  items: PlacedItem[],
+  selfId: string | undefined,
+  at: Cell,
+  dropW: number,
+  dropH: number,
+): boolean {
+  const dropLeft = at.c * CELL_W;
+  const dropTop = at.r * CELL_H;
+  return items.some((it) => {
+    if (selfId !== undefined && it.id === selfId) return false;
+    const s = itemPixelSize(it);
+    const left = it.pos.c * CELL_W;
+    const top = it.pos.r * CELL_H;
+    const overlapC = Math.min(dropLeft + dropW, left + s.w) - Math.max(dropLeft, left);
+    const overlapR = Math.min(dropTop + dropH, top + s.h) - Math.max(dropTop, top);
+    return (
+      overlapC >= Math.min(dropW, s.w) * DROP_OVERLAP_SHARE &&
+      overlapR >= Math.min(dropH, s.h) * DROP_OVERLAP_SHARE
+    );
+  });
+}
+
 /**
  * Cell for an item the user dropped: the exact release cell unless it really covers
- * another item, in which case the nearest free cell of `findFreeCell` is used. Keeps
- * dropped blocks and cards where the pointer left them instead of snapping them a whole
- * tile away over a sub-cell overlap.
+ * another item, in which case the item slides out only as far as needed to clear it.
+ *
+ * Coverage is measured on the items' rendered rectangles, not on their cell
+ * footprints: a card's footprint rounds up to whole cells, so a drop into the empty
+ * pixels beside a wide card used to look like a full collision and was pushed a whole
+ * card away. When the drop does cover something, the closest of the four edge
+ * alignments (just left/right/above/below the item) is used instead of the nearest
+ * free lattice cell, which can be a whole card away.
  */
 export function findDropCell(
   taken: Iterable<PlacedItem>,
   want: Cell,
   size: Footprint,
   selfId?: string,
+  px?: { w: number; h: number },
 ): Cell {
   const items = [...taken];
   const cell = { c: Math.max(0, want.c), r: Math.max(0, want.r) };
   if (fits(items, selfId, cell, size)) return cell;
-  const covered = items.some((it) => {
-    if (selfId !== undefined && it.id === selfId) return false;
-    const overlapC = Math.min(cell.c + size.cw, it.pos.c + it.size.cw) - Math.max(cell.c, it.pos.c);
-    const overlapR = Math.min(cell.r + size.ch, it.pos.r + it.size.ch) - Math.max(cell.r, it.pos.r);
-    return (
-      overlapC >= Math.min(size.cw, it.size.cw) * DROP_OVERLAP_SHARE &&
-      overlapR >= Math.min(size.ch, it.size.ch) * DROP_OVERLAP_SHARE
-    );
-  });
-  return covered ? findFreeCell(items, cell, size, selfId) : cell;
+  const dropW = px?.w ?? size.cw * CELL_W - TILE_GAP;
+  const dropH = px?.h ?? size.ch * CELL_H - TILE_GAP;
+  if (!coversItem(items, selfId, cell, dropW, dropH)) return cell;
+
+  // Keep the drop in its row/column when possible: slide it just clear of the item it
+  // covers instead of relocating it to the nearest free lattice cell.
+  const round = (n: number) => Math.round(n * 1000) / 1000;
+  const candidates: Cell[] = [];
+  for (const it of items) {
+    if (selfId !== undefined && it.id === selfId) continue;
+    const s = itemPixelSize(it);
+    candidates.push({ c: round(it.pos.c - dropW / CELL_W), r: cell.r });
+    candidates.push({ c: round(it.pos.c + s.w / CELL_W), r: cell.r });
+    candidates.push({ c: cell.c, r: round(it.pos.r - dropH / CELL_H) });
+    candidates.push({ c: cell.c, r: round(it.pos.r + s.h / CELL_H) });
+  }
+  const dist2 = (x: Cell) => ((x.c - want.c) * CELL_W) ** 2 + ((x.r - want.r) * CELL_H) ** 2;
+  const nearest = candidates
+    .filter((x) => x.c >= 0 && x.r >= 0)
+    .filter((x) => !coversItem(items, selfId, x, dropW, dropH))
+    .sort((a, b) => dist2(a) - dist2(b))[0];
+  return nearest ?? findFreeCell(items, cell, size, selfId);
 }
 
 /** First free cell in reading order — auto-layout for items without a saved cell. */
@@ -163,8 +210,13 @@ export function placedItems<T extends { id: string }>(
   items: T[],
   layout: Layout,
   sizeOf: (x: T) => Footprint,
+  pxOf?: (x: T) => { w: number; h: number },
 ): PlacedItem[] {
-  return items.map((x) => ({ id: x.id, pos: layout[x.id] ?? { c: 0, r: 0 }, size: sizeOf(x) }));
+  return items.map((x) => {
+    const pos = layout[x.id] ?? { c: 0, r: 0 };
+    const size = sizeOf(x);
+    return pxOf ? { id: x.id, pos, size, px: pxOf(x) } : { id: x.id, pos, size };
+  });
 }
 
 /** Bounding size of a grid holding `items`, in cells (at least 1×1). */

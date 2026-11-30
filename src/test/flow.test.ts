@@ -707,6 +707,38 @@ describe("grid placement", () => {
     expect(findDropCell([], { c: -1, r: -1 }, { cw: 1, ch: 1 })).toEqual({ c: 0, r: 0 });
   });
 
+  it("findDropCell keeps a drop in the empty pixels beside a wide card", () => {
+    // A command card's cell footprint rounds up to whole cells (2 cells = 672 px) while
+    // its rendered width is only 368 px, so half of those cells look empty on screen.
+    const card: PlacedItem = {
+      id: "card",
+      pos: { c: 0, r: 0 },
+      size: { cw: 2, ch: 2 },
+      px: { w: 368, h: 616 },
+    };
+    const dropPx = { w: TILE_W, h: TILE_H };
+    // Released at 440 px: outside the card's rendered box, inside its cell footprint.
+    expect(
+      findDropCell([card], { c: 440 / 336, r: 100 / 396 }, { cw: 1, ch: 1 }, undefined, dropPx),
+    ).toEqual({ c: 1.3095238095238095, r: 0.25252525252525254 });
+  });
+
+  it("findDropCell slides a covering drop to the card edge, not a whole card away", () => {
+    const command: PlacedItem = {
+      id: "cmd",
+      pos: { c: 2, r: 0 },
+      size: { cw: 3, ch: 2 },
+      px: { w: 704, h: 640 },
+    };
+    const got = findDropCell([command], { c: 1.6, r: 0.25 }, { cw: 1, ch: 1 }, undefined, {
+      w: TILE_W,
+      h: TILE_H,
+    });
+    // The card starts at 672 px; the 320 px block sits flush to its left edge at 352 px.
+    expect(got.r).toBe(0.25);
+    expect(got.c * 336).toBeCloseTo(352, 0);
+  });
+
   it("findFreeCell respects multi-cell footprints and never leaves the lattice", () => {
     const taken = [at("a", 0, 0, 2, 2)]; // covers (0,0) (1,0) (0,1) (1,1)
     expect(findFreeCell(taken, { c: 1, r: 1 }, { cw: 1, ch: 1 })).toEqual({ c: 1, r: 2 });
