@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "@/lib/i18n";
 
-/** Marketplace shortcut shown in every app header, signed in or not. */
+/** Plain text marketplace shortcut, shown only in the dashboard and legal page headers. */
 export function MarketplaceLink({ className }: { className?: string }) {
   const { t } = useTranslation();
   return (

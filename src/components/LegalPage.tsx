@@ -17,7 +17,7 @@ export function LegalPage({
 
   return (
     <div className="min-h-screen">
-      <SiteHeader signedIn={signedIn} />
+      <SiteHeader signedIn={signedIn} showMarketplace />
 
       <main className="mx-auto max-w-3xl px-6 py-12">
         <div className="text-sm">

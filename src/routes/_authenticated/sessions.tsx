@@ -14,7 +14,6 @@ import { parseUserAgent } from "@/lib/ua";
 import { localizeServerError, useTranslation } from "@/lib/i18n";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { MailButton } from "@/components/MailButton";
-import { MarketplaceLink } from "@/components/MarketplaceLink";
 
 export const Route = createFileRoute("/_authenticated/sessions")({
   head: () => ({
@@ -115,7 +114,6 @@ function SessionsPage() {
             ← {t.account.accountSettings}
           </Link>
           <div className="flex items-center gap-4">
-            <MarketplaceLink className="rounded-full border px-4 py-2 text-sm font-semibold hover:bg-secondary" />
             <MailButton />
             <ThemeToggle />
             <button

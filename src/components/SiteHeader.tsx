@@ -3,7 +3,14 @@ import { MarketplaceLink } from "@/components/MarketplaceLink";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useTranslation } from "@/lib/i18n";
 
-export function SiteHeader({ signedIn }: { signedIn: boolean }) {
+export function SiteHeader({
+  signedIn,
+  showMarketplace = false,
+}: {
+  signedIn: boolean;
+  /** The marketplace shortcut is only part of the dashboard and the legal pages. */
+  showMarketplace?: boolean;
+}) {
   const { t } = useTranslation();
   return (
     <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
@@ -11,7 +18,7 @@ export function SiteHeader({ signedIn }: { signedIn: boolean }) {
         Bot<span className="text-primary">Forge</span>
       </Link>
       <div className="flex items-center gap-4">
-        <MarketplaceLink />
+        {showMarketplace && <MarketplaceLink />}
         <ThemeToggle />
         <Link
           to={signedIn ? "/dashboard" : "/auth"}
