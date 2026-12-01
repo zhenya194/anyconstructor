@@ -4,9 +4,11 @@ import {
   ADMIN_IF_FOOTER_H,
   ADMIN_IF_HEADER_H,
   ADMIN_IF_SETTINGS_H,
+  appendCell,
   blockPixelSize,
   blockSupportedOn,
   CARD_PAD,
+  clampCell,
   clampDelay,
   clampPollOptionCount,
   clampQuizCorrect,
@@ -573,6 +575,28 @@ describe("parseFlow", () => {
     expect(flow.layout["c1"]).toEqual({ c: 3.25, r: 1.4 });
   });
 
+  it("keeps the exact free-placement cells of command blocks across a save", () => {
+    const flow = parseFlow({
+      initPos: { c: 20, r: 20 },
+      layout: { b1: { c: 0.5, r: 0.25 }, b2: { c: 0.7, r: 0.4 } },
+      commands: [
+        {
+          id: "c1",
+          name: "start",
+          description: "",
+          blocks: [
+            { id: "b1", type: "message", text: "a" },
+            { id: "b2", type: "message", text: "b" },
+          ],
+        },
+      ],
+    });
+    // Free placement: the blocks were released under the pointer and may overlap, so
+    // loading the flow must not slide them to another cell.
+    expect(flow.layout["b1"]).toEqual({ c: 0.5, r: 0.25 });
+    expect(flow.layout["b2"]).toEqual({ c: 0.7, r: 0.4 });
+  });
+
   it("keeps the drop cells of standalone blocks on the plane across a save", () => {
     const flow = parseFlow({
       initPos: { c: 0, r: 0 },
@@ -737,6 +761,29 @@ describe("grid placement", () => {
     // The card starts at 672 px; the 320 px block sits flush to its left edge at 352 px.
     expect(got.r).toBe(0.25);
     expect(got.c * 336).toBeCloseTo(352, 0);
+  });
+
+  it("appendCell continues the sequence instead of filling a hole at the start", () => {
+    expect(appendCell([], { cw: 1, ch: 1 })).toEqual({ c: 0, r: 0 });
+    // The next block goes after the last one in reading order, not into the empty (0,0).
+    expect(appendCell([at("a", 1, 0), at("b", 2, 0)], { cw: 1, ch: 1 })).toEqual({
+      c: 3,
+      r: 0,
+    });
+    // A vertical list appends to the right of its last block.
+    expect(appendCell([at("a", 0, 0), at("b", 0, 1)], { cw: 1, ch: 1 })).toEqual({
+      c: 1,
+      r: 1,
+    });
+    // A wide last item is appended after its right edge, not inside its footprint.
+    expect(
+      appendCell([at("a", 0, 0), at("b", 1, 0), at("wide", 2, 0, 2, 1)], { cw: 1, ch: 1 }),
+    ).toEqual({ c: 4, r: 0 });
+  });
+
+  it("clampCell keeps the exact drop position but never goes off the canvas", () => {
+    expect(clampCell({ c: 1.2345, r: 0.5 })).toEqual({ c: 1.235, r: 0.5 });
+    expect(clampCell({ c: -2, r: -0.4 })).toEqual({ c: 0, r: 0 });
   });
 
   it("findFreeCell respects multi-cell footprints and never leaves the lattice", () => {
