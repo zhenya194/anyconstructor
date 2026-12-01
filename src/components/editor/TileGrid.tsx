@@ -91,9 +91,11 @@ export function TileGrid({
 }) {
   const { dropTarget } = useEditor();
   const active = sameDropTarget(target, dropTarget);
-  // Only reserve the connector gap when there is something to connect to, so an
-  // empty grid keeps the exact size the card math expects.
-  const gap = connectors && items.length > 0 ? NODE_GAP : 0;
+  // Always reserve the connector gap for a block grid: the card math (commandPixelSize /
+  // blockPixelSize) includes it, and drop cells are measured against the tile lattice, so an
+  // empty grid must not start its tiles higher than a filled one — otherwise the first block
+  // dropped into an empty card lands a gap below the pointer.
+  const gap = connectors ? NODE_GAP : 0;
   const drawConnectors = connectorLines ?? connectors;
   const placed = stack ? null : placedItems(items, layout, (x) => blockFootprint(x, layout));
   const stacked = stack ? stackedBlocks(items, layout) : null;

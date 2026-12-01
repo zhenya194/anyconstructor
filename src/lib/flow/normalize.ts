@@ -41,6 +41,7 @@ import {
 import {
   blockFootprint,
   blockPixelSize,
+  clampCell,
   commandFootprint,
   commandPixelSize,
   findDropCell,
@@ -696,8 +697,10 @@ function toLayout(raw: unknown): Layout {
 }
 
 /**
- * Gives every item a cell: saved ones are kept where the user dropped them (only a real
- * cover pushes them aside), missing ones fill in reading order.
+ * Gives every item a cell: saved ones are kept where the user dropped them, missing ones
+ * fill in reading order. `exact` keeps a saved cell as saved (free placement may leave
+ * blocks overlapping); without it a saved cell that really covers another card slides
+ * clear of it, so cards never sit exactly on top of each other.
  */
 function placeList<T extends { id: string }>(
   items: T[],
@@ -705,12 +708,17 @@ function placeList<T extends { id: string }>(
   sizeOf: (x: T) => Footprint,
   taken: PlacedItem[],
   pxOf: (x: T) => { w: number; h: number },
+  exact = false,
 ): void {
   for (const it of items) {
     const size = sizeOf(it);
     const px = pxOf(it);
-    const want = layout[it.id] ?? firstFreeCell(taken, size);
-    const pos = findDropCell(taken, want, size, undefined, px);
+    const saved = layout[it.id];
+    const pos = !saved
+      ? firstFreeCell(taken, size)
+      : exact
+        ? clampCell(saved)
+        : findDropCell(taken, saved, size, undefined, px);
     layout[it.id] = pos;
     taken.push({ id: it.id, pos, size, px });
   }
@@ -725,6 +733,7 @@ function placeBlocks(blocks: Block[], layout: Layout): void {
     (x) => blockFootprint(x, layout),
     [],
     (x) => blockPixelSize(x, layout),
+    true,
   );
 }
 
@@ -747,6 +756,7 @@ function normalizeLayout(f: Flow): void {
     () => ({ cw: 1, ch: 1 }),
     [],
     (x) => blockPixelSize(x, f.layout),
+    true,
   );
 
   const initSize = initSectionFootprint(f.init, f.layout);
@@ -771,6 +781,7 @@ function normalizeLayout(f: Flow): void {
     (b) => blockFootprint(b, f.layout),
     taken,
     (b) => blockPixelSize(b, f.layout),
+    true,
   );
 
   syncFlowOrder(f);

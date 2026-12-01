@@ -63,6 +63,27 @@ function fits(
   return true;
 }
 
+/** A cell kept inside the canvas: dropped items stay under the pointer, never off the top/left. */
+export function clampCell(cell: Cell): Cell {
+  const round = (n: number) => Math.round(n * 1000) / 1000;
+  return { c: Math.max(0, round(cell.c)), r: Math.max(0, round(cell.r)) };
+}
+
+/**
+ * Cell for an item added by a click (it has no release point): right after the last item
+ * in reading order, so the new block continues the sequence instead of filling a hole in
+ * the middle of the grid. The nearest free cell is used when that spot is taken.
+ */
+export function appendCell(taken: Iterable<PlacedItem>, size: Footprint): Cell {
+  const items = [...taken];
+  if (items.length === 0) return { c: 0, r: 0 };
+  let last = items[0]!;
+  for (const it of items) {
+    if (it.pos.r > last.pos.r || (it.pos.r === last.pos.r && it.pos.c > last.pos.c)) last = it;
+  }
+  return findFreeCell(items, { c: last.pos.c + last.size.cw, r: last.pos.r }, size);
+}
+
 /** Rendered pixel size of a placed item: its real size when known, else its cell rect. */
 function itemPixelSize(it: PlacedItem): { w: number; h: number } {
   return it.px ?? { w: it.size.cw * CELL_W - TILE_GAP, h: it.size.ch * CELL_H - TILE_GAP };
@@ -148,8 +169,8 @@ function coversItem(
 }
 
 /**
- * Cell for an item the user dropped: the exact release cell unless it really covers
- * another item, in which case the item slides out only as far as needed to clear it.
+ * Cell for a card the user dropped: the exact release cell unless it really covers
+ * another card, in which case it slides out only as far as needed to clear it.
  *
  * Coverage is measured on the items' rendered rectangles, not on their cell
  * footprints: a card's footprint rounds up to whole cells, so a drop into the empty

@@ -63,6 +63,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
+  appendCell,
   blockContainsId,
   blockFootprint,
   blockPixelSize,
@@ -71,6 +72,7 @@ import {
   CARD_HEADER_H,
   CELL_H,
   CELL_W,
+  clampCell,
   commandFootprint,
   commandPixelSize,
   extractBlockDeep,
@@ -147,21 +149,13 @@ export const Route = createFileRoute("/_authenticated/bots/$id")({
 });
 
 /**
- * Cell for an item that is being placed. A drop keeps the release cell (sub-cell precision,
- * and only a real cover by another item pushes it aside), while an item added by a click
- * has no release point and takes the nearest free cell to `fallback`.
+ * Cell for a block that is being placed. A drop keeps the exact release cell (sub-cell
+ * precision, free placement — it may overlap a neighbour, but it never jumps away from
+ * the pointer), while a block added by a click has no release point and is appended
+ * after the last block in reading order.
  */
-function placementCell(
-  taken: PlacedItem[],
-  drop: Cell | undefined,
-  fallback: Cell,
-  size: Footprint,
-  selfId: string,
-  px: { w: number; h: number },
-): Cell {
-  return drop
-    ? findDropCell(taken, drop, size, selfId, px)
-    : findFreeCell(taken, fallback, size, selfId);
+function placementCell(taken: PlacedItem[], drop: Cell | undefined, size: Footprint): Cell {
+  return drop ? clampCell(drop) : appendCell(taken, size);
 }
 
 function Editor() {
@@ -923,12 +917,16 @@ function Editor() {
   function dropZoneAt(
     clientX: number,
     clientY: number,
+    draggedEl?: HTMLElement | null,
   ): { target: DropTarget; gridEl: HTMLElement | null } | null {
     const plane = planeRef.current;
     if (!plane) return null;
     let best: HTMLElement | null = null;
     let bestArea = Infinity;
     for (const el of Array.from(plane.querySelectorAll<HTMLElement>("[data-drop-kind]"))) {
+      // A dragged container carries its own children grid: that grid moves with the
+      // pointer, so it must never become the drop target of its own drag.
+      if (draggedEl?.contains(el)) continue;
       const kind = el.dataset["dropKind"];
       // Grids decide the drop; the plane itself always accepts the pointer as a fallback.
       if (kind !== "cmd" && kind !== "init") continue;
@@ -977,7 +975,7 @@ function Editor() {
     const isInitBlock = payload.startsWith("moveinit:");
     const zoneAt = (clientX: number, clientY: number) => {
       if (isCard) return null;
-      const zone = dropZoneAt(clientX, clientY);
+      const zone = dropZoneAt(clientX, clientY, sourceEl);
       if (!zone) return null;
       if (isInitBlock) return zone.target.kind === "init" ? zone : null;
       return zone.target.kind === "cmd" ? zone : null;
@@ -1039,7 +1037,7 @@ function Editor() {
       cleanup();
       setDropTarget(null);
       if (!started) return;
-      const raw = isCard ? null : dropZoneAt(ev.clientX, ev.clientY);
+      const raw = isCard ? null : dropZoneAt(ev.clientX, ev.clientY, sourceEl);
       const zone = raw && raw.target.kind === (isInitBlock ? "init" : "cmd") ? raw : null;
       resetSource();
       // Init blocks live in the init card only: releasing them outside it keeps them put.
@@ -1160,14 +1158,18 @@ function Editor() {
       blocks: [],
     };
     update((f) => {
-      f.layout[c.id] = placementCell(
-        planeItems(f),
-        cell,
-        viewCenterCell(),
-        commandFootprint(c, f.layout),
-        c.id,
-        commandPixelSize(c, f.layout),
-      );
+      const taken = planeItems(f);
+      // Cards stay collision-aware: dropping one exactly on another would hide the
+      // command underneath, so a covered card slides just clear of it.
+      f.layout[c.id] = cell
+        ? findDropCell(
+            taken,
+            cell,
+            commandFootprint(c, f.layout),
+            c.id,
+            commandPixelSize(c, f.layout),
+          )
+        : findFreeCell(taken, viewCenterCell(), commandFootprint(c, f.layout), c.id);
       f.commands.push(c);
     });
     setSelId(c.id);
@@ -1193,14 +1195,12 @@ function Editor() {
         f.standaloneBlocks = f.standaloneBlocks ?? [];
         f.standaloneBlocks.push(block);
         const taken = planeItems(f);
-        f.layout[block.id] = placementCell(
-          taken,
-          opts.cell,
-          centerCell(taken),
-          blockFootprint(block, f.layout),
-          block.id,
-          blockPixelSize(block, f.layout),
-        );
+        const size = blockFootprint(block, f.layout);
+        // A click-added standalone block appears where the user is looking, not in the
+        // geometric middle of everything already on the plane (which may be off-screen).
+        f.layout[block.id] = opts?.cell
+          ? clampCell(opts.cell)
+          : findFreeCell(taken, viewCenterCell(), size, block.id);
       });
       return;
     }
@@ -1226,14 +1226,7 @@ function Editor() {
         list.push(block);
         return;
       }
-      f.layout[block.id] = placementCell(
-        taken,
-        opts?.cell,
-        centerCell(taken),
-        blockFootprint(block, f.layout),
-        block.id,
-        blockPixelSize(block, f.layout),
-      );
+      f.layout[block.id] = placementCell(taken, opts?.cell, blockFootprint(block, f.layout));
       list.push(block);
     });
     setSelId(target);
@@ -1244,14 +1237,7 @@ function Editor() {
     update((f) => {
       const block = newInitBlock(type);
       const taken = initItems(f);
-      f.layout[block.id] = placementCell(
-        taken,
-        cell,
-        centerCell(taken),
-        blockFootprint(block, f.layout),
-        block.id,
-        blockPixelSize(block, f.layout),
-      );
+      f.layout[block.id] = placementCell(taken, cell, blockFootprint(block, f.layout));
       f.init.push(block);
     });
   }
@@ -1259,8 +1245,8 @@ function Editor() {
   /**
    * Moves a block (searched across all commands) into the target grid at `cell`.
    * The block lands exactly on that cell, which is where the pointer released it (it may
-   * carry a sub-cell offset). If that spot is occupied, only the moved block settles on
-   * the nearest free cell — blocks already in the grid never move.
+   * carry a sub-cell offset). Free placement: it may overlap a neighbour, but it never
+   * slides to another cell and blocks already in the grid never move.
    */
   function moveBlock(bid: string, target: { cid: string; parentId: string | null }, cell: Cell) {
     update((f) => {
@@ -1271,7 +1257,7 @@ function Editor() {
       if (!moving) return;
       // A block cannot be dropped into its own nested list.
       if (target.parentId && blockContainsId(moving, target.parentId)) return;
-      const { list, taken } = blockItems(f, target.cid, target.parentId);
+      const { list } = blockItems(f, target.cid, target.parentId);
       if (!list) return;
       const res = extractBlockDeep(from.blocks, bid);
       if (!res) return;
@@ -1281,14 +1267,7 @@ function Editor() {
         list.push(moving);
         return;
       }
-      // The release cell wins: a block only moves when it is dropped onto another one.
-      f.layout[bid] = findDropCell(
-        taken,
-        cell,
-        blockFootprint(moving, f.layout),
-        bid,
-        blockPixelSize(moving, f.layout),
-      );
+      f.layout[bid] = clampCell(cell);
       list.push(moving);
     });
   }
@@ -1343,13 +1322,8 @@ function Editor() {
           const moving = res.block;
           f.standaloneBlocks = f.standaloneBlocks ?? [];
           f.standaloneBlocks.push(moving);
-          f.layout[bid] = findDropCell(
-            planeItems(f),
-            planeCell,
-            blockFootprint(moving, f.layout),
-            bid,
-            blockPixelSize(moving, f.layout),
-          );
+          // The release cell wins: a block dragged out of a command stays under the pointer.
+          f.layout[bid] = clampCell(planeCell);
         });
         return;
       }
@@ -1366,13 +1340,7 @@ function Editor() {
         update((f) => {
           const b = (f.standaloneBlocks ?? []).find((x) => x.id === bid);
           if (!b) return;
-          f.layout[bid] = findDropCell(
-            planeItems(f),
-            planeCell,
-            blockFootprint(b, f.layout),
-            bid,
-            blockPixelSize(b, f.layout),
-          );
+          f.layout[bid] = clampCell(planeCell);
         });
         return;
       }
@@ -1383,20 +1351,14 @@ function Editor() {
           const [moving] = f.standaloneBlocks!.splice(idx, 1);
           const to = f.commands.find((x) => x.id === target.cid);
           if (!to || !moving) return;
-          const { list, taken } = blockItems(f, target.cid, target.parentId);
+          const { list } = blockItems(f, target.cid, target.parentId);
           if (!list) return;
           if (target.parentId) {
             delete f.layout[bid];
             list.push(moving);
             return;
           }
-          f.layout[bid] = findDropCell(
-            taken,
-            cell,
-            blockFootprint(moving, f.layout),
-            bid,
-            blockPixelSize(moving, f.layout),
-          );
+          f.layout[bid] = clampCell(cell);
           list.push(moving);
         });
         return;
@@ -1413,15 +1375,8 @@ function Editor() {
         const i = f.init.findIndex((x) => x.id === bid);
         if (i < 0) return;
         const b = f.init[i]!;
-        const placed = findDropCell(
-          initItems(f),
-          cell,
-          blockFootprint(b, f.layout),
-          bid,
-          blockPixelSize(b, f.layout),
-        );
         f.init.splice(i, 1);
-        f.layout[bid] = placed;
+        f.layout[bid] = clampCell(cell);
         f.init.push(b);
       });
       return;
