@@ -42,6 +42,16 @@ export function SiteFooter() {
                 {t.footer.dashboard}
               </Link>
             </li>
+            <li>
+              <a
+                href="https://github.com/zhenya194/anyconstructor"
+                target="_blank"
+                rel="noreferrer"
+                className="hover:text-primary"
+              >
+                GitHub
+              </a>
+            </li>
           </ul>
         </nav>
 
