@@ -179,6 +179,7 @@ export const uk: Translation = {
     accountNotFound: "Акаунт не знайдено",
     ownerOnly: "Тільки власник може виконати цю дію",
     permissionDenied: "У вас немає прав на цю дію",
+    adminOnly: "Доступно лише адміністратору",
     collaboratorNotFound: "Співавтора не знайдено",
     rateLimited: (seconds) =>
       seconds < 60

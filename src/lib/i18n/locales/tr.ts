@@ -176,6 +176,7 @@ export const tr: Translation = {
     accountNotFound: "Hesap bulunamadı",
     ownerOnly: "Bunu yalnızca sahip yapabilir",
     permissionDenied: "Bunu yapma izniniz yok",
+    adminOnly: "Yalnızca yöneticiler kullanabilir",
     collaboratorNotFound: "Ortak yazar bulunamadı",
     rateLimited: (seconds) =>
       seconds < 60

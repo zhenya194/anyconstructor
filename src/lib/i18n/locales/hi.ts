@@ -179,6 +179,7 @@ export const hi: Translation = {
     accountNotFound: "खाता नहीं मिला",
     ownerOnly: "केवल मालिक ही यह कर सकता है",
     permissionDenied: "आपके पास ऐसा करने की अनुमति नहीं है",
+    adminOnly: "केवल व्यवस्थापकों के लिए उपलब्ध",
     collaboratorNotFound: "सह-लेखक नहीं मिला",
     rateLimited: (seconds) =>
       seconds < 60

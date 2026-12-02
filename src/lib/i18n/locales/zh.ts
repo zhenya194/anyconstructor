@@ -171,6 +171,7 @@ export const zh: Translation = {
     accountNotFound: "未找到账户",
     ownerOnly: "只有所有者可以执行此操作",
     permissionDenied: "您没有执行此操作的权限",
+    adminOnly: "仅限管理员使用",
     collaboratorNotFound: "未找到协作者",
     rateLimited: (seconds) =>
       seconds < 60

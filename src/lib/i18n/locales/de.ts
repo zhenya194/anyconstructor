@@ -190,6 +190,7 @@ export const de: Translation = {
     accountNotFound: "Konto nicht gefunden",
     ownerOnly: "Nur der Besitzer kann das",
     permissionDenied: "Du hast keine Berechtigung dafür",
+    adminOnly: "Nur für Administratoren verfügbar",
     collaboratorNotFound: "Mitautor nicht gefunden",
     rateLimited: (seconds) =>
       seconds < 60

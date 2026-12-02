@@ -177,6 +177,7 @@ export const it: Translation = {
     accountNotFound: "Account non trovato",
     ownerOnly: "Solo il proprietario può farlo",
     permissionDenied: "Non hai il permesso di farlo",
+    adminOnly: "Disponibile solo agli amministratori",
     collaboratorNotFound: "Collaboratore non trovato",
     rateLimited: (seconds) =>
       seconds < 60

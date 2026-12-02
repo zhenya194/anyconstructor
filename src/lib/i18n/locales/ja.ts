@@ -173,6 +173,7 @@ export const ja: Translation = {
     accountNotFound: "アカウントが見つかりません",
     ownerOnly: "オーナーのみが実行できます",
     permissionDenied: "この操作を行う権限がありません",
+    adminOnly: "管理者のみ利用できます",
     collaboratorNotFound: "共同編集者が見つかりません",
     rateLimited: (seconds) =>
       seconds < 60

@@ -176,6 +176,7 @@ export const fr: Translation = {
     accountNotFound: "Compte introuvable",
     ownerOnly: "Seul le propriétaire peut faire cela",
     permissionDenied: "Vous n'avez pas l'autorisation de faire cela",
+    adminOnly: "Réservé aux administrateurs",
     collaboratorNotFound: "Co-auteur introuvable",
     rateLimited: (seconds) =>
       seconds < 60

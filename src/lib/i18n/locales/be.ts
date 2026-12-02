@@ -172,6 +172,7 @@ export const be: Translation = {
     accountNotFound: "Акаўнт не знойдзены",
     ownerOnly: "Гэта можа зрабіць толькі ўладальнік",
     permissionDenied: "У вас няма правоў на гэта дзеянне",
+    adminOnly: "Даступна толькі адміністратару",
     collaboratorNotFound: "Суаўтара не знойдзена",
     rateLimited: (seconds) =>
       seconds < 60

@@ -175,6 +175,7 @@ export const ru: Translation = {
     accountNotFound: "Аккаунт не найден",
     ownerOnly: "Только владелец может выполнить это действие",
     permissionDenied: "У вас нет прав на это действие",
+    adminOnly: "Доступно только администратору",
     collaboratorNotFound: "Соавтор не найден",
     rateLimited: (seconds) =>
       seconds < 60

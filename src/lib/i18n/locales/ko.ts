@@ -174,6 +174,7 @@ export const ko: Translation = {
     accountNotFound: "계정을 찾을 수 없습니다",
     ownerOnly: "소유자만 이 작업을 할 수 있습니다",
     permissionDenied: "이 작업을 수행할 권한이 없습니다",
+    adminOnly: "관리자만 사용할 수 있습니다",
     collaboratorNotFound: "공동 작업자를 찾을 수 없습니다",
     rateLimited: (seconds) =>
       seconds < 60

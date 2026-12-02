@@ -482,6 +482,7 @@ export interface Translation {
     accountNotFound: string;
     ownerOnly: string;
     permissionDenied: string;
+    adminOnly: string;
     collaboratorNotFound: string;
     /** Rate-limit hit; receives seconds until the window resets. */
     rateLimited: (seconds: number) => string;
