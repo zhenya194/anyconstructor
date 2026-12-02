@@ -22,7 +22,7 @@ import {
 } from "@/lib/flow";
 import { field, type BlockEditorProps } from "./common";
 
-export function ReactionEditor({ b, upd, cid }: BlockEditorProps<ReactionBlock>) {
+export function ReactionEditor({ b, upd }: BlockEditorProps<ReactionBlock>) {
   const { t } = useTranslation();
   return (
     <div className="space-y-2">
@@ -60,7 +60,7 @@ export function ReactionEditor({ b, upd, cid }: BlockEditorProps<ReactionBlock>)
   );
 }
 
-export function AskEditor({ b, upd, cid }: BlockEditorProps<AskBlock>) {
+export function AskEditor({ b, upd }: BlockEditorProps<AskBlock>) {
   const { t } = useTranslation();
   return (
     <div className="space-y-2">
@@ -90,7 +90,7 @@ export function AskEditor({ b, upd, cid }: BlockEditorProps<AskBlock>) {
   );
 }
 
-export function SetVariableEditor({ b, upd, cid }: BlockEditorProps<SetVariableBlock>) {
+export function SetVariableEditor({ b, upd }: BlockEditorProps<SetVariableBlock>) {
   const { t } = useTranslation();
   return (
     <div className="space-y-2">
@@ -119,12 +119,12 @@ export function SetVariableEditor({ b, upd, cid }: BlockEditorProps<SetVariableB
   );
 }
 
-export function PinMessageEditor({ b, upd, cid }: BlockEditorProps<PinMessageBlock>) {
+export function PinMessageEditor(_props: BlockEditorProps<PinMessageBlock>) {
   const { t } = useTranslation();
   return <p className="text-xs text-muted-foreground">{t.blocks.pinMessage.hint}</p>;
 }
 
-export function DeleteMessageEditor({ b, upd, cid }: BlockEditorProps<DeleteMessageBlock>) {
+export function DeleteMessageEditor({ b, upd }: BlockEditorProps<DeleteMessageBlock>) {
   const { t } = useTranslation();
   return (
     <div className="space-y-2">
@@ -149,7 +149,7 @@ export function DeleteMessageEditor({ b, upd, cid }: BlockEditorProps<DeleteMess
   );
 }
 
-export function HttpRequestEditor({ b, upd, cid }: BlockEditorProps<HttpRequestBlock>) {
+export function HttpRequestEditor({ b, upd }: BlockEditorProps<HttpRequestBlock>) {
   const { t } = useTranslation();
   return (
     <div className="space-y-2">
@@ -209,7 +209,7 @@ export function HttpRequestEditor({ b, upd, cid }: BlockEditorProps<HttpRequestB
   );
 }
 
-export function GotoEditor({ b, upd, cid }: BlockEditorProps<GotoBlock>) {
+export function GotoEditor({ b, upd }: BlockEditorProps<GotoBlock>) {
   const { t } = useTranslation();
   return (
     <div className="space-y-2">
@@ -232,7 +232,7 @@ export function GotoEditor({ b, upd, cid }: BlockEditorProps<GotoBlock>) {
   );
 }
 
-export function DelayEditor({ b, upd, cid }: BlockEditorProps<DelayBlock>) {
+export function DelayEditor({ b, upd }: BlockEditorProps<DelayBlock>) {
   const { t } = useTranslation();
   return (
     <label className="flex items-center gap-2 text-sm">

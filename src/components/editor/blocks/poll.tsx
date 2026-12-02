@@ -11,7 +11,7 @@ import {
 import { field, type BlockEditorProps } from "./common";
 import { IconBtn } from "../IconBtn";
 
-export function PollEditor({ b, upd, cid }: BlockEditorProps<PollBlock>) {
+export function PollEditor({ b, upd }: BlockEditorProps<PollBlock>) {
   const { t } = useTranslation();
   return (
     <div className="space-y-2">
@@ -79,7 +79,7 @@ export function PollEditor({ b, upd, cid }: BlockEditorProps<PollBlock>) {
   );
 }
 
-export function QuizEditor({ b, upd, cid }: BlockEditorProps<QuizBlock>) {
+export function QuizEditor({ b, upd }: BlockEditorProps<QuizBlock>) {
   const { t } = useTranslation();
   return (
     <div className="space-y-2">

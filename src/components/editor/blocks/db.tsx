@@ -9,10 +9,10 @@ import {
   type DbDeleteBlock,
 } from "@/lib/flow";
 import { dbField, dbFieldFlex } from "../constants";
-import { field, type BlockEditorProps } from "./common";
+import type { BlockEditorProps } from "./common";
 import { DbPairs } from "../DbPairs";
 
-export function DbInsertEditor({ b, upd, cid }: BlockEditorProps<DbInsertBlock>) {
+export function DbInsertEditor({ b, upd }: BlockEditorProps<DbInsertBlock>) {
   const { t } = useTranslation();
   return (
     <div className="space-y-2">
@@ -53,7 +53,7 @@ export function DbInsertEditor({ b, upd, cid }: BlockEditorProps<DbInsertBlock>)
   );
 }
 
-export function DbGetEditor({ b, upd, cid }: BlockEditorProps<DbGetBlock>) {
+export function DbGetEditor({ b, upd }: BlockEditorProps<DbGetBlock>) {
   const { t } = useTranslation();
   return (
     <div className="space-y-2">
@@ -116,7 +116,7 @@ export function DbGetEditor({ b, upd, cid }: BlockEditorProps<DbGetBlock>) {
   );
 }
 
-export function DbUpdateEditor({ b, upd, cid }: BlockEditorProps<DbUpdateBlock>) {
+export function DbUpdateEditor({ b, upd }: BlockEditorProps<DbUpdateBlock>) {
   const { t } = useTranslation();
   return (
     <div className="space-y-2">
@@ -185,7 +185,7 @@ export function DbUpdateEditor({ b, upd, cid }: BlockEditorProps<DbUpdateBlock>)
   );
 }
 
-export function DbDeleteEditor({ b, upd, cid }: BlockEditorProps<DbDeleteBlock>) {
+export function DbDeleteEditor({ b, upd }: BlockEditorProps<DbDeleteBlock>) {
   const { t } = useTranslation();
   return (
     <div className="space-y-2">

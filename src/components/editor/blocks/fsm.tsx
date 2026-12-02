@@ -12,7 +12,7 @@ import {
 } from "@/lib/flow";
 import { field, type BlockEditorProps } from "./common";
 
-export function FsmSetEditor({ b, upd, cid }: BlockEditorProps<FsmSetBlock>) {
+export function FsmSetEditor({ b, upd }: BlockEditorProps<FsmSetBlock>) {
   const { t } = useTranslation();
   return (
     <div className="space-y-2">
@@ -32,7 +32,7 @@ export function FsmSetEditor({ b, upd, cid }: BlockEditorProps<FsmSetBlock>) {
   );
 }
 
-export function FsmResetEditor({ b, upd, cid }: BlockEditorProps<FsmResetBlock>) {
+export function FsmResetEditor(_props: BlockEditorProps<FsmResetBlock>) {
   const { t } = useTranslation();
   return <p className="text-xs text-muted-foreground">{t.blocks.fsm.resetHint}</p>;
 }

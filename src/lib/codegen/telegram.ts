@@ -742,16 +742,16 @@ def is_admin(user_id: int) -> bool:
   );
 
   const cmdIdx = flow.commands
-    .map((c, i) => i)
+    .map((_c, i) => i)
     .filter((i) => flow.commands[i]!.trigger === "command");
   const msgIdx = flow.commands
-    .map((c, i) => i)
+    .map((_c, i) => i)
     .filter((i) => flow.commands[i]!.trigger === "message");
   const cbIdx = flow.commands
-    .map((c, i) => i)
+    .map((_c, i) => i)
     .filter((i) => flow.commands[i]!.trigger === "callback");
   const payIdx = flow.commands
-    .map((c, i) => i)
+    .map((_c, i) => i)
     .filter((i) => flow.commands[i]!.trigger === "payment");
 
   const modNames = [...cmdIdx, ...cbIdx, ...payIdx, ...msgIdx].map((i) => modules[i]!);
@@ -983,16 +983,16 @@ function singleFile(
   webhook?: WebhookDef | undefined,
 ): string {
   const cmdIdx = flow.commands
-    .map((c, i) => i)
+    .map((_c, i) => i)
     .filter((i) => flow.commands[i]!.trigger === "command");
   const msgIdx = flow.commands
-    .map((c, i) => i)
+    .map((_c, i) => i)
     .filter((i) => flow.commands[i]!.trigger === "message");
   const cbIdx = flow.commands
-    .map((c, i) => i)
+    .map((_c, i) => i)
     .filter((i) => flow.commands[i]!.trigger === "callback");
   const payIdx = flow.commands
-    .map((c, i) => i)
+    .map((_c, i) => i)
     .filter((i) => flow.commands[i]!.trigger === "payment");
   const hasDbInit = flow.init.some((b) => b.type === "db_init");
   const needsDb = allNeeds.db || hasDbInit;

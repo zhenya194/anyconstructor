@@ -19,7 +19,7 @@ import {
 import { field, type BlockEditorProps } from "./common";
 import { IconBtn } from "../IconBtn";
 
-export function MessageEditor({ b, upd, cid }: BlockEditorProps<MessageBlock>) {
+export function MessageEditor({ b, upd }: BlockEditorProps<MessageBlock>) {
   const { t } = useTranslation();
   return (
     <textarea
@@ -36,7 +36,7 @@ export function MessageEditor({ b, upd, cid }: BlockEditorProps<MessageBlock>) {
   );
 }
 
-export function ButtonsEditor({ b, upd, cid }: BlockEditorProps<ButtonsBlock>) {
+export function ButtonsEditor({ b, upd }: BlockEditorProps<ButtonsBlock>) {
   const { t } = useTranslation();
   return (
     <div className="space-y-2">
@@ -129,7 +129,7 @@ export function ButtonsEditor({ b, upd, cid }: BlockEditorProps<ButtonsBlock>) {
   );
 }
 
-export function ReplyKeyboardEditor({ b, upd, cid }: BlockEditorProps<ReplyKeyboardBlock>) {
+export function ReplyKeyboardEditor({ b, upd }: BlockEditorProps<ReplyKeyboardBlock>) {
   const { t } = useTranslation();
   return (
     <div className="space-y-2">
@@ -263,7 +263,7 @@ export function ReplyKeyboardEditor({ b, upd, cid }: BlockEditorProps<ReplyKeybo
   );
 }
 
-export function RemoveKeyboardEditor({ b, upd, cid }: BlockEditorProps<RemoveKeyboardBlock>) {
+export function RemoveKeyboardEditor({ b, upd }: BlockEditorProps<RemoveKeyboardBlock>) {
   const { t } = useTranslation();
   return (
     <div className="space-y-2">

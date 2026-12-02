@@ -19,7 +19,7 @@ import {
 import { field, type BlockEditorProps } from "./common";
 import { IconBtn } from "../IconBtn";
 
-export function EmbedEditor({ b, upd, cid }: BlockEditorProps<EmbedBlock>) {
+export function EmbedEditor({ b, upd }: BlockEditorProps<EmbedBlock>) {
   const { t } = useTranslation();
   return (
     <div className="space-y-3">
@@ -82,7 +82,7 @@ export function EmbedEditor({ b, upd, cid }: BlockEditorProps<EmbedBlock>) {
   );
 }
 
-export function SelectMenuEditor({ b, upd, cid }: BlockEditorProps<SelectMenuBlock>) {
+export function SelectMenuEditor({ b, upd }: BlockEditorProps<SelectMenuBlock>) {
   const { t } = useTranslation();
   return (
     <div className="space-y-3">
@@ -182,7 +182,7 @@ export function SelectMenuEditor({ b, upd, cid }: BlockEditorProps<SelectMenuBlo
   );
 }
 
-export function SetRoleEditor({ b, upd, cid }: BlockEditorProps<SetRoleBlock>) {
+export function SetRoleEditor({ b, upd }: BlockEditorProps<SetRoleBlock>) {
   const { t } = useTranslation();
   return (
     <div className="space-y-3">

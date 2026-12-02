@@ -17,10 +17,10 @@ import {
   type DbColumnType,
 } from "@/lib/flow";
 import { useEditor } from "../EditorContext";
-import { field, type BlockEditorProps } from "./common";
+import type { BlockEditorProps } from "./common";
 import { IconBtn } from "../IconBtn";
 
-export function CommandsMenuEditor({ b, upd, cid }: BlockEditorProps<CommandsMenuBlock>) {
+export function CommandsMenuEditor({ b, upd }: BlockEditorProps<CommandsMenuBlock>) {
   const { flow } = useEditor();
   const { t } = useTranslation();
   const slash = flow.commands.filter((c) => c.trigger === "command");
@@ -75,7 +75,7 @@ export function CommandsMenuEditor({ b, upd, cid }: BlockEditorProps<CommandsMen
   );
 }
 
-export function DbInitEditor({ b, upd, cid }: BlockEditorProps<DbInitBlock>) {
+export function DbInitEditor({ b, upd }: BlockEditorProps<DbInitBlock>) {
   const { t } = useTranslation();
   return (
     <div className="space-y-2">

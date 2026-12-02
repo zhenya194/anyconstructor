@@ -1,4 +1,4 @@
-import { hasSecretRef, type Block, type CommandBlock, type Flow } from "../flow";
+import { hasSecretRef, type Block, type Flow } from "../flow";
 
 /** Code layout style: one bot.py, or a small package of modules. */
 export type CodeStyle = "single" | "multi";

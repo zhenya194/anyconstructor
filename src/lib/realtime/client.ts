@@ -71,7 +71,6 @@ const pending = new Map<
  */
 export function publishPresence(botId: string, payload: PresencePayload): void {
   if (typeof window === "undefined") return;
-  const key = `${payload.selection.join(",")}|${payload.pointer?.x ?? ""},${payload.pointer?.y ?? ""}`;
   let state = pending.get(botId);
   if (!state) {
     state = { payload, lastSentKey: "", lastSentAt: 0, timer: null };

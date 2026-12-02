@@ -1,6 +1,6 @@
 import { createRef } from "react";
 import { fireEvent, render } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { EditorCanvas } from "@/components/editor/EditorCanvas";
 import { EditorContext, type EditorContextValue } from "@/components/editor/EditorContext";

@@ -68,8 +68,6 @@ import {
   blockFootprint,
   blockPixelSize,
   blockSupportedOn,
-  CARD_FOOTER_H,
-  CARD_HEADER_H,
   CELL_H,
   CELL_W,
   clampCell,
@@ -87,18 +85,15 @@ import {
   findFreeCell,
   gridExtent,
   gridPixelSize,
-  INIT_HEADER_H,
   initBlockSupportedOn,
   initSectionFootprint,
   initSectionPixelSize,
   INIT_SECTION_ID,
   isInitBlockType,
   triggerSupportedOn,
-  MAX_TRIGGER_TEXT,
   nestedBlocks,
   newBlock,
   newInitBlock,
-  normalizeCommand,
   parseFlow,
   flowSecretRefs,
   placedItems,
@@ -118,14 +113,7 @@ import {
   type ClipboardItem,
 } from "@/lib/flow";
 import { DND, MAX_ZOOM, MIN_ZOOM, type DropTarget } from "@/components/editor/constants";
-import {
-  flowProblem,
-  getBlockGroupLabels,
-  getBlockMeta,
-  getInitMeta,
-  getTriggerMeta,
-  type BlockGroup,
-} from "@/components/editor/meta";
+import { flowProblem, getBlockMeta, getInitMeta, getTriggerMeta } from "@/components/editor/meta";
 import {
   EditorContext,
   type EditorBot,
@@ -169,10 +157,7 @@ function Editor() {
   const hostingText = hostingCopy(locale);
   const INIT_META = getInitMeta(t);
   const BLOCK_META = getBlockMeta(t);
-  const BLOCK_GROUP_LABELS = getBlockGroupLabels(t);
   const TRIGGER_META = getTriggerMeta(t);
-  const blockMeta = (b: Block | InitBlock) =>
-    BLOCK_META.find((m) => m.type === b.type) ?? INIT_META.find((m) => m.type === b.type)!;
   const triggerMeta = (tr: TriggerKind) => TRIGGER_META.find((m) => m.trigger === tr)!;
   const bot = useQuery({
     queryKey: ["bot", id],
@@ -1890,9 +1875,7 @@ function Editor() {
       }[hostingState.status]
     : t.editor.hosting.statusStopped;
 
-  // Grid geometry of the plane and of the init card, straight from the flow (no DOM measuring).
-  const initSize = initSectionPixelSize(flow.init, flow.layout);
-  const initFp = initSectionFootprint(flow.init, flow.layout);
+  // Grid geometry of the plane, straight from the flow (no DOM measuring).
   const planeSize = gridPixelSize(gridExtent(planeItems(flow)));
 
   const templatePreview = templateOutline(flow);

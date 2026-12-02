@@ -9,10 +9,10 @@ import {
   type AdminIfBlock,
   type AdminPermission,
 } from "@/lib/flow";
-import { field, type BlockEditorProps } from "./common";
+import type { BlockEditorProps } from "./common";
 import { IconBtn } from "../IconBtn";
 
-export function AdminEditor({ b, upd, cid }: BlockEditorProps<AdminBlock>) {
+export function AdminEditor({ b, upd }: BlockEditorProps<AdminBlock>) {
   const { t } = useTranslation();
   return (
     <div className="space-y-2">

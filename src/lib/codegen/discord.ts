@@ -1,4 +1,4 @@
-import type { Block, CommandBlock, Flow, InlineButton } from "../flow";
+import type { Block, CommandBlock, Flow } from "../flow";
 import { flowSecretRefs, getCommandBlocks, hasSecretRef } from "../flow";
 import { nestedBlocks } from "../flow/grid";
 import {
@@ -6,7 +6,6 @@ import {
   API_DEFS,
   DB_HELPERS_BODY,
   INDENT,
-  STORAGE_BODY,
   adminDict,
   blockTexts,
   commandIdents,
@@ -548,10 +547,10 @@ function singleFileDiscord(
   const hasDbInit = flow.init.some((b) => b.type === "db_init");
   const needsDb = allNeeds.db || hasDbInit;
   const cmdIdx = flow.commands
-    .map((c, i) => i)
+    .map((_c, i) => i)
     .filter((i) => flow.commands[i]!.trigger === "command");
   const msgIdx = flow.commands
-    .map((c, i) => i)
+    .map((_c, i) => i)
     .filter((i) => flow.commands[i]!.trigger === "message");
 
   const lines: string[] = [];
@@ -857,10 +856,10 @@ def is_admin(user_id: int) -> bool:
   }
 
   const cmdIdx = flow.commands
-    .map((c, i) => i)
+    .map((_c, i) => i)
     .filter((i) => flow.commands[i]!.trigger === "command");
   const msgIdx = flow.commands
-    .map((c, i) => i)
+    .map((_c, i) => i)
     .filter((i) => flow.commands[i]!.trigger === "message");
 
   for (const i of [...cmdIdx, ...msgIdx]) {
