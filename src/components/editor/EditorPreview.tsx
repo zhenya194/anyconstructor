@@ -16,6 +16,7 @@ export function EditorPreview({
 }) {
   const { t } = useTranslation();
   const preview = flow.commands.find((c) => c.id === previewId) ?? flow.commands[0];
+  const commandNames = Object.fromEntries(flow.commands.map((c) => [c.id, c.name.trim()]));
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto p-5">
@@ -28,7 +29,7 @@ export function EditorPreview({
             {t.editor.initializationLabel}
           </p>
           {flow.init.map((b) => (
-            <PreviewBlock key={b.id} b={b} />
+            <PreviewBlock key={b.id} b={b} commandNames={commandNames} />
           ))}
         </div>
       )}
@@ -56,7 +57,7 @@ export function EditorPreview({
                       : preview.name || "…"}
               </p>
               {preview.blocks.map((b) => (
-                <PreviewBlock key={b.id} b={b} />
+                <PreviewBlock key={b.id} b={b} commandNames={commandNames} />
               ))}
             </>
           )}

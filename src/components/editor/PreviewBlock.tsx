@@ -27,7 +27,14 @@ import {
 import type { Block, InitBlock } from "@/lib/flow";
 import { useTranslation } from "@/lib/i18n";
 
-export function PreviewBlock({ b }: { b: Block | InitBlock }) {
+/** `commandNames` maps command ids to names for the `commands_menu` preview. */
+export function PreviewBlock({
+  b,
+  commandNames,
+}: {
+  b: Block | InitBlock;
+  commandNames?: Record<string, string> | undefined;
+}) {
   const { t } = useTranslation();
   const bubble =
     "w-fit max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-tl-sm bg-bubble px-3 py-2";
@@ -66,7 +73,7 @@ export function PreviewBlock({ b }: { b: Block | InitBlock }) {
             {b.blocks.length === 0 ? (
               <p className="text-[11px] text-muted-foreground">{t.preview.noBlocks}</p>
             ) : (
-              b.blocks.map((x) => <PreviewBlock key={x.id} b={x} />)
+              b.blocks.map((x) => <PreviewBlock key={x.id} b={x} commandNames={commandNames} />)
             )}
           </div>
           <p className="text-[11px] text-muted-foreground">{t.preview.nonAdminSkips}</p>
@@ -99,7 +106,7 @@ export function PreviewBlock({ b }: { b: Block | InitBlock }) {
             {b.blocks.length === 0 ? (
               <p className="text-[11px] text-muted-foreground">{t.preview.noBlocks}</p>
             ) : (
-              b.blocks.map((x) => <PreviewBlock key={x.id} b={x} />)
+              b.blocks.map((x) => <PreviewBlock key={x.id} b={x} commandNames={commandNames} />)
             )}
           </div>
         </div>
@@ -120,7 +127,7 @@ export function PreviewBlock({ b }: { b: Block | InitBlock }) {
             {b.blocks.length === 0 ? (
               <p className="text-[11px] text-muted-foreground">{t.preview.noBlocks}</p>
             ) : (
-              b.blocks.map((x) => <PreviewBlock key={x.id} b={x} />)
+              b.blocks.map((x) => <PreviewBlock key={x.id} b={x} commandNames={commandNames} />)
             )}
           </div>
         </div>
@@ -135,7 +142,7 @@ export function PreviewBlock({ b }: { b: Block | InitBlock }) {
             {b.all
               ? t.preview.allCommands
               : b.commands.length > 0
-                ? b.commands.map((n) => `/${n}`).join(" ")
+                ? b.commands.map((id) => `/${commandNames?.[id] ?? id}`).join(" ")
                 : t.preview.noneSelected}
           </p>
         </div>

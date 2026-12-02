@@ -280,10 +280,15 @@ export class FlowSimulator {
             this.note(this.msg.commandsMenuTelegramOnly, "warn");
             break;
           }
-          const names = flow.commands
-            .filter((c) => c.trigger === "command" && c.name.trim().length > 0)
-            .map((c) => c.name.trim());
-          const picked = b.all ? names : names.filter((n) => b.commands.includes(n));
+          // commands_menu stores command ids; resolve them to the visible names.
+          const names = new Map(
+            flow.commands
+              .filter((c) => c.trigger === "command" && c.name.trim().length > 0)
+              .map((c) => [c.id, c.name.trim()] as const),
+          );
+          const picked = b.all
+            ? [...names.values()]
+            : [...names].filter(([id]) => b.commands.includes(id)).map(([, name]) => name);
           this.note(
             picked.length > 0
               ? this.msg.menuCommandsInstalled(picked.map((n) => `/${n}`).join(" "))

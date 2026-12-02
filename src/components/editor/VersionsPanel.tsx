@@ -374,6 +374,7 @@ function FlowBlocks({ flow }: { flow: Flow }) {
   const iconOf = (b: Block | InitBlock): ReactNode =>
     blockMeta.find((m) => m.type === b.type)?.icon ?? initMeta.find((m) => m.type === b.type)?.icon;
   const standalone = flow.standaloneBlocks ?? [];
+  const commandNames = Object.fromEntries(flow.commands.map((c) => [c.id, c.name.trim()]));
 
   if (flow.init.length === 0 && flow.commands.length === 0 && standalone.length === 0) {
     return <p className="mt-2 text-xs text-muted-foreground">{t.editor.versions.noBlocks}</p>;
@@ -388,7 +389,13 @@ function FlowBlocks({ flow }: { flow: Flow }) {
           </p>
           <ul className="space-y-1">
             {flow.init.map((block) => (
-              <BlockLine key={block.id} block={block} labelOf={labelOf} iconOf={iconOf} />
+              <BlockLine
+                key={block.id}
+                block={block}
+                labelOf={labelOf}
+                iconOf={iconOf}
+                commandNames={commandNames}
+              />
             ))}
           </ul>
         </section>
@@ -400,7 +407,13 @@ function FlowBlocks({ flow }: { flow: Flow }) {
           </p>
           <ul className="space-y-1">
             {standalone.map((block) => (
-              <BlockLine key={block.id} block={block} labelOf={labelOf} iconOf={iconOf} />
+              <BlockLine
+                key={block.id}
+                block={block}
+                labelOf={labelOf}
+                iconOf={iconOf}
+                commandNames={commandNames}
+              />
             ))}
           </ul>
         </section>
@@ -417,7 +430,13 @@ function FlowBlocks({ flow }: { flow: Flow }) {
           {command.blocks.length > 0 ? (
             <ul className="mt-1 space-y-1 border-l pl-2">
               {command.blocks.map((block) => (
-                <BlockLine key={block.id} block={block} labelOf={labelOf} iconOf={iconOf} />
+                <BlockLine
+                  key={block.id}
+                  block={block}
+                  labelOf={labelOf}
+                  iconOf={iconOf}
+                  commandNames={commandNames}
+                />
               ))}
             </ul>
           ) : (
@@ -433,13 +452,15 @@ function BlockLine({
   block,
   labelOf,
   iconOf,
+  commandNames,
 }: {
   block: Block | InitBlock;
   labelOf: (b: Block | InitBlock) => string;
   iconOf: (b: Block | InitBlock) => ReactNode;
+  commandNames: Record<string, string>;
 }) {
   const children = nestedBlocks(block);
-  const summary = blockSummary(block);
+  const summary = blockSummary(block, commandNames);
   return (
     <li>
       <div className="flex items-start gap-1.5">
@@ -454,7 +475,13 @@ function BlockLine({
       {children && children.length > 0 && (
         <ul className="mt-1 ml-1.5 space-y-1 border-l pl-2">
           {children.map((child) => (
-            <BlockLine key={child.id} block={child} labelOf={labelOf} iconOf={iconOf} />
+            <BlockLine
+              key={child.id}
+              block={child}
+              labelOf={labelOf}
+              iconOf={iconOf}
+              commandNames={commandNames}
+            />
           ))}
         </ul>
       )}
@@ -463,7 +490,7 @@ function BlockLine({
 }
 
 /** Short human-readable hint of a block's content for the version preview. */
-function blockSummary(b: Block | InitBlock): string {
+function blockSummary(b: Block | InitBlock, commandNames: Record<string, string>): string {
   if ("text" in b && typeof b.text === "string") return clip(b.text);
   if ("question" in b && typeof b.question === "string") return clip(b.question);
   switch (b.type) {
@@ -493,7 +520,7 @@ function blockSummary(b: Block | InitBlock): string {
     case "admin":
       return String(b.admins.length);
     case "commands_menu":
-      return b.all ? "*" : clip(b.commands.join(", "));
+      return b.all ? "*" : clip(b.commands.map((id) => commandNames[id] ?? id).join(", "));
     default:
       return "";
   }

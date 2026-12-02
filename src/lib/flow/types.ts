@@ -183,7 +183,7 @@ export type CommandsMenuBlock = {
   type: "commands_menu";
   /** true = every slash command of the flow («Все команды»). */
   all: boolean;
-  /** Command names without a slash, used when `all` is false. */
+  /** Command ids from `flow.commands`, used when `all` is false. */
   commands: string[];
 };
 

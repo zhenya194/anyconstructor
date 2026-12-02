@@ -415,4 +415,18 @@ describe("FlowSimulator", () => {
     await engine.sendText(flow, "/secret");
     expect(botTexts(engine.getSnapshot())).not.toContain("секрет");
   });
+
+  it("commands_menu stores command ids and shows their names", () => {
+    const flow = makeFlow(
+      [cmd("start", "command", []), cmd("help", "command", [])],
+      [{ id: bid(), type: "commands_menu", all: false, commands: ["c_help"] }],
+    );
+    const engine = freshEngine(flow);
+    const notes = engine
+      .getSnapshot()
+      .feed.filter((f) => f.kind === "note")
+      .map((f) => (f.kind === "note" ? f.text : ""));
+    expect(notes.some((n) => n.includes("/help"))).toBe(true);
+    expect(notes.some((n) => n.includes("/start"))).toBe(false);
+  });
 });
