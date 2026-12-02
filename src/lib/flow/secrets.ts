@@ -8,6 +8,7 @@
  */
 import type { Block, Flow } from "./types";
 import { nestedBlocks } from "./grid";
+import { getCommandBlocks } from "./normalize";
 
 /** Valid secret names: env-var style, so generated bots can `os.getenv(name)` them. */
 export const SECRET_NAME_RE = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
@@ -50,11 +51,15 @@ function walkBlocks(blocks: Block[], visit: (block: Block) => void): void {
   }
 }
 
-/** Every secret name referenced by the flow's `http_request` blocks (deep walk), unique and ordered. */
+/**
+ * Every secret name referenced by the flow's `http_request` blocks (deep walk),
+ * unique and ordered. Command blocks are expanded first so secrets used by
+ * standalone blocks chained through `connections` are included as well.
+ */
 export function flowSecretRefs(flow: Flow): string[] {
   const out = new Set<string>();
   for (const command of flow.commands) {
-    walkBlocks(command.blocks, (block) => {
+    walkBlocks(getCommandBlocks(command, flow), (block) => {
       if (block.type !== "http_request") return;
       for (const name of secretRefs(block.url)) out.add(name);
       for (const name of secretRefs(block.body)) out.add(name);

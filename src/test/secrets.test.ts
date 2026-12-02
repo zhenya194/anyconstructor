@@ -91,6 +91,16 @@ describe("flowSecretRefs", () => {
     ]);
     expect(flowSecretRefs(flow)).toEqual(["NESTED"]);
   });
+
+  it("includes standalone blocks chained from a command through connections", () => {
+    const linked = http("https://x/?k={secret:CHAINED}");
+    const flow: Flow = {
+      ...makeFlow([cmd("a", [])]),
+      standaloneBlocks: [linked],
+      connections: [{ id: "e1", fromId: "c_a", toId: linked.id }],
+    };
+    expect(flowSecretRefs(flow)).toEqual(["CHAINED"]);
+  });
 });
 
 describe("SSRF address guard", () => {
@@ -115,6 +125,13 @@ describe("SSRF address guard", () => {
     expect(isBlockedIp("::ffff:127.0.0.1")).toBe(true);
     expect(isBlockedIp("::ffff:169.254.169.254")).toBe(true);
     expect(isBlockedIp("::ffff:8.8.8.8")).toBe(false);
+  });
+
+  it("blocks non-canonical IPv4 literals that resolvers may still treat as loopback", () => {
+    for (const ip of ["127.1", "2130706433", "0177.0.0.1", "::ffff:0177.0.0.1"]) {
+      expect(isBlockedIp(ip), ip).toBe(true);
+    }
+    expect(isBlockedIp("8.8.8.8")).toBe(false);
   });
 });
 

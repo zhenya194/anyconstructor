@@ -129,7 +129,9 @@ function ipv4ToLong(ip: string): number | null {
   if (parts.length !== 4) return null;
   let value = 0;
   for (const part of parts) {
-    if (!/^\d{1,3}$/.test(part)) return null;
+    // Reject leading zeros: resolvers read them as octal, so `0177.0.0.1`
+    // is loopback even though it is not the canonical dotted quad.
+    if (!/^(0|[1-9]\d{0,2})$/.test(part)) return null;
     const octet = Number(part);
     if (octet > 255) return null;
     value = value * 256 + octet;
@@ -148,7 +150,7 @@ function isPrivateIpv6(ip: string): boolean {
   if (normalized === "::" || normalized === "::1") return true;
   // IPv4-mapped ::ffff:a.b.c.d — check the embedded v4 address.
   const mapped = normalized.match(/::ffff:(\d+\.\d+\.\d+\.\d+)$/);
-  if (mapped?.[1]) return isPrivateIpv4(mapped[1]);
+  if (mapped?.[1]) return ipv4ToLong(mapped[1]) === null || isPrivateIpv4(mapped[1]);
   const firstGroup = normalized.split(":")[0] ?? "";
   if (/^fe[89ab]/i.test(firstGroup)) return true; // fe80::/10 link-local
   if (/^f[cd]/i.test(firstGroup)) return true; // fc00::/7 unique local
@@ -163,7 +165,12 @@ function isPrivateIpv6(ip: string): boolean {
  * routing it to the IPv4 parser (which expects 4 numeric octets) let it through.
  */
 export function isBlockedIp(ip: string): boolean {
-  return ip.includes(":") ? isPrivateIpv6(ip) : isPrivateIpv4(ip);
+  if (ip.includes(":")) return isPrivateIpv6(ip);
+  // Resolvers also accept non-canonical IPv4 forms (127.1, 2130706433,
+  // 0177.0.0.1) that the parser above rejects. They can still reach loopback,
+  // so a numeric host that is not a canonical dotted quad is blocked too.
+  if (/^[\d.]+$/.test(ip) && ipv4ToLong(ip) === null) return true;
+  return isPrivateIpv4(ip);
 }
 
 type ResolvedTarget = {
@@ -190,6 +197,8 @@ async function assertPublicHttpUrl(rawUrl: string): Promise<ResolvedTarget> {
   }
   const hostname = url.hostname.replace(/^\[|\]$/g, "");
   if (hostname.length === 0) throw appError("httpBlockedHost");
+  // Hex IPv4 literals (0x7f000001) are numeric hosts for the resolver as well.
+  if (/^0x[0-9a-f]+$/i.test(hostname)) throw appError("httpBlockedHost");
   const isIpLiteral = /^[\d.]+$/.test(hostname) || hostname.includes(":");
   if (isIpLiteral) {
     if (isBlockedIp(hostname)) throw appError("httpBlockedHost");
