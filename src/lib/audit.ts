@@ -41,6 +41,7 @@ export type BotAuditRecord = {
 function countBlocks(flow: Flow): number {
   let count = flow.init.length;
   for (const command of flow.commands) count += collectBlocksDeep(command.blocks).length;
+  count += collectBlocksDeep(flow.standaloneBlocks ?? []).length;
   return count;
 }
 
@@ -61,6 +62,12 @@ export function summarizeFlowChange(before: Flow, after: Flow): FlowChangeSummar
     .map((c) => c.name);
 
   const initChanged = JSON.stringify(before.init) !== JSON.stringify(after.init);
+  // Standalone blocks and the wiring between them run as part of the scenario,
+  // so editing only those is a content change too.
+  const standaloneChanged =
+    JSON.stringify(before.standaloneBlocks ?? []) !== JSON.stringify(after.standaloneBlocks ?? []);
+  const connectionsChanged =
+    JSON.stringify(before.connections ?? []) !== JSON.stringify(after.connections ?? []);
   const commandsBefore = before.commands.length;
   const commandsAfter = after.commands.length;
   const blocksBefore = countBlocks(before);
@@ -68,6 +75,8 @@ export function summarizeFlowChange(before: Flow, after: Flow): FlowChangeSummar
 
   const changed =
     initChanged ||
+    standaloneChanged ||
+    connectionsChanged ||
     commandsBefore !== commandsAfter ||
     blocksBefore !== blocksAfter ||
     addedCommands.length > 0 ||

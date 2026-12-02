@@ -60,4 +60,28 @@ describe("summarizeFlowChange", () => {
     expect(summary.initChanged).toBe(true);
     expect(summary.blocksAfter).toBe(1);
   });
+
+  it("detects edits to standalone blocks and connections", () => {
+    const base = makeFlow([command("c1", "start", [])]);
+    const withStandalone: Flow = {
+      ...base,
+      standaloneBlocks: [message("s1", "hi")],
+    };
+
+    const added = summarizeFlowChange(base, withStandalone);
+    expect(added.changed).toBe(true);
+    expect(added.blocksAfter).toBe(1);
+
+    const edited = summarizeFlowChange(withStandalone, {
+      ...withStandalone,
+      standaloneBlocks: [message("s1", "bye")],
+    });
+    expect(edited.changed).toBe(true);
+
+    const wired = summarizeFlowChange(withStandalone, {
+      ...withStandalone,
+      connections: [{ id: "e1", fromId: "c1", toId: "s1" }],
+    });
+    expect(wired.changed).toBe(true);
+  });
 });
