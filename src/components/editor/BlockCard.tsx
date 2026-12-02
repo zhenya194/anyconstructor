@@ -53,8 +53,14 @@ export function BlockCard({
   nested?: ReactNode;
   onPortPointerDown?: (e: ReactPointerEvent, nodeId: string, portType: "in" | "out") => void;
 }) {
-  const { selectedIds, toggleSelect, duplicateBlocks, startBlockDrag, remoteSelections } =
-    useEditor();
+  const {
+    selectedIds,
+    toggleSelect,
+    clearSelection,
+    duplicateBlocks,
+    startBlockDrag,
+    remoteSelections,
+  } = useEditor();
   const { t } = useTranslation();
   const selected = selectedIds.has(b.id);
   // Another collaborator's selection of this block, drawn as their colored ring.
@@ -69,6 +75,13 @@ export function BlockCard({
     )
       return;
     e.stopPropagation();
+    // A container's wrapper also covers the empty gap and child area below its node
+    // card: a click there is a click on empty canvas space, so it drops the selection
+    // instead of keeping the container selected.
+    if (unpacked && !(e.target as HTMLElement).closest("[data-node-card]")) {
+      clearSelection();
+      return;
+    }
     toggleSelect(b.id, e.ctrlKey || e.metaKey);
   };
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -180,6 +193,7 @@ export function BlockCard({
       style={{ width, height }}
     >
       <div
+        data-node-card
         className={`relative rounded-xl border bg-background ${
           selected ? "ring-2 ring-primary border-primary" : ""
         }`}
