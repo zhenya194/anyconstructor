@@ -19,6 +19,9 @@ dist-ssr
 # SQLite database
 data/
 
+# Test coverage reports
+coverage/
+
 # Wrangler / Cloudflare
 .wrangler/
 .dev.vars
