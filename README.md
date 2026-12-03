@@ -1,5 +1,8 @@
 # anyconstructor
 
+[![CI](https://github.com/zhenya194/anyconstructor/actions/workflows/ci.yml/badge.svg)](https://github.com/zhenya194/anyconstructor/actions/workflows/ci.yml)
+[![codecov](https://codecov.io/gh/zhenya194/anyconstructor/branch/main/graph/badge.svg)](https://codecov.io/gh/zhenya194/anyconstructor)
+
 Tech stack: TanStack Start (React) + Vite + Tailwind CSS, with SQLite
 (`node:sqlite`) as the only datastore.
 
@@ -12,6 +15,20 @@ an experimental-feature warning). Developed on Node 24.
 npm i
 npm run dev
 ```
+
+## Development
+
+```bash
+npm run typecheck     # TypeScript
+npm run lint          # ESLint
+npm test              # Vitest
+npm run test:coverage # Vitest with a coverage report in coverage/
+```
+
+Every push to `main` and every pull request runs typecheck, lint, and tests
+with coverage in GitHub Actions (`.github/workflows/ci.yml`). The coverage
+report is uploaded to [Codecov](https://codecov.io/gh/zhenya194/anyconstructor);
+add a `CODECOV_TOKEN` repository secret if the Codecov project requires one.
 
 ## Docker
 
