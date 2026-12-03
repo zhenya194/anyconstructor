@@ -14,12 +14,12 @@ export default defineConfig({
       reporter: ["text", "lcov", "json-summary"],
       reportsDirectory: "./coverage",
       exclude: ["src/**/*.{test,spec}.{ts,tsx}", "src/test/**", "src/**/*.d.ts"],
-      // The project target is 75% coverage; keep the local and CI numbers honest.
+      // The project target is 85% coverage; keep the local and CI numbers honest.
       thresholds: {
-        statements: 75,
-        lines: 75,
-        functions: 75,
-        branches: 60,
+        statements: 85,
+        lines: 85,
+        functions: 85,
+        branches: 70,
       },
     },
   },
