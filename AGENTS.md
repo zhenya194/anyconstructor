@@ -21,4 +21,5 @@ Commit Rules:
    - Allowed types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `style`, `perf`.
    - Use the imperative mood in the description (e.g., "add user validation" instead of "added user validation").
    - Keep the subject line under 72 characters.
+5. Push all commits after work has finished.
 
