@@ -28,8 +28,10 @@ npm run test:coverage # Vitest with a coverage report in coverage/
 Every push to `main` and every pull request runs typecheck, lint, and tests in
 GitHub Actions (`.github/workflows/ci.yml`). A separate `Codecov` workflow
 (`.github/workflows/codecov.yml`) runs the tests with coverage and uploads the
-report to [Codecov](https://codecov.io/gh/zhenya194/anyconstructor); add a
-`CODECOV_TOKEN` repository secret if the Codecov project requires one.
+report to [Codecov](https://codecov.io/gh/zhenya194/anyconstructor). Uploads
+authenticate with GitHub OIDC (`use_oidc`), so no stored token is required for
+this repository's branches; add a `CODECOV_TOKEN` repository secret only if the
+Codecov project has token authentication enabled and OIDC is unavailable.
 
 ## Docker
 
