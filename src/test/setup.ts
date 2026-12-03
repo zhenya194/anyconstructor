@@ -5,6 +5,20 @@ Object.defineProperty(window, "scrollTo", {
   value: () => {},
 });
 
+// jsdom does not implement pointer capture; the editor relies on it during drag gestures.
+Object.defineProperty(Element.prototype, "setPointerCapture", {
+  writable: true,
+  value: () => {},
+});
+Object.defineProperty(Element.prototype, "releasePointerCapture", {
+  writable: true,
+  value: () => {},
+});
+Object.defineProperty(Element.prototype, "hasPointerCapture", {
+  writable: true,
+  value: () => false,
+});
+
 class ResizeObserverStub {
   observe() {}
   unobserve() {}

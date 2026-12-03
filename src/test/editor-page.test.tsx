@@ -1,0 +1,730 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const routerState = vi.hoisted(() => ({
+  context: {} as Record<string, unknown>,
+  params: {} as Record<string, string>,
+  navigate: vi.fn(),
+}));
+
+const realtimeState = vi.hoisted(() => ({
+  handler: null as null | ((event: unknown) => void),
+  unsubscribe: vi.fn(),
+  publishPresence: vi.fn(),
+}));
+
+vi.mock("@tanstack/react-router", async () => {
+  const React = await import("react");
+  const Link = ({
+    to,
+    children,
+    ...rest
+  }: {
+    to?: unknown;
+    children?: React.ReactNode;
+  } & Record<string, unknown>) =>
+    React.createElement("a", { href: typeof to === "string" ? to : "#", ...rest }, children);
+
+  return {
+    createFileRoute: () => (options: Record<string, unknown>) => ({
+      options,
+      useRouteContext: () => routerState.context,
+      useParams: () => routerState.params,
+    }),
+    Link,
+    useNavigate: () => routerState.navigate,
+    useRouter: () => ({ invalidate: vi.fn() }),
+    useSearch: () => ({}),
+    redirect: vi.fn(),
+    Outlet: () => null,
+    rootRouteId: "root",
+  };
+});
+
+vi.mock("sonner", () => ({
+  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
+}));
+
+vi.mock("@/components/MailButton", () => ({ MailButton: () => null }));
+
+vi.mock("@/lib/realtime/client", () => ({
+  subscribeRealtime: vi.fn((_id: string, handler: (event: unknown) => void) => {
+    realtimeState.handler = handler;
+    return realtimeState.unsubscribe;
+  }),
+  publishPresence: realtimeState.publishPresence,
+}));
+
+vi.mock("@/lib/bots", () => ({
+  getBot: vi.fn(),
+  saveBotFlow: vi.fn(),
+  renameBot: vi.fn(),
+  downloadBotCode: vi.fn(),
+}));
+
+vi.mock("@/lib/hosting", () => ({
+  getBotHosting: vi.fn(),
+  startBotHosting: vi.fn(),
+  stopBotHosting: vi.fn(),
+}));
+
+vi.mock("@/lib/user-templates", () => ({
+  saveBotAsTemplate: vi.fn(),
+}));
+
+vi.mock("@/lib/ai", () => ({
+  listAiMessages: vi.fn(async () => []),
+  sendAiMessage: vi.fn(),
+}));
+
+vi.mock("@/lib/chat", () => ({
+  listChatMessages: vi.fn(async () => []),
+  listChatPartners: vi.fn(async () => []),
+  sendChatMessage: vi.fn(),
+}));
+
+vi.mock("@/lib/journal", () => ({
+  getJournalEvents: vi.fn(async () => []),
+  subscribeJournal: vi.fn(() => () => {}),
+  clearJournal: vi.fn(),
+}));
+
+vi.mock("@/lib/secrets", () => ({
+  listBotSecrets: vi.fn(async () => []),
+  saveBotSecret: vi.fn(),
+  deleteBotSecret: vi.fn(),
+}));
+
+vi.mock("@/lib/versions", () => ({
+  listBotVersions: vi.fn(async () => []),
+  getBotVersion: vi.fn(),
+  createBotVersion: vi.fn(),
+}));
+
+vi.mock("@/lib/audit-api", () => ({
+  listBotAudit: vi.fn(async () => []),
+}));
+
+import { toast } from "sonner";
+import * as botsApi from "@/lib/bots";
+import * as hostingApi from "@/lib/hosting";
+import * as templatesApi from "@/lib/user-templates";
+import * as versionsApi from "@/lib/versions";
+import { LocaleProvider } from "@/lib/i18n";
+import { en } from "@/lib/i18n/locales/en";
+import { hostingCopy } from "@/lib/i18n/hosting-copy";
+import { parseFlow, type Flow } from "@/lib/flow";
+import { serializeFlowFile } from "@/lib/flow-io";
+import { Route } from "@/routes/_authenticated/bots.$id";
+
+// The full editor mounts every sidebar panel and runs real drag gestures.
+vi.setConfig({ testTimeout: 20_000 });
+
+const baseFlow: Flow = parseFlow({
+  initPos: { c: 0, r: 0 },
+  init: [
+    { id: "i1", type: "admin", admins: [{ userId: "42", permissions: ["stats"] }] },
+    { id: "i2", type: "db_init", columns: [{ name: "score", type: "integer" }] },
+  ],
+  standaloneBlocks: [{ id: "s1", type: "message", text: "Standalone {secret:API_KEY}" }],
+  commands: [
+    {
+      id: "c1",
+      trigger: "command",
+      name: "start",
+      description: "Begin",
+      blocks: [
+        { id: "m1", type: "message", text: "Hi" },
+        {
+          id: "h1",
+          type: "http_request",
+          url: "https://example.com/{secret:API_KEY}",
+          method: "GET",
+          body: "",
+        },
+        {
+          id: "a1",
+          type: "admin_if",
+          admins: [{ userId: "42", permissions: ["stats"] }],
+          blocks: [{ id: "n1", type: "delay", seconds: 1 }],
+        },
+        { id: "f1", type: "fsm_if", state: "waiting", blocks: [] },
+      ],
+    },
+    {
+      id: "c2",
+      trigger: "callback",
+      name: "later",
+      description: "Second",
+      blocks: [
+        {
+          id: "b1",
+          type: "buttons",
+          text: "Pick one",
+          buttons: [{ id: "bt1", label: "Go", action: "goto", target: "c1" }],
+        },
+      ],
+    },
+  ],
+  layout: {
+    i1: { c: 0, r: 0 },
+    i2: { c: 1, r: 0 },
+    c1: { c: 0, r: 3 },
+    c2: { c: 3, r: 3 },
+    s1: { c: 6, r: 3 },
+    m1: { c: 0, r: 6 },
+    h1: { c: 1, r: 6 },
+    a1: { c: 0, r: 8 },
+    f1: { c: 1, r: 8 },
+    n1: { c: 0, r: 10 },
+    b1: { c: 3, r: 6 },
+  },
+  connections: [{ id: "conn1", fromId: "c1", toId: "m1" }],
+});
+
+function makeBot(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "b1",
+    user_id: "u1",
+    name: "Alpha",
+    platform: "telegram",
+    username: null,
+    flow: baseFlow,
+    is_active: false,
+    created_at: "2026-01-01T00:00:00.000Z",
+    updated_at: "2026-01-02T00:00:00.000Z",
+    role: "owner" as const,
+    ...overrides,
+  };
+}
+
+const stoppedHosting = {
+  status: "stopped",
+  pid: null,
+  startedAt: null,
+  stoppedAt: null,
+  lastError: null,
+  versionId: null,
+  mode: "polling",
+  restarts: 0,
+  health: { ok: null, checkedAt: null, error: null },
+  versionName: null,
+  tokenName: "BOT_TOKEN",
+  tokenConfigured: true,
+  logTail: "",
+  alerts: [],
+};
+
+const runningHosting = {
+  ...stoppedHosting,
+  status: "running",
+  pid: 4242,
+  mode: "webhook",
+  restarts: 2,
+  versionId: "v1",
+  versionName: "Snapshot",
+  health: { ok: false, checkedAt: null, error: "health check failed" },
+  lastError: "boom",
+  logTail: "line one",
+  alerts: [
+    {
+      id: "a1",
+      botName: "Alpha",
+      userEmail: "user@example.com",
+      kind: "crash",
+      severity: "warning",
+      message: "Restarted",
+      createdAt: "2026-01-01",
+    },
+  ],
+};
+
+function renderPage() {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const Editor = Route.options.component;
+  return render(
+    <QueryClientProvider client={qc}>
+      <LocaleProvider initialLocale="en">{Editor ? <Editor /> : null}</LocaleProvider>
+    </QueryClientProvider>,
+  );
+}
+
+function makeDataTransfer(payload?: string) {
+  const data: Record<string, string> = {};
+  return {
+    data,
+    setData(type: string, value: string) {
+      data[type] = value;
+    },
+    getData(type: string) {
+      return data[type] ?? "";
+    },
+    dropEffect: "none",
+    effectAllowed: "all",
+    files: [],
+    items: [],
+    types: [],
+    ...(payload ? { initial: payload } : {}),
+  };
+}
+
+function dropOn(el: Element, payload: string, clientX = 0, clientY = 0) {
+  const dt = makeDataTransfer();
+  dt.setData("application/x-botforge", payload);
+  fireEvent.drop(el, { dataTransfer: dt, clientX, clientY });
+}
+
+function palette() {
+  return screen.getByText(en.editor.blocksSidebar).closest("aside") as HTMLElement;
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  localStorage.clear();
+  realtimeState.handler = null;
+  routerState.params = { id: "b1" };
+  routerState.context = {
+    user: { id: "u1", display_name: "Ada", email: "user@example.com" },
+  };
+  vi.mocked(botsApi.getBot).mockResolvedValue(makeBot() as never);
+  vi.mocked(botsApi.saveBotFlow).mockResolvedValue({
+    ok: true,
+    updatedAt: "2026-01-03T00:00:00.000Z",
+  } as never);
+  vi.mocked(botsApi.renameBot).mockResolvedValue({ ok: true } as never);
+  vi.mocked(botsApi.downloadBotCode).mockResolvedValue({
+    filename: "bot.zip",
+    content: btoa("zip-bytes"),
+  } as never);
+  vi.mocked(hostingApi.getBotHosting).mockResolvedValue(stoppedHosting as never);
+  vi.mocked(hostingApi.startBotHosting).mockResolvedValue({ ok: true } as never);
+  vi.mocked(hostingApi.stopBotHosting).mockResolvedValue({ ok: true } as never);
+  vi.mocked(templatesApi.saveBotAsTemplate).mockResolvedValue({
+    id: "custom:1",
+    name: "Tpl",
+    visibility: "private",
+  } as never);
+  vi.mocked(versionsApi.listBotVersions).mockResolvedValue([
+    { id: "v1", name: "Snapshot", created_at: "2026-01-01T10:00:00.000Z" },
+  ] as never);
+  vi.mocked(versionsApi.getBotVersion).mockResolvedValue({
+    id: "v1",
+    name: "Snapshot",
+    created_at: "2026-01-01T10:00:00.000Z",
+    flow: baseFlow,
+  } as never);
+  vi.mocked(versionsApi.createBotVersion).mockResolvedValue({ id: "v2" } as never);
+  vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:mock");
+  vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+});
+
+describe("bot editor page: palette and selection", () => {
+  it("adds triggers, init blocks and blocks from the palette", async () => {
+    renderPage();
+    await screen.findAllByText("Alpha");
+    const side = palette();
+    const clickPalette = (name: string) =>
+      fireEvent.click(within(side).getAllByRole("button", { name })[0]!);
+
+    clickPalette(en.editor.triggers.command);
+    clickPalette(en.editor.triggers.message);
+    clickPalette(en.editor.triggers.callback);
+    clickPalette(en.editor.triggers.payment);
+    clickPalette(en.editor.initMeta.admin);
+    clickPalette(en.editor.initMeta.db_init);
+    clickPalette(en.editor.blockMeta.message);
+    clickPalette(en.editor.blockMeta.buttons);
+    clickPalette(en.editor.blockMeta.db_insert);
+
+    await waitFor(() => expect(screen.getByRole("button", { name: en.editor.save })).toBeEnabled());
+  });
+
+  it("selects, copies, pastes, duplicates and deletes blocks with the keyboard", async () => {
+    const { container } = renderPage();
+    await screen.findAllByText("Alpha");
+
+    fireEvent.click(container.querySelector('[data-block-id="m1"]')!);
+    expect(await screen.findByText(en.editor.selectedCount(1))).toBeInTheDocument();
+
+    fireEvent.keyDown(document.body, { key: "c", ctrlKey: true });
+    expect(toast.success).toHaveBeenCalledWith(en.editor.blocksCopied(1));
+
+    fireEvent.keyDown(document.body, { key: "v", ctrlKey: true });
+    fireEvent.keyDown(document.body, { key: "d", ctrlKey: true });
+    fireEvent.keyDown(document.body, { key: "a", ctrlKey: true });
+
+    fireEvent.keyDown(document.body, { key: "Delete" });
+    fireEvent.keyDown(document.body, { key: "Escape" });
+
+    fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
+    fireEvent.keyDown(document.body, { key: "z", ctrlKey: true, shiftKey: true });
+
+    expect(screen.getByRole("button", { name: en.editor.save })).toBeEnabled();
+  });
+});
+
+describe("bot editor page: drag and drop", () => {
+  it("drops new and moved payloads on the plane, command and init grids", async () => {
+    const { container } = renderPage();
+    await screen.findAllByText("Alpha");
+
+    const plane = container.querySelector('[data-drop-kind="plane"]')!;
+    const cmdGrid = container.querySelector(
+      '[data-drop-kind="cmd"][data-parent=""]',
+    ) as HTMLElement;
+    const initGrid = container.querySelector('[data-drop-kind="init"]') as HTMLElement;
+
+    dropOn(plane, "new:message", 120, 120);
+    dropOn(plane, "new:command", 120, 120);
+    dropOn(plane, "new:callback_trigger", 140, 140);
+    dropOn(plane, "new:payment_trigger", 160, 160);
+    dropOn(plane, "new:message_trigger", 180, 180);
+    dropOn(plane, "new:admin", 200, 200);
+    dropOn(cmdGrid, "new:message", 20, 20);
+    dropOn(cmdGrid, "new:command", 20, 20);
+    dropOn(initGrid, "new:db_init", 10, 10);
+
+    dropOn(plane, "move:c1:m1", 40, 40);
+    dropOn(plane, "movestandalone:s1", 60, 60);
+    dropOn(plane, "moveinit:i1", 80, 80);
+    dropOn(plane, "movecard:c1", 100, 100);
+    dropOn(plane, "moveinitcard", 110, 110);
+
+    dropOn(cmdGrid, "movestandalone:s1", 20, 20);
+    dropOn(initGrid, "move:c1:m1", 10, 10);
+    dropOn(cmdGrid, "moveinit:i1", 20, 20);
+
+    const paletteBtn = within(palette()).getByRole("button", {
+      name: en.editor.blockMeta.message,
+    });
+    const dt = makeDataTransfer();
+    fireEvent.dragStart(paletteBtn, { dataTransfer: dt });
+    expect(dt.getData("application/x-botforge")).toBe("new:message");
+    fireEvent.dragOver(cmdGrid, { dataTransfer: dt });
+    fireEvent.dragLeave(cmdGrid);
+    fireEvent.drop(cmdGrid, { dataTransfer: dt, clientX: 10, clientY: 10 });
+
+    await waitFor(() => expect(screen.getByRole("button", { name: en.editor.save })).toBeEnabled());
+  });
+
+  it("drags cards and blocks with the pointer", async () => {
+    const { container } = renderPage();
+    await screen.findAllByText("Alpha");
+
+    const card = container.querySelector('[data-card-id="c1"]') as HTMLElement;
+    fireEvent.pointerDown(card, { button: 0, pointerId: 1, clientX: 5, clientY: 5 });
+    fireEvent.pointerMove(window, { pointerId: 1, clientX: 40, clientY: 40 });
+    fireEvent.pointerUp(window, { pointerId: 1, clientX: 40, clientY: 40 });
+
+    const block = container.querySelector('[data-block-id="m1"]') as HTMLElement;
+    fireEvent.pointerDown(block, { button: 0, pointerId: 2, clientX: 5, clientY: 5 });
+    fireEvent.pointerMove(window, { pointerId: 2, clientX: 30, clientY: 30 });
+    fireEvent.pointerUp(window, { pointerId: 2, clientX: 30, clientY: 30 });
+
+    const initCard = container.querySelector("[data-card]") as HTMLElement;
+    fireEvent.pointerDown(initCard, { button: 0, pointerId: 3, clientX: 5, clientY: 5 });
+    fireEvent.pointerMove(window, { pointerId: 3, clientX: 30, clientY: 30 });
+    fireEvent.pointerCancel(window, { pointerId: 3 });
+
+    expect(screen.getByRole("button", { name: en.editor.save })).toBeEnabled();
+  });
+
+  it("zooms with the wheel, pans with the middle button and resizes the sidebar", async () => {
+    const { container } = renderPage();
+    await screen.findAllByText("Alpha");
+
+    const viewport = container.querySelector("main")!;
+    fireEvent.wheel(viewport, { deltaY: -120, clientX: 10, clientY: 10 });
+    fireEvent.wheel(viewport, { deltaY: 400, clientX: 10, clientY: 10 });
+
+    fireEvent.pointerDown(viewport, { button: 1, pointerId: 9, clientX: 5, clientY: 5 });
+    fireEvent.pointerMove(viewport, { pointerId: 9, clientX: 25, clientY: 25 });
+    fireEvent.pointerUp(viewport, { pointerId: 9, clientX: 25, clientY: 25 });
+
+    const grip = screen.getByRole("separator", { name: en.editor.resizePanel });
+    fireEvent.pointerDown(grip, { clientX: 500 });
+    fireEvent.pointerMove(window, { clientX: 450 });
+    fireEvent.pointerUp(window, { clientX: 450 });
+    expect(localStorage.getItem("editorSideW")).toBe("330");
+
+    expect(screen.getByRole("button", { name: en.editor.saved })).toBeDisabled();
+  });
+});
+
+describe("bot editor page: header actions", () => {
+  it("renames the bot from the header", async () => {
+    renderPage();
+    await screen.findAllByText("Alpha");
+
+    fireEvent.click(screen.getByRole("button", { name: en.dashboard.rename }));
+    const input = screen.getByLabelText(en.dashboard.rename);
+    fireEvent.change(input, { target: { value: "Beta" } });
+    fireEvent.click(screen.getByRole("button", { name: en.dashboard.renameSave }));
+
+    await waitFor(() => expect(botsApi.renameBot).toHaveBeenCalled());
+    expect(toast.success).toHaveBeenCalledWith(en.dashboard.botRenamed);
+  });
+
+  it("keeps the rename form open on Escape and closes it without changes", async () => {
+    renderPage();
+    await screen.findAllByText("Alpha");
+
+    fireEvent.click(screen.getByRole("button", { name: en.dashboard.rename }));
+    fireEvent.keyDown(screen.getByLabelText(en.dashboard.rename), { key: "Escape" });
+    expect(document.querySelector('input[aria-label="Rename"]')).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: en.dashboard.rename }));
+    fireEvent.click(screen.getByRole("button", { name: en.dashboard.renameSave }));
+    expect(botsApi.renameBot).not.toHaveBeenCalled();
+  });
+
+  it("saves the flow and reports validation problems", async () => {
+    renderPage();
+    await screen.findAllByText("Alpha");
+
+    fireEvent.click(within(palette()).getByRole("button", { name: en.editor.blockMeta.message }));
+    fireEvent.click(screen.getByRole("button", { name: en.editor.save }));
+    await waitFor(() => expect(botsApi.saveBotFlow).toHaveBeenCalled());
+
+    vi.mocked(botsApi.saveBotFlow).mockRejectedValue(new Error("nope"));
+    fireEvent.click(within(palette()).getByRole("button", { name: en.editor.blockMeta.message }));
+    fireEvent.click(screen.getByRole("button", { name: en.editor.save }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+  });
+
+  it("exports the flow and imports a file", async () => {
+    const { container } = renderPage();
+    await screen.findAllByText("Alpha");
+
+    const openMenu = async () => {
+      const trigger = screen.getByRole("button", { name: en.editor.flowMenu });
+      fireEvent.pointerDown(trigger, { button: 0, pointerType: "mouse" });
+      fireEvent.click(trigger);
+      await screen.findByRole("menu");
+    };
+
+    await openMenu();
+    fireEvent.click(await screen.findByText(en.editor.exportJson));
+    expect(URL.createObjectURL).toHaveBeenCalled();
+
+    await openMenu();
+    fireEvent.click(await screen.findByText(en.editor.importJson));
+
+    const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
+    const content = serializeFlowFile(baseFlow, { name: "Alpha", platform: "telegram" });
+    const file = new File([content], "flow.json", { type: "application/json" });
+    fireEvent.change(fileInput, { target: { files: [file] } });
+    await waitFor(() => expect(toast.success).toHaveBeenCalled());
+
+    const invalid = new File(["not json"], "bad.json", { type: "application/json" });
+    fireEvent.change(fileInput, { target: { files: [invalid] } });
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+
+    const tooLarge = { size: 3 * 1024 * 1024, text: async () => "" } as unknown as File;
+    fireEvent.change(fileInput, { target: { files: [tooLarge] } });
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(en.editor.importErrors.tooLarge));
+  });
+
+  it("downloads generated code with the chosen style", async () => {
+    renderPage();
+    await screen.findAllByText("Alpha");
+
+    fireEvent.click(screen.getByRole("button", { name: en.editor.downloadCode }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: en.editor.multiFile }));
+    fireEvent.click(within(dialog).getByRole("checkbox"));
+    fireEvent.click(within(dialog).getByRole("button", { name: en.editor.downloadCode }));
+
+    await waitFor(() => expect(botsApi.downloadBotCode).toHaveBeenCalled());
+    expect(vi.mocked(botsApi.downloadBotCode).mock.calls[0]![0]).toMatchObject({
+      data: { style: "multi", includeSecrets: true },
+    });
+    expect(URL.createObjectURL).toHaveBeenCalled();
+  });
+
+  it("saves the flow as a private and public template", async () => {
+    renderPage();
+    await screen.findAllByText("Alpha");
+
+    const openMenu = async () => {
+      const trigger = screen.getByRole("button", { name: en.editor.flowMenu });
+      fireEvent.pointerDown(trigger, { button: 0, pointerType: "mouse" });
+      fireEvent.click(trigger);
+      await screen.findByRole("menu");
+    };
+
+    await openMenu();
+    fireEvent.click(await screen.findByText(en.editor.saveAsTemplate));
+
+    let dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByPlaceholderText(en.editor.templateNamePlaceholder), {
+      target: { value: "My template" },
+    });
+    fireEvent.change(within(dialog).getByPlaceholderText(en.editor.templateFeaturesPlaceholder), {
+      target: { value: "Fast\nSimple\n" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: en.editor.templatePublic }));
+    expect(within(dialog).getByText(en.editor.templatePublicHint)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: en.editor.saveTemplate }));
+
+    await waitFor(() => expect(templatesApi.saveBotAsTemplate).toHaveBeenCalled());
+    expect(vi.mocked(templatesApi.saveBotAsTemplate).mock.calls[0]![0]).toMatchObject({
+      data: { name: "My template", features: ["Fast", "Simple"], visibility: "public" },
+    });
+
+    await openMenu();
+    fireEvent.click(await screen.findByText(en.editor.saveAsTemplate));
+    dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: en.editor.cancel }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});
+
+describe("bot editor page: hosting", () => {
+  it("starts hosting with a replacement token and webhook mode", async () => {
+    renderPage();
+    await screen.findAllByText("Alpha");
+
+    fireEvent.click(screen.getAllByRole("button", { name: en.editor.hosting.button })[0]!);
+    const dialog = await screen.findByRole("dialog");
+
+    expect(
+      within(dialog).getByText(en.editor.hosting.tokenConfigured("BOT_TOKEN")),
+    ).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: en.editor.hosting.changeToken }));
+    fireEvent.change(within(dialog).getByPlaceholderText(en.editor.hosting.tokenPlaceholder), {
+      target: { value: "tok-123" },
+    });
+    const hostingText = hostingCopy("en");
+    fireEvent.click(within(dialog).getByRole("button", { name: hostingText.modeWebhook }));
+    fireEvent.click(within(dialog).getByRole("button", { name: en.editor.hosting.start }));
+
+    await waitFor(() => expect(hostingApi.startBotHosting).toHaveBeenCalled());
+    expect(vi.mocked(hostingApi.startBotHosting).mock.calls[0]![0]).toMatchObject({
+      data: { botId: "b1", token: "tok-123", mode: "webhook" },
+    });
+    expect(toast.success).toHaveBeenCalledWith(en.editor.hosting.started);
+  });
+
+  it("stops a running bot and shows its status, logs and alerts", async () => {
+    vi.mocked(hostingApi.getBotHosting).mockResolvedValue(runningHosting as never);
+    renderPage();
+    await screen.findAllByText("Alpha");
+
+    fireEvent.click(await screen.findByRole("button", { name: en.editor.hosting.stop }));
+    await waitFor(() => expect(hostingApi.stopBotHosting).toHaveBeenCalled());
+    expect(toast.success).toHaveBeenCalledWith(en.editor.hosting.stoppedToast);
+
+    fireEvent.click(screen.getByRole("button", { name: en.editor.hosting.title }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("PID 4242")).toBeInTheDocument();
+    expect(within(dialog).getByText(/Restarted/)).toBeInTheDocument();
+    expect(within(dialog).getByText("line one")).toBeInTheDocument();
+    expect(within(dialog).getByText("boom")).toBeInTheDocument();
+    expect(within(dialog).getByText("health check failed")).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: en.editor.cancel }));
+  });
+
+  it("asks for confirmation before hosting a saved version", async () => {
+    vi.mocked(hostingApi.getBotHosting).mockResolvedValue(runningHosting as never);
+    renderPage();
+    await screen.findAllByText("Alpha");
+
+    fireEvent.click(screen.getByRole("tab", { name: en.editor.versions.title }));
+    const hostButtons = await screen.findAllByRole("button", { name: en.editor.versions.host });
+    fireEvent.click(hostButtons[hostButtons.length - 1]!);
+
+    const confirm = await screen.findByRole("dialog");
+    expect(within(confirm).getByText(en.editor.versions.confirmTitle)).toBeInTheDocument();
+    fireEvent.click(within(confirm).getByRole("button", { name: en.editor.versions.confirm }));
+
+    expect(
+      await screen.findByText(en.editor.versions.hostingVersion("Snapshot")),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("bot editor page: versions and realtime", () => {
+  it("creates, expands and restores a version", async () => {
+    renderPage();
+    await screen.findAllByText("Alpha");
+
+    fireEvent.click(screen.getByRole("tab", { name: en.editor.versions.title }));
+
+    fireEvent.change(screen.getByPlaceholderText(en.editor.versions.namePlaceholder), {
+      target: { value: "v2" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: en.editor.versions.create }));
+    await waitFor(() => expect(versionsApi.createBotVersion).toHaveBeenCalled());
+
+    fireEvent.click(await screen.findByRole("button", { name: /Snapshot/ }));
+    await waitFor(() => expect(versionsApi.getBotVersion).toHaveBeenCalled());
+
+    fireEvent.click(screen.getAllByRole("button", { name: en.editor.versions.restore })[0]!);
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: en.editor.versions.restoreConfirm }),
+    );
+    expect(toast.success).toHaveBeenCalledWith(en.editor.versions.restored);
+    expect(screen.getByRole("button", { name: en.editor.save })).toBeEnabled();
+  });
+
+  it("renders peers, cursors and merges a remote flow", async () => {
+    renderPage();
+    await screen.findAllByText("Alpha");
+    const handler = realtimeState.handler!;
+
+    const peer = (n: number) => ({
+      id: `p${n}`,
+      userId: `u${n + 1}`,
+      name: `Peer ${n}`,
+      color: "#ff0000",
+      selection: n === 1 ? ["m1"] : [],
+      pointer: n === 1 ? { x: 1, y: 2 } : null,
+    });
+
+    handler({ type: "hello", peers: [peer(1), peer(2), peer(3), peer(4), peer(5), peer(6)] });
+    expect(await screen.findByText("+1")).toBeInTheDocument();
+
+    handler({ type: "presence", peers: [peer(1)] });
+    handler({ type: "cursor", peer: { ...peer(2), pointer: { x: 9, y: 9 } } });
+    handler({ type: "cursor", peer: { ...peer(1), userId: "u1" } });
+
+    fireEvent.pointerMove(window, { clientX: 10, clientY: 10 });
+    expect(realtimeState.publishPresence).toHaveBeenCalled();
+
+    handler({ type: "flow", userId: "u1", userName: "Me", flow: baseFlow, updatedAt: "x" });
+
+    handler({ type: "flow", userId: "u2", userName: "Bob", flow: baseFlow, updatedAt: "y" });
+
+    fireEvent.click(within(palette()).getByRole("button", { name: en.editor.blockMeta.message }));
+    const remote = parseFlow({
+      commands: [
+        {
+          id: "c9",
+          trigger: "command",
+          name: "remote",
+          description: "",
+          blocks: [{ id: "r1", type: "message", text: "From Bob" }],
+        },
+      ],
+      layout: { c9: { c: 0, r: 0 }, r1: { c: 0, r: 3 } },
+    });
+    handler({ type: "flow", userId: "u2", userName: "Bob", flow: remote, updatedAt: "z" });
+    expect(toast.success).toHaveBeenCalledWith(en.realtime.merged("Bob"));
+  });
+
+  it("shows a read-only editor to viewers", async () => {
+    vi.mocked(botsApi.getBot).mockResolvedValue(makeBot({ role: "viewer" }) as never);
+    const { container } = renderPage();
+    await screen.findAllByText("Alpha");
+
+    const header = container.querySelector("header") as HTMLElement;
+    expect(within(header).queryByRole("button", { name: en.dashboard.rename })).toBeNull();
+    expect(within(header).queryByRole("button", { name: en.editor.hosting.button })).toBeNull();
+    expect(within(header).getByRole("button", { name: en.editor.saved })).toBeDisabled();
+    expect(container.querySelector("main")!.className).toContain("pointer-events-none");
+  });
+});
