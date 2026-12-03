@@ -1,0 +1,604 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { LocaleProvider } from "@/lib/i18n";
+import { en } from "@/lib/i18n/locales/en";
+import { parseFlow } from "@/lib/flow";
+import { reviewCopy } from "@/lib/i18n/review-copy";
+
+const routerState = vi.hoisted(() => ({
+  context: {} as Record<string, unknown>,
+  params: {} as Record<string, string>,
+  navigate: vi.fn(),
+  invalidate: vi.fn(),
+}));
+
+vi.mock("@tanstack/react-router", async () => {
+  const React = await import("react");
+  const Link = ({
+    to,
+    children,
+    ...rest
+  }: {
+    to?: unknown;
+    children?: React.ReactNode;
+  } & Record<string, unknown>) =>
+    React.createElement("a", { href: typeof to === "string" ? to : "#", ...rest }, children);
+
+  return {
+    createFileRoute: () => (options: Record<string, unknown>) => ({
+      options,
+      useRouteContext: () => routerState.context,
+      useParams: () => routerState.params,
+    }),
+    Link,
+    useNavigate: () => routerState.navigate,
+    useRouter: () => ({ invalidate: routerState.invalidate }),
+    useSearch: () => ({}),
+    redirect: vi.fn(),
+    Outlet: () => null,
+    rootRouteId: "root",
+  };
+});
+
+vi.mock("sonner", () => ({
+  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
+}));
+
+vi.mock("@/components/MailButton", () => ({ MailButton: () => null }));
+
+vi.mock("@/lib/auth", () => ({
+  getSessionUser: vi.fn(),
+  signIn: vi.fn(),
+  signUp: vi.fn(),
+  requestPasswordReset: vi.fn(),
+  confirmEmailCode: vi.fn(),
+  resendEmailCode: vi.fn(),
+  signOut: vi.fn(),
+  listSessions: vi.fn(),
+  revokeSession: vi.fn(),
+  signOutEverywhere: vi.fn(),
+  checkPasswordReset: vi.fn(),
+  resetPassword: vi.fn(),
+  deleteAccount: vi.fn(),
+  updateDisplayName: vi.fn(),
+  updateLocale: vi.fn(),
+  updatePassword: vi.fn(),
+}));
+
+vi.mock("@/lib/bots", () => ({
+  createBot: vi.fn(),
+  deleteBot: vi.fn(),
+  listBots: vi.fn(),
+  renameBot: vi.fn(),
+  createBotFromPublicTemplate: vi.fn(),
+  saveBotFlow: vi.fn(),
+}));
+
+vi.mock("@/lib/user-templates", () => ({
+  listUserTemplates: vi.fn(),
+  deleteUserTemplate: vi.fn(),
+  listMarketplaceTemplates: vi.fn(),
+  saveMarketplaceTemplate: vi.fn(),
+  getPublicTemplateDetails: vi.fn(),
+}));
+
+vi.mock("@/lib/admin", () => ({
+  getHostingAdminData: vi.fn(),
+  listTemplateReviews: vi.fn(),
+  reviewTemplate: vi.fn(),
+  saveHostingSettings: vi.fn(),
+}));
+
+import { toast } from "sonner";
+import * as auth from "@/lib/auth";
+import * as bots from "@/lib/bots";
+import * as templatesApi from "@/lib/user-templates";
+import * as adminApi from "@/lib/admin";
+import { Route as DashboardRoute } from "@/routes/_authenticated/dashboard";
+import { Route as AccountRoute } from "@/routes/_authenticated/account";
+import { Route as SessionsRoute } from "@/routes/_authenticated/sessions";
+import { Route as AdminRoute } from "@/routes/_authenticated/admin";
+import { Route as AuthRoute } from "@/routes/auth";
+import { Route as MarketplaceRoute } from "@/routes/marketplace";
+import { Route as TemplateRoute } from "@/routes/templates.$id";
+import { Route as ResetPasswordRoute } from "@/routes/reset-password.$token";
+import { Route as IndexRoute } from "@/routes/index";
+
+const user = {
+  id: "u1",
+  email: "user@example.com",
+  display_name: "Ada",
+  is_admin: true,
+  locale: "en",
+};
+
+const bot = (id: string, name: string, platform: "telegram" | "discord" = "telegram") => ({
+  id,
+  user_id: "u1",
+  name,
+  platform,
+  username: null,
+  is_active: false,
+  created_at: `2026-01-0${id.slice(-1)}T00:00:00.000Z`,
+  updated_at: `2026-01-0${id.slice(-1)}T00:00:00.000Z`,
+  flow: parseFlow({ commands: [] }),
+  role: "owner" as const,
+});
+
+const savedTemplate = {
+  id: "custom:1",
+  name: "Saved flow",
+  platform: "telegram",
+  description: "A saved flow",
+  features: [],
+  commandCount: 2,
+  visibility: "private" as const,
+  status: "approved" as const,
+  created_at: "",
+};
+
+function renderPage(component: React.ComponentType | undefined) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const Component = component;
+  return render(
+    <QueryClientProvider client={qc}>
+      <LocaleProvider initialLocale="en">{Component ? <Component /> : null}</LocaleProvider>
+    </QueryClientProvider>,
+  );
+}
+
+function setup() {
+  routerState.context = { user };
+  routerState.params = {};
+  routerState.navigate.mockReset();
+  routerState.invalidate.mockReset();
+  routerState.invalidate.mockResolvedValue(undefined);
+  vi.mocked(auth.getSessionUser).mockResolvedValue(null);
+  vi.mocked(auth.signOut).mockResolvedValue({ ok: true } as never);
+  vi.mocked(auth.listSessions).mockResolvedValue([]);
+  vi.mocked(bots.listBots).mockResolvedValue([]);
+  vi.mocked(bots.createBot).mockResolvedValue(bot("b1", "New bot"));
+  vi.mocked(bots.createBotFromPublicTemplate).mockResolvedValue(bot("b9", "Made"));
+  vi.mocked(templatesApi.listUserTemplates).mockResolvedValue([]);
+  vi.mocked(templatesApi.listMarketplaceTemplates).mockResolvedValue([]);
+  vi.mocked(adminApi.listTemplateReviews).mockResolvedValue([]);
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  setup();
+});
+
+describe("Dashboard page", () => {
+  it("lists bots, filters them and runs the rename/delete actions", async () => {
+    vi.mocked(bots.listBots).mockResolvedValue([bot("b1", "Alpha"), bot("b2", "Beta", "discord")]);
+    vi.mocked(templatesApi.listUserTemplates).mockResolvedValue([savedTemplate]);
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+
+    renderPage(DashboardRoute.options.component);
+
+    expect(await screen.findByText(en.dashboard.greeting("Ada"))).toBeInTheDocument();
+    expect(await screen.findByText("Alpha")).toBeInTheDocument();
+    expect(screen.getByText("Beta")).toBeInTheDocument();
+
+    const search = screen.getByPlaceholderText(en.dashboard.searchPlaceholder);
+    fireEvent.change(search, { target: { value: "alp" } });
+    expect(screen.getByText("Alpha")).toBeInTheDocument();
+    expect(screen.queryByText("Beta")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTitle(en.dashboard.clearFilters));
+
+    fireEvent.click(screen.getAllByRole("button", { name: en.dashboard.rename })[0]!);
+    const renameField = screen.getAllByLabelText(en.dashboard.rename)[0]!;
+    fireEvent.change(renameField, { target: { value: "Alpha 2" } });
+    fireEvent.click(screen.getByLabelText(en.dashboard.renameSave));
+    await waitFor(() => expect(bots.renameBot).toHaveBeenCalled());
+
+    fireEvent.click(screen.getAllByText(en.dashboard.delete)[0]!);
+    await waitFor(() => expect(bots.deleteBot).toHaveBeenCalled());
+
+    fireEvent.click(screen.getByText(en.dashboard.signOut));
+    await waitFor(() => expect(auth.signOut).toHaveBeenCalled());
+    expect(routerState.navigate).toHaveBeenCalledWith({ to: "/auth", replace: true });
+  });
+
+  it("creates a bot from the form and deletes a saved template", async () => {
+    vi.mocked(bots.listBots).mockResolvedValue([bot("b1", "Alpha")]);
+    vi.mocked(templatesApi.listUserTemplates).mockResolvedValue([savedTemplate]);
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+
+    renderPage(DashboardRoute.options.component);
+
+    const nameInput = screen.getByPlaceholderText(en.dashboard.botNamePlaceholder);
+    fireEvent.change(nameInput, { target: { value: "Fresh bot" } });
+    fireEvent.click(screen.getByRole("button", { name: en.dashboard.createBot }));
+    await waitFor(() => expect(bots.createBot).toHaveBeenCalled());
+    expect(toast.success).toHaveBeenCalledWith(en.dashboard.botCreated);
+
+    fireEvent.click(screen.getByLabelText(en.dashboard.deleteTemplate));
+    await waitFor(() => expect(templatesApi.deleteUserTemplate).toHaveBeenCalled());
+  });
+
+  it("shows the empty state when there are no bots", async () => {
+    renderPage(DashboardRoute.options.component);
+    expect(await screen.findByText(en.dashboard.noBots)).toBeInTheDocument();
+  });
+});
+
+describe("Auth page", () => {
+  it("signs in, verifies the emailed code and navigates to the dashboard", async () => {
+    vi.mocked(auth.signIn).mockResolvedValue({
+      requiresVerification: true,
+      email: "user@example.com",
+      challengeId: "c1",
+      devCode: "123456",
+    });
+
+    renderPage(AuthRoute.options.component);
+
+    fireEvent.change(screen.getByPlaceholderText("Email"), {
+      target: { value: "user@example.com" },
+    });
+    fireEvent.change(screen.getByPlaceholderText(en.auth.passwordPlaceholder), {
+      target: { value: "secret123" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: en.auth.signInBtn }));
+
+    await waitFor(() => expect(auth.signIn).toHaveBeenCalled());
+    expect(await screen.findByText(en.auth.verifyTitle)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(en.auth.verifyCodeLabel), {
+      target: { value: "123456" },
+    });
+    vi.mocked(auth.confirmEmailCode).mockResolvedValue({
+      id: "u1",
+      email: "user@example.com",
+      locale: "en",
+    } as never);
+    fireEvent.click(screen.getByRole("button", { name: en.auth.verifyBtn }));
+
+    await waitFor(() => expect(auth.confirmEmailCode).toHaveBeenCalled());
+    expect(routerState.navigate).toHaveBeenCalledWith({ to: "/dashboard", replace: true });
+  });
+
+  it("resends the code and can go back to the sign-in form", async () => {
+    vi.mocked(auth.signIn).mockResolvedValue({
+      requiresVerification: true,
+      email: "user@example.com",
+      challengeId: "c1",
+      devCode: null,
+    });
+    vi.mocked(auth.resendEmailCode).mockResolvedValue({ ok: true, devCode: "654321" });
+
+    renderPage(AuthRoute.options.component);
+    fireEvent.change(screen.getByPlaceholderText("Email"), {
+      target: { value: "user@example.com" },
+    });
+    fireEvent.change(screen.getByPlaceholderText(en.auth.passwordPlaceholder), {
+      target: { value: "secret123" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: en.auth.signInBtn }));
+    await screen.findByText(en.auth.verifyTitle);
+
+    fireEvent.click(screen.getByRole("button", { name: en.auth.resendCode }));
+    await waitFor(() => expect(auth.resendEmailCode).toHaveBeenCalled());
+    expect(toast.success).toHaveBeenCalledWith(en.auth.resendSent);
+
+    fireEvent.click(screen.getByRole("button", { name: en.auth.changeEmail }));
+    expect(screen.getByRole("button", { name: en.auth.signInBtn })).toBeInTheDocument();
+  });
+
+  it("switches to sign-up and requests a password reset", async () => {
+    vi.mocked(auth.requestPasswordReset).mockResolvedValue({ token: null } as never);
+
+    renderPage(AuthRoute.options.component);
+
+    fireEvent.click(screen.getByRole("button", { name: en.auth.forgotPassword }));
+    fireEvent.change(screen.getByPlaceholderText("Email"), {
+      target: { value: "user@example.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: en.auth.sendResetLink }));
+
+    await waitFor(() => expect(auth.requestPasswordReset).toHaveBeenCalled());
+    expect(await screen.findByText(en.auth.resetIfExists)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: en.auth.backToSignIn }));
+    expect(screen.getByRole("button", { name: en.auth.signInBtn })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: en.auth.signUpBtn }));
+    expect(screen.getByPlaceholderText(en.auth.namePlaceholder)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: en.auth.signInBtn }));
+    expect(screen.getByRole("button", { name: en.auth.signInBtn })).toBeInTheDocument();
+  });
+});
+
+describe("Account page", () => {
+  it("saves the display name, locale and password", async () => {
+    vi.mocked(auth.updateDisplayName).mockResolvedValue({ ok: true } as never);
+    vi.mocked(auth.updateLocale).mockResolvedValue({ ok: true } as never);
+    vi.mocked(auth.updatePassword).mockResolvedValue({ ok: true } as never);
+
+    renderPage(AccountRoute.options.component);
+
+    fireEvent.change(screen.getByPlaceholderText(en.account.namePlaceholder), {
+      target: { value: "Grace" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: en.account.saveName }));
+    await waitFor(() => expect(auth.updateDisplayName).toHaveBeenCalled());
+    expect(toast.success).toHaveBeenCalledWith(en.account.nameSaved);
+
+    fireEvent.change(screen.getByPlaceholderText(en.account.currentPasswordPlaceholder), {
+      target: { value: "old-pass" },
+    });
+    fireEvent.change(screen.getByPlaceholderText(en.account.newPasswordPlaceholder), {
+      target: { value: "new-pass" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: en.account.updatePassword }));
+    await waitFor(() => expect(auth.updatePassword).toHaveBeenCalled());
+
+    const localeSelect = screen.getByRole("combobox");
+    fireEvent.change(localeSelect, { target: { value: "de" } });
+    fireEvent.click(screen.getByRole("button", { name: en.account.saveLanguage }));
+    await waitFor(() => expect(auth.updateLocale).toHaveBeenCalled());
+  });
+
+  it("opens the delete dialog and deletes the account", async () => {
+    vi.mocked(auth.deleteAccount).mockResolvedValue({ ok: true } as never);
+
+    renderPage(AccountRoute.options.component);
+
+    fireEvent.click(screen.getByRole("button", { name: en.account.deleteAccount }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(
+      within(dialog).getByPlaceholderText(en.account.deleteAccountPasswordPlaceholder),
+      {
+        target: { value: "secret" },
+      },
+    );
+    fireEvent.click(within(dialog).getByRole("button", { name: en.account.deleteAccountForever }));
+
+    await waitFor(() => expect(auth.deleteAccount).toHaveBeenCalled());
+    expect(routerState.navigate).toHaveBeenCalledWith({ to: "/", replace: true });
+  });
+});
+
+describe("Sessions page", () => {
+  const session = {
+    id: "s1",
+    created_at: "2026-01-01T10:00:00.000Z",
+    expires_at: "2026-02-01T10:00:00.000Z",
+    ip: "8.8.8.8",
+    user_agent: "Mozilla/5.0 (Windows NT 10.0) Gecko/20100101 Firefox/120.0",
+    last_seen: new Date().toISOString(),
+    current: true,
+  };
+
+  it("lists sessions, revokes one and signs out everywhere", async () => {
+    vi.mocked(auth.listSessions).mockResolvedValue([
+      session,
+      { ...session, id: "s2", current: false, user_agent: null, ip: null, last_seen: null },
+    ]);
+    vi.mocked(auth.revokeSession).mockResolvedValue({ ok: true } as never);
+    vi.mocked(auth.signOutEverywhere).mockResolvedValue({ ok: true } as never);
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+
+    renderPage(SessionsRoute.options.component);
+
+    expect(await screen.findByText(en.sessions.title)).toBeInTheDocument();
+    expect(await screen.findByText(en.sessions.current)).toBeInTheDocument();
+    expect(screen.getAllByText(en.sessions.revoke)).toHaveLength(2);
+
+    fireEvent.click(screen.getAllByText(en.sessions.revoke)[1]!);
+    await waitFor(() => expect(auth.revokeSession).toHaveBeenCalledWith({ data: { id: "s2" } }));
+
+    fireEvent.click(screen.getByRole("button", { name: en.sessions.signOutEverywhere }));
+    await waitFor(() => expect(auth.signOutEverywhere).toHaveBeenCalled());
+    expect(routerState.navigate).toHaveBeenCalledWith({ to: "/auth", replace: true });
+  });
+
+  it("shows the empty state", async () => {
+    renderPage(SessionsRoute.options.component);
+    expect(await screen.findByText(en.sessions.empty)).toBeInTheDocument();
+  });
+});
+
+describe("Marketplace page", () => {
+  const builtin = {
+    id: "builtin:quiz",
+    name: "Quiz",
+    platform: "telegram",
+    description: "A quiz bot",
+    features: [],
+    commandCount: 3,
+    visibility: "public" as const,
+    status: "approved" as const,
+    created_at: "",
+  };
+
+  it("renders cards, filters them and opens the create dialog", async () => {
+    vi.mocked(templatesApi.listMarketplaceTemplates).mockResolvedValue([builtin]);
+
+    renderPage(MarketplaceRoute.options.component);
+
+    expect(await screen.findByText(en.dashboard.templates.quiz.name)).toBeInTheDocument();
+    expect(screen.getByText(en.marketplace.free)).toBeInTheDocument();
+
+    const search = screen.getByPlaceholderText(en.marketplace.searchPlaceholder);
+    fireEvent.change(search, { target: { value: "nothing" } });
+    expect(await screen.findByText(en.marketplace.noResults)).toBeInTheDocument();
+    fireEvent.change(search, { target: { value: "" } });
+
+    fireEvent.click(screen.getByRole("button", { name: en.marketplace.useTemplate }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(en.marketplace.createFromTemplate)).toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole("button", { name: en.editor.cancel }));
+  });
+
+  it("saves a template to the dashboard", async () => {
+    vi.mocked(templatesApi.listMarketplaceTemplates).mockResolvedValue([builtin]);
+    vi.mocked(templatesApi.saveMarketplaceTemplate).mockResolvedValue(savedTemplate);
+
+    renderPage(MarketplaceRoute.options.component);
+    fireEvent.click(await screen.findByRole("button", { name: en.marketplace.saveTemplate }));
+
+    await waitFor(() => expect(templatesApi.saveMarketplaceTemplate).toHaveBeenCalled());
+    expect(toast.success).toHaveBeenCalledWith(en.marketplace.templateSaved);
+  });
+});
+
+describe("Template detail page", () => {
+  it("renders the template outline and opens the use-template dialog", async () => {
+    routerState.params = { id: "builtin:quiz" };
+    vi.mocked(templatesApi.getPublicTemplateDetails).mockResolvedValue({
+      id: "builtin:quiz",
+      name: "Quiz",
+      platform: "telegram",
+      description: "A quiz bot",
+      features: ["Fast setup"],
+      outline: {
+        commands: [
+          { trigger: "command", name: "start", description: "Begin", blocks: ["message"] },
+        ],
+        init: ["admin"],
+        standalone: [],
+      },
+    });
+
+    renderPage(TemplateRoute.options.component);
+
+    expect(await screen.findByText("Fast setup")).toBeInTheDocument();
+    expect(screen.getByText("/start")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: en.marketplace.useTemplate }));
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("shows the not-found state when the template does not exist", async () => {
+    routerState.params = { id: "custom:missing" };
+    vi.mocked(templatesApi.getPublicTemplateDetails).mockResolvedValue(null);
+
+    renderPage(TemplateRoute.options.component);
+    expect(await screen.findByText(en.marketplace.templateNotFound)).toBeInTheDocument();
+  });
+});
+
+describe("Admin page", () => {
+  it("renders hosting settings and reviews pending templates", async () => {
+    vi.mocked(adminApi.getHostingAdminData).mockResolvedValue({
+      settings: {
+        hosting: {
+          telegramMemoryMb: 192,
+          discordMemoryMb: 384,
+          cpuPercent: 80,
+          resourcePollMs: 15_000,
+          stableMs: 60_000,
+          maxRestartAttempts: 5,
+          healthCheckMs: 30_000,
+          healthFailureThreshold: 3,
+          logKeepRows: 2_000,
+          logRotateBytes: 5_000_000,
+          logRotateFiles: 3,
+          webhookEnabled: true,
+        },
+        pythonPath: "",
+      },
+      hostings: [
+        {
+          botId: "b1",
+          botName: "Alpha",
+          userEmail: "user@example.com",
+          status: "running",
+          pid: 42,
+          mode: "process",
+          restarts: 1,
+          restartAttempts: 0,
+          healthOk: true,
+          healthCheckedAt: null,
+          healthError: null,
+          lastError: null,
+          startedAt: null,
+          logRows: 10,
+        },
+      ],
+      alerts: [
+        {
+          id: "a1",
+          botName: "Alpha",
+          userEmail: "user@example.com",
+          kind: "crash",
+          severity: "warning",
+          message: "Restarted",
+          createdAt: "2026-01-01",
+        },
+      ],
+    });
+    vi.mocked(adminApi.listTemplateReviews).mockResolvedValue([
+      {
+        ...savedTemplate,
+        name: "Pending flow",
+        status: "pending",
+        authorEmail: "author@example.com",
+        commands: [{ trigger: "command", name: "start", description: "Begin" }],
+      },
+      {
+        ...savedTemplate,
+        id: "custom:2",
+        name: "Approved flow",
+        status: "approved",
+        authorEmail: "author@example.com",
+        commands: [],
+      },
+    ]);
+    vi.mocked(adminApi.reviewTemplate).mockResolvedValue({ ok: true, status: "approved" });
+
+    renderPage(AdminRoute.options.component);
+
+    expect((await screen.findAllByText("Alpha")).length).toBeGreaterThan(0);
+    expect(await screen.findByText("Pending flow")).toBeInTheDocument();
+    expect(screen.getByText("Approved flow")).toBeInTheDocument();
+    expect(screen.getByText("/start")).toBeInTheDocument();
+
+    fireEvent.click(screen.getAllByRole("button", { name: reviewCopy("en").admin.approve })[0]!);
+    await waitFor(() => expect(adminApi.reviewTemplate).toHaveBeenCalled());
+    expect(adminApi.saveHostingSettings).not.toHaveBeenCalled();
+  });
+});
+
+describe("Reset password page", () => {
+  it("checks the token, resets the password and shows the success state", async () => {
+    routerState.params = { token: "tok" };
+    vi.mocked(auth.checkPasswordReset).mockResolvedValue({ valid: true });
+    vi.mocked(auth.resetPassword).mockResolvedValue({ ok: true } as never);
+
+    renderPage(ResetPasswordRoute.options.component);
+
+    expect(await screen.findByText(en.auth.resetTitle)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(en.auth.resetPasswordLabel), {
+      target: { value: "new-secret" },
+    });
+    fireEvent.change(screen.getByLabelText(en.auth.resetRepeatLabel), {
+      target: { value: "new-secret" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: en.auth.resetSubmit }));
+
+    await waitFor(() => expect(auth.resetPassword).toHaveBeenCalled());
+    expect(await screen.findByText(en.auth.resetSuccessTitle)).toBeInTheDocument();
+  });
+
+  it("shows the invalid state for a burnt link", async () => {
+    routerState.params = { token: "bad" };
+    vi.mocked(auth.checkPasswordReset).mockResolvedValue({ valid: false });
+
+    renderPage(ResetPasswordRoute.options.component);
+    expect(await screen.findByText(en.auth.resetInvalidTitle)).toBeInTheDocument();
+  });
+});
+
+describe("Landing page", () => {
+  it("renders the hero and features", () => {
+    renderPage(IndexRoute.options.component);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toContain(en.landing.heroTitle1);
+    expect(screen.getByText(en.landing.featuresTitle)).toBeInTheDocument();
+  });
+});
