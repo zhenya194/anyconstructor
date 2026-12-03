@@ -33,6 +33,13 @@ authenticate with GitHub OIDC (`use_oidc`), so no stored token is required for
 this repository's branches; add a `CODECOV_TOKEN` repository secret only if the
 Codecov project has token authentication enabled and OIDC is unavailable.
 
+The badge shows `unknown` until the project is activated on Codecov: open
+<https://app.codecov.io/gh/zhenya194/anyconstructor/settings> once with a GitHub
+account that can administer the repository and click **Activate**. Uploads to a
+deactivated project are rejected with `Repository not found`, and uploads cannot
+re-activate the project by themselves. Coverage settings (75% project target,
+generated files ignored) live in `codecov.yml`.
+
 ## Docker
 
 Copy `.env.example` to `.env` and fill in whatever you need (all values are
