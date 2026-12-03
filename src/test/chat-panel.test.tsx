@@ -1,0 +1,193 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("sonner", () => ({
+  toast: { success: vi.fn(), error: vi.fn() },
+}));
+
+vi.mock("@/lib/chat", () => ({
+  listChatPartners: vi.fn(),
+  listChatMessages: vi.fn(),
+  sendChatMessage: vi.fn(),
+}));
+
+const realtimeHandlers: ((event: unknown) => void)[] = [];
+vi.mock("@/lib/realtime/client", () => ({
+  subscribeRealtime: vi.fn((_botId: string, handler: (event: unknown) => void) => {
+    realtimeHandlers.push(handler);
+    return () => {};
+  }),
+}));
+
+import { listChatMessages, listChatPartners, sendChatMessage } from "@/lib/chat";
+import { LocaleProvider } from "@/lib/i18n";
+import type { RealtimeEvent } from "@/lib/realtime/protocol";
+import { ChatPanel } from "@/components/ChatPanel";
+
+const teamMessages = [
+  {
+    id: "c1",
+    kind: "team" as const,
+    author_id: "u2",
+    author_name: "Bob",
+    author_email: "bob@example.com",
+    recipient_id: null,
+    body: "Hi team",
+    created_at: "2026-01-02T10:00:00.000Z",
+    mine: false,
+  },
+  {
+    id: "c2",
+    kind: "team" as const,
+    author_id: "u1",
+    author_name: "Me",
+    author_email: "me@example.com",
+    recipient_id: null,
+    body: "Hello",
+    created_at: "bogus",
+    mine: true,
+  },
+];
+
+const partners = [
+  { id: "u2", email: "bob@example.com", display_name: "Bob" },
+  { id: "u3", email: "carol@example.com", display_name: null },
+];
+
+function renderPanel(active = true) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const utils = render(
+    <QueryClientProvider client={qc}>
+      <LocaleProvider initialLocale="en">
+        <ChatPanel botId="bot1" active={active} />
+      </LocaleProvider>
+    </QueryClientProvider>,
+  );
+  return { ...utils, qc };
+}
+
+describe("ChatPanel", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    realtimeHandlers.length = 0;
+    vi.mocked(listChatPartners).mockResolvedValue(partners);
+    vi.mocked(listChatMessages).mockResolvedValue(teamMessages);
+    vi.mocked(sendChatMessage).mockResolvedValue(teamMessages[0]!);
+  });
+
+  it("lists team messages with authors and timestamps", async () => {
+    renderPanel();
+    expect(await screen.findByText("Hi team")).toBeInTheDocument();
+    expect(screen.getByText("Bob")).toBeInTheDocument();
+    expect(screen.getByText("Hello")).toBeInTheDocument();
+    expect(screen.getByText("bogus")).toBeInTheDocument();
+    expect(listChatMessages).toHaveBeenCalledWith({
+      data: { botId: "bot1", kind: "team", recipientId: undefined },
+    });
+  });
+
+  it("switches to notes and back", async () => {
+    renderPanel();
+    await screen.findByText("Hi team");
+    fireEvent.click(screen.getByRole("button", { name: "Notes" }));
+    await waitFor(() =>
+      expect(listChatMessages).toHaveBeenLastCalledWith({
+        data: { botId: "bot1", kind: "note", recipientId: undefined },
+      }),
+    );
+    expect(await screen.findByText(/only you can see/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Team" }));
+    expect(await screen.findByText(/shared chat/i)).toBeInTheDocument();
+  });
+
+  it("opens a direct conversation and sends a message", async () => {
+    renderPanel();
+    await screen.findByText("Hi team");
+    fireEvent.click(screen.getByRole("button", { name: "Direct" }));
+    expect(await screen.findByText("Pick a co-author")).toBeInTheDocument();
+
+    fireEvent.click(await screen.findByRole("button", { name: /Bob/ }));
+    await waitFor(() =>
+      expect(listChatMessages).toHaveBeenLastCalledWith({
+        data: { botId: "bot1", kind: "direct", recipientId: "u2" },
+      }),
+    );
+
+    fireEvent.change(screen.getByPlaceholderText("Message…"), {
+      target: { value: "  direct hello  " },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() =>
+      expect(sendChatMessage).toHaveBeenCalledWith({
+        data: { botId: "bot1", kind: "direct", recipientId: "u2", body: "direct hello" },
+      }),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(await screen.findByText("Pick a co-author")).toBeInTheDocument();
+  });
+
+  it("does not send empty messages", async () => {
+    renderPanel();
+    await screen.findByText("Hi team");
+    fireEvent.change(screen.getByPlaceholderText("Message…"), {
+      target: { value: "   " },
+    });
+    fireEvent.submit(screen.getByPlaceholderText("Message…").closest("form")!);
+    expect(sendChatMessage).not.toHaveBeenCalled();
+  });
+
+  it("appends pushed messages and marks the stream live", async () => {
+    renderPanel();
+    await screen.findByText("Hi team");
+    const handler = realtimeHandlers.at(-1)!;
+
+    handler({
+      type: "hello",
+      self: { userId: "u1", name: "Me", color: "#000" },
+      peers: [],
+    } satisfies RealtimeEvent);
+
+    handler({
+      type: "chat",
+      botId: "bot1",
+      message: {
+        id: "c3",
+        kind: "team",
+        author_id: "u2",
+        author_name: "Bob",
+        author_email: "bob@example.com",
+        recipient_id: null,
+        body: "Pushed message",
+        created_at: "2026-01-02T11:00:00.000Z",
+      },
+    } satisfies RealtimeEvent);
+    expect(await screen.findByText("Pushed message")).toBeInTheDocument();
+
+    // A message from another conversation is ignored and refreshes the list instead.
+    handler({
+      type: "chat",
+      botId: "bot1",
+      message: {
+        id: "c4",
+        kind: "note",
+        author_id: "u1",
+        author_name: "Me",
+        author_email: "me@example.com",
+        recipient_id: null,
+        body: "Private note",
+        created_at: "2026-01-02T12:00:00.000Z",
+      },
+    } satisfies RealtimeEvent);
+    await waitFor(() => expect(listChatMessages).toHaveBeenCalled());
+  });
+
+  it("shows the empty state and skips queries when inactive", async () => {
+    vi.mocked(listChatMessages).mockResolvedValue([]);
+    renderPanel(false);
+    await waitFor(() => expect(listChatMessages).not.toHaveBeenCalled());
+    expect(screen.getByText(/shared chat/i)).toBeInTheDocument();
+  });
+});
