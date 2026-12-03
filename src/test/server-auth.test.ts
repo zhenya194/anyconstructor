@@ -1,0 +1,554 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { callServerFn, errorCodeOf } from "./helpers/server-fn";
+
+vi.mock("@tanstack/react-start", () => {
+  class MockServerFn {
+    private validatorFn: (input: unknown) => unknown = (input: unknown) => input;
+    private handlerFn: (ctx: { data: unknown }) => Promise<unknown> = async () => undefined;
+    validator(fn: (input: unknown) => unknown) {
+      this.validatorFn = fn;
+      return this;
+    }
+    handler(fn: (ctx: { data: unknown }) => Promise<unknown>) {
+      this.handlerFn = fn;
+      return this;
+    }
+    async call(input?: unknown) {
+      return this.handlerFn({ data: this.validatorFn(input) });
+    }
+  }
+  return { createServerFn: () => new MockServerFn() };
+});
+
+const mails = {
+  verificationCodeSubject: "Your code",
+  verificationCodeBody: (code: string) => `code ${code}`,
+  signupAttemptSubject: "Signup attempt",
+  signupAttemptBody: "Someone tried",
+  inviteSubject: "Invite",
+  inviteBody: (inviter: string, bot: string) => `${inviter}: ${bot}`,
+  welcomeSubject: "Welcome",
+  welcomeBody: (name: string | null) => `Hi ${name ?? "there"}`,
+  passwordChangedSubject: "Password changed",
+  passwordChangedBody: "changed",
+  passwordResetRequestedSubject: "Reset",
+  passwordResetRequestedBody: (path: string) => `reset at ${path}`,
+  passwordResetDoneBody: "done",
+};
+
+vi.mock("@/lib/db.server", () => ({
+  createEmailCode: vi.fn(),
+  enforceRateLimit: vi.fn(),
+  clientIp: vi.fn(() => "127.0.0.1"),
+  findUserByEmail: vi.fn(),
+  getUserLocale: vi.fn(() => "en"),
+  createMail: vi.fn(),
+  createUser: vi.fn(),
+  pendingInvitesForEmail: vi.fn(() => []),
+  deleteUserAccount: vi.fn(),
+  verifyPasswordDummy: vi.fn(),
+  verifyPassword: vi.fn(),
+  verifyEmailCode: vi.fn(),
+  getUserById: vi.fn(),
+  clearRateLimit: vi.fn(),
+  createSession: vi.fn(() => "session-token"),
+  setSessionCookie: vi.fn(),
+  refreshEmailCode: vi.fn(),
+  destroyCurrentSession: vi.fn(),
+  currentSessionUser: vi.fn(),
+  listUserSessions: vi.fn(),
+  revokeSession: vi.fn(),
+  destroyAllSessions: vi.fn(),
+  verifyUserPassword: vi.fn(),
+  updateUserPassword: vi.fn(),
+  destroyOtherSessions: vi.fn(),
+  updateUserName: vi.fn(),
+  updateUserLocale: vi.fn(),
+  createPasswordReset: vi.fn(),
+  appBaseUrl: vi.fn(() => "https://app.example.com"),
+  findActivePasswordReset: vi.fn(),
+  consumePasswordReset: vi.fn(),
+  listBots: vi.fn(() => []),
+}));
+
+vi.mock("@/lib/email.server", () => ({
+  isEmailConfigured: vi.fn(() => false),
+  sendEmail: vi.fn(async () => true),
+}));
+
+vi.mock("@/lib/server-locale.server", () => ({
+  userContentLocale: () => "en",
+}));
+
+vi.mock("@/lib/i18n/server-mail", () => ({
+  mailStrings: () => mails,
+}));
+
+vi.mock("@/lib/hosting.server", () => ({
+  removeHosting: vi.fn(async () => undefined),
+}));
+
+import * as db from "@/lib/db.server";
+import { isEmailConfigured, sendEmail } from "@/lib/email.server";
+import { removeHosting } from "@/lib/hosting.server";
+import {
+  checkPasswordReset,
+  confirmEmailCode,
+  deleteAccount,
+  getSessionUser,
+  listSessions,
+  requestPasswordReset,
+  resendEmailCode,
+  resetPassword,
+  revokeSession,
+  signIn,
+  signOut,
+  signOutEverywhere,
+  signUp,
+  updateDisplayName,
+  updateLocale,
+  updatePassword,
+} from "@/lib/auth";
+
+const user = {
+  id: "u1",
+  email: "user@example.com",
+  display_name: "User",
+  locale: "en",
+  is_admin: false,
+};
+
+const challenge = { challengeId: "a".repeat(48), code: "123456" };
+
+afterEach(() => {
+  delete process.env["DEV_RETURN_RESET_TOKEN"];
+});
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(db.clientIp).mockReturnValue("127.0.0.1");
+  vi.mocked(db.getUserLocale).mockReturnValue("en");
+  vi.mocked(db.createSession).mockReturnValue("session-token" as never);
+  vi.mocked(db.pendingInvitesForEmail).mockReturnValue([] as never);
+  vi.mocked(db.listBots).mockReturnValue([] as never);
+  vi.mocked(isEmailConfigured).mockReturnValue(false as never);
+  vi.mocked(sendEmail).mockResolvedValue(true as never);
+});
+
+describe("sign up validation", () => {
+  it("requires consent, a valid email, and sane lengths", async () => {
+    expect(
+      await errorCodeOf(signUp, { email: "a@b.c", password: "123456", name: "", agree: false }),
+    ).toBe("consentRequired");
+    expect(await errorCodeOf(signUp, { email: "nope", password: "123456", agree: true })).toBe(
+      "invalidEmail",
+    );
+    expect(
+      await errorCodeOf(signUp, {
+        email: `${"a".repeat(250)}@x.com`,
+        password: "123456",
+        agree: true,
+      }),
+    ).toBe("invalidEmail");
+    expect(await errorCodeOf(signUp, { email: "a@b.c", password: "12345", agree: true })).toBe(
+      "passwordTooShort",
+    );
+    expect(
+      await errorCodeOf(signUp, { email: "a@b.c", password: "x".repeat(129), agree: true }),
+    ).toBe("passwordTooLong");
+    expect(
+      await errorCodeOf(signUp, {
+        email: "a@b.c",
+        password: "123456",
+        name: "n".repeat(81),
+        agree: true,
+      }),
+    ).toBe("displayNameTooLong");
+  });
+});
+
+describe("sign up", () => {
+  it("creates the account, queues mail and returns a dev challenge", async () => {
+    vi.mocked(db.findUserByEmail).mockReturnValue(undefined as never);
+    vi.mocked(db.createUser).mockReturnValue(user as never);
+    vi.mocked(db.createEmailCode).mockReturnValue(challenge as never);
+
+    const result = await callServerFn(signUp, {
+      email: "User@Example.com ",
+      password: "123456",
+      name: " User ",
+      agree: true,
+    });
+
+    expect(result).toEqual({
+      requiresVerification: true,
+      email: "user@example.com",
+      challengeId: challenge.challengeId,
+      devCode: "123456",
+    });
+    expect(db.createUser).toHaveBeenCalledWith("user@example.com", "123456", "User");
+    expect(db.createMail).toHaveBeenCalledWith("u1", "Welcome", "Hi User", "welcome");
+    expect(db.createEmailCode).toHaveBeenCalledWith("u1", "signup");
+    expect(db.enforceRateLimit).toHaveBeenCalledWith("signup:ip:127.0.0.1", expect.anything());
+  });
+
+  it("delivers pending invitations on signup", async () => {
+    vi.mocked(db.findUserByEmail).mockReturnValue(undefined as never);
+    vi.mocked(db.createUser).mockReturnValue(user as never);
+    vi.mocked(db.createEmailCode).mockReturnValue(challenge as never);
+    vi.mocked(db.pendingInvitesForEmail).mockReturnValue([
+      { token: "tok", botName: "Bot", inviterName: "Alice" },
+    ] as never);
+
+    await callServerFn(signUp, { email: "user@example.com", password: "123456", agree: true });
+
+    expect(db.createMail).toHaveBeenCalledWith(
+      "u1",
+      "Invite",
+      "Alice: Bot",
+      "invite",
+      JSON.stringify({ token: "tok", botName: "Bot" }),
+    );
+  });
+
+  it("hides an already registered mailbox behind a generic error", async () => {
+    vi.mocked(db.findUserByEmail).mockReturnValue(user as never);
+    expect(
+      await errorCodeOf(signUp, { email: "user@example.com", password: "123456", agree: true }),
+    ).toBe("signUpFailed");
+    expect(db.createMail).toHaveBeenCalledWith("u1", "Signup attempt", "Someone tried", "security");
+  });
+
+  it("rolls the fresh account back when the code cannot be delivered", async () => {
+    vi.mocked(db.findUserByEmail).mockReturnValue(undefined as never);
+    vi.mocked(db.createUser).mockReturnValue(user as never);
+    vi.mocked(db.createEmailCode).mockReturnValue(challenge as never);
+    vi.mocked(isEmailConfigured).mockReturnValue(true as never);
+    vi.mocked(sendEmail).mockResolvedValue(false as never);
+
+    expect(
+      await errorCodeOf(signUp, { email: "user@example.com", password: "123456", agree: true }),
+    ).toBe("emailDeliveryFailed");
+    expect(db.deleteUserAccount).toHaveBeenCalledWith("u1");
+  });
+
+  it("fails signup when production has no mail transport", async () => {
+    vi.mocked(db.findUserByEmail).mockReturnValue(undefined as never);
+    vi.mocked(db.createUser).mockReturnValue(user as never);
+    vi.mocked(db.createEmailCode).mockReturnValue(challenge as never);
+    vi.stubEnv("NODE_ENV", "production");
+
+    expect(
+      await errorCodeOf(signUp, { email: "user@example.com", password: "123456", agree: true }),
+    ).toBe("emailNotConfigured");
+    vi.unstubAllEnvs();
+  });
+
+  it("returns no dev code when the email really was sent", async () => {
+    vi.mocked(db.findUserByEmail).mockReturnValue(undefined as never);
+    vi.mocked(db.createUser).mockReturnValue(user as never);
+    vi.mocked(db.createEmailCode).mockReturnValue(challenge as never);
+    vi.mocked(isEmailConfigured).mockReturnValue(true as never);
+
+    const result = await callServerFn<{ devCode: string | null }>(signUp, {
+      email: "user@example.com",
+      password: "123456",
+      agree: true,
+    });
+    expect(result.devCode).toBeNull();
+    expect(sendEmail).toHaveBeenCalled();
+  });
+});
+
+describe("sign in", () => {
+  it("validates email and password", async () => {
+    expect(await errorCodeOf(signIn, { email: "nope", password: "x" })).toBe("invalidEmail");
+    expect(await errorCodeOf(signIn, { email: "a@b.c" })).toBe("passwordRequired");
+    expect(await errorCodeOf(signIn, { email: "a@b.c", password: "x".repeat(129) })).toBe(
+      "passwordTooLong",
+    );
+  });
+
+  it("burns a dummy hash for unknown accounts", async () => {
+    vi.mocked(db.findUserByEmail).mockReturnValue(undefined as never);
+    expect(await errorCodeOf(signIn, { email: "user@example.com", password: "123456" })).toBe(
+      "invalidCredentials",
+    );
+    expect(db.verifyPasswordDummy).toHaveBeenCalledWith("123456");
+  });
+
+  it("rejects a wrong password", async () => {
+    vi.mocked(db.findUserByEmail).mockReturnValue({ ...user, password_hash: "h" } as never);
+    vi.mocked(db.verifyPassword).mockReturnValue(false as never);
+    expect(await errorCodeOf(signIn, { email: "user@example.com", password: "bad" })).toBe(
+      "invalidCredentials",
+    );
+  });
+
+  it("starts an email challenge after a correct password", async () => {
+    vi.mocked(db.findUserByEmail).mockReturnValue({ ...user, password_hash: "h" } as never);
+    vi.mocked(db.verifyPassword).mockReturnValue(true as never);
+    vi.mocked(db.createEmailCode).mockReturnValue(challenge as never);
+
+    const result = await callServerFn<{ challengeId: string; devCode: string | null }>(signIn, {
+      email: "user@example.com",
+      password: "123456",
+    });
+    expect(result.challengeId).toBe(challenge.challengeId);
+    expect(result.devCode).toBe("123456");
+  });
+});
+
+describe("email code confirmation", () => {
+  const valid = { challengeId: "a".repeat(48), code: "123456" };
+
+  it("validates the challenge id shape", async () => {
+    expect(await errorCodeOf(confirmEmailCode, { challengeId: "nope", code: "123456" })).toBe(
+      "verificationExpired",
+    );
+  });
+
+  it("rejects a malformed code", async () => {
+    expect(await errorCodeOf(confirmEmailCode, { challengeId: "a".repeat(48), code: "x" })).toBe(
+      "invalidVerificationCode",
+    );
+  });
+
+  it("rejects an unverifiable code", async () => {
+    vi.mocked(db.verifyEmailCode).mockReturnValue(undefined as never);
+    expect(await errorCodeOf(confirmEmailCode, valid)).toBe("invalidVerificationCode");
+  });
+
+  it("rejects a code whose user vanished", async () => {
+    vi.mocked(db.verifyEmailCode).mockReturnValue({ userId: "u1" } as never);
+    vi.mocked(db.getUserById).mockReturnValue(undefined as never);
+    expect(await errorCodeOf(confirmEmailCode, valid)).toBe("invalidVerificationCode");
+  });
+
+  it("opens a session and resets counters after a valid code", async () => {
+    vi.mocked(db.verifyEmailCode).mockReturnValue({ userId: "u1" } as never);
+    vi.mocked(db.getUserById).mockReturnValue(user as never);
+
+    await expect(callServerFn(confirmEmailCode, valid)).resolves.toEqual(user);
+    expect(db.clearRateLimit).toHaveBeenCalledWith("login:email:user@example.com");
+    expect(db.createSession).toHaveBeenCalledWith("u1");
+    expect(db.setSessionCookie).toHaveBeenCalledWith("session-token");
+  });
+});
+
+describe("resend, sign out and sessions", () => {
+  it("refreshes a pending challenge", async () => {
+    vi.mocked(db.refreshEmailCode).mockReturnValue({ userId: "u1", code: "654321" } as never);
+    vi.mocked(db.getUserById).mockReturnValue(user as never);
+    await expect(callServerFn(resendEmailCode, { challengeId: "a".repeat(48) })).resolves.toEqual({
+      ok: true,
+      devCode: "654321",
+    });
+  });
+
+  it("reports an expired or unknown challenge", async () => {
+    vi.mocked(db.refreshEmailCode).mockReturnValue(undefined as never);
+    expect(await errorCodeOf(resendEmailCode, { challengeId: "a".repeat(48) })).toBe(
+      "verificationExpired",
+    );
+    vi.mocked(db.refreshEmailCode).mockReturnValue({ userId: "u1", code: "1" } as never);
+    vi.mocked(db.getUserById).mockReturnValue(undefined as never);
+    expect(await errorCodeOf(resendEmailCode, { challengeId: "a".repeat(48) })).toBe(
+      "verificationExpired",
+    );
+  });
+
+  it("signs out and reports the session user", async () => {
+    await expect(callServerFn(signOut)).resolves.toEqual({ ok: true });
+    expect(db.destroyCurrentSession).toHaveBeenCalled();
+
+    vi.mocked(db.currentSessionUser).mockReturnValue(user as never);
+    await expect(callServerFn(getSessionUser)).resolves.toEqual(user);
+  });
+
+  it("lists sessions only for a signed-in user", async () => {
+    vi.mocked(db.currentSessionUser).mockReturnValue(null as never);
+    expect(await errorCodeOf(listSessions)).toBe("unauthorized");
+    vi.mocked(db.currentSessionUser).mockReturnValue(user as never);
+    vi.mocked(db.listUserSessions).mockReturnValue([{ id: "s1" }] as never);
+    await expect(callServerFn(listSessions)).resolves.toEqual([{ id: "s1" }]);
+  });
+
+  it("revokes a session by its 32-char id", async () => {
+    vi.mocked(db.currentSessionUser).mockReturnValue(user as never);
+    vi.mocked(db.revokeSession).mockReturnValue(true as never);
+    await expect(callServerFn(revokeSession, { id: "a".repeat(32) })).resolves.toEqual({
+      ok: true,
+    });
+    expect(db.revokeSession).toHaveBeenCalledWith("u1", "a".repeat(32));
+
+    vi.mocked(db.revokeSession).mockReturnValue(false as never);
+    expect(await errorCodeOf(revokeSession, { id: "a".repeat(32) })).toBe("sessionEnded");
+    expect(await errorCodeOf(revokeSession, { id: "short" })).toBe("invalidSession");
+  });
+
+  it("signs out everywhere", async () => {
+    vi.mocked(db.currentSessionUser).mockReturnValue(user as never);
+    vi.mocked(db.destroyAllSessions).mockReturnValue(3 as never);
+    await expect(callServerFn(signOutEverywhere)).resolves.toEqual({ ok: true, count: 3 });
+  });
+});
+
+describe("profile updates", () => {
+  it("validates the password change input", async () => {
+    expect(await errorCodeOf(updatePassword, { password: "123456" })).toBe("passwordRequired");
+    expect(await errorCodeOf(updatePassword, { currentPassword: "x", password: "1" })).toBe(
+      "passwordTooShort",
+    );
+    expect(
+      await errorCodeOf(updatePassword, {
+        currentPassword: "x",
+        password: "1".repeat(129),
+      }),
+    ).toBe("passwordTooLong");
+  });
+
+  it("changes the password, mails the user and drops other sessions", async () => {
+    vi.mocked(db.currentSessionUser).mockReturnValue(user as never);
+    vi.mocked(db.verifyUserPassword).mockReturnValue(true as never);
+
+    await expect(
+      callServerFn(updatePassword, { currentPassword: "old", password: "newpass" }),
+    ).resolves.toEqual({ ok: true });
+    expect(db.updateUserPassword).toHaveBeenCalledWith("u1", "newpass");
+    expect(db.destroyOtherSessions).toHaveBeenCalledWith("u1");
+    expect(db.createMail).toHaveBeenCalledWith(
+      "u1",
+      "Password changed",
+      "changed",
+      "password_changed",
+    );
+  });
+
+  it("rejects a wrong current password", async () => {
+    vi.mocked(db.currentSessionUser).mockReturnValue(user as never);
+    vi.mocked(db.verifyUserPassword).mockReturnValue(false as never);
+    expect(await errorCodeOf(updatePassword, { currentPassword: "bad", password: "newpass" })).toBe(
+      "wrongPassword",
+    );
+  });
+
+  it("updates the display name and locale", async () => {
+    vi.mocked(db.currentSessionUser).mockReturnValue(user as never);
+    await expect(callServerFn(updateDisplayName, { name: "  New  " })).resolves.toEqual({
+      ok: true,
+    });
+    expect(db.updateUserName).toHaveBeenCalledWith("u1", "New");
+    await expect(callServerFn(updateDisplayName, { name: "   " })).resolves.toEqual({ ok: true });
+    expect(db.updateUserName).toHaveBeenLastCalledWith("u1", null);
+
+    await expect(callServerFn(updateLocale, { locale: " RU " })).resolves.toEqual({ ok: true });
+    expect(db.updateUserLocale).toHaveBeenCalledWith("u1", "ru");
+    expect(await errorCodeOf(updateLocale, { locale: "xx" })).toBe("invalidLocale");
+    expect(await errorCodeOf(updateDisplayName, { name: "n".repeat(81) })).toBe(
+      "displayNameTooLong",
+    );
+  });
+});
+
+describe("password reset", () => {
+  const token = "b".repeat(64);
+
+  it("does not reveal whether the email exists", async () => {
+    vi.mocked(db.findUserByEmail).mockReturnValue(undefined as never);
+    await expect(callServerFn(requestPasswordReset, { email: "x@y.z" })).resolves.toEqual({
+      ok: true,
+      token: null,
+    });
+    expect(db.createPasswordReset).not.toHaveBeenCalled();
+  });
+
+  it("stores a reset link and mails it", async () => {
+    vi.mocked(db.findUserByEmail).mockReturnValue(user as never);
+    vi.mocked(db.createPasswordReset).mockReturnValue({ token } as never);
+
+    await expect(
+      callServerFn(requestPasswordReset, { email: "user@example.com" }),
+    ).resolves.toEqual({ ok: true, token: null });
+    expect(db.createMail).toHaveBeenCalledWith(
+      "u1",
+      "Reset",
+      `reset at /reset-password/${token}`,
+      "password_reset",
+    );
+    expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({ to: "user@example.com" }));
+  });
+
+  it("returns the reset token only behind the dev flag", async () => {
+    vi.mocked(db.findUserByEmail).mockReturnValue(user as never);
+    vi.mocked(db.createPasswordReset).mockReturnValue({ token } as never);
+    process.env["DEV_RETURN_RESET_TOKEN"] = "1";
+
+    await expect(
+      callServerFn(requestPasswordReset, { email: "user@example.com" }),
+    ).resolves.toEqual({ ok: true, token });
+  });
+
+  it("validates reset emails and tokens", async () => {
+    expect(await errorCodeOf(requestPasswordReset, { email: "nope" })).toBe("invalidEmail");
+    expect(await errorCodeOf(checkPasswordReset, { token: "bad" })).toBe("invalidResetLink");
+    expect(await errorCodeOf(resetPassword, { token: "bad", password: "123456" })).toBe(
+      "invalidResetLink",
+    );
+    expect(await errorCodeOf(resetPassword, { token, password: "1" })).toBe("passwordTooShort");
+  });
+
+  it("reports whether a reset link is still usable", async () => {
+    vi.mocked(db.findActivePasswordReset).mockReturnValue({} as never);
+    await expect(callServerFn(checkPasswordReset, { token })).resolves.toEqual({ valid: true });
+    vi.mocked(db.findActivePasswordReset).mockReturnValue(null as never);
+    await expect(callServerFn(checkPasswordReset, { token })).resolves.toEqual({ valid: false });
+  });
+
+  it("consumes the link, sets the new password and mails the user", async () => {
+    vi.mocked(db.consumePasswordReset).mockReturnValue("u1" as never);
+    await expect(callServerFn(resetPassword, { token, password: "newpass" })).resolves.toEqual({
+      ok: true,
+    });
+    expect(db.createMail).toHaveBeenCalledWith(
+      "u1",
+      "Password changed",
+      "done",
+      "password_changed",
+    );
+  });
+
+  it("rejects an expired reset link", async () => {
+    vi.mocked(db.consumePasswordReset).mockReturnValue(undefined as never);
+    expect(await errorCodeOf(resetPassword, { token, password: "newpass" })).toBe(
+      "resetLinkInvalid",
+    );
+  });
+});
+
+describe("account deletion", () => {
+  it("requires a password", async () => {
+    expect(await errorCodeOf(deleteAccount, { password: "" })).toBe("passwordRequired");
+  });
+
+  it("stops hosted bots and deletes the account", async () => {
+    vi.mocked(db.currentSessionUser).mockReturnValue(user as never);
+    vi.mocked(db.verifyUserPassword).mockReturnValue(true as never);
+    vi.mocked(db.listBots).mockReturnValue([
+      { id: "b1", user_id: "u1" },
+      { id: "b2", user_id: "other" },
+    ] as never);
+
+    await expect(callServerFn(deleteAccount, { password: "mine" })).resolves.toEqual({ ok: true });
+    expect(removeHosting).toHaveBeenCalledTimes(1);
+    expect(removeHosting).toHaveBeenCalledWith("b1");
+    expect(db.deleteUserAccount).toHaveBeenCalledWith("u1");
+  });
+
+  it("rejects a wrong password", async () => {
+    vi.mocked(db.currentSessionUser).mockReturnValue(user as never);
+    vi.mocked(db.verifyUserPassword).mockReturnValue(false as never);
+    expect(await errorCodeOf(deleteAccount, { password: "wrong" })).toBe("wrongPassword");
+  });
+});

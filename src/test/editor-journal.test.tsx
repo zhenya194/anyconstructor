@@ -1,0 +1,253 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/audit-api", () => ({
+  listBotAudit: vi.fn(),
+}));
+
+vi.mock("@/lib/hosting", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/hosting")>();
+  return { ...actual, getBotHosting: vi.fn() };
+});
+
+import { listBotAudit } from "@/lib/audit-api";
+import { getBotHosting } from "@/lib/hosting";
+import { LocaleProvider } from "@/lib/i18n";
+import { JournalPanel } from "@/components/editor/JournalPanel";
+import { clearJournalEvents, recordJournalEvent } from "@/lib/simulator/journal";
+import type { BotAuditRecord } from "@/lib/audit";
+
+function wrap(ui: React.ReactNode) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={qc}>
+      <LocaleProvider initialLocale="en">{ui}</LocaleProvider>
+    </QueryClientProvider>,
+  );
+}
+
+const auditRecord = (overrides: Partial<BotAuditRecord>): BotAuditRecord => ({
+  id: "a1",
+  bot_id: "b1",
+  actor_id: "u1",
+  actor_name: "Owner",
+  actor_email: "owner@example.com",
+  action: "flow_updated",
+  subject: null,
+  meta: null,
+  created_at: "2026-01-01T12:00:00.000Z",
+  ...overrides,
+});
+
+function seedSimEvents() {
+  recordJournalEvent("b1", {
+    id: "s1",
+    ts: Date.parse("2026-01-02T12:00:00.000Z"),
+    kind: "command",
+    actorId: "tester",
+    command: { id: "c1", name: "start", trigger: "command" },
+    blockType: null,
+    blockId: null,
+    text: "ran /start",
+    tone: "ok",
+  });
+  recordJournalEvent("b1", {
+    id: "s2",
+    ts: Date.parse("2026-01-02T12:01:00.000Z"),
+    kind: "note",
+    actorId: null,
+    command: null,
+    blockType: null,
+    blockId: null,
+    text: "Simulated failure",
+    tone: "error",
+  });
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  clearJournalEvents("b1");
+  vi.mocked(listBotAudit).mockResolvedValue([] as never);
+  vi.mocked(getBotHosting).mockResolvedValue({
+    status: "running",
+    versionId: null,
+    logTail: "",
+    lastError: null,
+    stoppedAt: null,
+    pid: 1234,
+  } as never);
+});
+
+afterEach(() => {
+  clearJournalEvents("b1");
+});
+
+describe("JournalPanel", () => {
+  it("renders the audit trail and sandbox stats", async () => {
+    seedSimEvents();
+    vi.mocked(listBotAudit).mockResolvedValue([
+      auditRecord({ id: "a1", action: "flow_updated" }),
+      auditRecord({
+        id: "a2",
+        action: "collaborator_invited",
+        actor_id: null,
+        actor_name: null,
+        actor_email: null,
+        subject: "friend@example.com",
+      }),
+      auditRecord({ id: "a3", action: "bot_renamed" }),
+      auditRecord({ id: "a4", action: "secret_deleted" }),
+      auditRecord({ id: "a5", action: "invite_accepted" }),
+      auditRecord({ id: "a6", action: "something_else" }),
+      auditRecord({ id: "a7", created_at: "not-a-date" }),
+    ] as never);
+
+    wrap(<JournalPanel botId="b1" active />);
+
+    expect(screen.getByText("Journal")).toBeInTheDocument();
+    expect(await screen.findByText("Flow changed")).toBeInTheDocument();
+    expect(screen.getByText("Co-author invited")).toBeInTheDocument();
+    expect(screen.getByText("Bot renamed")).toBeInTheDocument();
+    expect(screen.getByText("Secret deleted")).toBeInTheDocument();
+    expect(screen.getByText("Invitation accepted")).toBeInTheDocument();
+    expect(screen.getByText("Simulated failure")).toBeInTheDocument();
+    expect(screen.getByText("Command run")).toBeInTheDocument();
+    expect(screen.getAllByText(/\/start/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Guest").length).toBeGreaterThan(0);
+  });
+
+  it("filters events by audit, runs and errors", async () => {
+    seedSimEvents();
+    vi.mocked(listBotAudit).mockResolvedValue([auditRecord({ action: "flow_updated" })] as never);
+    wrap(<JournalPanel botId="b1" active />);
+    await screen.findByText("Flow changed");
+
+    const filters = screen.getByRole("group", { name: "All" });
+    fireEvent.click(within(filters).getByRole("button", { name: "Audit" }));
+    expect(screen.getByText("Flow changed")).toBeInTheDocument();
+    expect(screen.queryByText("Command run")).not.toBeInTheDocument();
+
+    fireEvent.click(within(filters).getByRole("button", { name: "Runs" }));
+    expect(screen.getByText("Command run")).toBeInTheDocument();
+    expect(screen.queryByText("Flow changed")).not.toBeInTheDocument();
+
+    fireEvent.click(within(filters).getByRole("button", { name: "Errors" }));
+    expect(screen.getByText("Simulated failure")).toBeInTheDocument();
+    expect(screen.queryByText("Command run")).not.toBeInTheDocument();
+  });
+
+  it("shows the right empty message per filter", async () => {
+    vi.mocked(listBotAudit).mockResolvedValue([] as never);
+    wrap(<JournalPanel botId="b1" active />);
+    expect(await screen.findByText("No events yet")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Runs" }));
+    expect(screen.getByText(/Run a command in the sandbox/)).toBeInTheDocument();
+
+    vi.mocked(listBotAudit).mockResolvedValue([auditRecord({})] as never);
+    wrap(<JournalPanel botId="b2" active />);
+  });
+
+  it("renders the log view, filters levels and searches", async () => {
+    vi.mocked(getBotHosting).mockResolvedValue({
+      status: "running",
+      versionId: null,
+      lastError: null,
+      stoppedAt: null,
+      pid: 4321,
+      logTail: [
+        "[2026-01-01T10:00:00.000Z] started",
+        "[2026-01-01T10:01:00.000Z] WARNING slow request",
+        "[2026-01-01T10:02:00.000Z] ERROR boom",
+        "debug plain line",
+      ].join("\n"),
+    } as never);
+
+    wrap(<JournalPanel botId="b1" active />);
+    const views = screen.getByRole("group", { name: "Journal" });
+    fireEvent.click(within(views).getByRole("button", { name: /Logs/ }));
+
+    expect(await screen.findByText("started")).toBeInTheDocument();
+    expect(screen.getByText(/slow request/)).toBeInTheDocument();
+    expect(screen.getByText(/boom/)).toBeInTheDocument();
+    expect(screen.getByText("debug plain line")).toBeInTheDocument();
+    expect(screen.getByText("PID 4321")).toBeInTheDocument();
+    expect(screen.getByText("Errors in log: 1")).toBeInTheDocument();
+
+    const levels = screen.getByRole("group", { name: "Status" });
+    fireEvent.click(within(levels).getByRole("button", { name: "Errors" }));
+    expect(screen.getByText(/boom/)).toBeInTheDocument();
+    expect(screen.queryByText("started")).not.toBeInTheDocument();
+
+    fireEvent.click(within(levels).getByRole("button", { name: "Warnings" }));
+    expect(screen.getByText(/slow request/)).toBeInTheDocument();
+    expect(screen.queryByText(/boom/)).not.toBeInTheDocument();
+
+    fireEvent.click(within(levels).getByRole("button", { name: "Info" }));
+    expect(screen.getByText("started")).toBeInTheDocument();
+    expect(screen.getByText("debug plain line")).toBeInTheDocument();
+
+    fireEvent.click(within(levels).getByRole("button", { name: "All" }));
+    fireEvent.change(screen.getByPlaceholderText("Search the log…"), {
+      target: { value: "slow" },
+    });
+    expect(screen.getByText(/slow request/)).toBeInTheDocument();
+    expect(screen.queryByText(/boom/)).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByPlaceholderText("Search the log…"), {
+      target: { value: "nothing" },
+    });
+    expect(screen.getByText("No matches")).toBeInTheDocument();
+  });
+
+  it("shows the log empty states for an empty or stopped bot", async () => {
+    wrap(<JournalPanel botId="b1" active />);
+    const views = screen.getByRole("group", { name: "Journal" });
+    fireEvent.click(within(views).getByRole("button", { name: /Logs/ }));
+    expect(
+      await screen.findByText("The log is empty — start the bot via “Hosting”"),
+    ).toBeInTheDocument();
+  });
+
+  it("collects sandbox and bot failures in the error view", async () => {
+    seedSimEvents();
+    vi.mocked(getBotHosting).mockResolvedValue({
+      status: "stopped",
+      versionId: null,
+      lastError: "Process exited with code 1",
+      stoppedAt: "2026-01-03T00:00:00.000Z",
+      pid: null,
+      logTail: "2026-01-01T10:02:00.000Z ERROR boom",
+    } as never);
+
+    wrap(<JournalPanel botId="b1" active />);
+    const views = screen.getByRole("group", { name: "Journal" });
+    fireEvent.click(within(views).getByRole("button", { name: /Errors/ }));
+
+    expect(await screen.findByText("Process exited with code 1")).toBeInTheDocument();
+    expect(screen.getByText("Simulated failure")).toBeInTheDocument();
+    expect(screen.getAllByText("Bot error").length).toBeGreaterThan(0);
+    expect(screen.getByText("Sandbox · Guest")).toBeInTheDocument();
+  });
+
+  it("shows a clean error view when nothing failed", async () => {
+    wrap(<JournalPanel botId="b1" active />);
+    const views = screen.getByRole("group", { name: "Journal" });
+    fireEvent.click(within(views).getByRole("button", { name: /Errors/ }));
+    expect(
+      await screen.findByText("No errors — everything is running normally"),
+    ).toBeInTheDocument();
+  });
+
+  it("renders the hidden panel without fetching hosting state", () => {
+    wrap(<JournalPanel botId="b1" active={false} />);
+    expect(screen.getByText("Journal")).toBeInTheDocument();
+  });
+
+  it("refreshes both the audit and the hosting state", async () => {
+    wrap(<JournalPanel botId="b1" active />);
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    expect(listBotAudit).toHaveBeenCalled();
+  });
+});

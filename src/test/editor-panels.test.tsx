@@ -1,0 +1,355 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("sonner", () => ({
+  toast: { success: vi.fn(), error: vi.fn() },
+}));
+
+vi.mock("@/lib/versions", () => ({
+  listBotVersions: vi.fn(),
+  getBotVersion: vi.fn(),
+  createBotVersion: vi.fn(),
+}));
+
+vi.mock("@/lib/bots", () => ({
+  addCollaborator: vi.fn(),
+  cancelInvite: vi.fn(),
+  listCollaborators: vi.fn(),
+  listPendingInvites: vi.fn(),
+  removeCollaborator: vi.fn(),
+  updateCollaborator: vi.fn(),
+}));
+
+import { toast } from "sonner";
+import { createBotVersion, getBotVersion, listBotVersions } from "@/lib/versions";
+import {
+  addCollaborator,
+  listCollaborators,
+  listPendingInvites,
+  updateCollaborator,
+} from "@/lib/bots";
+import { LocaleProvider } from "@/lib/i18n";
+import { parseFlow, type Flow } from "@/lib/flow";
+import { VersionsPanel } from "@/components/editor/VersionsPanel";
+import { CollaboratorsPanel } from "@/components/editor/CollaboratorsPanel";
+import { OWNER_PERMISSIONS, NO_PERMISSIONS } from "@/lib/roles";
+
+function wrap(ui: React.ReactNode) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={qc}>
+      <LocaleProvider initialLocale="en">{ui}</LocaleProvider>
+    </QueryClientProvider>,
+  );
+}
+
+const sampleFlow: Flow = parseFlow({
+  init: [{ id: "i1", type: "admin", admins: [{ userId: "42", permissions: ["stats"] }] }],
+  standaloneBlocks: [
+    { id: "s1", type: "message", text: "Standalone text" },
+    { id: "s2", type: "embed", title: "Embed title", description: "" },
+  ],
+  commands: [
+    {
+      id: "c1",
+      trigger: "command",
+      name: "start",
+      description: "",
+      blocks: [
+        { id: "b1", type: "set_variable", variable: "name", value: "x" },
+        { id: "b2", type: "goto", command: "help" },
+        { id: "b3", type: "delay", seconds: 3 },
+        {
+          id: "b4",
+          type: "fsm_if",
+          step: "waiting",
+          blocks: [{ id: "b5", type: "db_init", tables: [{ name: "users", columns: [] }] }],
+        },
+      ],
+    },
+    {
+      id: "c2",
+      trigger: "message",
+      name: "hello there",
+      description: "",
+      blocks: [],
+    },
+  ],
+});
+
+const versionRow = {
+  id: "v1",
+  name: "First version",
+  created_at: "2026-01-01T00:00:00.000Z",
+  author: "Owner",
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(listBotVersions).mockResolvedValue([versionRow] as never);
+  vi.mocked(getBotVersion).mockResolvedValue({ ...versionRow, flow: sampleFlow } as never);
+  vi.mocked(createBotVersion).mockResolvedValue(versionRow as never);
+});
+
+function renderVersions(overrides: Partial<Parameters<typeof VersionsPanel>[0]> = {}) {
+  const onHostVersion = vi.fn();
+  const onRestoreVersion = vi.fn();
+  const utils = wrap(
+    <VersionsPanel
+      botId="b1"
+      flow={sampleFlow}
+      hosting={undefined}
+      role="owner"
+      permissions={OWNER_PERMISSIONS}
+      onHostVersion={onHostVersion}
+      onRestoreVersion={onRestoreVersion}
+      {...overrides}
+    />,
+  );
+  return { ...utils, onHostVersion, onRestoreVersion };
+}
+
+describe("VersionsPanel", () => {
+  it("renders saved versions and the live editor state", async () => {
+    renderVersions();
+    expect(screen.getByText("Versions")).toBeInTheDocument();
+    expect(await screen.findByText("First version")).toBeInTheDocument();
+    expect(screen.getByText("Current")).toBeInTheDocument();
+  });
+
+  it("shows the empty state when no snapshots exist", async () => {
+    vi.mocked(listBotVersions).mockResolvedValue([] as never);
+    renderVersions();
+    expect(await screen.findByText("No saved versions yet")).toBeInTheDocument();
+  });
+
+  it("shows a load error when the list query fails", async () => {
+    vi.mocked(listBotVersions).mockRejectedValue(new Error("appError:unauthorized") as never);
+    renderVersions();
+    expect(await screen.findByText("Could not load the version's blocks")).toBeInTheDocument();
+  });
+
+  it("creates a version with a trimmed name", async () => {
+    renderVersions();
+    const input = screen.getByPlaceholderText("Version name");
+    fireEvent.change(input, { target: { value: "  Release  " } });
+    fireEvent.click(screen.getByRole("button", { name: /Create version/ }));
+
+    await waitFor(() => expect(createBotVersion).toHaveBeenCalled());
+    expect(vi.mocked(createBotVersion).mock.calls[0]![0]).toMatchObject({
+      data: { botId: "b1", name: "Release" },
+    });
+    expect(toast.success).toHaveBeenCalled();
+  });
+
+  it("reports a failed version creation", async () => {
+    vi.mocked(createBotVersion).mockRejectedValue(new Error("appError:unauthorized") as never);
+    renderVersions();
+    fireEvent.change(screen.getByPlaceholderText("Version name"), { target: { value: "v2" } });
+    fireEvent.click(screen.getByRole("button", { name: /Create version/ }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+  });
+
+  it("expands the current flow and lists every block kind", () => {
+    renderVersions();
+    fireEvent.click(screen.getByText("Current"));
+    expect(screen.getByText("Initialization")).toBeInTheDocument();
+    expect(screen.getByText("Standalone blocks")).toBeInTheDocument();
+    expect(screen.getByText(/Standalone text/)).toBeInTheDocument();
+    expect(screen.getByText(/Embed title/)).toBeInTheDocument();
+    expect(screen.getByText(/name/)).toBeInTheDocument();
+    expect(screen.getByText(/help/)).toBeInTheDocument();
+    expect(screen.getByText(/3s/)).toBeInTheDocument();
+    expect(screen.getByText(/waiting/)).toBeInTheDocument();
+    expect(screen.getByText("No blocks")).toBeInTheDocument();
+    expect(screen.getByText(/hello there/)).toBeInTheDocument();
+  });
+
+  it("loads a snapshot's blocks when expanded and toggles closed again", async () => {
+    renderVersions();
+    const card = (await screen.findByText("First version")).closest("button")!;
+    fireEvent.click(card);
+    await waitFor(() =>
+      expect(getBotVersion).toHaveBeenCalledWith({ data: { botId: "b1", versionId: "v1" } }),
+    );
+    expect(await screen.findByText(/Standalone text/)).toBeInTheDocument();
+
+    fireEvent.click(card);
+    expect(screen.queryByText(/Standalone text/)).not.toBeInTheDocument();
+  });
+
+  it("reports a snapshot that cannot be loaded", async () => {
+    vi.mocked(getBotVersion).mockResolvedValue(null as never);
+    renderVersions();
+    const card = (await screen.findByText("First version")).closest("button")!;
+    fireEvent.click(card);
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+  });
+
+  it("hosts the current state and a saved version", async () => {
+    const { onHostVersion } = renderVersions();
+    fireEvent.click(
+      screen
+        .getByText("Current")
+        .closest("button")!
+        .parentElement!.querySelector("button:last-child")!,
+    );
+    expect(onHostVersion).toHaveBeenCalledWith({ versionId: null, name: "Current" });
+
+    fireEvent.click(
+      (await screen.findByText("First version"))
+        .closest(".rounded-xl")!
+        .querySelector("button:last-child")!,
+    );
+    expect(onHostVersion).toHaveBeenCalledWith({ versionId: "v1", name: "First version" });
+  });
+
+  it("asks for confirmation before restoring a snapshot", async () => {
+    const { onRestoreVersion } = renderVersions();
+    const restore = await screen.findByRole("button", { name: "Restore" });
+    fireEvent.click(restore);
+
+    expect(await screen.findByText("Restore this version?")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Restore$/ }));
+    expect(onRestoreVersion).toHaveBeenCalledWith(
+      expect.objectContaining({ commands: expect.any(Array) }),
+    );
+    expect(toast.success).toHaveBeenCalled();
+  });
+
+  it("disables create, restore and host for a viewer", async () => {
+    renderVersions({ role: "viewer", permissions: NO_PERMISSIONS });
+    expect(screen.getByPlaceholderText("Version name")).toBeDisabled();
+    const restore = await screen.findByRole("button", { name: "Restore" });
+    expect(restore).toBeDisabled();
+    const host = await screen.findAllByRole("button", { name: /Host/ });
+    expect(host.every((button) => (button as HTMLButtonElement).disabled)).toBe(true);
+  });
+
+  it("marks the hosted version", async () => {
+    renderVersions({
+      hosting: { status: "running", versionId: "v1" } as never,
+    });
+    expect(await screen.findByText("Hosted")).toBeInTheDocument();
+  });
+});
+
+describe("CollaboratorsPanel", () => {
+  const collaborator = {
+    id: "u2",
+    email: "friend@example.com",
+    display_name: "Friend",
+    created_at: "2026-01-01T00:00:00.000Z",
+    role: "editor" as const,
+    permissions: { host: true, secrets: false, invite: false },
+  };
+
+  const invite = {
+    id: "i1",
+    email: "pending@example.com",
+    display_name: null,
+    created_at: "2026-01-01T00:00:00.000Z",
+    expires_at: "2026-02-01T00:00:00.000Z",
+    role: "viewer" as const,
+    permissions: NO_PERMISSIONS,
+  };
+
+  beforeEach(() => {
+    vi.mocked(listCollaborators).mockResolvedValue([collaborator] as never);
+    vi.mocked(listPendingInvites).mockResolvedValue([invite] as never);
+    vi.mocked(addCollaborator).mockResolvedValue({ ok: true } as never);
+    vi.mocked(updateCollaborator).mockResolvedValue({ ok: true } as never);
+  });
+
+  function renderCollaborators(overrides: Partial<Parameters<typeof CollaboratorsPanel>[0]> = {}) {
+    return wrap(
+      <CollaboratorsPanel botId="b1" role="owner" permissions={OWNER_PERMISSIONS} {...overrides} />,
+    );
+  }
+
+  it("lists co-authors and pending invites", async () => {
+    renderCollaborators();
+    expect(await screen.findByText("Friend")).toBeInTheDocument();
+    expect(screen.getByText("friend@example.com")).toBeInTheDocument();
+    expect(screen.getByText("pending@example.com")).toBeInTheDocument();
+    expect(screen.getByText(/Expires/)).toBeInTheDocument();
+  });
+
+  it("shows the empty state when there is nobody to show", async () => {
+    vi.mocked(listCollaborators).mockResolvedValue([] as never);
+    vi.mocked(listPendingInvites).mockResolvedValue([] as never);
+    renderCollaborators();
+    expect(await screen.findByText("—")).toBeInTheDocument();
+  });
+
+  it("changes a collaborator role", async () => {
+    renderCollaborators();
+    const select = (await screen.findByRole("combobox", { name: "Role" })) as HTMLSelectElement;
+    fireEvent.change(select, { target: { value: "viewer" } });
+    await waitFor(() => expect(updateCollaborator).toHaveBeenCalled());
+    expect(vi.mocked(updateCollaborator).mock.calls[0]![0]).toMatchObject({
+      data: { botId: "b1", userId: "u2", role: "viewer", permissions: NO_PERMISSIONS },
+    });
+  });
+
+  it("ignores selecting the role the collaborator already has", async () => {
+    renderCollaborators();
+    const select = (await screen.findByRole("combobox", { name: "Role" })) as HTMLSelectElement;
+    fireEvent.change(select, { target: { value: "editor" } });
+    expect(updateCollaborator).not.toHaveBeenCalled();
+  });
+
+  it("sends an invitation with role, permissions and lifetime", async () => {
+    renderCollaborators();
+    fireEvent.change(screen.getByPlaceholderText("collaborator email"), {
+      target: { value: " New@Example.com " },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Invite/ }));
+    await waitFor(() => expect(addCollaborator).toHaveBeenCalled());
+    expect(vi.mocked(addCollaborator).mock.calls[0]![0]).toMatchObject({
+      data: {
+        botId: "b1",
+        email: "new@example.com",
+        role: "editor",
+        ttlDays: 7,
+      },
+    });
+    expect(toast.success).toHaveBeenCalled();
+  });
+
+  it("toggles invite permissions and resets them for viewers", async () => {
+    renderCollaborators();
+    const checkbox = screen.getByRole("checkbox", { name: /Hosting/ });
+    fireEvent.click(checkbox);
+    expect(checkbox).toBeChecked();
+
+    fireEvent.click(screen.getByRole("button", { name: /Viewer/ }));
+    expect(screen.getAllByRole("checkbox")[0]).not.toBeChecked();
+  });
+
+  it("reports a failed invitation", async () => {
+    vi.mocked(addCollaborator).mockRejectedValue(
+      new Error("appError:alreadyCollaborator") as never,
+    );
+    renderCollaborators();
+    fireEvent.change(screen.getByPlaceholderText("collaborator email"), {
+      target: { value: "friend@example.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Invite/ }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+  });
+
+  it("hides management controls from an editor without the invite grant", async () => {
+    renderCollaborators({ role: "editor", permissions: NO_PERMISSIONS });
+    expect(await screen.findByText("Friend")).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Role" })).not.toBeInTheDocument();
+    expect(screen.getByText("You are a co-author — you can edit the bot")).toBeInTheDocument();
+  });
+
+  it("explains read-only access to a viewer", async () => {
+    renderCollaborators({ role: "viewer", permissions: NO_PERMISSIONS });
+    expect(await screen.findByText("You are a viewer — read-only access")).toBeInTheDocument();
+    expect(screen.queryByPlaceholderText("collaborator email")).not.toBeInTheDocument();
+  });
+});
