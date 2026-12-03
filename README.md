@@ -25,10 +25,11 @@ npm test              # Vitest
 npm run test:coverage # Vitest with a coverage report in coverage/
 ```
 
-Every push to `main` and every pull request runs typecheck, lint, and tests
-with coverage in GitHub Actions (`.github/workflows/ci.yml`). The coverage
-report is uploaded to [Codecov](https://codecov.io/gh/zhenya194/anyconstructor);
-add a `CODECOV_TOKEN` repository secret if the Codecov project requires one.
+Every push to `main` and every pull request runs typecheck, lint, and tests in
+GitHub Actions (`.github/workflows/ci.yml`). A separate `Codecov` workflow
+(`.github/workflows/codecov.yml`) runs the tests with coverage and uploads the
+report to [Codecov](https://codecov.io/gh/zhenya194/anyconstructor); add a
+`CODECOV_TOKEN` repository secret if the Codecov project requires one.
 
 ## Docker
 
