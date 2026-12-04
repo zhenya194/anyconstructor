@@ -354,6 +354,7 @@ describe("CollaboratorsPanel", () => {
     expect(await screen.findByText("You are a viewer — read-only access")).toBeInTheDocument();
     expect(screen.queryByPlaceholderText("collaborator email")).not.toBeInTheDocument();
   });
+});
 
 describe("CollaboratorsPanel management actions", () => {
   const editor = {
@@ -467,4 +468,100 @@ describe("CollaboratorsPanel management actions", () => {
     await waitFor(() => expect(cancelInvite).toHaveBeenCalled());
   });
 });
-})
+
+describe("VersionsPanel extras", () => {
+  const emptyFlow = parseFlow({});
+
+  it("ignores blank version submissions", async () => {
+    renderVersions();
+    fireEvent.submit(screen.getByPlaceholderText("Version name").closest("form")!);
+    expect(createBotVersion).not.toHaveBeenCalled();
+  });
+
+  it("restores a snapshot whose blocks were already loaded", async () => {
+    const { onRestoreVersion } = renderVersions();
+    const card = (await screen.findByText("First version")).closest("button")!;
+    fireEvent.click(card);
+    await screen.findByText(/Standalone text/);
+
+    fireEvent.click(screen.getByRole("button", { name: "Restore" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Restore$/ }));
+    expect(onRestoreVersion).toHaveBeenCalled();
+  });
+
+  it("reports restore loading errors", async () => {
+    vi.mocked(getBotVersion).mockRejectedValue(new Error("appError:notFound") as never);
+    renderVersions();
+    fireEvent.click(await screen.findByRole("button", { name: "Restore" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+
+    vi.mocked(getBotVersion).mockResolvedValue(null as never);
+    fireEvent.click(screen.getByRole("button", { name: "Restore" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(2));
+  });
+
+  it("handles an expanded snapshot that fails to load", async () => {
+    vi.mocked(getBotVersion).mockRejectedValue(new Error("appError:notFound") as never);
+    renderVersions();
+    const card = (await screen.findByText("First version")).closest("button")!;
+    fireEvent.click(card);
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+  });
+
+  it("shows an unparseable date and hides hosting when the bot is stopped", async () => {
+    vi.mocked(listBotVersions).mockResolvedValue([
+      { ...versionRow, created_at: "not-a-date" },
+    ] as never);
+    renderVersions({ hosting: { status: "stopped", versionId: "v1" } as never });
+    expect(await screen.findByText("not-a-date")).toBeInTheDocument();
+    expect(screen.queryByText("Hosted")).not.toBeInTheDocument();
+  });
+
+  it("disables hosting for an editor without the host grant", async () => {
+    renderVersions({ role: "editor", permissions: NO_PERMISSIONS });
+    const host = await screen.findAllByRole("button", { name: /Host/ });
+    expect(host.every((button) => (button as HTMLButtonElement).disabled)).toBe(true);
+  });
+
+  it("renders summaries for empty and rich flows", async () => {
+    const richFlow = parseFlow({
+      init: [
+        { id: "i1", type: "commands_menu", all: false, commands: ["c1", "gone"] },
+        { id: "i2", type: "db_init", tables: [{ name: "users", columns: [] }] },
+      ],
+      commands: [
+        {
+          id: "c1",
+          trigger: "payment",
+          name: "",
+          description: "",
+          blocks: [
+            { id: "b1", type: "embed", title: "", description: "Only description" },
+            { id: "b2", type: "message", text: "A".repeat(100) },
+            { id: "b3", type: "http_request", method: "POST", url: "https://x.test", body: "", variable: "r" },
+            { id: "b4", type: "set_role", action: "give", roleId: "role-1" },
+            { id: "b5", type: "db_insert", table: "users", values: [] },
+            { id: "b6", type: "db_get", table: "users", column: "id", conditions: [], variable: "v" },
+            { id: "b7", type: "db_update", table: "users", values: [], conditions: [] },
+            { id: "b8", type: "db_delete", table: "users", conditions: [] },
+            { id: "b9", type: "fsm_if", step: "s1", blocks: [{ id: "b10", type: "set_variable", variable: "x", value: "1" }] },
+            { id: "b11", type: "admin_if", permission: "stats", blocks: [] },
+          ],
+        },
+      ],
+    });
+
+    const { unmount } = renderVersions({ flow: emptyFlow });
+    fireEvent.click(screen.getByText("Current"));
+    expect(screen.getByText("No blocks")).toBeInTheDocument();
+    unmount();
+
+    vi.mocked(getBotVersion).mockResolvedValue({ ...versionRow, flow: richFlow } as never);
+    renderVersions({ flow: emptyFlow });
+    const card = (await screen.findByText("First version")).closest("button")!;
+    fireEvent.click(card);
+    expect(await screen.findByText(/Only description/)).toBeInTheDocument();
+    expect(screen.getAllByText(/users/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/POST https:\/\/x\.test/)).toBeInTheDocument();
+  });
+});
