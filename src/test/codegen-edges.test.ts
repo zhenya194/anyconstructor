@@ -69,15 +69,22 @@ describe("Discord codegen edge branches", () => {
     expect(filled).toContain('"Choose"');
 
     const noPlaceholder = discord([
-      b({ id: "x", type: "select_menu", text: "pick", placeholder: "", variable: "", options: ["a"] }),
+      b({
+        id: "x",
+        type: "select_menu",
+        text: "pick",
+        placeholder: "",
+        variable: "",
+        options: ["a"],
+      }),
     ]);
     expect(noPlaceholder).toContain('make_select_view(["a"], "", "")');
   });
 
   it("renders every embed shape", () => {
-    expect(discord([b({ id: "x", type: "embed", title: "T", description: "", color: "" })])).toContain(
-      'title="T"',
-    );
+    expect(
+      discord([b({ id: "x", type: "embed", title: "T", description: "", color: "" })]),
+    ).toContain('title="T"');
     expect(
       discord([b({ id: "x", type: "embed", title: "", description: "D", color: "" })]),
     ).toContain('description="D"');
@@ -117,7 +124,7 @@ describe("Discord codegen edge branches", () => {
     ]);
     expect(py).toContain("add_reaction");
     expect(py).toContain("wait_for_reply");
-    expect(py).toContain("uvars[\"v\"]");
+    expect(py).toContain('uvars["v"]');
     expect(py).toContain("sent_msg.pin()");
     expect(py).toContain("await message.delete()");
     expect(py).toContain("sent_msg.delete()");
@@ -125,16 +132,23 @@ describe("Discord codegen edge branches", () => {
 
   it("renders http blocks with and without body/variable", () => {
     const full = discord([
-      b({ id: "h", type: "http_request", method: "POST", url: "https://x", body: "b", variable: "res" }),
+      b({
+        id: "h",
+        type: "http_request",
+        method: "POST",
+        url: "https://x",
+        body: "b",
+        variable: "res",
+      }),
     ]);
-    expect(full).toContain("uvars[\"res\"] = await http_request");
+    expect(full).toContain('uvars["res"] = await http_request');
     expect(full).toContain('"POST"');
 
     const minimal = discord([
       b({ id: "h", type: "http_request", method: "GET", url: "https://x", body: "", variable: "" }),
     ]);
     expect(minimal).toContain("await http_request(");
-    expect(minimal).not.toContain("uvars[\"res\"]");
+    expect(minimal).not.toContain('uvars["res"]');
   });
 
   it("renders delays, gotos and admin guards", () => {
@@ -151,7 +165,15 @@ describe("Discord codegen edge branches", () => {
   it("marks unsupported blocks with a comment", () => {
     const py = discord([
       b({ id: "q", type: "quiz", question: "q", options: ["a", "b"], correct: 0, explanation: "" }),
-      b({ id: "rk", type: "reply_keyboard", text: "", rows: [["a"]], resize: true, oneTime: false, placeholder: "" }),
+      b({
+        id: "rk",
+        type: "reply_keyboard",
+        text: "",
+        rows: [["a"]],
+        resize: true,
+        oneTime: false,
+        placeholder: "",
+      }),
       b({ id: "rmk", type: "remove_keyboard", text: "" }),
       b({ id: "si", type: "stars_invoice", title: "t", description: "", payload: "", amount: 1 }),
       b({ id: "sr", type: "stars_refund", chargeVariable: "", payerVariable: "" }),
@@ -165,9 +187,36 @@ describe("Discord codegen edge branches", () => {
 
   it("renders every database block form and its invalid guards", () => {
     const valid = discord([
-      b({ id: "di", type: "db_insert", table: "t", values: [{ column: "a", value: "1" }, { column: "", value: "x" }] }),
-      b({ id: "dg", type: "db_get", table: "t", column: "", conditions: [{ column: "a", value: "1" }, { column: "", value: "x" }], variable: "v" }),
-      b({ id: "du", type: "db_update", table: "t", values: [{ column: "a", value: "2" }, { column: "", value: "x" }], conditions: [{ column: "id", value: "1" }] }),
+      b({
+        id: "di",
+        type: "db_insert",
+        table: "t",
+        values: [
+          { column: "a", value: "1" },
+          { column: "", value: "x" },
+        ],
+      }),
+      b({
+        id: "dg",
+        type: "db_get",
+        table: "t",
+        column: "",
+        conditions: [
+          { column: "a", value: "1" },
+          { column: "", value: "x" },
+        ],
+        variable: "v",
+      }),
+      b({
+        id: "du",
+        type: "db_update",
+        table: "t",
+        values: [
+          { column: "a", value: "2" },
+          { column: "", value: "x" },
+        ],
+        conditions: [{ column: "id", value: "1" }],
+      }),
       b({ id: "dd", type: "db_delete", table: "t", conditions: [{ column: "id", value: "1" }] }),
     ]);
     expect(valid).toContain("INSERT INTO");
@@ -181,7 +230,7 @@ describe("Discord codegen edge branches", () => {
       b({ id: "du", type: "db_update", table: "", values: [], conditions: [] }),
       b({ id: "dd", type: "db_delete", table: "", conditions: [] }),
     ]);
-    expect(invalid.match(/pass  #/g)!.length).toBe(4);
+    expect(invalid.match(/pass {2}#/g)!.length).toBe(4);
   });
 
   it("escapes empty message text as a zero-width space", () => {
@@ -219,14 +268,21 @@ describe("Telegram codegen edge branches", () => {
     ]);
     expect(py).toContain("resize_keyboard=False");
     expect(py).toContain("one_time_keyboard=True");
-    expect(py).toContain("input_field_placeholder=\"type here\"");
+    expect(py).toContain('input_field_placeholder="type here"');
     expect(py).toContain("resize_keyboard=True");
   });
 
   it("renders quiz with and without an explanation, reaction sizes and polls", () => {
     const py = telegram([
       b({ id: "q", type: "quiz", question: "q", options: ["a", "b"], correct: 1, explanation: "" }),
-      b({ id: "q2", type: "quiz", question: "q2", options: ["a", "b"], correct: 0, explanation: "why" }),
+      b({
+        id: "q2",
+        type: "quiz",
+        question: "q2",
+        options: ["a", "b"],
+        correct: 0,
+        explanation: "why",
+      }),
       b({ id: "p", type: "poll", question: "poll", options: ["a", "b"] }),
       b({ id: "r", type: "reaction", emoji: "👍", big: true }),
       b({ id: "r2", type: "reaction", emoji: "👍", big: false }),
@@ -242,27 +298,48 @@ describe("Telegram codegen edge branches", () => {
       b({ id: "p", type: "pin_message" }),
       b({ id: "du", type: "delete_message", target: "user" }),
       b({ id: "db", type: "delete_message", target: "bot_last" }),
-      b({ id: "h", type: "http_request", method: "POST", url: "https://x", body: "", variable: "" }),
-      b({ id: "h2", type: "http_request", method: "GET", url: "https://x", body: "b", variable: "v" }),
+      b({
+        id: "h",
+        type: "http_request",
+        method: "POST",
+        url: "https://x",
+        body: "",
+        variable: "",
+      }),
+      b({
+        id: "h2",
+        type: "http_request",
+        method: "GET",
+        url: "https://x",
+        body: "b",
+        variable: "v",
+      }),
     ]);
     expect(py).toContain("sent_msg.pin()");
     expect(py).toContain("await message.delete()");
     expect(py).toContain("sent_msg.delete()");
-    expect(py).toContain("uvars[\"v\"] = await http_request");
+    expect(py).toContain('uvars["v"] = await http_request');
   });
 
   it("handles stars invoices and refunds with empty fields", () => {
     const py = telegram([
       b({ id: "s0", type: "stars_invoice", title: " ", description: "", payload: "", amount: 1 }),
-      b({ id: "s1", type: "stars_invoice", title: "Item", description: "", payload: "", amount: 5 }),
+      b({
+        id: "s1",
+        type: "stars_invoice",
+        title: "Item",
+        description: "",
+        payload: "",
+        amount: 5,
+      }),
       b({ id: "s2", type: "stars_refund", chargeVariable: "", payerVariable: "" }),
       b({ id: "s3", type: "stars_refund", chargeVariable: "c", payerVariable: "p" }),
     ]);
     expect(py).toContain("pass  # укажите название товара");
     expect(py).toContain('payload="stars"');
     expect(py).toContain('description="Item"');
-    expect(py).toContain("uvars.get(\"p\"");
-    expect(py).toContain("uvars.get(\"c\"");
+    expect(py).toContain('uvars.get("p"');
+    expect(py).toContain('uvars.get("c"');
   });
 
   it("handles fsm blocks with and without a step", () => {
@@ -276,7 +353,7 @@ describe("Telegram codegen edge branches", () => {
       b({ id: "l2", type: "fsm_listen", step: "wait", variable: "x", blocks: [] }),
     ]);
     expect(py).toContain("pass  # укажите шаг диалога");
-    expect(py).toContain("set_user_step(uid, \"wait\")");
+    expect(py).toContain('set_user_step(uid, "wait")');
     expect(py).toContain("clear_user_step(uid)");
     expect(py).toContain("# не указан шаг");
     expect(py).toContain("# шаг «wait»");
@@ -293,6 +370,6 @@ describe("Telegram codegen edge branches", () => {
       b({ id: "dd", type: "db_delete", table: "", conditions: [] }),
     ]);
     expect(py.match(/блок доступен только в Discord/g)!.length).toBe(3);
-    expect(py.match(/pass  #/g)!.length).toBeGreaterThanOrEqual(4);
+    expect(py.match(/pass {2}#/g)!.length).toBeGreaterThanOrEqual(4);
   });
 });

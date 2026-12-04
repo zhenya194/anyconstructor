@@ -253,17 +253,26 @@ describe("JournalPanel", () => {
 
   it("renders every audit action and simulation event variant", async () => {
     vi.mocked(listBotAudit).mockResolvedValue([
-      auditRecord({ id: "a1", action: "flow_updated", meta: {
-        commandsBefore: 1,
-        commandsAfter: 1,
-        blocksBefore: 2,
-        blocksAfter: 3,
-        addedCommands: ["", "new"],
-        removedCommands: ["old"],
-        editedCommands: ["edit"],
-        initChanged: true,
-      } }),
-      auditRecord({ id: "a2", action: "invite_cancelled", actor_name: null, actor_email: "x@example.com" }),
+      auditRecord({
+        id: "a1",
+        action: "flow_updated",
+        meta: {
+          commandsBefore: 1,
+          commandsAfter: 1,
+          blocksBefore: 2,
+          blocksAfter: 3,
+          addedCommands: ["", "new"],
+          removedCommands: ["old"],
+          editedCommands: ["edit"],
+          initChanged: true,
+        },
+      }),
+      auditRecord({
+        id: "a2",
+        action: "invite_cancelled",
+        actor_name: null,
+        actor_email: "x@example.com",
+      }),
       auditRecord({ id: "a3", action: "collaborator_removed" }),
       auditRecord({ id: "a4", action: "secret_saved" }),
       auditRecord({ id: "a5", action: "flow_updated", meta: null }),
@@ -286,7 +295,11 @@ describe("JournalPanel", () => {
     push({ kind: "command", command: { id: "c4", name: "pay", trigger: "payment" } });
     push({ kind: "command", command: { id: "c5", name: "hi", trigger: "message" } });
     push({ kind: "block", command: null });
-    push({ kind: "block", blockType: "admin", command: { id: "c6", name: "x", trigger: "command" } });
+    push({
+      kind: "block",
+      blockType: "admin",
+      command: { id: "c6", name: "x", trigger: "command" },
+    });
     push({ kind: "block", blockType: "zzz" });
     push({ kind: "user", actorId: "42", text: "Hello" });
     push({ kind: "note", tone: "warn", text: "Warned" });
@@ -297,7 +310,9 @@ describe("JournalPanel", () => {
 
     wrap(<JournalPanel botId="b1" active />);
 
-    expect(await screen.findByText("Invitation cancelled", {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(
+      await screen.findByText("Invitation cancelled", {}, { timeout: 3000 }),
+    ).toBeInTheDocument();
     expect(screen.getByText("Co-author removed")).toBeInTheDocument();
     expect(screen.getByText("Secret saved")).toBeInTheDocument();
     expect(screen.getByText(/Added: —, new/)).toBeInTheDocument();
@@ -312,4 +327,4 @@ describe("JournalPanel", () => {
     expect(screen.getByText("Warned")).toBeInTheDocument();
     expect(screen.getByText("Unknown event")).toBeInTheDocument();
   });
-})
+});

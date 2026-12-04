@@ -40,8 +40,22 @@ const cardsFlow = parseFlow({
           ],
         },
         { id: "b2", type: "poll", question: "Pick a color", options: ["Red", "Blue"] },
-        { id: "b3", type: "quiz", question: "Ready?", options: ["Yes", "No"], correct: 1, explanation: "" },
-        { id: "b4", type: "quiz", question: "Again?", options: ["Sure", "Nope"], correct: 0, explanation: "" },
+        {
+          id: "b3",
+          type: "quiz",
+          question: "Ready?",
+          options: ["Yes", "No"],
+          correct: 1,
+          explanation: "",
+        },
+        {
+          id: "b4",
+          type: "quiz",
+          question: "Again?",
+          options: ["Sure", "Nope"],
+          correct: 0,
+          explanation: "",
+        },
         {
           id: "b5",
           type: "reply_keyboard",
@@ -184,7 +198,9 @@ describe("EditorSandbox rich cards", () => {
     fireEvent.click(screen.getByRole("button", { name: "/rich" }));
     expect(await screen.findByText("Body")).toBeInTheDocument();
 
-    const choose = screen.getAllByRole("combobox").find((el) => el.getAttribute("aria-label") !== "Who are you in the test")!;
+    const choose = screen
+      .getAllByRole("combobox")
+      .find((el) => el.getAttribute("aria-label") !== "Who are you in the test")!;
     fireEvent.change(choose, { target: { value: "1" } });
     expect(screen.getAllByText(/choice/).length).toBeGreaterThan(0);
 

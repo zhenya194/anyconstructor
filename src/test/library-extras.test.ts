@@ -79,12 +79,8 @@ describe("localizeServerError", () => {
   });
 
   it("formats numeric params for function entries", () => {
-    expect(localizeServerError(appError("rateLimited", 30), en)).toBe(
-      en.errors.rateLimited(30),
-    );
-    expect(localizeServerError(appError("rateLimited", 120), en)).toBe(
-      en.errors.rateLimited(120),
-    );
+    expect(localizeServerError(appError("rateLimited", 30), en)).toBe(en.errors.rateLimited(30));
+    expect(localizeServerError(appError("rateLimited", 120), en)).toBe(en.errors.rateLimited(120));
   });
 
   it("falls back to the generic message for foreign errors", () => {
@@ -106,7 +102,12 @@ describe("localizeServerError", () => {
 
     const throwing = {
       ...en,
-      errors: { ...en.errors, broken: () => { throw new Error("bad"); } },
+      errors: {
+        ...en.errors,
+        broken: () => {
+          throw new Error("bad");
+        },
+      },
     } as unknown as Translation;
     expect(localizeServerError(appError("broken"), throwing)).toBe(en.errors.generic);
     expect(base).toBeDefined();

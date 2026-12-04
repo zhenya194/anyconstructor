@@ -64,7 +64,8 @@ describe("applyAiOperations command edges", () => {
     expect(byName.flow.commands[1]!.trigger).toBe("callback");
 
     const freeForm = applyAiOperations(
-      applyAiOperations(base, [op({ op: "update_command", name: "hello", trigger: "message" })]).flow,
+      applyAiOperations(base, [op({ op: "update_command", name: "hello", trigger: "message" })])
+        .flow,
       [op({ op: "update_command", name: "hello", description: "d" })],
     );
     expect(freeForm.applied).toBe(1);
@@ -73,7 +74,9 @@ describe("applyAiOperations command edges", () => {
   it("rejects invalid command updates and missing commands", () => {
     const base = applyAiOperations(emptyFlow(), [addCommand("start")]).flow;
     expect(
-      applyAiOperations(base, [op({ op: "update_command", commandId: "start", name: "Bad Name!" })]),
+      applyAiOperations(base, [
+        op({ op: "update_command", commandId: "start", name: "Bad Name!" }),
+      ]),
     ).toMatchObject({ applied: 0, skipped: 1 });
     expect(
       applyAiOperations(base, [op({ op: "update_command", commandId: "nope" })]),
@@ -180,9 +183,11 @@ describe("applyAiOperations block edges", () => {
         blockJson: JSON.stringify({ type: "message", text: "nested" }),
       }),
     ]).flow;
-    const nestedId = (findBlockDeep(withNested.commands[0]!.blocks, parentId) as {
-      blocks: { id: string }[];
-    }).blocks[0]!.id;
+    const nestedId = (
+      findBlockDeep(withNested.commands[0]!.blocks, parentId) as {
+        blocks: { id: string }[];
+      }
+    ).blocks[0]!.id;
 
     const deleted = applyAiOperations(withNested, [op({ op: "delete_block", blockId: nestedId })]);
     expect(deleted.applied).toBe(1);
@@ -201,9 +206,10 @@ describe("applyAiOperations block edges", () => {
 describe("applyAiOperations init edges", () => {
   it("rejects malformed init payloads", () => {
     for (const blockJson of [null, "bad", "[1]", "null", '{"type":"message"}']) {
-      expect(
-        applyAiOperations(emptyFlow(), [op({ op: "add_init", blockJson })]),
-      ).toMatchObject({ applied: 0, skipped: 1 });
+      expect(applyAiOperations(emptyFlow(), [op({ op: "add_init", blockJson })])).toMatchObject({
+        applied: 0,
+        skipped: 1,
+      });
     }
   });
 
@@ -232,16 +238,18 @@ describe("applyAiOperations init edges", () => {
     expect(
       applyAiOperations(base, [op({ op: "update_init", initId, patchJson: "bad" })]),
     ).toMatchObject({ applied: 0, skipped: 1 });
-    expect(
-      applyAiOperations(base, [op({ op: "update_init", patchJson: "{}" })]),
-    ).toMatchObject({ applied: 0, skipped: 1 });
+    expect(applyAiOperations(base, [op({ op: "update_init", patchJson: "{}" })])).toMatchObject({
+      applied: 0,
+      skipped: 1,
+    });
 
     const removed = applyAiOperations(base, [op({ op: "delete_init", initId })]);
     expect(removed.applied).toBe(1);
     expect(removed.flow.init).toHaveLength(0);
 
-    expect(
-      applyAiOperations(base, [op({ op: "delete_init", initId: "ghost" })]),
-    ).toMatchObject({ applied: 0, skipped: 1 });
+    expect(applyAiOperations(base, [op({ op: "delete_init", initId: "ghost" })])).toMatchObject({
+      applied: 0,
+      skipped: 1,
+    });
   });
 });

@@ -250,7 +250,9 @@ describe("authenticated layout", () => {
 
 describe("invite page", () => {
   const options = (
-    InviteRoute as unknown as { options: { head: () => { meta: unknown[] }; component: React.ComponentType } }
+    InviteRoute as unknown as {
+      options: { head: () => { meta: unknown[] }; component: React.ComponentType };
+    }
   ).options;
 
   it("builds head metadata", () => {

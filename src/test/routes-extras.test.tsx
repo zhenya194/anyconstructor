@@ -93,7 +93,14 @@ import { Route as AdminRoute } from "@/routes/_authenticated/admin";
 import { Route as AuthRoute } from "@/routes/auth";
 import * as adminApi from "@/lib/admin";
 
-import { getSessionUser, signIn, signUp, confirmEmailCode, resendEmailCode, requestPasswordReset } from "@/lib/auth";
+import {
+  getSessionUser,
+  signIn,
+  signUp,
+  confirmEmailCode,
+  resendEmailCode,
+  requestPasswordReset,
+} from "@/lib/auth";
 import { LocaleProvider } from "@/lib/i18n";
 import { en } from "@/lib/i18n/locales/en";
 import { parseFlow } from "@/lib/flow";
@@ -128,7 +135,11 @@ const bot = (
   role: overrides.role ?? "owner",
 });
 
-const template = (id: string, visibility: "private" | "public", status: "approved" | "pending" | "rejected") => ({
+const template = (
+  id: string,
+  visibility: "private" | "public",
+  status: "approved" | "pending" | "rejected",
+) => ({
   id,
   name: `Template ${id}`,
   platform: "telegram" as const,
@@ -284,7 +295,9 @@ describe("dashboard roles and states", () => {
 
 describe("account page errors", () => {
   it("reports failures for name, password, locale and deletion", async () => {
-    vi.mocked(auth.updateDisplayName).mockRejectedValue(new Error("appError:unauthorized") as never);
+    vi.mocked(auth.updateDisplayName).mockRejectedValue(
+      new Error("appError:unauthorized") as never,
+    );
     vi.mocked(auth.updatePassword).mockRejectedValue(new Error("appError:wrongPassword") as never);
     vi.mocked(auth.updateLocale).mockRejectedValue(new Error("appError:invalidLocale") as never);
     vi.mocked(auth.deleteAccount).mockRejectedValue(new Error("appError:wrongPassword") as never);
@@ -438,9 +451,7 @@ describe("template detail branches", () => {
         description: "Desc",
         features: ["One"],
         outline: {
-          commands: [
-            { trigger: "message", name: "hello", description: "Greets", blocks: [] },
-          ],
+          commands: [{ trigger: "message", name: "hello", description: "Greets", blocks: [] }],
           init: ["admin"],
           standalone: ["message"],
         },
@@ -507,7 +518,9 @@ describe("sessions extra states", () => {
   it("reports revoke and sign-out failures", async () => {
     vi.mocked(auth.listSessions).mockResolvedValue([base] as never);
     vi.mocked(auth.revokeSession).mockRejectedValue(new Error("appError:invalidSession") as never);
-    vi.mocked(auth.signOutEverywhere).mockRejectedValue(new Error("appError:unauthorized") as never);
+    vi.mocked(auth.signOutEverywhere).mockRejectedValue(
+      new Error("appError:unauthorized") as never,
+    );
     vi.spyOn(window, "confirm").mockReturnValue(true);
     renderPage(SessionsRoute.options.component);
 

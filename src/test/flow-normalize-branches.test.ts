@@ -163,9 +163,9 @@ describe("normalizeBlock defaults", () => {
 
   it("normalizes reply keyboard rows", () => {
     expect(block({ type: "reply_keyboard" })).toMatchObject({ rows: [expect.any(Array)] });
-    expect(
-      block({ type: "reply_keyboard", rows: [[], ["a", 2], "nope", []] }),
-    ).toMatchObject({ rows: [["a"]] });
+    expect(block({ type: "reply_keyboard", rows: [[], ["a", 2], "nope", []] })).toMatchObject({
+      rows: [["a"]],
+    });
     expect(block({ type: "reply_keyboard", resize: false, oneTime: true })).toMatchObject({
       resize: false,
       oneTime: true,
@@ -173,7 +173,10 @@ describe("normalizeBlock defaults", () => {
   });
 
   it("normalizes select menus", () => {
-    expect(block({ type: "select_menu" })).toMatchObject({ options: expect.any(Array), variable: "" });
+    expect(block({ type: "select_menu" })).toMatchObject({
+      options: expect.any(Array),
+      variable: "",
+    });
     expect(
       block({ type: "select_menu", variable: "bad name", placeholder: "p".repeat(200) }),
     ).toMatchObject({ variable: "" });
@@ -188,7 +191,10 @@ describe("normalizeBlock defaults", () => {
     };
     expect(poll.options).toEqual(["a", expect.any(String)]);
 
-    const many = block({ type: "poll", options: Array.from({ length: 14 }, (_, i) => `o${i}`) }) as {
+    const many = block({
+      type: "poll",
+      options: Array.from({ length: 14 }, (_, i) => `o${i}`),
+    }) as {
       options: string[];
     };
     expect(many.options).toHaveLength(10);
@@ -209,7 +215,9 @@ describe("normalizeBlock defaults", () => {
   });
 
   it("normalizes reactions and message targets", () => {
-    expect(block({ type: "reaction", emoji: "not-an-emoji" })).toMatchObject({ emoji: expect.any(String) });
+    expect(block({ type: "reaction", emoji: "not-an-emoji" })).toMatchObject({
+      emoji: expect.any(String),
+    });
     expect(block({ type: "reaction", emoji: "👍", big: true })).toMatchObject({ big: true });
     expect(block({ type: "delete_message", target: "user" })).toMatchObject({ target: "user" });
     expect(block({ type: "delete_message" })).toMatchObject({ target: "bot_last" });
@@ -223,13 +231,15 @@ describe("normalizeBlock defaults", () => {
       variable: "res",
     });
     expect(block({ type: "http_request", method: "PUT" })).toMatchObject({ method: "GET" });
-    expect(block({ type: "stars_invoice", amount: 0, title: "t", description: "d" })).toMatchObject({
-      title: "t",
-      description: "d",
-    });
-    expect(block({ type: "stars_refund", chargeVariable: "a b", payerVariable: "p" })).toMatchObject(
-      { chargeVariable: "ab", payerVariable: "p" },
+    expect(block({ type: "stars_invoice", amount: 0, title: "t", description: "d" })).toMatchObject(
+      {
+        title: "t",
+        description: "d",
+      },
     );
+    expect(
+      block({ type: "stars_refund", chargeVariable: "a b", payerVariable: "p" }),
+    ).toMatchObject({ chargeVariable: "ab", payerVariable: "p" });
     expect(block({ type: "delay", seconds: "x" })).toMatchObject({ seconds: 1 });
     expect(block({ type: "goto", command: " /Help " })).toMatchObject({ command: "help" });
     expect(block({ type: "fsm_set", step: 1 })).toMatchObject({ step: "" });
@@ -263,7 +273,9 @@ describe("normalizeBlock defaults", () => {
     }) as { admins: unknown[] };
     expect(tooMany.admins).toHaveLength(10);
 
-    expect(block({ type: "admin_if", permission: "nope" })).toMatchObject({ permission: "settings" });
+    expect(block({ type: "admin_if", permission: "nope" })).toMatchObject({
+      permission: "settings",
+    });
     expect(block({ type: "admin_if", permission: "broadcast" })).toMatchObject({
       permission: "broadcast",
     });
@@ -292,7 +304,10 @@ describe("normalizeBlock defaults", () => {
       tables: [
         {
           name: "1users",
-          columns: [{ name: "id", type: "integer" }, { name: "x", type: "nope" }],
+          columns: [
+            { name: "id", type: "integer" },
+            { name: "x", type: "nope" },
+          ],
         },
         { name: "empty" },
         null,
@@ -304,11 +319,19 @@ describe("normalizeBlock defaults", () => {
       { name: "id", type: "integer" },
       { name: "x", type: "text" },
     ]);
-    expect(dbInit.tables[1]).toMatchObject({ name: "empty", columns: [{ name: "", type: "text" }] });
+    expect(dbInit.tables[1]).toMatchObject({
+      name: "empty",
+      columns: [{ name: "", type: "text" }],
+    });
 
-    expect(block({ type: "db_insert", table: "t", values: [{ column: "c", value: 1 }, null] })).toMatchObject(
-      { values: [{ column: "c", value: "" }, { column: "", value: "" }] },
-    );
+    expect(
+      block({ type: "db_insert", table: "t", values: [{ column: "c", value: 1 }, null] }),
+    ).toMatchObject({
+      values: [
+        { column: "c", value: "" },
+        { column: "", value: "" },
+      ],
+    });
     expect(block({ type: "db_get", table: "t", column: "c", variable: "v" })).toMatchObject({
       variable: "v",
       conditions: [],
@@ -346,13 +369,19 @@ describe("normalizeBlock defaults", () => {
 describe("parseFlow structure", () => {
   it("rejects oversized structures", () => {
     expect(() =>
-      parseFlow({ init: Array.from({ length: 101 }, (_, i) => ({ type: "fsm_reset", id: `i${i}` })) }),
+      parseFlow({
+        init: Array.from({ length: 101 }, (_, i) => ({ type: "fsm_reset", id: `i${i}` })),
+      }),
     ).toThrow(/flowTooLarge/);
     expect(() =>
-      parseFlow({ commands: Array.from({ length: 301 }, (_, i) => ({ trigger: "message", name: `m${i}` })) }),
+      parseFlow({
+        commands: Array.from({ length: 301 }, (_, i) => ({ trigger: "message", name: `m${i}` })),
+      }),
     ).toThrow(/flowTooLarge/);
     expect(() =>
-      parseFlow({ standaloneBlocks: Array.from({ length: 301 }, (_, i) => ({ type: "message", id: `s${i}` })) }),
+      parseFlow({
+        standaloneBlocks: Array.from({ length: 301 }, (_, i) => ({ type: "message", id: `s${i}` })),
+      }),
     ).toThrow(/flowTooLarge/);
     expect(() =>
       parseFlow({ connections: Array.from({ length: 1001 }, () => ({})) }),
@@ -429,9 +458,9 @@ describe("parseFlow structure", () => {
   });
 
   it("validates command names and normalizes free-form triggers", () => {
-    expect(() =>
-      parseFlow({ commands: [{ trigger: "command", name: "Bad Name!" }] }),
-    ).toThrow(/invalidCommandName/);
+    expect(() => parseFlow({ commands: [{ trigger: "command", name: "Bad Name!" }] })).toThrow(
+      /invalidCommandName/,
+    );
     expect(() => parseFlow({ commands: [{ trigger: "command", name: "" }] })).toThrow(
       /invalidCommandName/,
     );
@@ -454,7 +483,14 @@ describe("parseFlow structure", () => {
 
   it("keeps valid connections and drops dangling or malformed ones", () => {
     const parsed = parseFlow({
-      commands: [{ id: "c1", trigger: "command", name: "start", blocks: [{ id: "b1", type: "message", text: "" }] }],
+      commands: [
+        {
+          id: "c1",
+          trigger: "command",
+          name: "start",
+          blocks: [{ id: "b1", type: "message", text: "" }],
+        },
+      ],
       standaloneBlocks: [{ id: "s1", type: "message", text: "" }],
       connections: [
         { fromId: "c1", toId: "s1" },
@@ -473,7 +509,14 @@ describe("parseFlow structure", () => {
 
   it("drops stale layout ids and keeps saved cells", () => {
     const parsed = parseFlow({
-      commands: [{ id: "c1", trigger: "command", name: "start", blocks: [{ id: "b1", type: "message", text: "" }] }],
+      commands: [
+        {
+          id: "c1",
+          trigger: "command",
+          name: "start",
+          blocks: [{ id: "b1", type: "message", text: "" }],
+        },
+      ],
       layout: {
         c1: { c: 3, r: 4 },
         b1: { c: 1, r: 2 },
@@ -507,7 +550,14 @@ describe("filterFlowForPlatform and getCommandBlocks", () => {
           name: "start",
           blocks: [
             { id: "b1", type: "embed", title: "t", description: "", color: "" },
-            { id: "b2", type: "quiz", question: "q", options: ["a", "b"], correct: 0, explanation: "" },
+            {
+              id: "b2",
+              type: "quiz",
+              question: "q",
+              options: ["a", "b"],
+              correct: 0,
+              explanation: "",
+            },
             {
               id: "b3",
               type: "admin_if",
@@ -543,14 +593,20 @@ describe("filterFlowForPlatform and getCommandBlocks", () => {
         { id: "e3", fromId: "s2", toId: "s1" },
       ],
     };
-    expect(getCommandBlocks(chain.commands[0]!, chain).map((b) => b.id)).toEqual(["b1", "s1", "s2"]);
+    expect(getCommandBlocks(chain.commands[0]!, chain).map((b) => b.id)).toEqual([
+      "b1",
+      "s1",
+      "s2",
+    ]);
 
     const fromCommand: Flow = {
       ...base,
       commands: [command("c2", [])],
       connections: [{ id: "e1", fromId: "c2", toId: "s1" }],
     };
-    expect(getCommandBlocks(fromCommand.commands[0]!, fromCommand).map((b) => b.id)).toEqual(["s1"]);
+    expect(getCommandBlocks(fromCommand.commands[0]!, fromCommand).map((b) => b.id)).toEqual([
+      "s1",
+    ]);
 
     const unknownTarget: Flow = {
       ...base,

@@ -115,11 +115,14 @@ describe("secret server-fn validation", () => {
 
 describe("testBotHttpRequest SSRF guard", () => {
   const call = (url: string) =>
-    callServerFn<{ status: number; ok: boolean; body: string; error?: string }>(testBotHttpRequest, {
-      botId: "b1",
-      method: "GET",
-      url,
-    });
+    callServerFn<{ status: number; ok: boolean; body: string; error?: string }>(
+      testBotHttpRequest,
+      {
+        botId: "b1",
+        method: "GET",
+        url,
+      },
+    );
 
   it("rejects malformed, non-http, empty and internal hosts", async () => {
     const blocked = [

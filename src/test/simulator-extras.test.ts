@@ -46,9 +46,7 @@ describe("simulator wiring", () => {
   });
 
   it("ignores actions on items of the wrong kind", async () => {
-    const flow = makeFlow([
-      cmd("msg", "command", [{ id: bid(), type: "message", text: "hi" }]),
-    ]);
+    const flow = makeFlow([cmd("msg", "command", [{ id: bid(), type: "message", text: "hi" }])]);
     const engine = fresh(flow);
     await engine.sendText(flow, "/msg");
     const user = engine.getSnapshot().feed.find((f) => f.kind === "user")!;
@@ -65,7 +63,12 @@ describe("simulator wiring", () => {
       cmd("cb", "callback", [{ id: bid(), type: "delete_message", target: "user" }]),
       cmd("btn", "command", [
         { id: bid(), type: "delete_message", target: "user" },
-        { id: bid(), type: "buttons", text: "go", buttons: [{ label: "Go", kind: "callback", value: "cb" }] },
+        {
+          id: bid(),
+          type: "buttons",
+          text: "go",
+          buttons: [{ label: "Go", kind: "callback", value: "cb" }],
+        },
       ]),
     ]);
     const engine = fresh(flow);
@@ -102,7 +105,9 @@ describe("simulator interactions", () => {
     const engine = fresh(flow);
     await engine.pressInline(flow, "missing", 0);
     await engine.sendText(flow, "start");
-    const plain = engine.getSnapshot().feed.find((f) => f.kind === "bot" && f.text === "no buttons")!;
+    const plain = engine
+      .getSnapshot()
+      .feed.find((f) => f.kind === "bot" && f.text === "no buttons")!;
     const withButtons = engine.getSnapshot().feed.find((f) => f.kind === "bot" && f.buttons)!;
 
     await engine.pressInline(flow, plain.id, 0);
@@ -157,10 +162,24 @@ describe("simulator interactions", () => {
     const flow = makeFlow([
       cmd("poll", "command", [{ id: bid(), type: "poll", question: "Q", options: ["a", "b"] }]),
       cmd("quiz", "command", [
-        { id: bid(), type: "quiz", question: "Q", options: ["a", "b"], correct: 1, explanation: "" },
+        {
+          id: bid(),
+          type: "quiz",
+          question: "Q",
+          options: ["a", "b"],
+          correct: 1,
+          explanation: "",
+        },
       ]),
       cmd("quiz2", "command", [
-        { id: bid(), type: "quiz", question: "Q", options: ["a", "b"], correct: 0, explanation: "because" },
+        {
+          id: bid(),
+          type: "quiz",
+          question: "Q",
+          options: ["a", "b"],
+          correct: 0,
+          explanation: "because",
+        },
       ]),
     ]);
     const engine = fresh(flow);
@@ -197,7 +216,9 @@ describe("simulator interactions", () => {
     expect(notes(engine).at(-1)!.text.length).toBeGreaterThan(0);
     await engine.payInvoice(noHandler, invoice.id); // already paid
 
-    const noInvoice = makeFlow([cmd("msg", "command", [{ id: bid(), type: "message", text: "hi" }])]);
+    const noInvoice = makeFlow([
+      cmd("msg", "command", [{ id: bid(), type: "message", text: "hi" }]),
+    ]);
     const e2 = fresh(noInvoice);
     await e2.sendText(noInvoice, "/msg");
     await e2.payInvoice(noInvoice, bots(e2).at(-1)!.id);
@@ -257,7 +278,9 @@ describe("simulator init blocks", () => {
       ],
     );
     const engine = fresh(flow);
-    const texts = notes(engine).map((n) => n.text).join("\n");
+    const texts = notes(engine)
+      .map((n) => n.text)
+      .join("\n");
     expect(texts).toContain("/start");
     expect(texts).toContain("/start");
 
@@ -273,7 +296,13 @@ describe("simulator init blocks", () => {
           id: "i1",
           type: "db_init",
           tables: [
-            { name: "users", columns: [{ name: "id", type: "integer" }, { name: "name", type: "text" }] },
+            {
+              name: "users",
+              columns: [
+                { name: "id", type: "integer" },
+                { name: "name", type: "text" },
+              ],
+            },
             { name: "", columns: [{ name: "id", type: "text" }] },
             { name: "empty", columns: [] },
           ],
@@ -283,7 +312,9 @@ describe("simulator init blocks", () => {
       ],
     );
     const engine = fresh(flow);
-    const texts = notes(engine).map((n) => n.text).join("\n");
+    const texts = notes(engine)
+      .map((n) => n.text)
+      .join("\n");
     expect(texts).toContain("users");
     expect(texts).toContain("0");
   });
@@ -296,13 +327,16 @@ describe("simulator init blocks", () => {
 
 describe("simulator DB and HTTP edges", () => {
   const dbFlow = (blocks: Block[]) =>
-    makeFlow([cmd("db", "command", blocks)], [
-      {
-        id: "i1",
-        type: "db_init",
-        tables: [{ name: "users", columns: [{ name: "name", type: "text" }] }],
-      },
-    ]);
+    makeFlow(
+      [cmd("db", "command", blocks)],
+      [
+        {
+          id: "i1",
+          type: "db_init",
+          tables: [{ name: "users", columns: [{ name: "name", type: "text" }] }],
+        },
+      ],
+    );
 
   it("handles missing tables, empty rows and blank columns", async () => {
     const flow = dbFlow([
@@ -313,11 +347,36 @@ describe("simulator DB and HTTP edges", () => {
       { id: bid(), type: "db_insert", table: "users", values: [{ column: " ", value: "x" }] },
       { id: bid(), type: "db_update", table: "users", values: [], conditions: [] },
       { id: bid(), type: "db_insert", table: "users", values: [{ column: "name", value: "Ada" }] },
-      { id: bid(), type: "db_get", table: "users", column: " ", conditions: [{ column: " ", value: "x" }], variable: "found" },
-      { id: bid(), type: "db_get", table: "users", column: "missing", conditions: [{ column: "name", value: "Nobody" }], variable: "none" },
+      {
+        id: bid(),
+        type: "db_get",
+        table: "users",
+        column: " ",
+        conditions: [{ column: " ", value: "x" }],
+        variable: "found",
+      },
+      {
+        id: bid(),
+        type: "db_get",
+        table: "users",
+        column: "missing",
+        conditions: [{ column: "name", value: "Nobody" }],
+        variable: "none",
+      },
       { id: bid(), type: "db_insert", table: "users", values: [{ column: "name", value: "42" }] },
-      { id: bid(), type: "db_update", table: "users", values: [{ column: "name", value: "3.5" }], conditions: [{ column: "name", value: "42" }] },
-      { id: bid(), type: "db_delete", table: "users", conditions: [{ column: "name", value: "3.5" }] },
+      {
+        id: bid(),
+        type: "db_update",
+        table: "users",
+        values: [{ column: "name", value: "3.5" }],
+        conditions: [{ column: "name", value: "42" }],
+      },
+      {
+        id: bid(),
+        type: "db_delete",
+        table: "users",
+        conditions: [{ column: "name", value: "3.5" }],
+      },
     ]);
     const engine = fresh(flow);
     await engine.sendText(flow, "/db");
@@ -334,8 +393,22 @@ describe("simulator DB and HTTP edges", () => {
     );
     const flow = makeFlow([
       cmd("http", "command", [
-        { id: bid(), type: "http_request", method: "GET", url: "https://x", body: "ignored", variable: "" },
-        { id: bid(), type: "http_request", method: "POST", url: "https://y", body: "b", variable: "r" },
+        {
+          id: bid(),
+          type: "http_request",
+          method: "GET",
+          url: "https://x",
+          body: "ignored",
+          variable: "",
+        },
+        {
+          id: bid(),
+          type: "http_request",
+          method: "POST",
+          url: "https://y",
+          body: "b",
+          variable: "r",
+        },
       ]),
     ]);
     const engine = fresh(flow);
@@ -351,7 +424,14 @@ describe("simulator DB and HTTP edges", () => {
     );
     const failFlow = makeFlow([
       cmd("fail", "command", [
-        { id: bid(), type: "http_request", method: "GET", url: "https://x", body: "", variable: "" },
+        {
+          id: bid(),
+          type: "http_request",
+          method: "GET",
+          url: "https://x",
+          body: "",
+          variable: "",
+        },
       ]),
     ]);
     const failing = fresh(failFlow);
@@ -360,10 +440,22 @@ describe("simulator DB and HTTP edges", () => {
   });
 
   it("reports proxy errors, including blocked hosts and exceptions", async () => {
-    const blocked = vi.fn(async () => ({ status: 0, ok: false, body: "", error: "httpBlockedHost" }));
+    const blocked = vi.fn(async () => ({
+      status: 0,
+      ok: false,
+      body: "",
+      error: "httpBlockedHost",
+    }));
     const flow = makeFlow([
       cmd("http", "command", [
-        { id: bid(), type: "http_request", method: "GET", url: "https://x/{secret:TOKEN}", body: "", variable: "r" },
+        {
+          id: bid(),
+          type: "http_request",
+          method: "GET",
+          url: "https://x/{secret:TOKEN}",
+          body: "",
+          variable: "r",
+        },
       ]),
     ]);
     const engine = fresh(flow, "telegram", { httpProxy: blocked });
@@ -389,8 +481,22 @@ describe("simulator platform-specific edges", () => {
   it("warns for Telegram-only/Discord-only blocks", async () => {
     const flow = makeFlow([
       cmd("blocks", "message", [
-        { id: bid(), type: "select_menu", text: "pick", placeholder: "", options: [], variable: "" },
-        { id: bid(), type: "select_menu", text: "shown", placeholder: "", options: [" "], variable: "" },
+        {
+          id: bid(),
+          type: "select_menu",
+          text: "pick",
+          placeholder: "",
+          options: [],
+          variable: "",
+        },
+        {
+          id: bid(),
+          type: "select_menu",
+          text: "shown",
+          placeholder: "",
+          options: [" "],
+          variable: "",
+        },
         { id: bid(), type: "embed", title: "t", description: "d", color: "" },
         { id: bid(), type: "set_role", action: "give", roleId: "" },
         { id: bid(), type: "stars_invoice", title: "T", description: "", payload: "", amount: 1 },
@@ -431,7 +537,11 @@ describe("simulator platform-specific edges", () => {
   it("defaults admin_if permission and skips empty steps", async () => {
     const flow = makeFlow([
       cmd("guarded", "command", [
-        { id: bid(), type: "admin_if", blocks: [{ id: bid(), type: "message", text: "secret" }] } as Block,
+        {
+          id: bid(),
+          type: "admin_if",
+          blocks: [{ id: bid(), type: "message", text: "secret" }],
+        } as Block,
         { id: bid(), type: "fsm_set", step: " " },
         { id: bid(), type: "fsm_if", step: " ", blocks: [] },
       ]),

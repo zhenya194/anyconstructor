@@ -211,4 +211,4 @@ describe("PreviewBlock", () => {
       unmount();
     }
   });
-})
+});

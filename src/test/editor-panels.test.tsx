@@ -384,9 +384,7 @@ describe("CollaboratorsPanel management actions", () => {
   };
 
   function renderCollaborators() {
-    return wrap(
-      <CollaboratorsPanel botId="b1" role="owner" permissions={OWNER_PERMISSIONS} />,
-    );
+    return wrap(<CollaboratorsPanel botId="b1" role="owner" permissions={OWNER_PERMISSIONS} />);
   }
 
   beforeEach(() => {
@@ -402,7 +400,10 @@ describe("CollaboratorsPanel management actions", () => {
     renderCollaborators();
     await screen.findByText("Friend");
 
-    fireEvent.pointerDown(screen.getAllByRole("button", { name: "Actions" })[0]!, { button: 0, pointerType: "mouse" });
+    fireEvent.pointerDown(screen.getAllByRole("button", { name: "Actions" })[0]!, {
+      button: 0,
+      pointerType: "mouse",
+    });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Change permissions" }));
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getAllByRole("checkbox")[1]!);
@@ -410,7 +411,10 @@ describe("CollaboratorsPanel management actions", () => {
     await waitFor(() => expect(updateCollaborator).toHaveBeenCalled());
     expect(toast.success).toHaveBeenCalled();
 
-    fireEvent.pointerDown(screen.getAllByRole("button", { name: "Actions" })[1]!, { button: 0, pointerType: "mouse" });
+    fireEvent.pointerDown(screen.getAllByRole("button", { name: "Actions" })[1]!, {
+      button: 0,
+      pointerType: "mouse",
+    });
     const disabled = await screen.findByRole("menuitem", { name: "Change permissions" });
     expect(disabled).toHaveAttribute("aria-disabled", "true");
     fireEvent.keyDown(document.body, { key: "Escape" });
@@ -421,12 +425,18 @@ describe("CollaboratorsPanel management actions", () => {
     await screen.findByText("Friend");
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
 
-    fireEvent.pointerDown(screen.getAllByRole("button", { name: "Actions" })[0]!, { button: 0, pointerType: "mouse" });
+    fireEvent.pointerDown(screen.getAllByRole("button", { name: "Actions" })[0]!, {
+      button: 0,
+      pointerType: "mouse",
+    });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Remove" }));
     expect(removeCollaborator).not.toHaveBeenCalled();
 
     confirm.mockReturnValue(true);
-    fireEvent.pointerDown(screen.getAllByRole("button", { name: "Actions" })[0]!, { button: 0, pointerType: "mouse" });
+    fireEvent.pointerDown(screen.getAllByRole("button", { name: "Actions" })[0]!, {
+      button: 0,
+      pointerType: "mouse",
+    });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Remove" }));
     await waitFor(() => expect(removeCollaborator).toHaveBeenCalled());
   });
@@ -460,7 +470,10 @@ describe("CollaboratorsPanel management actions", () => {
     fireEvent.change(select, { target: { value: "viewer" } });
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
 
-    fireEvent.pointerDown(screen.getAllByRole("button", { name: "Actions" })[0]!, { button: 0, pointerType: "mouse" });
+    fireEvent.pointerDown(screen.getAllByRole("button", { name: "Actions" })[0]!, {
+      button: 0,
+      pointerType: "mouse",
+    });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Remove" }));
     await waitFor(() => expect(removeCollaborator).toHaveBeenCalled());
 
@@ -538,13 +551,32 @@ describe("VersionsPanel extras", () => {
           blocks: [
             { id: "b1", type: "embed", title: "", description: "Only description" },
             { id: "b2", type: "message", text: "A".repeat(100) },
-            { id: "b3", type: "http_request", method: "POST", url: "https://x.test", body: "", variable: "r" },
+            {
+              id: "b3",
+              type: "http_request",
+              method: "POST",
+              url: "https://x.test",
+              body: "",
+              variable: "r",
+            },
             { id: "b4", type: "set_role", action: "give", roleId: "role-1" },
             { id: "b5", type: "db_insert", table: "users", values: [] },
-            { id: "b6", type: "db_get", table: "users", column: "id", conditions: [], variable: "v" },
+            {
+              id: "b6",
+              type: "db_get",
+              table: "users",
+              column: "id",
+              conditions: [],
+              variable: "v",
+            },
             { id: "b7", type: "db_update", table: "users", values: [], conditions: [] },
             { id: "b8", type: "db_delete", table: "users", conditions: [] },
-            { id: "b9", type: "fsm_if", step: "s1", blocks: [{ id: "b10", type: "set_variable", variable: "x", value: "1" }] },
+            {
+              id: "b9",
+              type: "fsm_if",
+              step: "s1",
+              blocks: [{ id: "b10", type: "set_variable", variable: "x", value: "1" }],
+            },
             { id: "b11", type: "admin_if", permission: "stats", blocks: [] },
           ],
         },
