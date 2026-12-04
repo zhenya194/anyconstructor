@@ -250,4 +250,66 @@ describe("JournalPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
     expect(listBotAudit).toHaveBeenCalled();
   });
-});
+
+  it("renders every audit action and simulation event variant", async () => {
+    vi.mocked(listBotAudit).mockResolvedValue([
+      auditRecord({ id: "a1", action: "flow_updated", meta: {
+        commandsBefore: 1,
+        commandsAfter: 1,
+        blocksBefore: 2,
+        blocksAfter: 3,
+        addedCommands: ["", "new"],
+        removedCommands: ["old"],
+        editedCommands: ["edit"],
+        initChanged: true,
+      } }),
+      auditRecord({ id: "a2", action: "invite_cancelled", actor_name: null, actor_email: "x@example.com" }),
+      auditRecord({ id: "a3", action: "collaborator_removed" }),
+      auditRecord({ id: "a4", action: "secret_saved" }),
+      auditRecord({ id: "a5", action: "flow_updated", meta: null }),
+    ] as never);
+
+    const base = {
+      ts: Date.parse("2026-01-03T12:00:00.000Z"),
+      blockType: null,
+      blockId: null,
+      text: "text",
+      tone: "info" as const,
+    };
+    let n = 0;
+    const push = (event: Record<string, unknown>) =>
+      recordJournalEvent("b1", { id: `e${n++}`, actorId: null, ...base, ...event } as never);
+
+    push({ kind: "command", command: null });
+    push({ kind: "command", command: { id: "c2", name: "buy", trigger: "callback" } });
+    push({ kind: "command", command: { id: "c3", name: "", trigger: "payment" } });
+    push({ kind: "command", command: { id: "c4", name: "pay", trigger: "payment" } });
+    push({ kind: "command", command: { id: "c5", name: "hi", trigger: "message" } });
+    push({ kind: "block", command: null });
+    push({ kind: "block", blockType: "admin", command: { id: "c6", name: "x", trigger: "command" } });
+    push({ kind: "block", blockType: "zzz" });
+    push({ kind: "user", actorId: "42", text: "Hello" });
+    push({ kind: "note", tone: "warn", text: "Warned" });
+    push({ kind: "init", blockType: "commands_menu" });
+    push({ kind: "init", blockType: "unknown_type" });
+    push({ kind: "reset" });
+    push({ kind: "future", text: "Unknown event" });
+
+    wrap(<JournalPanel botId="b1" active />);
+
+    expect(await screen.findByText("Invitation cancelled", {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.getByText("Co-author removed")).toBeInTheDocument();
+    expect(screen.getByText("Secret saved")).toBeInTheDocument();
+    expect(screen.getByText(/Added: —, new/)).toBeInTheDocument();
+    expect(screen.getByText(/Removed: old/)).toBeInTheDocument();
+    expect(screen.getByText(/Edited: edit/)).toBeInTheDocument();
+    expect(screen.getByText(/Initialization changed/)).toBeInTheDocument();
+    expect(screen.getAllByText(/⚡buy/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Stars/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/⭐pay/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("hi").length).toBeGreaterThan(0);
+    expect(screen.getByText("Hello")).toBeInTheDocument();
+    expect(screen.getByText("Warned")).toBeInTheDocument();
+    expect(screen.getByText("Unknown event")).toBeInTheDocument();
+  });
+})
