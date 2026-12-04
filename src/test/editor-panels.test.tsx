@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("sonner", () => ({
@@ -25,8 +25,10 @@ import { toast } from "sonner";
 import { createBotVersion, getBotVersion, listBotVersions } from "@/lib/versions";
 import {
   addCollaborator,
+  cancelInvite,
   listCollaborators,
   listPendingInvites,
+  removeCollaborator,
   updateCollaborator,
 } from "@/lib/bots";
 import { LocaleProvider } from "@/lib/i18n";
@@ -352,4 +354,117 @@ describe("CollaboratorsPanel", () => {
     expect(await screen.findByText("You are a viewer — read-only access")).toBeInTheDocument();
     expect(screen.queryByPlaceholderText("collaborator email")).not.toBeInTheDocument();
   });
+
+describe("CollaboratorsPanel management actions", () => {
+  const editor = {
+    id: "u2",
+    email: "friend@example.com",
+    display_name: "Friend",
+    created_at: "2026-01-01T00:00:00.000Z",
+    role: "editor" as const,
+    permissions: { host: true, secrets: false, invite: false },
+  };
+  const viewer = {
+    ...editor,
+    id: "u3",
+    email: "viewer@example.com",
+    display_name: null,
+    role: "viewer" as const,
+    permissions: NO_PERMISSIONS,
+  };
+  const pendingInvite = {
+    id: "i1",
+    email: "pending@example.com",
+    display_name: null,
+    created_at: "2026-01-01T00:00:00.000Z",
+    expires_at: "not-a-date",
+    role: "editor" as const,
+    permissions: NO_PERMISSIONS,
+  };
+
+  function renderCollaborators() {
+    return wrap(
+      <CollaboratorsPanel botId="b1" role="owner" permissions={OWNER_PERMISSIONS} />,
+    );
+  }
+
+  beforeEach(() => {
+    vi.mocked(listCollaborators).mockResolvedValue([editor, viewer] as never);
+    vi.mocked(listPendingInvites).mockResolvedValue([pendingInvite] as never);
+    vi.mocked(updateCollaborator).mockResolvedValue({ ok: true } as never);
+    vi.mocked(removeCollaborator).mockResolvedValue({ ok: true } as never);
+    vi.mocked(cancelInvite).mockResolvedValue({ ok: true } as never);
+    vi.restoreAllMocks();
+  });
+
+  it("saves permissions from the dialog and handles viewer targets", async () => {
+    renderCollaborators();
+    await screen.findByText("Friend");
+
+    fireEvent.pointerDown(screen.getAllByRole("button", { name: "Actions" })[0]!, { button: 0, pointerType: "mouse" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Change permissions" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getAllByRole("checkbox")[1]!);
+    fireEvent.click(within(dialog).getByRole("button", { name: /Save/ }));
+    await waitFor(() => expect(updateCollaborator).toHaveBeenCalled());
+    expect(toast.success).toHaveBeenCalled();
+
+    fireEvent.pointerDown(screen.getAllByRole("button", { name: "Actions" })[1]!, { button: 0, pointerType: "mouse" });
+    const disabled = await screen.findByRole("menuitem", { name: "Change permissions" });
+    expect(disabled).toHaveAttribute("aria-disabled", "true");
+    fireEvent.keyDown(document.body, { key: "Escape" });
+  });
+
+  it("removes collaborators only after confirmation", async () => {
+    renderCollaborators();
+    await screen.findByText("Friend");
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+
+    fireEvent.pointerDown(screen.getAllByRole("button", { name: "Actions" })[0]!, { button: 0, pointerType: "mouse" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Remove" }));
+    expect(removeCollaborator).not.toHaveBeenCalled();
+
+    confirm.mockReturnValue(true);
+    fireEvent.pointerDown(screen.getAllByRole("button", { name: "Actions" })[0]!, { button: 0, pointerType: "mouse" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Remove" }));
+    await waitFor(() => expect(removeCollaborator).toHaveBeenCalled());
+  });
+
+  it("cancels invites only after confirmation and ignores blank emails", async () => {
+    renderCollaborators();
+    await screen.findByText("pending@example.com");
+    expect(screen.getByText(/not-a-date/)).toBeInTheDocument();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel invite" }));
+    expect(cancelInvite).not.toHaveBeenCalled();
+
+    confirm.mockReturnValue(true);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel invite" }));
+    await waitFor(() => expect(cancelInvite).toHaveBeenCalled());
+
+    fireEvent.submit(screen.getByPlaceholderText("collaborator email").closest("form")!);
+    expect(addCollaborator).not.toHaveBeenCalled();
+  });
+
+  it("reports update, remove and cancel failures", async () => {
+    vi.mocked(updateCollaborator).mockRejectedValue(new Error("appError:forbidden") as never);
+    vi.mocked(removeCollaborator).mockRejectedValue(new Error("appError:forbidden") as never);
+    vi.mocked(cancelInvite).mockRejectedValue(new Error("appError:forbidden") as never);
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    renderCollaborators();
+    await screen.findByText("Friend");
+
+    const select = screen.getAllByRole("combobox", { name: "Role" })[0]!;
+    fireEvent.change(select, { target: { value: "viewer" } });
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+
+    fireEvent.pointerDown(screen.getAllByRole("button", { name: "Actions" })[0]!, { button: 0, pointerType: "mouse" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Remove" }));
+    await waitFor(() => expect(removeCollaborator).toHaveBeenCalled());
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel invite" }));
+    await waitFor(() => expect(cancelInvite).toHaveBeenCalled());
+  });
 });
+})
