@@ -140,4 +140,75 @@ describe("PreviewBlock", () => {
     };
     expect(preview(keyboard).getByText("Type")).toBeInTheDocument();
   });
-});
+
+  it("renders empty and nested variants", () => {
+    const blocks: Record<string, unknown>[] = [
+      { id: "1", type: "admin", admins: [{ userId: "", permissions: [] }] },
+      {
+        id: "2",
+        type: "admin_if",
+        permission: "stats",
+        blocks: [{ id: "n1", type: "message", text: "Nested" }],
+      },
+      { id: "3", type: "fsm_set", step: "" },
+      { id: "4", type: "fsm_if", step: "", blocks: [] },
+      { id: "5", type: "fsm_listen", step: "", variable: "reply", blocks: [] },
+      { id: "6", type: "commands_menu", all: true, commands: [] },
+      { id: "7", type: "commands_menu", all: false, commands: [] },
+      { id: "8", type: "select_menu", text: "Pick", placeholder: "", options: [], variable: "v" },
+      { id: "9", type: "poll", question: "", options: ["", "X"] },
+      { id: "10", type: "quiz", question: "", options: [""], correct: 0, explanation: "" },
+      { id: "11", type: "reaction", emoji: "👍", big: true },
+      { id: "12", type: "ask", text: "", variable: "" },
+      { id: "13", type: "set_variable", variable: "", value: "" },
+      { id: "14", type: "http_request", method: "POST", url: "", variable: "" },
+      { id: "15", type: "goto", command: "" },
+      { id: "16", type: "db_init", tables: [] },
+      { id: "17", type: "db_insert", table: "", values: [{ column: "", value: "" }] },
+      {
+        id: "18",
+        type: "db_get",
+        table: "",
+        column: "",
+        variable: "",
+        conditions: [{ column: "", value: "" }],
+      },
+      {
+        id: "19",
+        type: "db_update",
+        table: "",
+        values: [{ column: "", value: "" }],
+        conditions: [{ column: "", value: "" }],
+      },
+      { id: "20", type: "db_delete", table: "", conditions: [] },
+      {
+        id: "21",
+        type: "db_delete",
+        table: "t",
+        conditions: [{ column: "id", value: "" }],
+      },
+      {
+        id: "22",
+        type: "db_get",
+        table: "t",
+        column: "c",
+        variable: "v",
+        conditions: [{ column: "id", value: "1" }],
+      },
+      { id: "23", type: "stars_invoice", title: "", description: "Desc", amount: 3 },
+      { id: "24", type: "embed", title: "", description: "", color: "" },
+      { id: "25", type: "embed", title: "", description: "Body", color: "#fff" },
+      { id: "26", type: "set_role", action: "remove", roleId: "" },
+      { id: "27", type: "buttons", text: "", buttons: [] },
+      { id: "28", type: "remove_keyboard", text: "Hide" },
+      { id: "29", type: "delete_message", target: "user" },
+      { id: "30", type: "reaction", emoji: "🎉", big: false },
+    ];
+
+    for (const block of blocks) {
+      const { container, unmount } = preview(block as never);
+      expect(container.textContent, String(block["type"])).not.toBe("");
+      unmount();
+    }
+  });
+})
