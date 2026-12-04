@@ -115,11 +115,13 @@ describe("Legal pages", () => {
     expect(termsHead.meta.length).toBeGreaterThan(0);
 
     routerState.context = { user: { id: "u1" } };
-    const privacyView = wrap(<PrivacyRoute.options.component />);
+    const PrivacyComponent = PrivacyRoute.options.component as React.ComponentType;
+    const privacyView = wrap(<PrivacyComponent />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Privacy Policy");
     privacyView.unmount();
 
-    const termsView = wrap(<TermsRoute.options.component />);
+    const TermsComponent = TermsRoute.options.component as React.ComponentType;
+    const termsView = wrap(<TermsComponent />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Terms of Use");
     termsView.unmount();
 

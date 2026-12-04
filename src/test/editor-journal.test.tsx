@@ -257,6 +257,7 @@ describe("JournalPanel", () => {
         id: "a1",
         action: "flow_updated",
         meta: {
+          changed: true,
           commandsBefore: 1,
           commandsAfter: 1,
           blocksBefore: 2,

@@ -528,9 +528,9 @@ describe("parseFlow structure", () => {
       },
       initPos: { c: 1.23456, r: 7 },
     });
-    expect(parsed.layout.c1).toEqual({ c: 3, r: 4 });
-    expect(parsed.layout.stale).toBeUndefined();
-    expect(parsed.layout.bad).toBeUndefined();
+    expect(parsed.layout["c1"]).toEqual({ c: 3, r: 4 });
+    expect(parsed.layout["stale"]).toBeUndefined();
+    expect(parsed.layout["bad"]).toBeUndefined();
     expect(parsed.initPos).toEqual({ c: 1.235, r: 7 });
     expect(parseFlow({ initPos: "bad" }).initPos).toEqual({ c: 0, r: 0 });
   });

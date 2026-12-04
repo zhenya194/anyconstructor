@@ -19,7 +19,7 @@ const op = (partial: Partial<AiOperation> & Pick<AiOperation, "op">): AiOperatio
   ...partial,
 });
 
-const addCommand = (name: string, trigger: "command" | "message" = "command") =>
+const addCommand = (name: string, trigger: "command" | "message" | "callback" = "command") =>
   op({ op: "add_command", trigger, name });
 
 describe("applyAiOperations command edges", () => {
