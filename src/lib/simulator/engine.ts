@@ -530,7 +530,7 @@ export class FlowSimulator {
     for (const c of flow.commands) {
       this.collectListeners(
         { id: c.id, name: c.name, trigger: c.trigger },
-        c.blocks,
+        getCommandBlocks(c, flow),
         [],
         listeners,
       );
