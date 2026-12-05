@@ -951,35 +951,95 @@ export function parseFlow(raw: unknown, labels: NewBlockLabels = DEFAULT_NEW_BLO
 }
 
 /**
- * Returns all blocks that run for a command, following connections to standalone
- * blocks chained from the command or its trailing block.
+ * Returns every block that runs for a command, in execution order. Command blocks keep
+ * their grid order; connections add standalone blocks and may move a block before
+ * another one (a strip into its input) or after it (a strip out of its output).
+ *
+ * The command card itself is the entry node: strips leaving it start the handler even
+ * when the command has no blocks. Connections to another command's blocks are ignored,
+ * because every command has its own handler.
  */
 export function getCommandBlocks(cmd: CommandBlock, flow: Flow): Block[] {
-  if (!flow.connections || flow.connections.length === 0) return cmd.blocks;
-  const blocks: Block[] = [...cmd.blocks];
-  const blockMap = new Map<string, Block>();
-  for (const b of flow.standaloneBlocks ?? []) blockMap.set(b.id, b);
-  for (const c of flow.commands) {
-    for (const b of c.blocks) blockMap.set(b.id, b);
+  const connections = flow.connections ?? [];
+  if (connections.length === 0) return cmd.blocks;
+
+  // Only this handler's own blocks and the canvas' standalone blocks can run here.
+  const executable = new Map<string, Block>();
+  for (const b of cmd.blocks) executable.set(b.id, b);
+  for (const b of flow.standaloneBlocks ?? []) executable.set(b.id, b);
+
+  const related = connections.filter(
+    (c) =>
+      (c.fromId === cmd.id || executable.has(c.fromId)) &&
+      (c.toId === cmd.id || executable.has(c.toId)),
+  );
+
+  // Walk the connection graph in both directions from the command and its blocks: a
+  // standalone block linked into a command block must run before it, one linked out of
+  // it after it. Unrelated standalone blocks stay unwired.
+  const adjacency = new Map<string, string[]>();
+  const link = (a: string, b: string) => {
+    const list = adjacency.get(a) ?? [];
+    list.push(b);
+    adjacency.set(a, list);
+  };
+  for (const c of related) {
+    link(c.fromId, c.toId);
+    link(c.toId, c.fromId);
   }
-  const visited = new Set<string>();
-  let currentId: string | undefined =
-    cmd.blocks.length > 0 ? cmd.blocks[cmd.blocks.length - 1]?.id : cmd.id;
-  while (currentId && !visited.has(currentId)) {
-    visited.add(currentId);
-    const conn = flow.connections.find(
-      (c) => c.fromId === currentId && (!c.fromPort || c.fromPort === "out"),
-    );
-    if (!conn) break;
-    const targetBlock = blockMap.get(conn.toId);
-    if (targetBlock) {
-      if (!blocks.some((b) => b.id === targetBlock.id)) {
-        blocks.push(targetBlock);
-      }
-      currentId = targetBlock.id;
-    } else {
-      break;
+  const reachable = new Set<string>();
+  const queue: string[] = [cmd.id, ...cmd.blocks.map((b) => b.id)];
+  for (let i = 0; i < queue.length; i++) {
+    const id = queue[i]!;
+    if (reachable.has(id)) continue;
+    reachable.add(id);
+    for (const next of adjacency.get(id) ?? []) {
+      if (!reachable.has(next)) queue.push(next);
     }
   }
-  return blocks;
+
+  const candidates = [...cmd.blocks, ...(flow.standaloneBlocks ?? [])].filter((b) =>
+    reachable.has(b.id),
+  );
+  if (candidates.length === cmd.blocks.length && related.length === 0) return cmd.blocks;
+
+  // Keep the grid order as the baseline, then let strips impose their direction. A
+  // stable topological sort makes a strip into a block move its source before it, and
+  // one out of a block move its target after it.
+  const baseIndex = new Map<string, number>();
+  candidates.forEach((b, i) => baseIndex.set(b.id, i));
+  const indegree = new Map<string, number>(candidates.map((b) => [b.id, 0]));
+  const outgoing = new Map<string, Set<string>>();
+  for (const c of related) {
+    if (!executable.has(c.fromId) || !executable.has(c.toId)) continue;
+    if (!reachable.has(c.fromId) || !reachable.has(c.toId) || c.fromId === c.toId) continue;
+    const targets = outgoing.get(c.fromId) ?? new Set<string>();
+    if (targets.has(c.toId)) continue;
+    targets.add(c.toId);
+    outgoing.set(c.fromId, targets);
+    indegree.set(c.toId, (indegree.get(c.toId) ?? 0) + 1);
+  }
+
+  const byBase = (a: string, b: string) => (baseIndex.get(a) ?? 0) - (baseIndex.get(b) ?? 0);
+  const ready = candidates.map((b) => b.id).filter((id) => indegree.get(id) === 0);
+  ready.sort(byBase);
+  const ordered: Block[] = [];
+  while (ready.length > 0) {
+    const id = ready.shift()!;
+    const b = executable.get(id);
+    if (b) ordered.push(b);
+    for (const next of outgoing.get(id) ?? []) {
+      const remaining = (indegree.get(next) ?? 0) - 1;
+      indegree.set(next, remaining);
+      if (remaining === 0) {
+        ready.push(next);
+        ready.sort(byBase);
+      }
+    }
+  }
+  // Cyclic strips have no first block; fall back to the on-canvas order for them.
+  for (const b of candidates) {
+    if (!ordered.some((x) => x.id === b.id)) ordered.push(b);
+  }
+  return ordered;
 }
