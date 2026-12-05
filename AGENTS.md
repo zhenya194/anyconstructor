@@ -29,12 +29,12 @@ Commit Rules:
 Mandatory rule: every task, bug fix, or feature implementation is strictly incomplete until it is covered by automated tests. Do not conclude your work or report completion until tests are written, executed, and passing.
 
 Workflow for every task:
-1. Analyze & Implement: Complete the requested code changes or bug fix.
-2. Write Tests: Immediately write unit, integration, or end-to-end tests covering the modified or newly added logic.
-	• For bug fixes: You must write a regression test that reproduces the exact bug scenario and verifies the fix.
-	• For new features: Cover happy paths, edge cases, and potential error states.
-3. Run Test Suite: Execute the newly created tests alongside the existing test suite to ensure there are no regressions.
-4. Fix Failures: If any test fails (new or existing), debug and resolve the issue before finishing the task.
+1. **Analyze & Implement**: Complete the requested code changes or bug fix.
+2. **Write Tests**: Immediately write unit, integration, or end-to-end tests covering the modified or newly added logic.
+	- For bug fixes: You must write a regression test that reproduces the exact bug scenario and verifies the fix.
+	- For new features: Cover happy paths, edge cases, and potential error states.
+3. **Run Test Suite**: Execute the newly created tests alongside the existing test suite to ensure there are no regressions.
+4. **Fix Failures**: If any test fails (new or existing), debug and resolve the issue before finishing the task.
 
 Testing standards:
 - Follow the project's existing testing framework, directory structure, and naming conventions.
