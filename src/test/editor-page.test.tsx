@@ -115,7 +115,7 @@ import * as versionsApi from "@/lib/versions";
 import { LocaleProvider } from "@/lib/i18n";
 import { en } from "@/lib/i18n/locales/en";
 import { hostingCopy } from "@/lib/i18n/hosting-copy";
-import { parseFlow, type Flow } from "@/lib/flow";
+import { CELL_H, CELL_W, NODE_GAP, parseFlow, type Flow } from "@/lib/flow";
 import { serializeFlowFile } from "@/lib/flow-io";
 import { Route } from "@/routes/_authenticated/bots.$id";
 
@@ -1053,5 +1053,158 @@ describe("bot editor page: failures and guards", () => {
     });
     fireEvent.keyDown(dialog, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+});
+
+describe("bot editor page: pointer drag precision", () => {
+  const zeroRect = () =>
+    ({
+      left: 0,
+      top: 0,
+      right: 0,
+      bottom: 0,
+      width: 0,
+      height: 0,
+      x: 0,
+      y: 0,
+      toJSON() {},
+    }) as DOMRect;
+
+  /** jsdom has no layout: teach the drag math the rects it reads from the canvas. */
+  function stubRects() {
+    const rects = new WeakMap<Element, DOMRect>();
+    const set = (el: Element | null, left: number, top: number, width: number, height: number) => {
+      if (!el) throw new Error("canvas element missing");
+      rects.set(el, {
+        left,
+        top,
+        right: left + width,
+        bottom: top + height,
+        width,
+        height,
+        x: left,
+        y: top,
+        toJSON() {},
+      } as DOMRect);
+    };
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: Element,
+    ) {
+      return rects.get(this) ?? zeroRect();
+    });
+    return { set };
+  }
+
+  async function lastSavedFlow(): Promise<Flow> {
+    await waitFor(() => expect(botsApi.saveBotFlow).toHaveBeenCalled());
+    const arg = vi.mocked(botsApi.saveBotFlow).mock.calls.at(-1)![0] as { data: { flow: Flow } };
+    return arg.data.flow;
+  }
+
+  const dragPointer = (block: Element, from: [number, number], to: [number, number]) => {
+    fireEvent.pointerDown(block, { button: 0, pointerId: 1, clientX: from[0], clientY: from[1] });
+    fireEvent.pointerMove(window, { pointerId: 1, clientX: to[0], clientY: to[1] });
+    fireEvent.pointerUp(window, { pointerId: 1, clientX: to[0], clientY: to[1] });
+  };
+
+  afterEach(() => vi.restoreAllMocks());
+
+  /** Zoomed-out canvas where the command card c1 owns the block m1. */
+  function zoomedScenario(container: HTMLElement) {
+    const rects = stubRects();
+    fireEvent.wheel(container.querySelector("main")!, {
+      deltaY: -Math.log(0.5) / 0.00075,
+      clientX: 0,
+      clientY: 0,
+    });
+    const plane = container.querySelector('[data-drop-kind="plane"]')!;
+    const card = container.querySelector('[data-card-id="c1"]')!;
+    const grid = card.querySelector("[data-grid]")!;
+    const block = container.querySelector('[data-block-id="m1"]')!;
+    rects.set(plane, 0, 0, 4000 * 0.5, 4000 * 0.5);
+    rects.set(card, 0, 0, 700 * 0.5, 900 * 0.5);
+    const gridLeft = 24 * 0.5;
+    const gridTop = 150 * 0.5;
+    rects.set(grid, gridLeft, gridTop, 2 * CELL_W * 0.5, 2 * CELL_H * 0.5);
+    rects.set(block, gridLeft, gridTop, 320 * 0.5, 380 * 0.5);
+    return { rects, plane, card, grid, block, gridLeft, gridTop };
+  }
+
+  it("places a block on the released sub-cell when the canvas is zoomed out", async () => {
+    const { container } = renderPage();
+    await screen.findAllByText("Alpha");
+    const { grid, block, gridLeft, gridTop } = zoomedScenario(container);
+
+    const targetX = gridLeft + 1.5 * CELL_W * 0.5;
+    const targetY = gridTop + 1.5 * CELL_H * 0.5;
+    dragPointer(block, [gridLeft + 10 * 0.5, gridTop + 10 * 0.5], [targetX, targetY]);
+
+    fireEvent.click(screen.getByRole("button", { name: en.editor.save }));
+    const flow = await lastSavedFlow();
+    // 10 screen px of grab at 50 % zoom is 10 layout px; the release cell is kept as is.
+    expect(flow.layout["m1"]!.c).toBeCloseTo(1.5 - 10 / CELL_W, 3);
+    expect(flow.layout["m1"]!.r).toBeCloseTo(1.5 - 10 / CELL_H - NODE_GAP / CELL_H, 3);
+  });
+
+  it("keeps a block in its card when the pointer lets go just beside it", async () => {
+    const { container } = renderPage();
+    await screen.findAllByText("Alpha");
+    const { block, gridTop } = zoomedScenario(container);
+
+    // Release 10 px left of the card: outside the card, inside the snap distance.
+    dragPointer(block, [-20, gridTop + 20], [-10, gridTop + 20]);
+
+    fireEvent.click(screen.getByRole("button", { name: en.editor.save }));
+    const flow = await lastSavedFlow();
+    const c1 = flow.commands.find((c) => c.id === "c1")!;
+    expect(c1.blocks.map((b) => b.id)).toContain("m1");
+    expect(flow.standaloneBlocks?.map((b) => b.id) ?? []).not.toContain("m1");
+    // The block stays at the left edge of the card instead of being ejected to the plane.
+    expect(flow.layout["m1"]!.c).toBeGreaterThanOrEqual(0);
+    expect(flow.layout["m1"]!.c).toBeLessThan(1);
+  });
+
+  it("moves a ghost copy instead of transforming the React card", async () => {
+    const { container } = renderPage();
+    await screen.findAllByText("Alpha");
+    const { block, gridLeft, gridTop } = zoomedScenario(container);
+
+    fireEvent.pointerDown(block, {
+      button: 0,
+      pointerId: 1,
+      clientX: gridLeft,
+      clientY: gridTop,
+    });
+    fireEvent.pointerMove(window, { pointerId: 1, clientX: gridLeft + 60, clientY: gridTop + 40 });
+
+    const ghost = document.querySelector("[data-drag-ghost]");
+    expect(ghost).not.toBeNull();
+    expect((block as HTMLElement).style.transform).toBe("");
+    expect((block as HTMLElement).style.opacity).toBe("0.35");
+
+    fireEvent.pointerUp(window, { pointerId: 1, clientX: gridLeft + 60, clientY: gridTop + 40 });
+    expect(document.querySelector("[data-drag-ghost]")).toBeNull();
+    expect((block as HTMLElement).style.opacity).toBe("");
+  });
+
+  it("drops a command block onto the canvas where it was released over the init card", async () => {
+    const { container } = renderPage();
+    await screen.findAllByText("Alpha");
+    const { rects, plane, block, gridLeft, gridTop } = zoomedScenario(container);
+    const initCard = container.querySelector("[data-card]")!;
+    const initGrid = initCard.querySelector("[data-grid]")!;
+    // Put the init card far away from every command card, so no command is inside snap range.
+    rects.set(initCard, 1000, 1000, 400, 500);
+    rects.set(initGrid, 1024, 1150, 300, 300);
+    rects.set(plane, 0, 0, 4000, 4000);
+
+    // Zoom stays at 0.5, so the release at 1100/1200 is layout 2200/2400 on the plane.
+    dragPointer(block, [gridLeft, gridTop], [1100, 1200]);
+
+    fireEvent.click(screen.getByRole("button", { name: en.editor.save }));
+    const flow = await lastSavedFlow();
+    expect(flow.standaloneBlocks?.map((b) => b.id)).toContain("m1");
+    expect(flow.commands.find((c) => c.id === "c1")!.blocks.map((b) => b.id)).not.toContain("m1");
+    expect(flow.layout["m1"]!.c).toBeCloseTo(1100 / 0.5 / CELL_W, 3);
   });
 });
