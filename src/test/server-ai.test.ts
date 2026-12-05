@@ -86,6 +86,11 @@ describe("AI assistant server functions", () => {
     expect(await errorCodeOf(listAiMessages, { botId: "b1" })).toBe("unauthorized");
   });
 
+  it("rejects a signed-out send", async () => {
+    vi.mocked(db.currentSessionUser).mockReturnValue(null);
+    expect(await errorCodeOf(sendAiMessage, { botId: "b1", message: "hi" })).toBe("unauthorized");
+  });
+
   it("validates the prompt", async () => {
     expect(await errorCodeOf(sendAiMessage, { botId: "b1" })).toBe("messageEmpty");
     expect(await errorCodeOf(sendAiMessage, { botId: "b1", message: "x".repeat(4001) })).toBe(

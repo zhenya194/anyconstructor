@@ -250,4 +250,17 @@ describe("stopBotHosting", () => {
     vi.mocked(db.currentSessionUser).mockReturnValue(null);
     expect(await errorCodeOf(stopBotHosting, { botId: "b1" })).toBe("unauthorized");
   });
+
+  it("reports a stored token from the candidate secret names", async () => {
+    vi.mocked(db.listBotSecrets).mockReturnValue([{ name: "TELEGRAM_BOT_TOKEN" }] as never);
+    const state = await callServerFn<Record<string, unknown>>(stopBotHosting, { botId: "b1" });
+    expect(state["tokenConfigured"]).toBe(true);
+  });
+});
+
+describe("startBotHosting: auth guard", () => {
+  it("rejects a signed-out caller", async () => {
+    vi.mocked(db.currentSessionUser).mockReturnValue(null);
+    expect(await errorCodeOf(startBotHosting, { botId: "b1", flow: {} })).toBe("unauthorized");
+  });
 });

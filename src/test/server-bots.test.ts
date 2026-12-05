@@ -715,6 +715,24 @@ describe("user templates", () => {
     expect(await errorCodeOf(saveMarketplaceTemplate, {})).toBe("invalidTemplateId");
   });
 
+  it("validates the template id and guards the account-scoped handlers", async () => {
+    expect(await errorCodeOf(getPublicTemplateDetails, {})).toBe("invalidTemplateId");
+    vi.mocked(db.currentSessionUser).mockReturnValue(null);
+    expect(await errorCodeOf(saveBotAsTemplate, { botId: "b1", name: "T", flow: {} })).toBe(
+      "unauthorized",
+    );
+    expect(await errorCodeOf(saveMarketplaceTemplate, { templateId: "builtin:quiz" })).toBe(
+      "unauthorized",
+    );
+  });
+
+  it("enforces the limit when copying a marketplace template", async () => {
+    vi.mocked(db.countUserTemplates).mockReturnValue(100 as never);
+    expect(await errorCodeOf(saveMarketplaceTemplate, { templateId: "builtin:quiz" })).toBe(
+      "templateLimitReached",
+    );
+  });
+
   it("deletes a template and reports a missing one", async () => {
     vi.mocked(db.deleteUserTemplate).mockReturnValue(true as never);
     await expect(callServerFn(deleteUserTemplate, { id: "t1" })).resolves.toEqual({ ok: true });
@@ -782,5 +800,49 @@ describe("bots: discord export", () => {
     vi.mocked(db.getBot).mockReturnValue({ ...bot, platform: "discord" } as never);
     await callServerFn(downloadBotCode, { id: "b1", flow: { commands: [] } });
     expect(vi.mocked(generateBotFiles).mock.calls[0]![3]).toBe("discord");
+  });
+});
+
+describe("bots: guard branches", () => {
+  const cases: [string, unknown, unknown][] = [
+    ["getBot", getBot, { id: "b1" }],
+    ["renameBot", renameBot, { id: "b1", name: "Bot" }],
+    ["saveBotFlow", saveBotFlow, { id: "b1", flow: { commands: [] } }],
+    ["downloadBotCode", downloadBotCode, { id: "b1", flow: {} }],
+    ["listPendingInvites", listPendingInvites, { botId: "b1" }],
+    ["cancelInvite", cancelInvite, { botId: "b1", inviteId: "i1" }],
+    ["listCollaborators", listCollaborators, { botId: "b1" }],
+    ["addCollaborator", addCollaborator, { botId: "b1", email: "a@b.co" }],
+    ["updateCollaborator", updateCollaborator, { botId: "b1", userId: "u2" }],
+    ["removeCollaborator", removeCollaborator, { botId: "b1", userId: "u2" }],
+    ["getInvite", getInvite, { token: "t" }],
+    ["acceptInvite", acceptInvite, { token: "t" }],
+    [
+      "createBotFromPublicTemplate",
+      createBotFromPublicTemplate,
+      { name: "B", templateId: "builtin:quiz" },
+    ],
+    ["listBotVersions", listBotVersions, { botId: "b1" }],
+    ["getBotVersion", getBotVersion, { botId: "b1", versionId: "v1" }],
+    ["createBotVersion", createBotVersion, { botId: "b1", name: "v", flow: { commands: [] } }],
+  ];
+
+  it("rejects every bot handler for signed-out callers", async () => {
+    vi.mocked(db.currentSessionUser).mockReturnValue(null);
+    for (const [label, fn, input] of cases) {
+      const result = await errorCodeOf(fn, input);
+      expect(result, label).toBe("unauthorized");
+    }
+  });
+
+  it("validates the ids and tokens of invitation handlers", async () => {
+    expect(await errorCodeOf(listPendingInvites, {})).toBe("invalidBotId");
+    expect(await errorCodeOf(listCollaborators, { botId: "" })).toBe("invalidBotId");
+    expect(await errorCodeOf(cancelInvite, { botId: "b1" })).toBe("invalidInviteId");
+    expect(await errorCodeOf(removeCollaborator, { botId: "b1" })).toBe("invalidUserId");
+    expect(await errorCodeOf(updateCollaborator, { botId: "b1" })).toBe("invalidUserId");
+    expect(await errorCodeOf(getInvite, {})).toBe("invalidInviteToken");
+    expect(await errorCodeOf(acceptInvite, { token: "" })).toBe("invalidInviteToken");
+    expect(await errorCodeOf(getBotVersion, { botId: "" })).toBe("invalidBotId");
   });
 });

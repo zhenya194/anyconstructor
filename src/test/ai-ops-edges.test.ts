@@ -71,6 +71,19 @@ describe("applyAiOperations command edges", () => {
     expect(freeForm.applied).toBe(1);
   });
 
+  it("resolves a command by name when the given id is unknown", () => {
+    const base = applyAiOperations(emptyFlow(), [addCommand("start")]).flow;
+    const result = applyAiOperations(base, [
+      op({
+        op: "add_block",
+        commandId: "start",
+        blockJson: '{"type":"message","text":"hi"}',
+      }),
+    ]);
+    expect(result.applied).toBe(1);
+    expect(result.flow.commands[0]!.blocks).toHaveLength(1);
+  });
+
   it("rejects invalid command updates and missing commands", () => {
     const base = applyAiOperations(emptyFlow(), [addCommand("start")]).flow;
     expect(

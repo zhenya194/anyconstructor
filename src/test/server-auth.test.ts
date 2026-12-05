@@ -551,4 +551,79 @@ describe("account deletion", () => {
     vi.mocked(db.verifyUserPassword).mockReturnValue(false as never);
     expect(await errorCodeOf(deleteAccount, { password: "wrong" })).toBe("wrongPassword");
   });
+
+  it("keeps deleting the account when a hosted bot cannot be stopped", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(db.currentSessionUser).mockReturnValue(user as never);
+    vi.mocked(db.verifyUserPassword).mockReturnValue(true as never);
+    vi.mocked(db.listBots).mockReturnValue([{ id: "b1", user_id: "u1" }] as never);
+    vi.mocked(removeHosting).mockRejectedValueOnce(new Error("already gone"));
+
+    await expect(callServerFn(deleteAccount, { password: "mine" })).resolves.toEqual({ ok: true });
+    expect(errors).toHaveBeenCalled();
+    expect(db.deleteUserAccount).toHaveBeenCalledWith("u1");
+    errors.mockRestore();
+  });
+});
+
+describe("auth: failure branches", () => {
+  it("rejects reset emails and passwords over the hard limits", async () => {
+    expect(await errorCodeOf(requestPasswordReset, { email: `${"a".repeat(250)}@x.com` })).toBe(
+      "invalidEmail",
+    );
+    expect(
+      await errorCodeOf(resetPassword, { token: "b".repeat(64), password: "x".repeat(129) }),
+    ).toBe("passwordTooLong");
+  });
+
+  it("still hides a registered mailbox when the nudge mail cannot be stored", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(db.findUserByEmail).mockReturnValue(user as never);
+    vi.mocked(db.createMail).mockImplementationOnce(() => {
+      throw new Error("mail table locked");
+    });
+
+    expect(
+      await errorCodeOf(signUp, { email: "user@example.com", password: "123456", agree: true }),
+    ).toBe("signUpFailed");
+    expect(errors).toHaveBeenCalled();
+    errors.mockRestore();
+  });
+
+  it("finishes signup even when pending invitations cannot be delivered", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(db.findUserByEmail).mockReturnValue(undefined as never);
+    vi.mocked(db.createUser).mockReturnValue(user as never);
+    vi.mocked(db.createEmailCode).mockReturnValue(challenge as never);
+    vi.mocked(db.pendingInvitesForEmail).mockImplementationOnce(() => {
+      throw new Error("invite lookup failed");
+    });
+
+    const result = await callServerFn<{ devCode: string | null }>(signUp, {
+      email: "user@example.com",
+      password: "123456",
+      agree: true,
+    });
+    expect(result.devCode).toBe(challenge.code);
+    expect(errors).toHaveBeenCalled();
+    errors.mockRestore();
+  });
+
+  it("reports the mail failure even when the signup rollback also fails", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(db.findUserByEmail).mockReturnValue(undefined as never);
+    vi.mocked(db.createUser).mockReturnValue(user as never);
+    vi.mocked(db.createEmailCode).mockReturnValue(challenge as never);
+    vi.mocked(isEmailConfigured).mockReturnValue(true as never);
+    vi.mocked(sendEmail).mockResolvedValue(false as never);
+    vi.mocked(db.deleteUserAccount).mockImplementationOnce(() => {
+      throw new Error("rollback failed");
+    });
+
+    expect(
+      await errorCodeOf(signUp, { email: "user@example.com", password: "123456", agree: true }),
+    ).toBe("emailDeliveryFailed");
+    expect(errors).toHaveBeenCalled();
+    errors.mockRestore();
+  });
 });

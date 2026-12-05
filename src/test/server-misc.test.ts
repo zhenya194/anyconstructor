@@ -266,6 +266,28 @@ describe("chat", () => {
   });
 });
 
+describe("mail and chat: auth guards", () => {
+  it("rejects every mail handler for signed-out callers", async () => {
+    vi.mocked(db.currentSessionUser).mockReturnValue(null);
+    expect(await errorCodeOf(unreadMailCount)).toBe("unauthorized");
+    expect(await errorCodeOf(markAllMailsRead)).toBe("unauthorized");
+    expect(await errorCodeOf(markMailRead, { id: "m1" })).toBe("unauthorized");
+    expect(await errorCodeOf(deleteMail, { id: "m1" })).toBe("unauthorized");
+    expect(await errorCodeOf(clearMails)).toBe("unauthorized");
+  });
+
+  it("rejects reading chat messages when signed out", async () => {
+    vi.mocked(db.currentSessionUser).mockReturnValue(null);
+    expect(await errorCodeOf(listChatMessages, { botId: "b1", kind: "team" })).toBe("unauthorized");
+  });
+
+  it("requires a recipient for direct message reads", async () => {
+    expect(await errorCodeOf(listChatMessages, { botId: "b1", kind: "direct" })).toBe(
+      "pickRecipient",
+    );
+  });
+});
+
 describe("project filtering", () => {
   const projects = [
     { name: "Shop Bot", kind: "telegram" as const },
