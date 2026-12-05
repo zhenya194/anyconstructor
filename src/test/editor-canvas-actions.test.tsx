@@ -163,6 +163,14 @@ describe("EditorCanvas block actions", () => {
     expect(updaters.length).toBeGreaterThan(0);
   });
 
+  it("removes a nested block through its delete button", () => {
+    const updateBlock = vi.fn();
+    const { container } = renderCanvas({ context: { updateBlock } });
+
+    fireEvent.click(within(block(container, "n1")).getAllByRole("button", { name: "Delete" })[0]!);
+    expect(updateBlock).toHaveBeenCalledWith("c1", "a1", expect.any(Function));
+  });
+
   it("adds blocks from the command menu and the quick add button", async () => {
     const { container, addBlock } = renderCanvas();
     const card = container.querySelector('[data-card-id="c1"]') as HTMLElement;

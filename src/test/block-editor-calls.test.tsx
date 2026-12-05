@@ -178,7 +178,41 @@ describe("action editors", () => {
     expect((variable.block as { value: string }).value).toBe("42");
     variable.unmount();
   });
+
+  it("changes the delete target and the http method and body", () => {
+    const del = renderBlock(newBlock("delete_message") as Block);
+    chooseOption(del.container, en.blocks.deleteMessage.user);
+    expect((del.block as { target: string }).target).toBe("user");
+    del.unmount();
+
+    const http = renderBlock(newBlock("http_request") as Block);
+    chooseOption(http.container, "POST");
+    expect((http.block as { method: string }).method).toBe("POST");
+    http.unmount();
+    const rerendered = renderBlock(http.block);
+    const body = rerendered.container.querySelector("textarea")!;
+    fireEvent.change(body, { target: { value: '{"a":1}' } });
+    expect((http.block as { body: string }).body).toBe('{"a":1}');
+    rerendered.unmount();
+  });
 });
+
+/** Opens a Radix select trigger inside `container` and picks the option `name`. */
+function chooseOption(container: HTMLElement, name: string) {
+  const trigger = container.querySelector('[role="combobox"]') as HTMLElement;
+  fireEvent.pointerDown(trigger, { button: 0, pointerType: "mouse" });
+  fireEvent.click(trigger);
+  const option = Array.from(document.querySelectorAll('[role="option"]')).find(
+    (el) => el.textContent === name,
+  ) as HTMLElement | undefined;
+  if (option) {
+    fireEvent.pointerUp(option, { button: 0, pointerType: "mouse" });
+    fireEvent.click(option);
+  } else {
+    fireEvent.keyDown(trigger, { key: "ArrowDown" });
+    fireEvent.keyDown(trigger, { key: "Enter" });
+  }
+}
 
 describe("poll editor", () => {
   it("adds options and picks the quiz answer", () => {

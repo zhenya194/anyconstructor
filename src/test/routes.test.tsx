@@ -360,6 +360,53 @@ describe("Account page", () => {
     await waitFor(() => expect(auth.deleteAccount).toHaveBeenCalled());
     expect(routerState.navigate).toHaveBeenCalledWith({ to: "/", replace: true });
   });
+
+  it("closes the delete dialog without deleting", async () => {
+    renderPage(AccountRoute.options.component);
+    fireEvent.click(screen.getByRole("button", { name: en.account.deleteAccount }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(
+      within(dialog).getByPlaceholderText(en.account.deleteAccountPasswordPlaceholder),
+      { target: { value: "secret" } },
+    );
+    fireEvent.click(within(dialog).getByRole("button", { name: en.account.cancel }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(auth.deleteAccount).not.toHaveBeenCalled();
+  });
+
+  it("ignores a second submit while a save is still in flight", async () => {
+    vi.mocked(auth.updateDisplayName).mockReturnValue(new Promise(() => {}) as never);
+    vi.mocked(auth.updatePassword).mockReturnValue(new Promise(() => {}) as never);
+    vi.mocked(auth.updateLocale).mockReturnValue(new Promise(() => {}) as never);
+
+    const nameView = renderPage(AccountRoute.options.component);
+    const nameInput = screen.getByPlaceholderText(en.account.namePlaceholder);
+    fireEvent.change(nameInput, { target: { value: "Grace" } });
+    const nameForm = nameInput.closest("form")!;
+    fireEvent.submit(nameForm);
+    fireEvent.submit(nameForm);
+    expect(auth.updateDisplayName).toHaveBeenCalledTimes(1);
+    nameView.unmount();
+
+    const passwordView = renderPage(AccountRoute.options.component);
+    const current = screen.getByPlaceholderText(en.account.currentPasswordPlaceholder);
+    fireEvent.change(current, { target: { value: "old" } });
+    fireEvent.change(screen.getByPlaceholderText(en.account.newPasswordPlaceholder), {
+      target: { value: "new-pass" },
+    });
+    const passwordForm = current.closest("form")!;
+    fireEvent.submit(passwordForm);
+    fireEvent.submit(passwordForm);
+    expect(auth.updatePassword).toHaveBeenCalledTimes(1);
+    passwordView.unmount();
+
+    renderPage(AccountRoute.options.component);
+    const localeForm = screen.getByRole("combobox").closest("form")!;
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "de" } });
+    fireEvent.submit(localeForm);
+    fireEvent.submit(localeForm);
+    expect(auth.updateLocale).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("Sessions page", () => {
@@ -399,6 +446,18 @@ describe("Sessions page", () => {
   it("shows the empty state", async () => {
     renderPage(SessionsRoute.options.component);
     expect(await screen.findByText(en.sessions.empty)).toBeInTheDocument();
+  });
+
+  it("signs the current device out from the header button", async () => {
+    vi.mocked(auth.signOut).mockResolvedValue({ ok: true } as never);
+    renderPage(SessionsRoute.options.component);
+    await screen.findByText(en.sessions.title);
+    const signOutButton = screen
+      .getAllByRole("button", { name: en.account.signOut })
+      .find((el) => !el.getAttribute("title"))!;
+    fireEvent.click(signOutButton);
+    await waitFor(() => expect(auth.signOut).toHaveBeenCalled());
+    expect(routerState.navigate).toHaveBeenCalledWith({ to: "/auth", replace: true });
   });
 });
 
@@ -605,7 +664,15 @@ describe("Landing page", () => {
 
 describe("route heads and guards", () => {
   it("exposes metadata for landing, reset and authenticated pages", () => {
-    for (const route of [IndexRoute, ResetPasswordRoute, AccountRoute, SessionsRoute]) {
+    for (const route of [
+      IndexRoute,
+      ResetPasswordRoute,
+      AccountRoute,
+      SessionsRoute,
+      DashboardRoute,
+      MarketplaceRoute,
+      TemplateRoute,
+    ]) {
       const head = (route.options.head as () => { meta: { title?: string }[] })();
       expect(head.meta[0]?.title).toBeTruthy();
     }
@@ -613,6 +680,16 @@ describe("route heads and guards", () => {
 
   it("resolves an optional session for public pages", async () => {
     vi.mocked(auth.getSessionUser).mockResolvedValue(null as never);
+    const result = await (IndexRoute.options.beforeLoad as () => Promise<{ user: unknown }>)();
+    expect(result.user).toBeNull();
+    for (const route of [MarketplaceRoute, TemplateRoute]) {
+      const loaded = await (route.options.beforeLoad as () => Promise<{ user: unknown }>)();
+      expect(loaded.user).toBeNull();
+    }
+  });
+
+  it("falls back to no user when the session probe fails", async () => {
+    vi.mocked(auth.getSessionUser).mockRejectedValueOnce(new Error("offline"));
     const result = await (IndexRoute.options.beforeLoad as () => Promise<{ user: unknown }>)();
     expect(result.user).toBeNull();
   });

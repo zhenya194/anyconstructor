@@ -274,6 +274,33 @@ describe("dashboard roles and states", () => {
     expect(screen.queryByLabelText(en.dashboard.renameSave)).not.toBeInTheDocument();
   });
 
+  it("picks a template card and cancels a rename with the cancel button", async () => {
+    vi.mocked(bots.listBots).mockResolvedValue([bot("b1", "Alpha")] as never);
+    renderPage(DashboardRoute.options.component);
+    await screen.findByText("Alpha");
+
+    const templateName = en.dashboard.templates.empty.name;
+    const chip = screen.getAllByText(templateName)[0]!.closest("button")!;
+    fireEvent.click(chip);
+    expect(chip).toHaveAttribute("aria-pressed", "true");
+
+    fireEvent.click(screen.getAllByLabelText(en.dashboard.rename)[0]!);
+    fireEvent.click(screen.getByLabelText(en.dashboard.renameCancel));
+    expect(screen.queryByLabelText(en.dashboard.renameSave)).not.toBeInTheDocument();
+  });
+
+  it("ignores a blank rename submitted directly", async () => {
+    vi.mocked(bots.listBots).mockResolvedValue([bot("b1", "Alpha")] as never);
+    renderPage(DashboardRoute.options.component);
+    await screen.findByText("Alpha");
+
+    fireEvent.click(screen.getAllByLabelText(en.dashboard.rename)[0]!);
+    const input = screen.getByLabelText(en.dashboard.rename);
+    fireEvent.change(input, { target: { value: "   " } });
+    fireEvent.submit(input.closest("form")!);
+    expect(bots.renameBot).not.toHaveBeenCalled();
+  });
+
   it("reports rename and create failures", async () => {
     vi.mocked(bots.listBots).mockResolvedValue([bot("b1", "Alpha")] as never);
     vi.mocked(bots.renameBot).mockRejectedValue(new Error("appError:unauthorized") as never);
