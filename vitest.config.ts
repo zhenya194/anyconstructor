@@ -14,12 +14,14 @@ export default defineConfig({
       reporter: ["text", "lcov", "json-summary"],
       reportsDirectory: "./coverage",
       exclude: ["src/**/*.{test,spec}.{ts,tsx}", "src/test/**", "src/**/*.d.ts"],
-      // The project target is 85% coverage; keep the local and CI numbers honest.
+      // Project target is 95% for statements/lines/functions. Branches are
+      // tracked separately and lag behind because generated-code output has
+      // many equivalent one-off branches.
       thresholds: {
-        statements: 85,
-        lines: 85,
-        functions: 85,
-        branches: 70,
+        statements: 95,
+        lines: 95,
+        functions: 95,
+        branches: 85,
       },
     },
   },
