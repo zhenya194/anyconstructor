@@ -98,6 +98,48 @@ describe("FlowSimulator", () => {
     expect(botTexts(engine.getSnapshot())).toContain("Имя записано: Кот");
   });
 
+  it("runs standalone blocks connected to any block of the handler", async () => {
+    const flow: Flow = {
+      ...makeFlow([
+        cmd("start", "command", [
+          { id: "b1", type: "message", text: "первый" },
+          { id: "b2", type: "message", text: "второй" },
+        ]),
+      ]),
+      standaloneBlocks: [{ id: "s1", type: "message", text: "из связи" }],
+      connections: [{ id: "e1", fromId: "b1", toId: "s1", fromPort: "out", toPort: "in" }],
+    };
+    const engine = freshEngine(flow);
+    await engine.sendText(flow, "/start");
+    expect(botTexts(engine.getSnapshot())).toEqual(["первый", "второй", "из связи"]);
+  });
+
+  it("finds a dialog listener in a block connected to the handler", async () => {
+    const flow: Flow = {
+      ...makeFlow([
+        cmd("dialog", "command", [
+          { id: "b1", type: "fsm_set", step: "name" },
+          { id: "b2", type: "message", text: "Как тебя зовут?" },
+        ]),
+      ]),
+      standaloneBlocks: [
+        {
+          id: "s1",
+          type: "fsm_listen",
+          step: "name",
+          variable: "name",
+          blocks: [{ id: "b3", type: "message", text: "Имя: {name}" }],
+        },
+      ],
+      connections: [{ id: "e1", fromId: "b2", toId: "s1", fromPort: "out", toPort: "in" }],
+    };
+    const engine = freshEngine(flow);
+    await engine.sendText(flow, "/dialog");
+    await engine.sendText(flow, "Кот");
+    expect(engine.getSnapshot().step).toBe("name");
+    expect(botTexts(engine.getSnapshot())).toContain("Имя: Кот");
+  });
+
   it("goto jumps to another command and back stops at depth cap", async () => {
     const flow = makeFlow([
       cmd("start", "command", [{ id: bid(), type: "goto", command: "after" }]),
