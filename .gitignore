@@ -32,7 +32,7 @@ coverage/
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
-.idea
+.idea/
 .DS_Store
 *.suo
 *.ntvs*
@@ -48,6 +48,7 @@ ideas.md
 tsc-head.txt
 tsc-now.txt
 tsc-without-mine.txt
+cov-table.txt
 vitest-out.txt
 
 # Local env
