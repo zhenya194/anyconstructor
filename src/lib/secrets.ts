@@ -4,6 +4,7 @@
  * contains `{secret:NAME}` references — secret values never reach the client.
  */
 import { createServerFn } from "@tanstack/react-start";
+import type { LookupFunction } from "node:net";
 import { appError } from "./errors";
 import { MAX_SECRETS_PER_BOT, MAX_SECRET_VALUE_LENGTH, SECRET_NAME_RE } from "./flow";
 import { HTTP_PROXY_USER_LIMIT } from "./auth-rate";
@@ -239,7 +240,8 @@ async function requestPinned(
   const pinned = target.addresses[0];
   if (!pinned) throw appError("httpBlockedHost");
   const isHttps = target.url.protocol === "https:";
-  const { request } = await import(isHttps ? "node:https" : "node:http");
+  const { requestForProtocol } = await import("./http-request.server");
+  const request = requestForProtocol(target.url.protocol);
   const hostname = target.url.hostname.replace(/^\[|\]$/g, "");
   return new Promise<RawResponse>((resolve, reject) => {
     const req = request(
@@ -253,21 +255,13 @@ async function requestPinned(
           ? { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body) }
           : {},
         // Pin to the address validated above; never let the resolver be consulted again.
-        lookup: (
-          _host: string,
-          options: { all?: boolean },
-          callback: (
-            err: NodeJS.ErrnoException | null,
-            address: string | { address: string; family: number }[],
-            family?: number,
-          ) => void,
-        ) => {
-          if (options?.all) {
+        lookup: ((_host, options, callback) => {
+          if (options.all) {
             callback(null, [{ address: pinned.address, family: pinned.family }]);
           } else {
             callback(null, pinned.address, pinned.family);
           }
-        },
+        }) as LookupFunction,
       },
       (res: import("node:http").IncomingMessage) => {
         let text = "";
