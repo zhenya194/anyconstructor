@@ -1,5 +1,14 @@
-import { describe, expect, it } from "vitest";
-import { LOCALES, getSystemLocale, resolveInitialLocale, type Locale } from "../lib/i18n";
+import { createElement } from "react";
+import { render } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import {
+  LOCALES,
+  LocaleProvider,
+  getSystemLocale,
+  resolveInitialLocale,
+  useTranslation,
+  type Locale,
+} from "../lib/i18n";
 
 describe("i18n localization system", () => {
   it("defines all required locales", () => {
@@ -120,5 +129,23 @@ describe("i18n localization system", () => {
     });
     expect(resolveInitialLocale("invalid")).toBe("es");
     expect(resolveInitialLocale(null)).toBe("es");
+  });
+
+  it("restores a supported locale saved in localStorage", () => {
+    localStorage.setItem("locale", "de");
+    const Probe = () => createElement("span", null, useTranslation().locale);
+    const { getByText } = render(createElement(LocaleProvider, null, createElement(Probe)));
+    expect(getByText("de")).toBeTruthy();
+    localStorage.removeItem("locale");
+  });
+
+  it("throws when the translation hook is used outside the provider", () => {
+    const Probe = () => {
+      useTranslation();
+      return null;
+    };
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(() => render(createElement(Probe))).toThrow(/LocaleProvider/);
+    errors.mockRestore();
   });
 });

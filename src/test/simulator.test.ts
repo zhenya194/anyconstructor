@@ -458,6 +458,85 @@ describe("FlowSimulator", () => {
     expect(botTexts(engine.getSnapshot())).not.toContain("секрет");
   });
 
+  it("warns when no handler matches a plain message", async () => {
+    const flow = makeFlow([cmd("start", "command", [{ id: bid(), type: "message", text: "hi" }])]);
+    const engine = freshEngine(flow);
+    await engine.sendText(flow, "unrelated text");
+    const notes = engine.getSnapshot().feed.filter((f) => f.kind === "note");
+    expect(notes.length).toBeGreaterThan(0);
+  });
+
+  it("stops a runaway goto chain at the depth cap", async () => {
+    const flow = makeFlow([cmd("loop", "command", [{ id: bid(), type: "goto", command: "loop" }])]);
+    const engine = freshEngine(flow);
+    await engine.sendText(flow, "/loop");
+    const notes = engine.getSnapshot().feed.filter((f) => f.kind === "note");
+    expect(notes.length).toBeGreaterThan(0);
+  });
+
+  it("finds admins past unrelated init blocks", async () => {
+    const flow = makeFlow(
+      [
+        cmd("start", "command", [
+          {
+            id: bid(),
+            type: "admin_if",
+            permission: "settings",
+            blocks: [{ id: bid(), type: "message", text: "secret" }],
+          },
+        ]),
+      ],
+      [
+        { id: bid(), type: "db_init", tables: [] },
+        { id: bid(), type: "admin", admins: [{ userId: "777", permissions: ["settings"] }] },
+        { id: bid(), type: "commands_menu", all: true, commands: [] },
+      ],
+    );
+    const engine = new FlowSimulator("telegram", { delayScale: 0 });
+    engine.testerId = "777";
+    engine.restart(flow);
+    await engine.sendText(flow, "/start");
+    expect(botTexts(engine.getSnapshot())).toContain("secret");
+  });
+
+  it("runs the fsm_if branch once the user reached the step", async () => {
+    const flow = makeFlow([
+      cmd("start", "command", [
+        { id: bid(), type: "fsm_set", step: "waiting" },
+        {
+          id: bid(),
+          type: "fsm_if",
+          step: "waiting",
+          blocks: [{ id: bid(), type: "message", text: "on step" }],
+        },
+      ]),
+    ]);
+    const engine = freshEngine(flow);
+    await engine.sendText(flow, "/start");
+    expect(botTexts(engine.getSnapshot())).toContain("on step");
+  });
+
+  it("payment handlers that ask for input suspend without hanging the tester", async () => {
+    const flow = makeFlow([
+      cmd("paid", "payment", [{ id: bid(), type: "ask", text: "email?", variable: "email" }]),
+      cmd("buy", "command", [
+        {
+          id: bid(),
+          type: "stars_invoice",
+          title: "T",
+          description: "D",
+          payload: "p",
+          amount: 5,
+        } as Block,
+      ]),
+    ]);
+    const engine = freshEngine(flow);
+    await engine.sendText(flow, "/buy");
+    const invoice = engine.getSnapshot().feed.find((f) => f.kind === "bot" && f.invoice);
+    expect(invoice).toBeTruthy();
+    await expect(engine.payInvoice(flow, invoice!.id)).resolves.toBeUndefined();
+  });
+
   it("commands_menu stores command ids and shows their names", () => {
     const flow = makeFlow(
       [cmd("start", "command", []), cmd("help", "command", [])],

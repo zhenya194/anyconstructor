@@ -98,6 +98,21 @@ describe("subscribeRealtime", () => {
     subscribeRealtime("bot3", vi.fn());
     expect(FakeEventSource.instances).toHaveLength(1);
   });
+
+  it("unsubscribes idempotently after the room is gone", () => {
+    const unsub = subscribeRealtime("bot4", vi.fn());
+    unsub();
+    expect(() => unsub()).not.toThrow();
+  });
+
+  it("does nothing without a window (server rendering)", () => {
+    vi.stubGlobal("window", undefined);
+    const unsub = subscribeRealtime("bot5", vi.fn());
+    expect(unsub).toBeTypeOf("function");
+    expect(() => unsub()).not.toThrow();
+    expect(() => publishPresence("bot5", { selection: [], pointer: null })).not.toThrow();
+    expect(FakeEventSource.instances).toHaveLength(0);
+  });
 });
 
 describe("publishPresence", () => {

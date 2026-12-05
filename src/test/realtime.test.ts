@@ -5,6 +5,7 @@ import { peerColor, type PresenceUser, type RealtimeEvent } from "@/lib/realtime
 import {
   broadcast,
   closeConnection,
+  connectionsOfUser,
   listPeers,
   openConnection,
   sendToUsers,
@@ -196,5 +197,61 @@ describe("realtime bus", () => {
     const peers: PresenceUser[] = listPeers("missing");
     expect(peers).toEqual([]);
     expect(peerColor("user-a")).toBe(peerColor("user-a"));
+  });
+
+  it("ignores operations on unknown rooms and repeated closes", () => {
+    broadcast("missing", { type: "presence", peers: [] });
+    sendToUsers("missing", ["user-a"], { type: "presence", peers: [] });
+    const { conn } = connect("bot-5", "user-a");
+    closeConnection(conn);
+    closeConnection(conn);
+    expect(listPeers("bot-5")).toEqual([]);
+  });
+
+  it("drops a dead stream instead of breaking the fan-out", () => {
+    let fail = false;
+    const dead = openConnection({
+      botId: "bot-6",
+      userId: "user-dead",
+      name: "dead",
+      send: () => {
+        if (fail) throw new Error("stream closed");
+      },
+    });
+    const alive = connect("bot-6", "user-alive");
+
+    fail = true;
+    broadcast("bot-6", { type: "presence", peers: [] });
+    expect(listPeers("bot-6").map((p) => p.id)).toEqual([alive.conn.id]);
+
+    fail = false;
+    const deadAgain = openConnection({
+      botId: "bot-6",
+      userId: "user-dead-2",
+      name: "dead2",
+      send: () => {
+        if (fail) throw new Error("stream closed");
+      },
+    });
+    fail = true;
+    sendToUsers("bot-6", ["user-dead-2", "user-alive"], { type: "presence", peers: [] });
+    expect(connectionsOfUser("bot-6", "user-dead-2")).toEqual([]);
+    expect(connectionsOfUser("bot-6", "user-alive")).toHaveLength(1);
+
+    closeConnection(alive.conn);
+    expect(dead.id).toBeTruthy();
+    expect(deadAgain.id).toBeTruthy();
+  });
+
+  it("leaves other users' cursors untouched and lists connections per user", () => {
+    const a = connect("bot-7", "user-a");
+    const b = connect("bot-7", "user-b");
+    const updated = updateCursor("bot-7", "user-a", ["blk"], null);
+    expect(updated).toHaveLength(1);
+    expect(listPeers("bot-7").find((p) => p.id === b.conn.id)?.selection).toEqual([]);
+    expect(connectionsOfUser("bot-7", "user-a")).toHaveLength(1);
+    expect(connectionsOfUser("bot-7", "nobody")).toEqual([]);
+    closeConnection(a.conn);
+    closeConnection(b.conn);
   });
 });

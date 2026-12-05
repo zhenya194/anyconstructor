@@ -43,6 +43,8 @@ describe("creation templates", () => {
     expect(builtinTemplateRef("quiz")).toBeNull();
     expect(builtinTemplateRef("builtin:quiz:web")).toBeNull();
     expect(builtinTemplateRef("builtin:clinic:telegram")).toBeNull();
+    expect(builtinTemplateRef("builtin:")).toBeNull();
+    expect(builtinTemplateRef("builtin:quiz:discord:extra")).toBeNull();
     // Old platform-bound links keep resolving.
     expect(builtinTemplateRef("builtin:quiz:telegram")).toEqual({
       template: "quiz",

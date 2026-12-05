@@ -19,6 +19,13 @@ function makeFlow(commands: CommandBlock[]): Flow {
 }
 
 describe("journal store", () => {
+  it("unsubscribes idempotently once the bot has no listeners", () => {
+    const botId = "journal-unsubscribe-test";
+    const unsubscribe = subscribeJournalEvents(botId, () => {});
+    unsubscribe();
+    expect(() => unsubscribe()).not.toThrow();
+  });
+
   it("notifies subscribers and clears per bot", () => {
     const botId = "journal-store-test";
     let calls = 0;
