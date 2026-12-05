@@ -8,7 +8,7 @@ export function SiteHeader({
   showMarketplace = false,
 }: {
   signedIn: boolean;
-  /** The marketplace shortcut is only part of the dashboard and the legal pages. */
+  /** The marketplace shortcut is part of the landing, dashboard and legal page headers. */
   showMarketplace?: boolean;
 }) {
   const { t } = useTranslation();

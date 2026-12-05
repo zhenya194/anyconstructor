@@ -87,7 +87,7 @@ function Index() {
   }, [demoCount]);
   return (
     <div className="min-h-screen">
-      <SiteHeader signedIn={!!user} />
+      <SiteHeader signedIn={!!user} showMarketplace />
 
       <section className="bg-glow">
         <div className="mx-auto grid max-w-6xl items-center gap-12 px-6 py-20 md:grid-cols-2 md:py-28">
