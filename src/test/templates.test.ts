@@ -227,3 +227,16 @@ describe("creation templates", () => {
     );
   });
 });
+
+describe("template guards", () => {
+  it("recognises categories and statuses", async () => {
+    const { isTemplateCategory, parseTemplateStatus } = await import("@/lib/templates");
+    expect(isTemplateCategory("commerce")).toBe(true);
+    expect(isTemplateCategory("nope")).toBe(false);
+    expect(parseTemplateStatus("approved")).toBe("approved");
+    expect(parseTemplateStatus("rejected")).toBe("rejected");
+    expect(parseTemplateStatus("approved ")).toBe("approved");
+    expect(parseTemplateStatus(null)).toBe("approved");
+    expect(parseTemplateStatus("pending")).toBe("pending");
+  });
+});

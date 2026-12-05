@@ -212,3 +212,35 @@ describe("PreviewBlock", () => {
     }
   });
 });
+
+describe("PreviewBlock nested variants", () => {
+  it("renders nested containers, variables and db conditions", () => {
+    const fsmIf = {
+      id: "f1",
+      type: "fsm_if" as const,
+      step: "waiting",
+      blocks: [{ id: "f2", type: "message" as const, text: "Inside" }],
+    };
+    expect(preview(fsmIf).getByText("Inside")).toBeInTheDocument();
+
+    const listen = {
+      id: "l1",
+      type: "fsm_listen" as const,
+      step: "await",
+      variable: "answer",
+      blocks: [{ id: "l2", type: "message" as const, text: "Heard" }],
+    };
+    const listenRender = preview(listen);
+    expect(listenRender.getByText("Heard")).toBeInTheDocument();
+    expect(listenRender.getByText(/answer/)).toBeInTheDocument();
+
+    const update = {
+      id: "u1",
+      type: "db_update" as const,
+      table: "users",
+      values: [{ column: "score", value: "10" }],
+      conditions: [{ column: "id", value: "1" }],
+    };
+    expect(preview(update).container.textContent).toContain("id=1");
+  });
+});
