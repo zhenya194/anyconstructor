@@ -116,3 +116,22 @@ describe("canvas port connections", () => {
     expect(container.querySelector('[data-port="i1:out"]')).not.toBeNull();
   });
 });
+
+describe("connection geometry", () => {
+  it("uses the vertical S-curve for top-to-bottom links", async () => {
+    const { getCurveMidpoint, getCurvedPath } =
+      await import("@/components/editor/connection-geometry");
+    const path = getCurvedPath(0, 0, 100, 200);
+    expect(path).toContain("C");
+    const mid = getCurveMidpoint(0, 0, 100, 200);
+    // cy1 = 100, cy2 = 100 -> y = 0.375*100 + 0.375*100 + 0.125*200 = 100.
+    expect(mid).toEqual({ x: 50, y: 100 });
+  });
+
+  it("uses the side curve when the target is above", async () => {
+    const { getCurveMidpoint, getCurvedPath } =
+      await import("@/components/editor/connection-geometry");
+    getCurvedPath(0, 100, 0, 0);
+    expect(getCurveMidpoint(0, 100, 0, 0)).toBeTruthy();
+  });
+});

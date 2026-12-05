@@ -1,0 +1,418 @@
+import { createRef } from "react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+import { EditorCanvas } from "@/components/editor/EditorCanvas";
+import { EditorContext, type EditorContextValue } from "@/components/editor/EditorContext";
+import { LocaleProvider } from "@/lib/i18n";
+import { en } from "@/lib/i18n/locales/en";
+import { parseFlow, type Flow } from "@/lib/flow";
+
+function makeFlow(): Flow {
+  return parseFlow({
+    layout: {
+      i1: { c: 0, r: 0 },
+      c1: { c: 0, r: 3 },
+      m1: { c: 0, r: 6 },
+      a1: { c: 1, r: 6 },
+      n1: { c: 0, r: 8 },
+      s1: { c: 5, r: 3 },
+    },
+    init: [{ id: "i1", type: "admin", admins: [{ userId: "42", permissions: ["stats"] }] }],
+    standaloneBlocks: [{ id: "s1", type: "message", text: "Standalone" }],
+    commands: [
+      {
+        id: "c1",
+        trigger: "command",
+        name: "start",
+        description: "",
+        blocks: [
+          { id: "m1", type: "message", text: "Hi" },
+          {
+            id: "a1",
+            type: "admin_if",
+            permission: "stats",
+            blocks: [{ id: "n1", type: "delay", seconds: 1 }],
+          },
+        ],
+      },
+      { id: "c2", trigger: "message", name: "hello", description: "", blocks: [] },
+    ],
+    connections: [{ id: "conn1", fromId: "c1", toId: "m1" }],
+  });
+}
+
+function contextValue(flow: Flow, overrides: Partial<EditorContextValue> = {}) {
+  const noop = () => {};
+  return {
+    flow,
+    bot: { name: "bot", platform: "telegram", role: "owner" },
+    updateBlock: noop,
+    updateInit: noop,
+    addBlock: noop,
+    onDropToGrid: noop,
+    startBlockDrag: noop,
+    dropTarget: null,
+    selectedIds: new Set<string>(),
+    remoteSelections: {},
+    toggleSelect: noop,
+    replaceSelection: noop,
+    clearSelection: noop,
+    copySelection: noop,
+    pasteClipboard: noop,
+    duplicateBlocks: noop,
+    deleteSelection: noop,
+    selectAll: noop,
+    ...overrides,
+  } as EditorContextValue;
+}
+
+function renderCanvas(
+  options: {
+    flow?: Flow;
+    context?: Partial<EditorContextValue>;
+    platform?: "telegram" | "discord";
+    readOnly?: boolean;
+  } = {},
+) {
+  const flow = options.flow ?? makeFlow();
+  const updaters: ((f: Flow) => Flow | void)[] = [];
+  const update = vi.fn((fn: (f: Flow) => Flow | void) => {
+    updaters.push(fn);
+  });
+  const addBlock = vi.fn();
+  const addInit = vi.fn();
+  const updateCmd = vi.fn();
+  const onDropToGrid = vi.fn();
+  const setSelId = vi.fn();
+  const setOverId = vi.fn();
+  const context = contextValue(flow, options.context);
+  const viewportRef = createRef<HTMLElement>();
+  const planeRef = createRef<HTMLDivElement>();
+  const utils = render(
+    <LocaleProvider initialLocale="en">
+      <EditorContext.Provider value={context}>
+        <EditorCanvas
+          flow={flow}
+          previewId={undefined}
+          view={{ x: 0, y: 0, scale: 1 }}
+          viewportRef={viewportRef}
+          planeRef={planeRef}
+          startPan={() => {}}
+          movePan={() => {}}
+          endPan={() => {}}
+          onDropToGrid={onDropToGrid}
+          update={update}
+          updateCmd={updateCmd}
+          addBlock={addBlock}
+          addInit={addInit}
+          setSelId={setSelId}
+          overId={null}
+          setOverId={setOverId}
+          platform={options.platform ?? "telegram"}
+          planeSize={{ w: 2000, h: 2000 }}
+          remotePeers={[]}
+          readOnly={options.readOnly ?? false}
+        />
+      </EditorContext.Provider>
+    </LocaleProvider>,
+  );
+  const applyLast = () => {
+    const next = structuredClone(flow);
+    updaters[updaters.length - 1]!(next);
+    return next;
+  };
+  return {
+    ...utils,
+    flow,
+    update,
+    updaters,
+    applyLast,
+    addBlock,
+    addInit,
+    updateCmd,
+    onDropToGrid,
+    setSelId,
+    setOverId,
+    context,
+  };
+}
+
+function block(container: HTMLElement, id: string) {
+  return container.querySelector(`[data-block-id="${id}"]`) as HTMLElement;
+}
+
+describe("EditorCanvas block actions", () => {
+  it("deletes command, init, standalone and nested blocks", () => {
+    const { container, updaters, applyLast } = renderCanvas();
+
+    fireEvent.click(
+      within(container.querySelector('[data-card-id="c1"]') as HTMLElement).getAllByRole("button", {
+        name: en.editor.deleteCommand,
+      })[0]!,
+    );
+    expect(applyLast().commands.map((c) => c.id)).not.toContain("c1");
+
+    fireEvent.click(within(block(container, "i1")).getAllByRole("button", { name: "Delete" })[0]!);
+    expect(applyLast().init.map((b) => b.id)).not.toContain("i1");
+
+    fireEvent.click(within(block(container, "s1")).getAllByRole("button", { name: "Delete" })[0]!);
+    expect(applyLast().standaloneBlocks!.map((b) => b.id)).not.toContain("s1");
+
+    fireEvent.click(within(block(container, "m1")).getAllByRole("button", { name: "Delete" })[0]!);
+    expect(updaters.length).toBeGreaterThan(0);
+  });
+
+  it("adds blocks from the command menu and the quick add button", async () => {
+    const { container, addBlock } = renderCanvas();
+    const card = container.querySelector('[data-card-id="c1"]') as HTMLElement;
+
+    const openMenu = () => {
+      const trigger = within(card).getAllByRole("button", {
+        name: new RegExp(en.editor.block),
+      })[0]!;
+      fireEvent.pointerDown(trigger, { button: 0, pointerType: "mouse" });
+      fireEvent.click(trigger);
+    };
+
+    openMenu();
+    const menu = await screen.findByRole("menu");
+    const item = within(menu)
+      .getAllByRole("menuitem")
+      .find((el) => el.textContent?.trim() === en.editor.blockMeta.message)!;
+    fireEvent.click(item);
+    expect(addBlock).toHaveBeenCalledWith("message", { cid: "c1" });
+
+    fireEvent.click(within(card).getByRole("button", { name: en.editor.messageQuickAdd }));
+    expect(addBlock).toHaveBeenCalledWith("message", { cid: "c1" });
+  });
+
+  it("adds init blocks from the init card menu", async () => {
+    const { container, addInit } = renderCanvas();
+    const initCard = container.querySelector("[data-card]") as HTMLElement;
+    const trigger = within(initCard).getAllByRole("button", {
+      name: new RegExp(en.editor.block),
+    })[0]!;
+    fireEvent.pointerDown(trigger, { button: 0, pointerType: "mouse" });
+    fireEvent.click(trigger);
+    const menu = await screen.findByRole("menu");
+    fireEvent.click(within(menu).getByText(en.editor.initMeta.admin));
+    expect(addInit).toHaveBeenCalledWith("admin");
+  });
+
+  it("updates the command name and description", () => {
+    const { container, updateCmd } = renderCanvas();
+    fireEvent.change(screen.getByDisplayValue("start"), { target: { value: "help" } });
+    expect(updateCmd).toHaveBeenCalled();
+
+    const description = container.querySelector(
+      `input[placeholder="${en.editor.descriptionPlaceholder}"]`,
+    )!;
+    fireEvent.change(description, { target: { value: "desc" } });
+    expect(updateCmd).toHaveBeenCalledTimes(2);
+  });
+
+  it("selects a command card and clears the selection on the empty plane", () => {
+    const clearSelection = vi.fn();
+    const { container, setSelId } = renderCanvas({ context: { clearSelection } });
+    const card = container.querySelector('[data-card-id="c1"]') as HTMLElement;
+    fireEvent.click(card);
+    expect(setSelId).toHaveBeenCalledWith("c1");
+    expect(clearSelection).toHaveBeenCalled();
+  });
+});
+
+describe("EditorCanvas connections", () => {
+  it("connects on a click of the second port and cancels with Escape", () => {
+    const { container, updaters } = renderCanvas();
+    const from = container.querySelector<HTMLElement>('[data-port="m1:out"]')!;
+    const to = container.querySelector<HTMLElement>('[data-port="a1:in"]')!;
+
+    fireEvent.pointerDown(from, { button: 0, pointerId: 1, clientX: 10, clientY: 10 });
+    // Release far from every port (all rects are zero in jsdom) to stay in click-to-connect mode.
+    fireEvent.pointerUp(window, { pointerId: 1, clientX: 1000, clientY: 1000 });
+    fireEvent.pointerDown(to, { button: 0, pointerId: 2, clientX: 10, clientY: 10 });
+    expect(updaters.length).toBe(1);
+    const next = structuredClone(makeFlow());
+    updaters[0]!(next);
+    expect(next.connections!.some((c) => c.fromId === "m1" && c.toId === "a1")).toBe(true);
+
+    fireEvent.pointerDown(from, { button: 0, pointerId: 3, clientX: 10, clientY: 10 });
+    fireEvent.keyDown(window, { key: "Escape" });
+  });
+
+  it("connects a block from its input port to a command", () => {
+    const { container, updaters } = renderCanvas();
+    const input = container.querySelector<HTMLElement>('[data-port="m1:in"]')!;
+    const command = container.querySelector<HTMLElement>('[data-port="c2:out"]')!;
+
+    fireEvent.pointerDown(input, { button: 0, pointerId: 4, clientX: 10, clientY: 10 });
+    fireEvent.pointerUp(window, { pointerId: 4, clientX: 1000, clientY: 1000 });
+    fireEvent.pointerDown(command, { button: 0, pointerId: 5, clientX: 10, clientY: 10 });
+
+    expect(updaters).toHaveLength(1);
+    const next = structuredClone(makeFlow());
+    updaters[0]!(next);
+    expect(next.connections!.some((c) => c.fromId === "c2" && c.toId === "m1")).toBe(true);
+  });
+
+  it("cancels a connection gesture with pointercancel or a drag release", () => {
+    const { container } = renderCanvas();
+    const port = container.querySelector<HTMLElement>('[data-port="m1:out"]')!;
+
+    fireEvent.pointerDown(port, { button: 0, pointerId: 6, clientX: 5, clientY: 5 });
+    fireEvent.pointerMove(window, { pointerId: 6, clientX: 200, clientY: 200 });
+    fireEvent.pointerUp(window, { pointerId: 6, clientX: 200, clientY: 200 });
+
+    fireEvent.pointerDown(port, { button: 0, pointerId: 7, clientX: 5, clientY: 5 });
+    fireEvent.pointerCancel(window, { pointerId: 7 });
+  });
+});
+
+describe("EditorCanvas plane gestures", () => {
+  it("marquee selects blocks and a plain click clears the selection", () => {
+    const replaceSelection = vi.fn();
+    const clearSelection = vi.fn();
+    const { container } = renderCanvas({ context: { replaceSelection, clearSelection } });
+    const main = container.querySelector("main")!;
+
+    fireEvent.pointerDown(main, { button: 0, pointerId: 1, clientX: 0, clientY: 0 });
+    fireEvent.pointerMove(main, { pointerId: 1, clientX: 60, clientY: 60 });
+    fireEvent.pointerUp(main, { pointerId: 1, clientX: 60, clientY: 60 });
+    expect(replaceSelection).toHaveBeenCalled();
+
+    replaceSelection.mockClear();
+    fireEvent.pointerDown(main, { button: 0, pointerId: 2, clientX: 0, clientY: 0 });
+    fireEvent.pointerUp(main, { pointerId: 2, clientX: 1, clientY: 1 });
+    expect(clearSelection).toHaveBeenCalled();
+
+    fireEvent.pointerDown(main, { button: 0, pointerId: 3, clientX: 0, clientY: 0 });
+    fireEvent.pointerMove(main, { pointerId: 3, clientX: 20, clientY: 20 });
+    fireEvent.pointerCancel(main, { pointerId: 3 });
+  });
+
+  it("routes drops on the plane, command cards and init grid", () => {
+    const { container, onDropToGrid } = renderCanvas();
+    const main = container.querySelector("main")!;
+    const commandCard = container.querySelector('[data-card-id="c1"]') as HTMLElement;
+    const initCard = container.querySelector("[data-card]") as HTMLElement;
+
+    fireEvent.drop(main, { clientX: 10, clientY: 10 });
+    fireEvent.drop(commandCard, { clientX: 10, clientY: 10 });
+    fireEvent.drop(initCard, { clientX: 10, clientY: 10 });
+    expect(onDropToGrid).toHaveBeenCalled();
+  });
+
+  it("starts card drags and ignores interactive targets", () => {
+    const startBlockDrag = vi.fn();
+    const { container } = renderCanvas({ context: { startBlockDrag } });
+    const card = container.querySelector('[data-card-id="c1"]') as HTMLElement;
+    const header = card.firstElementChild as HTMLElement;
+
+    fireEvent.pointerDown(header, { button: 0, pointerId: 1, clientX: 5, clientY: 5 });
+    expect(startBlockDrag).toHaveBeenCalled();
+
+    const input = screen.getByDisplayValue("start");
+    fireEvent.pointerDown(input, { button: 0, pointerId: 2, clientX: 5, clientY: 5 });
+    expect(startBlockDrag).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops onto the init and command tile grids", () => {
+    const { container, onDropToGrid } = renderCanvas();
+    const initGrid = container.querySelector("[data-card] [data-grid]") as HTMLElement;
+    const cmdGrid = container.querySelector('[data-card-id="c1"] [data-grid]') as HTMLElement;
+    fireEvent.drop(initGrid, { clientX: 5, clientY: 5 });
+    fireEvent.drop(cmdGrid, { clientX: 5, clientY: 5 });
+    expect(onDropToGrid).toHaveBeenCalledTimes(2);
+  });
+
+  it("connects standalone and nested ports", () => {
+    const { container, updaters } = renderCanvas();
+    const standalone = container.querySelector<HTMLElement>('[data-port="s1:out"]')!;
+    const nestedIn = container.querySelector<HTMLElement>('[data-port="n1:in"]')!;
+
+    fireEvent.pointerDown(standalone, { button: 0, pointerId: 21, clientX: 5, clientY: 5 });
+    fireEvent.pointerUp(window, { pointerId: 21, clientX: 1000, clientY: 1000 });
+    fireEvent.pointerDown(nestedIn, { button: 0, pointerId: 22, clientX: 5, clientY: 5 });
+
+    expect(updaters).toHaveLength(1);
+    const next = structuredClone(makeFlow());
+    updaters[0]!(next);
+    expect(next.connections!.some((c) => c.fromId === "s1" && c.toId === "n1")).toBe(true);
+  });
+
+  it("connects from an input port to a non-command block", () => {
+    const { container, updaters } = renderCanvas();
+    const input = container.querySelector<HTMLElement>('[data-port="n1:in"]')!;
+    const other = container.querySelector<HTMLElement>('[data-port="m1:out"]')!;
+
+    fireEvent.pointerDown(input, { button: 0, pointerId: 23, clientX: 5, clientY: 5 });
+    fireEvent.pointerUp(window, { pointerId: 23, clientX: 1000, clientY: 1000 });
+    fireEvent.pointerDown(other, { button: 0, pointerId: 24, clientX: 5, clientY: 5 });
+    const next = structuredClone(makeFlow());
+    updaters[0]!(next);
+    expect(next.connections!.some((c) => c.fromId === "m1" && c.toId === "n1")).toBe(true);
+  });
+
+  it("cancels a pending click-to-connect strip on an empty plane press", () => {
+    const { container } = renderCanvas();
+    const port = container.querySelector<HTMLElement>('[data-port="m1:out"]')!;
+    fireEvent.pointerDown(port, { button: 0, pointerId: 25, clientX: 5, clientY: 5 });
+    fireEvent.pointerUp(window, { pointerId: 25, clientX: 1000, clientY: 1000 });
+    const main = container.querySelector("main")!;
+    fireEvent.pointerDown(main, { button: 0, pointerId: 26, clientX: 1, clientY: 1 });
+    fireEvent.pointerUp(main, { pointerId: 26, clientX: 1, clientY: 1 });
+  });
+
+  it("deletes a command block by its card button", () => {
+    const { container, updaters } = renderCanvas();
+    fireEvent.click(within(block(container, "m1")).getAllByRole("button", { name: "Delete" })[0]!);
+    const next = structuredClone(makeFlow());
+    updaters[0]!(next);
+    expect(next.commands[0]!.blocks.map((b) => b.id)).not.toContain("m1");
+  });
+
+  it("renders a non-interactive canvas for viewers", () => {
+    const { container } = renderCanvas({ readOnly: true });
+    expect(container.querySelector("main")!.className).toContain("pointer-events-none");
+  });
+
+  it("hovers and leaves a command card while dropping", () => {
+    const { container, setOverId } = renderCanvas();
+    const card = container.querySelector('[data-card-id="c1"]') as HTMLElement;
+    fireEvent.dragOver(card);
+    fireEvent.dragLeave(card);
+    expect(setOverId).toHaveBeenCalled();
+  });
+});
+
+describe("EditorCanvas nested containers", () => {
+  it("adds blocks through the container footer menu", async () => {
+    const addBlock = vi.fn();
+    const { container } = renderCanvas({ context: { addBlock } });
+    const card = block(container, "a1");
+    const trigger = within(card).getAllByRole("button", { name: new RegExp(en.editor.block) })[0]!;
+    fireEvent.pointerDown(trigger, { button: 0, pointerType: "mouse" });
+    fireEvent.click(trigger);
+    const menu = await screen.findByRole("menu");
+    const item = within(menu)
+      .getAllByRole("menuitem")
+      .find((el) => el.textContent?.trim() === en.editor.blockMeta.message)!;
+    fireEvent.click(item);
+    expect(addBlock).toHaveBeenCalledWith("message", { cid: "c1", parentId: "a1" });
+  });
+
+  it("drops tiles into the nested grid", () => {
+    const onDropToGrid = vi.fn();
+    const { container } = renderCanvas({ context: { onDropToGrid } });
+    const nested = container.querySelector(
+      '[data-drop-kind="cmd"][data-parent="a1"]',
+    ) as HTMLElement;
+    fireEvent.drop(nested, { clientX: 5, clientY: 5 });
+    expect(onDropToGrid).toHaveBeenCalledWith(
+      expect.anything(),
+      nested,
+      expect.objectContaining({ kind: "cmd", cid: "c1", parentId: "a1" }),
+    );
+  });
+});

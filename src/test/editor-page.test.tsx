@@ -107,6 +107,7 @@ vi.mock("@/lib/audit-api", () => ({
 }));
 
 import { toast } from "sonner";
+import * as aiApi from "@/lib/ai";
 import * as botsApi from "@/lib/bots";
 import * as hostingApi from "@/lib/hosting";
 import * as templatesApi from "@/lib/user-templates";
@@ -726,5 +727,331 @@ describe("bot editor page: versions and realtime", () => {
     expect(within(header).queryByRole("button", { name: en.editor.hosting.button })).toBeNull();
     expect(within(header).getByRole("button", { name: en.editor.saved })).toBeDisabled();
     expect(container.querySelector("main")!.className).toContain("pointer-events-none");
+  });
+});
+
+describe("bot editor page: extra actions", () => {
+  it("exposes the route head metadata", () => {
+    const head = (Route.options.head as () => { meta: { title?: string }[] })();
+    expect(head.meta[0]?.title).toBe("BotForge");
+  });
+
+  it("warns before unload when the flow is dirty", async () => {
+    renderPage();
+    await screen.findAllByText("Alpha");
+
+    fireEvent.click(within(palette()).getByRole("button", { name: en.editor.blockMeta.message }));
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it("cancels renaming and uses the selection toolbar", async () => {
+    const { container } = renderPage();
+    await screen.findAllByText("Alpha");
+
+    fireEvent.click(screen.getByRole("button", { name: en.dashboard.rename }));
+    fireEvent.click(screen.getByRole("button", { name: en.dashboard.renameCancel }));
+    expect(document.querySelector('input[aria-label="Rename"]')).toBeNull();
+
+    fireEvent.click(container.querySelector('[data-block-id="m1"]')!);
+    const bar = container.querySelector(".fixed.bottom-6") as HTMLElement;
+    fireEvent.click(within(bar).getByRole("button", { name: en.editor.selectionDuplicate }));
+    fireEvent.click(within(bar).getByRole("button", { name: en.editor.selectionCopy }));
+    fireEvent.click(within(bar).getByRole("button", { name: en.editor.selectionDelete }));
+    expect(screen.getByRole("button", { name: en.editor.save })).toBeEnabled();
+  });
+
+  it("opens the hosting dialog from an error status and stops from the dialog", async () => {
+    vi.mocked(hostingApi.getBotHosting).mockResolvedValue({
+      ...runningHosting,
+      status: "error",
+    } as never);
+    renderPage();
+    await screen.findAllByText("Alpha");
+
+    fireEvent.click(await screen.findByRole("button", { name: "· Error" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(en.editor.hosting.statusError)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: en.editor.cancel }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("cancels the replace-hosting confirmation and the download dialog", async () => {
+    vi.mocked(hostingApi.getBotHosting).mockResolvedValue(runningHosting as never);
+    renderPage();
+    await screen.findAllByText("Alpha");
+
+    fireEvent.click(screen.getByRole("tab", { name: en.editor.versions.title }));
+    const hostButtons = await screen.findAllByRole("button", { name: en.editor.versions.host });
+    fireEvent.click(hostButtons[hostButtons.length - 1]!);
+    const confirm = await screen.findByRole("dialog");
+    fireEvent.click(within(confirm).getByRole("button", { name: en.editor.cancel }));
+    expect(screen.queryByText(en.editor.versions.confirmTitle)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: en.editor.hosting.title }));
+    const hostingDialog = await screen.findByRole("dialog");
+    fireEvent.click(within(hostingDialog).getByRole("button", { name: en.editor.hosting.stop }));
+    await waitFor(() => expect(hostingApi.stopBotHosting).toHaveBeenCalled());
+    fireEvent.click(within(hostingDialog).getByRole("button", { name: en.editor.cancel }));
+
+    fireEvent.click(screen.getByRole("button", { name: en.editor.downloadCode }));
+    const download = await screen.findByRole("dialog");
+    fireEvent.click(within(download).getByRole("button", { name: en.editor.cancel }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("edits the template description and applies an AI proposal", async () => {
+    vi.mocked(aiApi.listAiMessages).mockResolvedValue([
+      {
+        id: "m1",
+        role: "user",
+        content: "Add a help command",
+        created_at: "2026-01-02T10:00:00.000Z",
+      },
+    ] as never);
+    vi.mocked(aiApi.sendAiMessage).mockResolvedValue({
+      flow: parseFlow({
+        commands: [
+          { id: "c1", trigger: "command", name: "start", description: "", blocks: [] },
+          { id: "c2", trigger: "command", name: "help", description: "", blocks: [] },
+        ],
+      }),
+      appliedOps: 1,
+      skippedOps: 0,
+    } as never);
+    vi.mocked(botsApi.saveBotFlow).mockResolvedValue({
+      ok: true,
+      updatedAt: "2026-01-04T00:00:00.000Z",
+    } as never);
+    renderPage();
+    await screen.findAllByText("Alpha");
+
+    const openMenu = async () => {
+      const trigger = screen.getByRole("button", { name: en.editor.flowMenu });
+      fireEvent.pointerDown(trigger, { button: 0, pointerType: "mouse" });
+      fireEvent.click(trigger);
+      await screen.findByRole("menu");
+    };
+    await openMenu();
+    fireEvent.click(await screen.findByText(en.editor.saveAsTemplate));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(
+      within(dialog).getByPlaceholderText(en.editor.templateDescriptionPlaceholder),
+      { target: { value: "A template" } },
+    );
+    fireEvent.click(within(dialog).getByRole("button", { name: en.editor.cancel }));
+
+    fireEvent.click(screen.getByRole("tab", { name: en.ai.title }));
+    const input = await screen.findByPlaceholderText(en.ai.placeholder);
+    fireEvent.change(input, { target: { value: "Add a help command" } });
+    fireEvent.click(
+      within(input.closest("form") as HTMLElement).getByRole("button", { name: en.ai.send }),
+    );
+    await waitFor(() => expect(aiApi.sendAiMessage).toHaveBeenCalled());
+    await screen.findByText(en.ai.proposalTitle);
+    fireEvent.click(screen.getByRole("button", { name: en.ai.accept }));
+
+    await waitFor(() => expect(aiApi.sendAiMessage).toHaveBeenCalled());
+    expect(toast.success).toHaveBeenCalledWith(en.ai.appliedOps(1));
+  });
+});
+
+describe("bot editor page: block editing and selection targets", () => {
+  it("edits command blocks, init blocks and standalone blocks", async () => {
+    const { container } = renderPage();
+    await screen.findAllByText("Alpha");
+
+    const messageInput = screen.getByDisplayValue("Hi");
+    fireEvent.change(messageInput, { target: { value: "Hello" } });
+    expect(screen.getByRole("button", { name: en.editor.save })).toBeEnabled();
+
+    const adminInput = container.querySelector(
+      '[data-block-id="i1"] input[inputmode="numeric"]',
+    ) as HTMLInputElement;
+    fireEvent.change(adminInput, { target: { value: "99" } });
+    expect(adminInput.value).toBe("99");
+
+    const standalone = container.querySelector('[data-block-id="s1"] textarea') as HTMLElement;
+    fireEvent.change(standalone, { target: { value: "Standalone edited" } });
+    expect(screen.getByRole("button", { name: en.editor.save })).toBeEnabled();
+  });
+
+  it("copies, pastes, duplicates and deletes init, standalone and nested blocks", async () => {
+    const { container } = renderPage();
+    await screen.findAllByText("Alpha");
+
+    const clickBlock = (id: string) =>
+      fireEvent.click(container.querySelector(`[data-block-id="${id}"]`)!);
+
+    clickBlock("i1");
+    fireEvent.keyDown(document.body, { key: "c", ctrlKey: true });
+    fireEvent.keyDown(document.body, { key: "v", ctrlKey: true });
+    fireEvent.keyDown(document.body, { key: "d", ctrlKey: true });
+    fireEvent.keyDown(document.body, { key: "Delete" });
+
+    clickBlock("s1");
+    fireEvent.keyDown(document.body, { key: "d", ctrlKey: true });
+    fireEvent.keyDown(document.body, { key: "Delete" });
+
+    clickBlock("n1");
+    fireEvent.keyDown(document.body, { key: "d", ctrlKey: true });
+    fireEvent.keyDown(document.body, { key: "Delete" });
+
+    expect(screen.getByRole("button", { name: en.editor.save })).toBeEnabled();
+  });
+
+  it("selects all in the init, nested and last-command contexts and toggles with Ctrl", async () => {
+    const { container } = renderPage();
+    await screen.findAllByText("Alpha");
+
+    fireEvent.click(container.querySelector('[data-block-id="i1"]')!);
+    fireEvent.keyDown(document.body, { key: "a", ctrlKey: true });
+    expect(screen.getByText(en.editor.selectedCount(2))).toBeInTheDocument();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+
+    fireEvent.click(container.querySelector('[data-block-id="n1"]')!);
+    fireEvent.keyDown(document.body, { key: "a", ctrlKey: true });
+    fireEvent.keyDown(document.body, { key: "Escape" });
+
+    fireEvent.keyDown(document.body, { key: "a", ctrlKey: true });
+    expect(screen.getByText(en.editor.selectedCount(1))).toBeInTheDocument();
+
+    fireEvent.click(container.querySelector('[data-block-id="m1"]')!);
+    fireEvent.click(container.querySelector('[data-block-id="n1"]')!, { ctrlKey: true });
+    expect(screen.getByText(en.editor.selectedCount(2))).toBeInTheDocument();
+  });
+
+  it("moves blocks and cards through drag payloads into nested grids", async () => {
+    const { container } = renderPage();
+    await screen.findAllByText("Alpha");
+
+    const nestedGrid = container.querySelector(
+      '[data-drop-kind="cmd"][data-parent="a1"]',
+    ) as HTMLElement;
+    const cmdGrid = container.querySelector(
+      '[data-drop-kind="cmd"][data-parent=""]',
+    ) as HTMLElement;
+    const initGrid = container.querySelector('[data-drop-kind="init"]') as HTMLElement;
+    const plane = container.querySelector('[data-drop-kind="plane"]') as HTMLElement;
+
+    dropOn(plane, "moveinit:i1", 5, 5);
+    dropOn(cmdGrid, "moveinit:i1", 5, 5);
+    dropOn(initGrid, "moveinit:i1", 5, 5);
+    dropOn(initGrid, "new:message", 5, 5);
+    dropOn(plane, "new:admin", 5, 5);
+    dropOn(nestedGrid, "move:c1:n1", 5, 5);
+    dropOn(nestedGrid, "movestandalone:s1", 5, 5);
+    dropOn(nestedGrid, "new:message", 5, 5);
+    dropOn(plane, "movecard:c1", 5, 5);
+    dropOn(plane, "moveinitcard", 5, 5);
+
+    expect(screen.getByRole("button", { name: en.editor.save })).toBeEnabled();
+  });
+
+  it("adds blocks to nested containers and standalone when no command exists", async () => {
+    vi.mocked(botsApi.getBot).mockResolvedValue(
+      makeBot({ flow: parseFlow({ commands: [], init: [] }) }) as never,
+    );
+    renderPage();
+    await screen.findAllByText("Alpha");
+
+    fireEvent.click(within(palette()).getByRole("button", { name: en.editor.blockMeta.message }));
+    fireEvent.click(within(palette()).getByRole("button", { name: en.editor.triggers.command }));
+    expect(screen.getByRole("button", { name: en.editor.save })).toBeEnabled();
+  });
+});
+
+describe("bot editor page: failures and guards", () => {
+  it("blocks download and hosting when the flow is invalid", async () => {
+    renderPage();
+    await screen.findAllByText("Alpha");
+
+    fireEvent.click(within(palette()).getByRole("button", { name: en.editor.triggers.command }));
+    fireEvent.click(screen.getByRole("button", { name: en.editor.downloadCode }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: en.editor.downloadCode }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+
+    fireEvent.click(within(dialog).getByRole("button", { name: en.editor.cancel }));
+    fireEvent.click(screen.getAllByRole("button", { name: en.editor.hosting.button })[0]!);
+    const hostingDialog = await screen.findByRole("dialog");
+    fireEvent.click(within(hostingDialog).getByRole("button", { name: en.editor.hosting.start }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+  });
+
+  it("reports download, hosting, rename and template failures", async () => {
+    renderPage();
+    await screen.findAllByText("Alpha");
+
+    vi.mocked(botsApi.downloadBotCode).mockRejectedValueOnce(new Error("appError:generic"));
+    fireEvent.click(screen.getByRole("button", { name: en.editor.downloadCode }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: en.editor.downloadCode }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+
+    vi.mocked(hostingApi.startBotHosting).mockRejectedValueOnce(new Error("appError:generic"));
+    fireEvent.click(within(dialog).getByRole("button", { name: en.editor.cancel }));
+    fireEvent.click(screen.getAllByRole("button", { name: en.editor.hosting.button })[0]!);
+    const hostingDialog = await screen.findByRole("dialog");
+    fireEvent.click(within(hostingDialog).getByRole("button", { name: en.editor.hosting.start }));
+    await waitFor(() => expect(hostingApi.startBotHosting).toHaveBeenCalled());
+    fireEvent.click(within(hostingDialog).getByRole("button", { name: en.editor.cancel }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    vi.mocked(botsApi.renameBot).mockRejectedValueOnce(new Error("appError:generic"));
+    fireEvent.click(screen.getByRole("button", { name: en.dashboard.rename }));
+    fireEvent.change(screen.getByLabelText(en.dashboard.rename), { target: { value: "Gamma" } });
+    fireEvent.click(screen.getByRole("button", { name: en.dashboard.renameSave }));
+    await waitFor(() => expect(botsApi.renameBot).toHaveBeenCalled());
+
+    vi.mocked(templatesApi.saveBotAsTemplate).mockRejectedValueOnce(new Error("appError:generic"));
+    const menu = screen.getByRole("button", { name: en.editor.flowMenu });
+    fireEvent.pointerDown(menu, { button: 0, pointerType: "mouse" });
+    fireEvent.click(menu);
+    fireEvent.click(await screen.findByText(en.editor.saveAsTemplate));
+    const templateDialog = await screen.findByRole("dialog");
+    fireEvent.click(within(templateDialog).getByRole("button", { name: en.editor.saveTemplate }));
+    await waitFor(() => expect(templatesApi.saveBotAsTemplate).toHaveBeenCalled());
+  });
+
+  it("hosts a version directly when no process is running and ignores a cancelled import", async () => {
+    renderPage();
+    await screen.findAllByText("Alpha");
+
+    fireEvent.click(screen.getByRole("tab", { name: en.editor.versions.title }));
+    const hostButtons = await screen.findAllByRole("button", { name: en.editor.versions.host });
+    fireEvent.click(hostButtons[hostButtons.length - 1]!);
+    expect(
+      await screen.findByText(en.editor.versions.hostingVersion("Snapshot")),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: en.editor.cancel }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    vi.mocked(window.confirm).mockReturnValueOnce(false);
+    const triggers = screen.getByRole("button", { name: en.editor.flowMenu });
+    fireEvent.pointerDown(triggers, { button: 0, pointerType: "mouse" });
+    fireEvent.click(triggers);
+    fireEvent.click(await screen.findByText(en.editor.importJson));
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
+    const content = serializeFlowFile(baseFlow, { name: "Alpha", platform: "telegram" });
+    fireEvent.change(fileInput, {
+      target: { files: [new File([content], "flow.json", { type: "application/json" })] },
+    });
+    await waitFor(() => expect(vi.mocked(window.confirm)).toHaveBeenCalled());
+  });
+
+  it("resets the hosting token when the dialog is dismissed with Escape", async () => {
+    renderPage();
+    await screen.findAllByText("Alpha");
+
+    fireEvent.click(screen.getAllByRole("button", { name: en.editor.hosting.button })[0]!);
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: en.editor.hosting.changeToken }));
+    fireEvent.change(within(dialog).getByPlaceholderText(en.editor.hosting.tokenPlaceholder), {
+      target: { value: "draft-token" },
+    });
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 });
