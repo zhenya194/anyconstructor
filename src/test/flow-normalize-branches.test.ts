@@ -616,4 +616,54 @@ describe("filterFlowForPlatform and getCommandBlocks", () => {
       "b1",
     ]);
   });
+
+  it("follows a chain that starts at any command block, not only the last one", () => {
+    const flow = flowOf([command("c1", [message("b1"), message("b2")])], {
+      standaloneBlocks: [message("s1"), message("s2")],
+      connections: [
+        { id: "e1", fromId: "b1", toId: "s1", fromPort: "out", toPort: "in" },
+        { id: "e2", fromId: "s1", toId: "s2" },
+      ],
+    });
+    expect(getCommandBlocks(flow.commands[0]!, flow).map((b) => b.id)).toEqual([
+      "b1",
+      "b2",
+      "s1",
+      "s2",
+    ]);
+  });
+
+  it("runs a standalone block linked into a command block before it", () => {
+    const flow = flowOf([command("c1", [message("b1"), message("b2")])], {
+      standaloneBlocks: [message("s1")],
+      connections: [{ id: "e1", fromId: "s1", toId: "b2", fromPort: "out", toPort: "in" }],
+    });
+    expect(getCommandBlocks(flow.commands[0]!, flow).map((b) => b.id)).toEqual(["b1", "s1", "b2"]);
+  });
+
+  it("reorders command blocks when their strips point the other way", () => {
+    const flow = flowOf([command("c1", [message("b1"), message("b2")])], {
+      connections: [{ id: "e1", fromId: "b2", toId: "b1", fromPort: "out", toPort: "in" }],
+    });
+    expect(getCommandBlocks(flow.commands[0]!, flow).map((b) => b.id)).toEqual(["b2", "b1"]);
+  });
+
+  it("starts from the command card when it has no blocks of its own", () => {
+    const flow = flowOf([command("c1", [])], {
+      standaloneBlocks: [message("s1"), message("s2")],
+      connections: [
+        { id: "e1", fromId: "c1", toId: "s1", fromPort: "out", toPort: "in" },
+        { id: "e2", fromId: "s1", toId: "s2" },
+      ],
+    });
+    expect(getCommandBlocks(flow.commands[0]!, flow).map((b) => b.id)).toEqual(["s1", "s2"]);
+  });
+
+  it("does not leak another command's blocks into a handler through a strip", () => {
+    const flow = flowOf([command("c1", [message("b1")]), command("c2", [message("b2")])], {
+      connections: [{ id: "e1", fromId: "b1", toId: "b2" }],
+    });
+    expect(getCommandBlocks(flow.commands[0]!, flow).map((b) => b.id)).toEqual(["b1"]);
+    expect(getCommandBlocks(flow.commands[1]!, flow).map((b) => b.id)).toEqual(["b2"]);
+  });
 });
