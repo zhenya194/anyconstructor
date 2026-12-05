@@ -602,3 +602,69 @@ describe("Landing page", () => {
     expect(screen.getByText(en.landing.featuresTitle)).toBeInTheDocument();
   });
 });
+
+describe("route heads and guards", () => {
+  it("exposes metadata for landing, reset and authenticated pages", () => {
+    for (const route of [IndexRoute, ResetPasswordRoute, AccountRoute, SessionsRoute]) {
+      const head = (route.options.head as () => { meta: { title?: string }[] })();
+      expect(head.meta[0]?.title).toBeTruthy();
+    }
+  });
+
+  it("resolves an optional session for public pages", async () => {
+    vi.mocked(auth.getSessionUser).mockResolvedValue(null as never);
+    const result = await (IndexRoute.options.beforeLoad as () => Promise<{ user: unknown }>)();
+    expect(result.user).toBeNull();
+  });
+});
+
+describe("reset password edge cases", () => {
+  it("rejects mismatched passwords without calling the API", async () => {
+    routerState.params = { token: "tok" };
+    vi.mocked(auth.checkPasswordReset).mockResolvedValue({ valid: true });
+    renderPage(ResetPasswordRoute.options.component);
+
+    await screen.findByText(en.auth.resetTitle);
+    fireEvent.change(screen.getByLabelText(en.auth.resetPasswordLabel), {
+      target: { value: "one" },
+    });
+    fireEvent.change(screen.getByLabelText(en.auth.resetRepeatLabel), {
+      target: { value: "two" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: en.auth.resetSubmit }));
+    expect(toast.error).toHaveBeenCalledWith(en.auth.resetMismatch);
+    expect(auth.resetPassword).not.toHaveBeenCalled();
+  });
+
+  it("marks the link invalid when reset fails or the probe throws", async () => {
+    routerState.params = { token: "tok" };
+    vi.mocked(auth.checkPasswordReset)
+      .mockResolvedValueOnce({ valid: true })
+      .mockResolvedValueOnce({ valid: false });
+    vi.mocked(auth.resetPassword).mockRejectedValue(new Error("appError:generic"));
+    renderPage(ResetPasswordRoute.options.component);
+
+    await screen.findByText(en.auth.resetTitle);
+    fireEvent.change(screen.getByLabelText(en.auth.resetPasswordLabel), {
+      target: { value: "same" },
+    });
+    fireEvent.change(screen.getByLabelText(en.auth.resetRepeatLabel), {
+      target: { value: "same" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: en.auth.resetSubmit }));
+    expect(await screen.findByText(en.auth.resetInvalidTitle)).toBeInTheDocument();
+
+    vi.mocked(auth.checkPasswordReset).mockRejectedValueOnce(new Error("offline"));
+    renderPage(ResetPasswordRoute.options.component);
+    expect(await screen.findByText(en.auth.resetInvalidTitle)).toBeInTheDocument();
+  });
+});
+
+describe("account sign out", () => {
+  it("clears the cache and navigates to the auth page", async () => {
+    renderPage(AccountRoute.options.component);
+    fireEvent.click(await screen.findByRole("button", { name: en.account.signOut }));
+    await waitFor(() => expect(auth.signOut).toHaveBeenCalled());
+    expect(routerState.navigate).toHaveBeenCalledWith({ to: "/auth", replace: true });
+  });
+});

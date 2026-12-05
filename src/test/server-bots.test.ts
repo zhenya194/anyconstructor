@@ -758,3 +758,29 @@ describe("editor presence", () => {
     expect(await errorCodeOf(publishEditorPresence, { botId: "b1" })).toBe("unauthorized");
   });
 });
+
+describe("bots: extra branches", () => {
+  it("uses the platform encoded in an old builtin link", async () => {
+    vi.mocked(db.createBot).mockReturnValue(bot as never);
+    await callServerFn(createBotFromPublicTemplate, {
+      name: "Quiz",
+      templateId: "builtin:quiz:discord",
+    });
+    expect(vi.mocked(db.createBot).mock.calls[0]![2]).toBe("discord");
+  });
+
+  it("rejects inviting the owner by user id", async () => {
+    vi.mocked(db.findUserByEmail).mockReturnValue({ id: bot.user_id } as never);
+    expect(await errorCodeOf(addCollaborator, { botId: "b1", email: "friend@example.com" })).toBe(
+      "cannotInviteOwner",
+    );
+  });
+});
+
+describe("bots: discord export", () => {
+  it("generates discord code for a discord bot", async () => {
+    vi.mocked(db.getBot).mockReturnValue({ ...bot, platform: "discord" } as never);
+    await callServerFn(downloadBotCode, { id: "b1", flow: { commands: [] } });
+    expect(vi.mocked(generateBotFiles).mock.calls[0]![3]).toBe("discord");
+  });
+});

@@ -792,3 +792,96 @@ describe("auth extra branches", () => {
     await waitFor(() => expect(requestPasswordReset).toHaveBeenCalled());
   });
 });
+
+describe("admin settings fields", () => {
+  it("edits every hosting setting before saving", async () => {
+    vi.mocked(adminApi.getHostingAdminData).mockResolvedValue({
+      settings: settingsFixture,
+      hostings: [],
+      alerts: [],
+    } as never);
+    vi.mocked(adminApi.listTemplateReviews).mockResolvedValue([] as never);
+    vi.mocked(adminApi.saveHostingSettings).mockResolvedValue({ ok: true } as never);
+
+    renderPage(AdminRoute.options.component);
+    const numbers = await screen.findAllByRole("spinbutton");
+    for (const [i, input] of numbers.entries()) {
+      fireEvent.change(input, { target: { value: String(10 + i) } });
+    }
+    const python = screen.getByPlaceholderText("python3");
+    fireEvent.change(python, { target: { value: "/usr/bin/python3" } });
+    fireEvent.click(screen.getByRole("checkbox"));
+
+    fireEvent.click(screen.getByRole("button", { name: hostingCopy("en").admin.save }));
+    await waitFor(() => expect(adminApi.saveHostingSettings).toHaveBeenCalled());
+    expect(vi.mocked(adminApi.saveHostingSettings).mock.calls[0]![0]).toMatchObject({
+      data: {
+        pythonPath: "/usr/bin/python3",
+        hosting: { telegramMemoryMb: 10, webhookEnabled: false },
+      },
+    });
+  });
+});
+
+describe("route metadata and guards", () => {
+  it("exposes head metadata for admin and marketplace pages", () => {
+    for (const route of [AdminRoute, MarketplaceRoute, TemplateRoute, AuthRoute]) {
+      const head = (route.options.head as () => { meta: { title?: string }[] })();
+      expect(head.meta[0]?.title).toBeTruthy();
+    }
+  });
+
+  it("resolves the optional user in public-route guards", async () => {
+    vi.mocked(auth.getSessionUser).mockResolvedValue({ ...user } as never);
+    const result = await (
+      MarketplaceRoute.options.beforeLoad as () => Promise<{ user: unknown }>
+    )();
+    expect(result.user).toMatchObject({ id: "u1" });
+  });
+});
+
+describe("marketplace and template dialog resets", () => {
+  it("clears the marketplace search and closes the create dialog with Escape", async () => {
+    vi.mocked(templatesApi.listMarketplaceTemplates).mockResolvedValue([] as never);
+    const { container } = renderPage(MarketplaceRoute.options.component);
+    await screen.findByText(en.marketplace.title);
+
+    const input = container.querySelector('input[type="text"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "zzz" } });
+    expect(input.value).toBe("zzz");
+    fireEvent.click(input.parentElement!.querySelector("button")!);
+    expect(input.value).toBe("");
+
+    const createButton = screen
+      .getAllByRole("button")
+      .find((b) => b.textContent?.includes(en.marketplace.create));
+    if (createButton) {
+      fireEvent.click(createButton);
+      const dialog = await screen.findByRole("dialog");
+      fireEvent.keyDown(dialog, { key: "Escape" });
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    }
+  });
+
+  it("resets the template create dialog on cancel", async () => {
+    routerState.params = { id: "custom:t1" };
+    routerState.context = { user };
+    vi.mocked(templatesApi.getPublicTemplateDetails).mockResolvedValue({
+      id: "custom:t1",
+      name: "Custom template",
+      platform: "telegram",
+      description: "",
+      features: [],
+      outline: { commands: [], init: [], standalone: [] },
+    } as never);
+    renderPage(TemplateRoute.options.component);
+    await screen.findByText("Custom template");
+
+    fireEvent.click(screen.getByRole("button", { name: en.marketplace.useTemplate }));
+    const dialog = await screen.findByRole("dialog");
+    const name = within(dialog).getByRole("textbox");
+    fireEvent.change(name, { target: { value: "My bot" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: en.editor.cancel }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+});
