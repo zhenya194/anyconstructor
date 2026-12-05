@@ -11,9 +11,19 @@ export default defineConfig({
     include: ["src/**/*.{test,spec}.{ts,tsx}"],
     coverage: {
       provider: "v8",
-      reporter: ["text", "lcov", "json-summary"],
+      reporter: ["text", "lcov", "json-summary", "json"],
       reportsDirectory: "./coverage",
-      exclude: ["src/**/*.{test,spec}.{ts,tsx}", "src/test/**", "src/**/*.d.ts"],
+      exclude: [
+        "src/**/*.{test,spec}.{ts,tsx}",
+        "src/test/**",
+        "src/**/*.d.ts",
+        // Non-executable: stylesheets, type-only modules and the pure
+        // re-export barrel for the flow package (its modules are measured on
+        // their own).
+        "src/**/*.css",
+        "src/lib/flow/types.ts",
+        "src/lib/flow/index.ts",
+      ],
       // Project target is 95% for statements/lines/functions. Branches are
       // tracked separately and lag behind because generated-code output has
       // many equivalent one-off branches.
