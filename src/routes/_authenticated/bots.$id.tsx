@@ -112,7 +112,13 @@ import {
   type TriggerKind,
   type ClipboardItem,
 } from "@/lib/flow";
-import { DND, MAX_ZOOM, MIN_ZOOM, type DropTarget } from "@/components/editor/constants";
+import {
+  DND,
+  MAX_ZOOM,
+  MIN_ZOOM,
+  sameDropTarget,
+  type DropTarget,
+} from "@/components/editor/constants";
 import { flowProblem, getBlockMeta, getInitMeta, getTriggerMeta } from "@/components/editor/meta";
 import {
   EditorContext,
@@ -895,52 +901,95 @@ function Editor() {
 
   /**
    * Innermost card grid under the pointer, resolved from the elements' DOM rects rather
-   * than from `elementFromPoint`. The dragged card is transformed under the cursor, and
+   * than from `elementFromPoint`. The dragged card follows the cursor as a ghost, and
    * element hit-testing there is unreliable, so geometry keeps the drop target stable no
-   * matter how fast or far the pointer moves. Returns null for the empty plane.
+   * matter how fast or far the pointer moves.
+   *
+   * A release is rarely pixel-perfect: with the canvas zoomed out a card is only a few
+   * dozen screen pixels wide and the pointer often lets go a little beside it. `snapPx`
+   * therefore accepts the nearest grid within that screen distance, so a drop just off a
+   * card still lands in that card instead of being thrown onto the plane. `accept` drops
+   * targets the dragged payload may not enter (an init block cannot go into a command).
    */
   function dropZoneAt(
     clientX: number,
     clientY: number,
-    draggedEl?: HTMLElement | null,
+    opts: {
+      draggedEl?: HTMLElement | null;
+      snapPx?: number;
+      accept?: (target: DropTarget) => boolean;
+    } = {},
   ): { target: DropTarget; gridEl: HTMLElement | null } | null {
     const plane = planeRef.current;
     if (!plane) return null;
+    const snapPx = opts.snapPx ?? 0;
     let best: HTMLElement | null = null;
     let bestArea = Infinity;
+    let nearest: HTMLElement | null = null;
+    let nearestDist = Infinity;
     for (const el of Array.from(plane.querySelectorAll<HTMLElement>("[data-drop-kind]"))) {
       // A dragged container carries its own children grid: that grid moves with the
       // pointer, so it must never become the drop target of its own drag.
-      if (draggedEl?.contains(el)) continue;
+      if (opts.draggedEl?.contains(el)) continue;
       const kind = el.dataset["dropKind"];
       // Grids decide the drop; the plane itself always accepts the pointer as a fallback.
       if (kind !== "cmd" && kind !== "init") continue;
+      const target: DropTarget | null =
+        kind === "init"
+          ? { kind: "init" }
+          : el.dataset["cid"]
+            ? { kind: "cmd", cid: el.dataset["cid"]!, parentId: el.dataset["parent"] || null }
+            : null;
+      if (!target) continue;
+      if (opts.accept && !opts.accept(target)) continue;
       const r = el.getBoundingClientRect();
-      if (clientX < r.left || clientX > r.right || clientY < r.top || clientY > r.bottom) continue;
-      const area = r.width * r.height;
-      if (area < bestArea) {
-        bestArea = area;
-        best = el;
+      const dx = clientX < r.left ? r.left - clientX : clientX > r.right ? clientX - r.right : 0;
+      const dy = clientY < r.top ? r.top - clientY : clientY > r.bottom ? clientY - r.bottom : 0;
+      if (dx === 0 && dy === 0) {
+        const area = r.width * r.height;
+        if (area < bestArea) {
+          bestArea = area;
+          best = el;
+        }
+        continue;
+      }
+      if (snapPx <= 0) continue;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= snapPx && dist < nearestDist) {
+        nearestDist = dist;
+        nearest = el;
       }
     }
-    if (!best) return null;
-    const gridEl = best.hasAttribute("data-grid")
-      ? best
-      : best.querySelector<HTMLElement>("[data-grid]");
-    const kind = best.dataset["dropKind"];
+    const chosen = best ?? nearest;
+    if (!chosen) return null;
+    const gridEl = chosen.hasAttribute("data-grid")
+      ? chosen
+      : chosen.querySelector<HTMLElement>("[data-grid]");
+    const kind = chosen.dataset["dropKind"];
     if (kind === "init") return { target: { kind: "init" }, gridEl };
-    const cid = best.dataset["cid"];
+    const cid = chosen.dataset["cid"];
     if (!cid) return null;
     return {
-      target: { kind: "cmd", cid, parentId: best.dataset["parent"] || null },
+      target: { kind: "cmd", cid, parentId: chosen.dataset["parent"] || null },
       gridEl,
     };
   }
 
+  /** How close (screen px) a release may land beside a card and still count as on it. */
+  const DROP_SNAP_PX = 28;
+  /** Pointer travel (screen px) before a press on a card turns into a drag. */
+  const DRAG_THRESHOLD_PX = 5;
+
   /**
-   * Whole-card drag: after a small movement threshold the source card follows the cursor
-   * one-to-one, the grid under it is highlighted, and on release it lands exactly where the
-   * pointer let go of it — the drop cell carries the sub-cell offset, so nothing snaps away.
+   * Whole-card drag: after a small movement threshold a ghost copy of the card follows the
+   * cursor one-to-one, the grid under it is highlighted, and on release the card lands
+   * exactly where the pointer let go of it — the drop cell carries the sub-cell offset, so
+   * nothing snaps away.
+   *
+   * The card itself is never transformed or reparented: React owns it, and a live transform
+   * on a re-rendered node can disappear mid-drag (that made dragged cards jump back to where
+   * they started). A detached clone cannot be touched by a re-render, and it is removed on
+   * release/cancel, so every drop either lands or leaves the card visibly in place.
    */
   function startBlockDrag(e: ReactPointerEvent | PointerEvent, payload: string) {
     if (e.button !== 0) return;
@@ -958,14 +1007,20 @@ function Editor() {
     // the plane). Everything else under the pointer is deliberately ignored.
     const isCard = payload === "moveinitcard" || payload.startsWith("movecard:");
     const isInitBlock = payload.startsWith("moveinit:");
-    const zoneAt = (clientX: number, clientY: number) => {
-      if (isCard) return null;
-      const zone = dropZoneAt(clientX, clientY, sourceEl);
-      if (!zone) return null;
-      if (isInitBlock) return zone.target.kind === "init" ? zone : null;
-      return zone.target.kind === "cmd" ? zone : null;
-    };
+    const accept = (target: DropTarget) => target.kind === (isInitBlock ? "init" : "cmd");
+    const zoneAt = (clientX: number, clientY: number) =>
+      isCard
+        ? null
+        : dropZoneAt(clientX, clientY, {
+            draggedEl: sourceEl,
+            snapPx: DROP_SNAP_PX,
+            accept,
+          });
     let started = false;
+    /** Clone that follows the pointer while the real card stays where React renders it. */
+    let ghost: HTMLElement | null = null;
+    /** Last highlighted target, so the ring does not flicker between identical zones. */
+    let lastTarget: DropTarget | null = null;
 
     /**
      * Cell the grabbed corner lands on, with sub-cell precision so the card keeps its exact
@@ -983,53 +1038,101 @@ function Editor() {
       return dropCellAt(gridEl, clientX, clientY, { grabX, grabY, latticeTop, scale });
     };
 
+    /** Ends the visual drag: the ghost goes away and the real card is shown again. */
     const resetSource = () => {
+      ghost?.remove();
+      ghost = null;
       if (!sourceEl) return;
-      sourceEl.style.transform = "";
+      sourceEl.style.opacity = "";
       sourceEl.style.pointerEvents = "";
-      sourceEl.style.zIndex = "";
-      sourceEl.style.transition = "";
+    };
+
+    const cleanup = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
+      document.body.classList.remove("select-none");
+      // Also runs when the editor unmounts mid-drag: never leave a ghost behind.
+      resetSource();
+    };
+
+    /**
+     * Detached copy of the card that follows the pointer. Its content is laid out at the
+     * card's unscaled size and then scaled, so it looks exactly like the real card at the
+     * current zoom. Drop-target attributes are stripped: the ghost is decoration only.
+     */
+    const makeGhost = (): HTMLElement | null => {
+      if (!sourceEl || !startRect) return null;
+      const clone = sourceEl.cloneNode(true) as HTMLElement;
+      for (const node of [clone, ...Array.from(clone.querySelectorAll("*"))]) {
+        for (const attr of [
+          "id",
+          "data-drag-root",
+          "data-block-id",
+          "data-port",
+          "data-node-id",
+          "data-drop-kind",
+          "data-cid",
+          "data-parent",
+          "data-lattice-top",
+        ])
+          node.removeAttribute(attr);
+      }
+      clone.setAttribute("aria-hidden", "true");
+      clone.setAttribute("data-drag-ghost", "");
+      Object.assign(clone.style, {
+        position: "fixed",
+        left: `${startRect.left}px`,
+        top: `${startRect.top}px`,
+        width: `${startRect.width / scale}px`,
+        height: `${startRect.height / scale}px`,
+        margin: "0",
+        pointerEvents: "none",
+        opacity: "0.92",
+        zIndex: "80",
+        transition: "none",
+        transformOrigin: "0 0",
+        willChange: "transform",
+        boxShadow: "0 12px 32px rgb(0 0 0 / 0.25)",
+      });
+      document.body.appendChild(clone);
+      return clone;
     };
 
     const move = (ev: PointerEvent) => {
       const dx = ev.clientX - startX;
       const dy = ev.clientY - startY;
       if (!started) {
-        if (Math.hypot(dx, dy) < 5) return;
+        if (Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
         started = true;
         document.body.classList.add("select-none");
+        ghost = makeGhost();
         if (sourceEl) {
-          // Transparent to hit-testing so the grid beneath the card can be targeted.
+          // The real card fades out and stops intercepting the pointer while its ghost moves.
+          sourceEl.style.opacity = "0.35";
           sourceEl.style.pointerEvents = "none";
-          sourceEl.style.zIndex = "80";
-          sourceEl.style.transition = "none";
         }
       }
-      if (sourceEl) {
-        sourceEl.style.transform = `translate(${dx / scale}px, ${dy / scale}px)`;
+      if (ghost) {
+        ghost.style.transform = `translate(${dx}px, ${dy}px) scale(${scale})`;
       }
-      const zone = zoneAt(ev.clientX, ev.clientY);
-      setDropTarget(zone?.target ?? null);
-    };
-    const cleanup = () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-      window.removeEventListener("pointercancel", cancel);
-      document.body.classList.remove("select-none");
+      const nextTarget = zoneAt(ev.clientX, ev.clientY)?.target ?? null;
+      const same = nextTarget ? sameDropTarget(lastTarget, nextTarget) : lastTarget === null;
+      if (!same) {
+        lastTarget = nextTarget;
+        setDropTarget(nextTarget);
+      }
     };
     const up = (ev: PointerEvent) => {
       dragCleanupRef.current = null;
       cleanup();
       setDropTarget(null);
+      lastTarget = null;
       if (!started) return;
-      const raw = isCard ? null : dropZoneAt(ev.clientX, ev.clientY, sourceEl);
-      const zone = raw && raw.target.kind === (isInitBlock ? "init" : "cmd") ? raw : null;
-      resetSource();
-      // Init blocks live in the init card only: releasing them outside it keeps them put.
+      // Resolve once more at the release point, with the same snapping the highlight used.
+      const zone = zoneAt(ev.clientX, ev.clientY);
+      // Init blocks live in the init card only: only a release far away from it keeps them.
       if (isInitBlock && !zone) return;
-      // A command block dropped onto the init card is left where it was instead of
-      // being ejected onto the plane.
-      if (!isCard && !isInitBlock && raw?.target.kind === "init") return;
       // Everything not dropped on a card grid lands on the plane (also outside its bounds,
       // where the cell is simply clamped to >= 0 instead of cancelling the move).
       const target: DropTarget = zone?.target ?? { kind: "plane" };
@@ -1048,6 +1151,7 @@ function Editor() {
       dragCleanupRef.current = null;
       cleanup();
       setDropTarget(null);
+      lastTarget = null;
       resetSource();
     };
     dragCleanupRef.current = cleanup;
