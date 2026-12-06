@@ -444,11 +444,15 @@ describe("bot editor page: drag and drop", () => {
     fireEvent.pointerMove(viewport, { pointerId: 9, clientX: 25, clientY: 25 });
     fireEvent.pointerUp(viewport, { pointerId: 9, clientX: 25, clientY: 25 });
 
+    // No saved width: the panel starts at its 340px default (not 0/280).
+    const grid = container.querySelector('[style*="--side-w"]') as HTMLElement;
+    expect(grid.style.getPropertyValue("--side-w")).toBe("340px");
+
     const grip = screen.getByRole("separator", { name: en.editor.resizePanel });
     fireEvent.pointerDown(grip, { clientX: 500 });
     fireEvent.pointerMove(window, { clientX: 450 });
     fireEvent.pointerUp(window, { clientX: 450 });
-    expect(localStorage.getItem("editorSideW")).toBe("330");
+    expect(localStorage.getItem("editorSideW")).toBe("390");
 
     expect(screen.getByRole("button", { name: en.editor.saved })).toBeDisabled();
   });

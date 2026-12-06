@@ -260,11 +260,21 @@ function Editor() {
   const SIDE_W_MIN = 280;
   const SIDE_W_MAX = 720;
   const [sideW, setSideW] = useState<number>(() => {
-    const saved = Number(localStorage.getItem("editorSideW"));
-    return Number.isFinite(saved) ? Math.min(SIDE_W_MAX, Math.max(SIDE_W_MIN, saved)) : 340;
+    try {
+      const raw = localStorage.getItem("editorSideW");
+      const saved = raw === null || raw.trim() === "" ? Number.NaN : Number(raw);
+      return Number.isFinite(saved) ? Math.min(SIDE_W_MAX, Math.max(SIDE_W_MIN, saved)) : 340;
+    } catch {
+      // Storage may be unavailable (private mode); fall back to the default width.
+      return 340;
+    }
   });
   useEffect(() => {
-    localStorage.setItem("editorSideW", String(sideW));
+    try {
+      localStorage.setItem("editorSideW", String(sideW));
+    } catch {
+      // Persisting is best-effort: the panel still resizes for this session.
+    }
   }, [sideW]);
   const startSideResize = (e: ReactPointerEvent<HTMLDivElement>) => {
     e.preventDefault();
