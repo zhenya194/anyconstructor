@@ -1164,6 +1164,64 @@ describe("bot editor page: pointer drag precision", () => {
     expect(flow.layout["m1"]!.c).toBeLessThan(1);
   });
 
+  it("keeps a block on the plane when it is released beside another card while zoomed out", async () => {
+    const { container } = renderPage();
+    await screen.findAllByText("Alpha");
+    const { rects, block, gridLeft, gridTop } = zoomedScenario(container);
+    // A second card sits in the empty plane next to c1. The pointer lets go in the gap
+    // just left of it: at 50 % zoom the old 28 screen px snap reached four times as far
+    // in layout px and pulled the block into a card the user never aimed at.
+    const c2Card = container.querySelector('[data-card-id="c2"]')!;
+    rects.set(c2Card, 400, 0, 700 * 0.5, 900 * 0.5);
+    rects.set(c2Card.querySelector("[data-grid]")!, 412, 75, 2 * CELL_W * 0.5, 2 * CELL_H * 0.5);
+
+    dragPointer(block, [gridLeft + 5, gridTop + 5], [390, 100]);
+
+    fireEvent.click(screen.getByRole("button", { name: en.editor.save }));
+    const flow = await lastSavedFlow();
+    expect(flow.commands.find((c) => c.id === "c2")!.blocks.map((b) => b.id)).not.toContain("m1");
+    expect(flow.standaloneBlocks?.map((b) => b.id) ?? []).toContain("m1");
+    // The block lands exactly where the pointer let go of it, with the sub-cell offset.
+    expect(flow.layout["m1"]!.c).toBeCloseTo((390 - 5) / 0.5 / CELL_W, 3);
+    expect(flow.layout["m1"]!.r).toBeCloseTo((100 - 5) / 0.5 / CELL_H, 3);
+  });
+
+  it("keeps a zoomed-out block in the card it came from when released beside it", async () => {
+    const { container } = renderPage();
+    await screen.findAllByText("Alpha");
+    const rects = stubRects();
+    const scale = 0.35;
+    fireEvent.wheel(container.querySelector("main")!, {
+      deltaY: -Math.log(scale) / 0.00075,
+      clientX: 0,
+      clientY: 0,
+    });
+    const plane = container.querySelector('[data-drop-kind="plane"]')!;
+    const card = container.querySelector('[data-card-id="c1"]')!;
+    const grid = card.querySelector("[data-grid]")!;
+    const block = container.querySelector('[data-block-id="m1"]')!;
+    rects.set(plane, 0, 0, 4000 * scale, 4000 * scale);
+    rects.set(card, 0, 0, 700 * scale, 900 * scale);
+    const gridLeft = 24 * scale;
+    const gridTop = 150 * scale;
+    rects.set(grid, gridLeft, gridTop, 2 * CELL_W * scale, 2 * CELL_H * scale);
+    // The second card stays far away: the only card in snapping range is the source one.
+    const c2Card = container.querySelector('[data-card-id="c2"]')!;
+    rects.set(c2Card, 2000, 2000, 700 * scale, 900 * scale);
+    rects.set(c2Card.querySelector("[data-grid]")!, 2012, 2075, 336, 396);
+
+    // Release 5 screen px left of the card: outside it, but within the layout tolerance.
+    dragPointer(block, [gridLeft + 5, gridTop + 5], [-5, gridTop + 20]);
+
+    fireEvent.click(screen.getByRole("button", { name: en.editor.save }));
+    const flow = await lastSavedFlow();
+    const c1 = flow.commands.find((c) => c.id === "c1")!;
+    expect(c1.blocks.map((b) => b.id)).toContain("m1");
+    expect(flow.standaloneBlocks?.map((b) => b.id) ?? []).not.toContain("m1");
+    expect(flow.layout["m1"]!.c).toBeGreaterThanOrEqual(0);
+    expect(flow.layout["m1"]!.c).toBeLessThan(1);
+  });
+
   it("moves a ghost copy instead of transforming the React card", async () => {
     const { container } = renderPage();
     await screen.findAllByText("Alpha");
