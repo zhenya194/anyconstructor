@@ -285,13 +285,18 @@ describe("CollaboratorsPanel", () => {
     expect(await screen.findByText("—")).toBeInTheDocument();
   });
 
-  it("changes a collaborator role", async () => {
+  it("changes a collaborator role while keeping their grants", async () => {
     renderCollaborators();
     const select = (await screen.findByRole("combobox", { name: "Role" })) as HTMLSelectElement;
     fireEvent.change(select, { target: { value: "viewer" } });
     await waitFor(() => expect(updateCollaborator).toHaveBeenCalled());
     expect(vi.mocked(updateCollaborator).mock.calls[0]![0]).toMatchObject({
-      data: { botId: "b1", userId: "u2", role: "viewer", permissions: NO_PERMISSIONS },
+      data: {
+        botId: "b1",
+        userId: "u2",
+        role: "viewer",
+        permissions: { host: true, secrets: false, invite: false },
+      },
     });
   });
 
@@ -320,7 +325,7 @@ describe("CollaboratorsPanel", () => {
     expect(toast.success).toHaveBeenCalled();
   });
 
-  it("toggles invite permissions and resets them for viewers", async () => {
+  it("hides invite permissions from viewers but restores the draft for editors", async () => {
     renderCollaborators();
     const checkbox = screen.getByRole("checkbox", { name: /Hosting/ });
     fireEvent.click(checkbox);
@@ -328,6 +333,27 @@ describe("CollaboratorsPanel", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Viewer/ }));
     expect(screen.getAllByRole("checkbox")[0]).not.toBeChecked();
+    expect(screen.getAllByRole("checkbox")[0]).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: /Editor/ }));
+    expect(screen.getAllByRole("checkbox")[0]).toBeChecked();
+  });
+
+  it("invites a viewer without permissions even if the editor draft had some", async () => {
+    renderCollaborators();
+    fireEvent.click(screen.getByRole("checkbox", { name: /Invites/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Viewer/ }));
+    fireEvent.change(screen.getByPlaceholderText("collaborator email"), {
+      target: { value: "viewer@example.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Invite/ }));
+    await waitFor(() => expect(addCollaborator).toHaveBeenCalled());
+    expect(vi.mocked(addCollaborator).mock.calls[0]![0]).toMatchObject({
+      data: {
+        role: "viewer",
+        permissions: { host: false, secrets: false, invite: false },
+      },
+    });
   });
 
   it("reports a failed invitation", async () => {
@@ -396,7 +422,7 @@ describe("CollaboratorsPanel management actions", () => {
     vi.restoreAllMocks();
   });
 
-  it("saves permissions from the dialog and handles viewer targets", async () => {
+  it("autosaves each permission toggle and keeps the dialog open", async () => {
     renderCollaborators();
     await screen.findByText("Friend");
 
@@ -407,17 +433,51 @@ describe("CollaboratorsPanel management actions", () => {
     fireEvent.click(await screen.findByRole("menuitem", { name: "Change permissions" }));
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getAllByRole("checkbox")[1]!);
-    fireEvent.click(within(dialog).getByRole("button", { name: /Save/ }));
     await waitFor(() => expect(updateCollaborator).toHaveBeenCalled());
+    expect(vi.mocked(updateCollaborator).mock.calls[0]![0]).toMatchObject({
+      data: {
+        botId: "b1",
+        userId: "u2",
+        role: "editor",
+        permissions: { host: true, secrets: true, invite: false },
+      },
+    });
+    expect(screen.queryByRole("button", { name: /Save/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(toast.success).toHaveBeenCalled();
+  });
+
+  it("reverts the toggle when the permission autosave fails", async () => {
+    vi.mocked(updateCollaborator).mockRejectedValue(new Error("appError:forbidden") as never);
+    renderCollaborators();
+    await screen.findByText("Friend");
+
+    fireEvent.pointerDown(screen.getAllByRole("button", { name: "Actions" })[0]!, {
+      button: 0,
+      pointerType: "mouse",
+    });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Change permissions" }));
+    const dialog = await screen.findByRole("dialog");
+    const secrets = within(dialog).getAllByRole("checkbox")[1]!;
+    expect(secrets).not.toBeChecked();
+    fireEvent.click(secrets);
+    await waitFor(() => expect(secrets).not.toBeChecked());
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+  });
+
+  it("explains that a viewer cannot be granted permissions", async () => {
+    renderCollaborators();
+    await screen.findByText("Friend");
 
     fireEvent.pointerDown(screen.getAllByRole("button", { name: "Actions" })[1]!, {
       button: 0,
       pointerType: "mouse",
     });
-    const disabled = await screen.findByRole("menuitem", { name: "Change permissions" });
-    expect(disabled).toHaveAttribute("aria-disabled", "true");
-    fireEvent.keyDown(document.body, { key: "Escape" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Change permissions" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Viewers have no extra permissions")).toBeInTheDocument();
+    expect(within(dialog).queryAllByRole("checkbox")).toHaveLength(0);
+    expect(updateCollaborator).not.toHaveBeenCalled();
   });
 
   it("removes collaborators only after confirmation", async () => {

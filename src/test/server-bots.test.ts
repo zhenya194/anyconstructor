@@ -447,6 +447,23 @@ describe("bots: collaborators and invites", () => {
     );
   });
 
+  it("never grants permissions to a viewer invite", async () => {
+    vi.mocked(db.findUserByEmail).mockReturnValue(undefined as never);
+    vi.mocked(db.isCollaborator).mockReturnValue(false as never);
+    vi.mocked(db.findPendingInvite).mockReturnValue(undefined as never);
+    vi.mocked(db.createInvite).mockReturnValue({ token: "tok" } as never);
+    await callServerFn(addCollaborator, {
+      botId: "b1",
+      email: "friend@example.com",
+      role: "viewer",
+      permissions: { host: true, secrets: true, invite: true },
+    });
+    expect(vi.mocked(db.createInvite).mock.calls[0]![3]).toMatchObject({
+      role: "viewer",
+      permissions: { host: false, secrets: false, invite: false },
+    });
+  });
+
   it("limits the permissions a non-owner can hand out", async () => {
     vi.mocked(db.requireBotCapability).mockReturnValue({
       bot,
@@ -475,11 +492,12 @@ describe("bots: collaborators and invites", () => {
         botId: "b1",
         userId: "u2",
         role: "viewer",
-        permissions: { host: true, secrets: true, invite: true },
+        permissions: { host: true, secrets: false, invite: false },
       }),
     ).resolves.toEqual({ ok: true });
+    // Grants survive a switch to viewer so switching back to editor restores them.
     expect(db.updateCollaboratorSettings).toHaveBeenCalledWith("b1", "u2", "viewer", {
-      host: false,
+      host: true,
       secrets: false,
       invite: false,
     });
