@@ -150,6 +150,20 @@ describe("FlowSimulator", () => {
     expect(botTexts(engine.getSnapshot())).toContain("после прыжка");
   });
 
+  it("goto runs the blocks connected to the target command", async () => {
+    const flow: Flow = {
+      ...makeFlow([
+        cmd("start", "command", [{ id: bid(), type: "goto", command: "after" }]),
+        cmd("after", "command", []),
+      ]),
+      standaloneBlocks: [{ id: "s1", type: "message", text: "из связи" }],
+      connections: [{ id: "e1", fromId: "c_after", toId: "s1", fromPort: "out", toPort: "in" }],
+    };
+    const engine = freshEngine(flow);
+    await engine.sendText(flow, "/start");
+    expect(botTexts(engine.getSnapshot())).toContain("из связи");
+  });
+
   it("db blocks round-trip through the in-memory store", async () => {
     const flow = makeFlow(
       [

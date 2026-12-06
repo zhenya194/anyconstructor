@@ -856,7 +856,8 @@ export class FlowSimulator {
         await this.runCommand(
           flow,
           { id: target.id, name: target.name, trigger: target.trigger },
-          target.blocks,
+          // Match codegen/direct dispatch: blocks wired to the command run too.
+          getCommandBlocks(target, flow),
           depth + 1,
           g,
         );
