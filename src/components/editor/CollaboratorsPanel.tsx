@@ -14,6 +14,7 @@ import { localizeServerError, useTranslation } from "@/lib/i18n";
 import {
   DEFAULT_INVITE_TTL_DAYS,
   INVITE_TTL_DAYS,
+  invitePermissions,
   NO_PERMISSIONS,
   type BotPermissions,
   type BotRole,
@@ -84,7 +85,14 @@ export function CollaboratorsPanel({ botId, role, permissions }: Props) {
   const invite = useMutation({
     mutationFn: (value: string) =>
       addCollaborator({
-        data: { botId, email: value, role: inviteRole, permissions: invitePerms, ttlDays },
+        data: {
+          botId,
+          email: value,
+          role: inviteRole,
+          // A viewer never gets grants, even if the editor's draft still has them.
+          permissions: invitePermissions(inviteRole, invitePerms),
+          ttlDays,
+        },
       }),
     onSuccess: () => {
       setEmail("");
@@ -106,7 +114,6 @@ export function CollaboratorsPanel({ botId, role, permissions }: Props) {
       }),
     onSuccess: (_data, v) => {
       toast.success(v.kind === "role" ? t.collab.roleUpdated : t.collab.permissionsUpdated);
-      if (v.kind === "permissions") setPermTarget(null);
       invalidate();
     },
     onError: (e) => toast.error(localizeServerError(e, t)),
@@ -155,22 +162,29 @@ export function CollaboratorsPanel({ botId, role, permissions }: Props) {
     next: CollaboratorRole,
   ) {
     if (next === c.role) return;
-    update.mutate({
-      userId: c.id,
-      role: next,
-      permissions: next === "viewer" ? NO_PERMISSIONS : c.permissions,
-      kind: "role",
-    });
+    // Keep the editor's grants when the role changes, so switching back to editor
+    // restores them. Viewers never act on the stored grants.
+    update.mutate({ userId: c.id, role: next, permissions: c.permissions, kind: "role" });
   }
 
-  function savePermissions() {
-    if (!permTarget) return;
-    update.mutate({
-      userId: permTarget.userId,
-      role: permTarget.role,
-      permissions: permTarget.role === "viewer" ? NO_PERMISSIONS : permDraft,
-      kind: "permissions",
-    });
+  /** Autosaves a single grant toggle; the dialog stays open. Viewers get none. */
+  function toggleCollaboratorPermission(key: keyof BotPermissions) {
+    if (!permTarget || permTarget.role === "viewer" || update.isPending) return;
+    const previous = permDraft[key];
+    const next = { ...permDraft, [key]: !previous };
+    setPermDraft(next);
+    update.mutate(
+      {
+        userId: permTarget.userId,
+        role: permTarget.role,
+        permissions: next,
+        kind: "permissions",
+      },
+      {
+        // Keep the checkbox honest when the autosave fails.
+        onError: () => setPermDraft((prev) => ({ ...prev, [key]: previous })),
+      },
+    );
   }
 
   function formatDate(iso: string): string {
@@ -243,10 +257,7 @@ export function CollaboratorsPanel({ botId, role, permissions }: Props) {
                           </button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                          <DropdownMenuItem
-                            disabled={c.role === "viewer"}
-                            onClick={() => openPermissions(c)}
-                          >
+                          <DropdownMenuItem onClick={() => openPermissions(c)}>
                             {t.collab.changePermissions}
                           </DropdownMenuItem>
                           <DropdownMenuSeparator />
@@ -331,10 +342,7 @@ export function CollaboratorsPanel({ botId, role, permissions }: Props) {
                 key={r}
                 type="button"
                 aria-pressed={inviteRole === r}
-                onClick={() => {
-                  setInviteRole(r);
-                  if (r === "viewer") setInvitePerms(NO_PERMISSIONS);
-                }}
+                onClick={() => setInviteRole(r)}
                 className={
                   inviteRole === r
                     ? "flex-1 rounded-lg border border-primary bg-primary/10 px-2 py-1.5 text-xs font-semibold text-primary"
@@ -345,14 +353,14 @@ export function CollaboratorsPanel({ botId, role, permissions }: Props) {
               </button>
             ))}
           </div>
-          <div className="space-y-1">
+          <div className="space-y-1" aria-disabled={inviteRole === "viewer"}>
             {PERMISSION_KEYS.map((key) => (
               <label
                 key={key}
                 className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground"
               >
                 <Checkbox
-                  checked={invitePerms[key]}
+                  checked={inviteRole !== "viewer" && invitePerms[key]}
                   disabled={inviteRole === "viewer"}
                   onCheckedChange={() => togglePermission(key)}
                 />
@@ -397,32 +405,29 @@ export function CollaboratorsPanel({ botId, role, permissions }: Props) {
             <DialogTitle>{t.collab.changePermissions}</DialogTitle>
           </DialogHeader>
           <p className="truncate text-sm text-muted-foreground">{permTarget?.name}</p>
-          <div className="space-y-2 py-2">
-            {PERMISSION_KEYS.map((key) => (
-              <label key={key} className="flex cursor-pointer items-center gap-2 text-sm">
-                <Checkbox
-                  checked={permDraft[key]}
-                  onCheckedChange={() => setPermDraft((prev) => ({ ...prev, [key]: !prev[key] }))}
-                />
-                {permissionLabels[key]}
-              </label>
-            ))}
-          </div>
-          <DialogFooter className="gap-2">
+          {permTarget?.role === "viewer" ? (
+            <p className="py-2 text-sm text-muted-foreground">{t.collab.viewerNoPermissions}</p>
+          ) : (
+            <div className="space-y-2 py-2">
+              {PERMISSION_KEYS.map((key) => (
+                <label key={key} className="flex cursor-pointer items-center gap-2 text-sm">
+                  <Checkbox
+                    checked={permDraft[key]}
+                    disabled={update.isPending}
+                    onCheckedChange={() => toggleCollaboratorPermission(key)}
+                  />
+                  {permissionLabels[key]}
+                </label>
+              ))}
+            </div>
+          )}
+          <DialogFooter>
             <button
               type="button"
               onClick={() => setPermTarget(null)}
               className="rounded-full border px-4 py-2 text-sm font-semibold hover:bg-secondary"
             >
               {t.editor.cancel}
-            </button>
-            <button
-              type="button"
-              onClick={savePermissions}
-              disabled={update.isPending}
-              className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
-            >
-              {t.collab.save}
             </button>
           </DialogFooter>
         </DialogContent>
