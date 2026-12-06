@@ -485,8 +485,10 @@ export const updateCollaborator = createServerFn({ method: "POST" })
     const user = db.currentSessionUser();
     if (!user) throw appError("unauthorized");
     db.requireBotOwner(user.id, data.botId);
-    const requested = invitePermissions(data.role, data.permissions);
-    const ok = db.updateCollaboratorSettings(data.botId, data.userId, data.role, requested);
+    // Grants are stored as-is (also for viewers) so a role switch keeps them:
+    // effectivePermissions masks them for viewers, and switching back to editor
+    // restores what the owner had granted before.
+    const ok = db.updateCollaboratorSettings(data.botId, data.userId, data.role, data.permissions);
     if (!ok) throw appError("collaboratorNotFound");
     return { ok: true };
   });

@@ -28,6 +28,7 @@ import type { SessionInfo, SessionUser } from "./auth";
 import type { Bot, BotSummary } from "./bots";
 import {
   effectivePermissions,
+  invitePermissions,
   NO_PERMISSIONS,
   parseCollaboratorRole,
   type BotCapability,
@@ -1659,6 +1660,8 @@ export function addCollaborator(
   role: CollaboratorRole = "editor",
   permissions: BotPermissions = NO_PERMISSIONS,
 ): void {
+  // Accepting a viewer invite never grants anything.
+  const grants = invitePermissions(role, permissions);
   db.prepare(
     `INSERT INTO bot_collaborators
        (id, bot_id, user_id, created_at, role, can_host, can_secrets, can_invite)
@@ -1674,13 +1677,17 @@ export function addCollaborator(
     userId,
     new Date().toISOString(),
     role,
-    permissions.host ? 1 : 0,
-    permissions.secrets ? 1 : 0,
-    permissions.invite ? 1 : 0,
+    grants.host ? 1 : 0,
+    grants.secrets ? 1 : 0,
+    grants.invite ? 1 : 0,
   );
 }
 
-/** Changes an existing collaborator's role and granular permissions. */
+/**
+ * Changes an existing collaborator's role and granular permissions. Grants are
+ * persisted even for viewers so switching back to editor restores them;
+ * effectivePermissions keeps viewers from acting on them.
+ */
 export function updateCollaboratorSettings(
   botId: string,
   userId: string,
