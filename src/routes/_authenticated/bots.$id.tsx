@@ -908,8 +908,11 @@ function Editor() {
    * A release is rarely pixel-perfect: with the canvas zoomed out a card is only a few
    * dozen screen pixels wide and the pointer often lets go a little beside it. `snapPx`
    * therefore accepts the nearest grid within that screen distance, so a drop just off a
-   * card still lands in that card instead of being thrown onto the plane. `accept` drops
-   * targets the dragged payload may not enter (an init block cannot go into a command).
+   * card still lands in that card instead of being thrown onto the plane. Only the card
+   * the dragged item came from is a snap candidate (`snapTarget`): a release on the empty
+   * plane must stay under the pointer instead of being pulled into a neighbour. `accept`
+   * drops targets the dragged payload may not enter (an init block cannot go into a
+   * command).
    */
   function dropZoneAt(
     clientX: number,
@@ -917,6 +920,8 @@ function Editor() {
     opts: {
       draggedEl?: HTMLElement | null;
       snapPx?: number;
+      /** The only target a release beside the grid may snap into (the item's own card). */
+      snapTarget?: DropTarget | null;
       accept?: (target: DropTarget) => boolean;
     } = {},
   ): { target: DropTarget; gridEl: HTMLElement | null } | null {
@@ -954,6 +959,9 @@ function Editor() {
         continue;
       }
       if (snapPx <= 0) continue;
+      // A near-miss may only keep the item in the card it came from: snapping it into
+      // any other card would drop it somewhere the user never released it.
+      if (!opts.snapTarget || !sameDropTarget(target, opts.snapTarget)) continue;
       const dist = Math.hypot(dx, dy);
       if (dist <= snapPx && dist < nearestDist) {
         nearestDist = dist;
@@ -975,7 +983,12 @@ function Editor() {
     };
   }
 
-  /** How close (screen px) a release may land beside a card and still count as on it. */
+  /**
+   * How close a release may land beside the card an item came from and still count as on
+   * it, in layout px. The tolerance is scaled with the zoom where it is used: measured in
+   * screen px it would cover several times as much of the canvas when zoomed out and pull
+   * dropped blocks into cards the pointer was never over.
+   */
   const DROP_SNAP_PX = 28;
   /** Pointer travel (screen px) before a press on a card turns into a drag. */
   const DRAG_THRESHOLD_PX = 5;
@@ -1008,12 +1021,20 @@ function Editor() {
     const isCard = payload === "moveinitcard" || payload.startsWith("movecard:");
     const isInitBlock = payload.startsWith("moveinit:");
     const accept = (target: DropTarget) => target.kind === (isInitBlock ? "init" : "cmd");
+    // Grid the dragged item lives in: the only one a release just beside it may snap to.
+    // Standalone blocks come from the plane, so they never snap into a card.
+    const snapTarget: DropTarget | null = isInitBlock
+      ? { kind: "init" }
+      : payload.startsWith("move:")
+        ? { kind: "cmd", cid: payload.split(":")[1]!, parentId: null }
+        : null;
     const zoneAt = (clientX: number, clientY: number) =>
       isCard
         ? null
         : dropZoneAt(clientX, clientY, {
             draggedEl: sourceEl,
-            snapPx: DROP_SNAP_PX,
+            snapPx: DROP_SNAP_PX * scale,
+            snapTarget,
             accept,
           });
     let started = false;
