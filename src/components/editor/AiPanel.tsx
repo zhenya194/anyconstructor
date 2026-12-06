@@ -16,8 +16,8 @@ type Props = {
   active: boolean;
   /** The live editor flow, used to diff an AI proposal before it is applied. */
   flow: Flow;
-  /** Applies an accepted flow to the editor (one undo step, already persisted). */
-  onApplyFlow: (flow: Flow) => void;
+  /** Applies an accepted flow (and its server revision) to the editor, already persisted. */
+  onApplyFlow: (flow: Flow, updatedAt: string) => void;
   /** Saves pending editor changes so the AI starts from the latest state. */
   flushPendingChanges: () => Promise<void>;
 };
@@ -82,8 +82,9 @@ export function AiPanel({ botId, active, flow, onApplyFlow, flushPendingChanges 
     setApplying(true);
     try {
       // Persist first: accepting is what makes the AI edit real for everyone.
-      await saveBotFlow({ data: { id: botId, flow: proposal.flow } });
-      onApplyFlow(proposal.flow);
+      const result = await saveBotFlow({ data: { id: botId, flow: proposal.flow } });
+      // Hand the new revision over too: the editor must base its next save on it.
+      onApplyFlow(proposal.flow, result.updatedAt);
       toast.success(t.ai.appliedOps(proposal.appliedOps));
       if (proposal.skippedOps > 0) toast.info(t.ai.skippedOps(proposal.skippedOps));
       setProposal(null);

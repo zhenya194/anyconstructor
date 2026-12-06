@@ -58,7 +58,7 @@ beforeEach(() => {
   vi.mocked(listBotSecrets).mockResolvedValue([]);
   vi.mocked(saveBotSecret).mockResolvedValue({ ok: true, created: true });
   vi.mocked(deleteBotSecret).mockResolvedValue({ ok: true });
-  vi.mocked(saveBotFlow).mockResolvedValue({ ok: true } as never);
+  vi.mocked(saveBotFlow).mockResolvedValue({ ok: true, updatedAt: "rev2" });
 });
 
 describe("AiPanel", () => {
@@ -125,7 +125,7 @@ describe("AiPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: en.ai.accept }));
 
     await waitFor(() => expect(saveBotFlow).toHaveBeenCalled());
-    expect(props.onApplyFlow).toHaveBeenCalledWith(changedFlow);
+    expect(props.onApplyFlow).toHaveBeenCalledWith(changedFlow, "rev2");
     expect(toast.success).toHaveBeenCalledWith(en.ai.appliedOps(1));
     expect(toast.info).toHaveBeenCalledWith(en.ai.skippedOps(2));
   });

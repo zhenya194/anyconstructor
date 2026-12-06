@@ -1599,7 +1599,7 @@ function Editor() {
    * has this exact state), updating the re-seed signature so the query refetch
    * does not wipe the undo entry.
    */
-  function applyAiFlow(serverFlow: Flow) {
+  function applyAiFlow(serverFlow: Flow, updatedAt: string) {
     const parsed = filterFlowForPlatform(parseFlow(serverFlow), currentPlatform());
     update((f) => {
       f.commands = parsed.commands;
@@ -1612,6 +1612,8 @@ function Editor() {
     dirtyRef.current = false;
     setDirty(false);
     baseFlowRef.current = parsed;
+    // The AI save moved the server forward: the next save must build on that revision.
+    revisionRef.current = updatedAt;
     const botData = bot.data as Bot | undefined;
     seededRef.current = {
       id,

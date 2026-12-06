@@ -64,8 +64,8 @@ export function EditorSidebar({
   hosting: HostingState | undefined;
   /** Pointer-down on the left-edge grip; the parent drives the grid column width. */
   onResizeStart: (e: ReactPointerEvent<HTMLDivElement>) => void;
-  /** Applies an AI-persisted flow to the editor state (one undo step). */
-  onAiFlowApplied: (flow: Flow) => void;
+  /** Applies an AI-persisted flow and its revision to the editor state (one undo step). */
+  onAiFlowApplied: (flow: Flow, updatedAt: string) => void;
   /** Saves pending editor edits so the AI starts from the latest state. */
   flushPendingChanges: () => Promise<void>;
   /** Opens hosting for a saved snapshot (or the live flow when versionId is null). */
