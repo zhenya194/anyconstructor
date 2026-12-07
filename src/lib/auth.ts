@@ -192,6 +192,8 @@ export const signIn = createServerFn({ method: "POST" })
       throw appError("invalidCredentials");
     }
     if (!db.verifyPassword(data.password, user.password_hash)) throw appError("invalidCredentials");
+    // Only tell a caller with the right password that the account was blocked.
+    if (user.is_banned === 1) throw appError("accountBanned");
     // Password is correct; the counters reset once the emailed code is confirmed.
     return startEmailChallenge(user.id, user.email, user.locale, "login");
   });
@@ -230,6 +232,8 @@ export const confirmEmailCode = createServerFn({ method: "POST" })
     if (!result) throw appError("invalidVerificationCode");
     const user = db.getUserById(result.userId);
     if (!user) throw appError("invalidVerificationCode");
+    // A challenge started before the block must not open a session after it.
+    if (db.isUserBanned(user.id)) throw appError("accountBanned");
     // A confirmed code proves both the password and the mailbox: reset counters.
     db.clearRateLimit(`verify:ip:${ip}`);
     db.clearRateLimit(`login:email:${user.email}`);
