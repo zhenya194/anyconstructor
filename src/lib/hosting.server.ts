@@ -43,6 +43,9 @@ import {
   type HostingRuntimeState,
   type HostingStatus,
 } from "./hosting";
+import { createLogger } from "./logger";
+
+const log = createLogger({ component: "hosting" });
 
 const DATA_DIR = path.resolve(process.cwd(), "data", "hosting");
 const BOTS_DIR = path.join(DATA_DIR, "bots");
@@ -222,7 +225,7 @@ async function flushLogs(entry: ManagedBot, botId: string): Promise<void> {
       db.pruneBotHostingLogs(botId, getAppSettings().hosting.logKeepRows);
     }
   } catch (err) {
-    console.error("Failed to persist hosting log", err);
+    log.error("Failed to persist hosting log", { err, botId });
   }
 }
 
@@ -257,7 +260,7 @@ async function rotateLog(entry: ManagedBot): Promise<void> {
     entry.stream = createWriteStream(file, { flags: "a" });
     entry.stream.write(`\n[${new Date().toISOString()}] [hosting] Log rotated.\n`);
   } catch (err) {
-    console.error("Failed to rotate hosting log", err);
+    log.error("Failed to rotate hosting log", { err, botId: entry.opts.botId });
     if (!entry.stopping && (entry.status === "starting" || entry.status === "running")) {
       entry.stream = createWriteStream(file, { flags: "a" });
     }
@@ -341,7 +344,7 @@ async function notifyBotDown(
       text: mails.botDownBody(entry.botName, detail, `${appBaseUrlSafe()}${path}`),
     });
   } catch (err) {
-    console.error("Failed to notify the owner about a stopped bot", err);
+    log.error("Failed to notify the owner about a stopped bot", { err, botId });
   }
 }
 
@@ -377,7 +380,7 @@ async function notifyHealth(
     const { sendEmail } = await import("./email.server");
     await sendEmail({ to: user.email, subject: mail.subject, text: mail.text });
   } catch (err) {
-    console.error("Failed to notify the owner about bot health", err);
+    log.error("Failed to notify the owner about bot health", { err, botId, kind });
   }
 }
 
@@ -423,7 +426,7 @@ async function persist(entry: ManagedBot, botId: string): Promise<void> {
       updated_at: new Date().toISOString(),
     });
   } catch (err) {
-    console.error("Failed to persist hosting state", err);
+    log.error("Failed to persist hosting state", { err, botId });
   }
 }
 
@@ -1147,7 +1150,7 @@ export async function stopHosting(botId: string): Promise<void> {
         });
       }
     } catch (err) {
-      console.error("Failed to clear hosting state", err);
+      log.error("Failed to clear hosting state", { err, botId });
     }
     return;
   }
@@ -1176,14 +1179,14 @@ export async function removeHosting(botId: string): Promise<void> {
   try {
     rmSync(botDir(botId), { recursive: true, force: true });
   } catch (err) {
-    console.error("Failed to remove hosting directory", err);
+    log.error("Failed to remove hosting directory", { err, botId });
   }
   try {
     const db = await import("./db.server");
     db.deleteBotHostingLogs(botId);
     db.deleteBotHosting(botId);
   } catch (err) {
-    console.error("Failed to delete hosting row", err);
+    log.error("Failed to delete hosting row", { err, botId });
   }
 }
 
@@ -1236,7 +1239,7 @@ function resolveStoredToken(
  */
 export function reconcileHosting(): Promise<void> {
   reconcilePromise ??= reconcileOnce().catch((err) => {
-    console.error("Failed to reconcile bot hosting", err);
+    log.error("Failed to reconcile bot hosting", { err });
     // Allow a later attempt (e.g. DB was locked during startup).
     reconcilePromise = null;
   });
@@ -1256,7 +1259,7 @@ async function reconcileOnce(): Promise<void> {
     if (!row.pid) continue;
     if (row.status !== "running" && row.status !== "starting" && !row.desired_running) continue;
     if (await isOrphanedBot(row.pid)) {
-      console.log(`[hosting] Killing orphaned bot process ${row.pid} (${row.bot_id})`);
+      log.info("Killing orphaned bot process", { pid: row.pid, botId: row.bot_id });
       await killTree(row.pid);
     }
   }
@@ -1280,7 +1283,7 @@ async function reconcileOnce(): Promise<void> {
     }
 
     const fail = (reason: string) => {
-      console.error(`[hosting] Cannot resume ${row.bot_id}: ${reason}`);
+      log.error("Cannot resume bot", { botId: row.bot_id, reason });
       db.saveBotHosting({
         ...row,
         status: "error",
@@ -1348,7 +1351,7 @@ async function reconcileOnce(): Promise<void> {
         restarts: row.restarts ?? 0,
       });
       runningByUser.set(row.user_id, (runningByUser.get(row.user_id) ?? 0) + 1);
-      console.log(`[hosting] Resumed bot ${bot.id} (${bot.name}) after server restart`);
+      log.info("Resumed bot after server restart", { botId: bot.id, name: bot.name });
     } catch (err) {
       fail(`Failed to resume: ${err instanceof Error ? err.message : String(err)}`);
     }
@@ -1424,7 +1427,7 @@ export async function readHostingState(botId: string): Promise<HostingRuntimeSta
       health,
     };
   } catch (err) {
-    console.error("Failed to read hosting state", err);
+    log.error("Failed to read hosting state", { err, botId });
     return emptyState();
   }
 }
@@ -1443,7 +1446,7 @@ export async function readHostingLog(botId: string): Promise<string> {
       return combined.slice(-LOG_TAIL_CHARS).trim();
     }
   } catch (err) {
-    console.error("Failed to read hosting logs", err);
+    log.error("Failed to read hosting logs", { err, botId });
   }
   try {
     const file = logPathOf(botId);

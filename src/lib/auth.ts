@@ -1,5 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { appError } from "./errors";
+import { createLogger } from "./logger";
+
+const log = createLogger({ component: "auth" });
 
 export type SessionUser = {
   id: string;
@@ -161,7 +164,7 @@ export const signUp = createServerFn({ method: "POST" })
         const mails = mailStrings(userContentLocale(db.getUserLocale(existing.id)));
         db.createMail(existing.id, mails.signupAttemptSubject, mails.signupAttemptBody, "security");
       } catch (err) {
-        console.error("Failed to notify owner about signup attempt", err);
+        log.error("Failed to notify owner about signup attempt", { err });
       }
       throw appError("signUpFailed");
     }
@@ -182,7 +185,7 @@ export const signUp = createServerFn({ method: "POST" })
         );
       }
     } catch (err) {
-      console.error("Failed to deliver pending bot invites on signup", err);
+      log.error("Failed to deliver pending bot invites on signup", { err, userId: user.id });
     }
     db.createMail(user.id, mails.welcomeSubject, mails.welcomeBody(data.name || null), "welcome");
     // The account exists, but the session is created only after the email code
@@ -196,7 +199,10 @@ export const signUp = createServerFn({ method: "POST" })
       try {
         db.deleteUserAccount(user.id);
       } catch (cleanupErr) {
-        console.error("Failed to roll back signup after email delivery failure", cleanupErr);
+        log.error("Failed to roll back signup after email delivery failure", {
+          err: cleanupErr,
+          userId: user.id,
+        });
       }
       throw err;
     }
@@ -513,7 +519,10 @@ export const confirmEmailChange = createServerFn({ method: "POST" })
         text: mails.emailChangedBody(result.newEmail),
       });
     } catch (err) {
-      console.error("Failed to notify the old address about the email change", err);
+      log.error("Failed to notify the old address about the email change", {
+        err,
+        userId: user.id,
+      });
     }
     return user;
   });
@@ -668,7 +677,7 @@ export const deleteAccount = createServerFn({ method: "POST" })
       try {
         await removeHosting(bot.id);
       } catch (err) {
-        console.error(`Failed to stop hosted bot ${bot.id} during account deletion`, err);
+        log.error("Failed to stop hosted bot during account deletion", { err, botId: bot.id });
       }
     }
     db.deleteUserAccount(user.id);

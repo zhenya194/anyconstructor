@@ -18,6 +18,10 @@
 
 import { createTransport, type Transporter } from "nodemailer";
 
+import { createLogger } from "./logger";
+
+const log = createLogger({ component: "email" });
+
 export type EmailMessage = {
   to: string;
   subject: string;
@@ -75,7 +79,7 @@ export async function sendEmail(message: EmailMessage): Promise<boolean> {
     });
     return true;
   } catch (err) {
-    console.error("Failed to send email", err);
+    log.error("Failed to send email", { err, to: message.to });
     return false;
   }
 }

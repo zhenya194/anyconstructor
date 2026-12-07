@@ -1,26 +1,33 @@
 import "./lib/error-capture";
 
 import { consumeCapturedError, runWithErrorCapture } from "./lib/error-capture";
+import { startErrorTracker } from "./lib/error-tracker.server";
 import { renderErrorPage } from "./lib/error-page";
+import { createLogger } from "./lib/logger";
+
+const log = createLogger({ component: "server" });
+
+// Opt-in external error tracking: SENTRY_DSN is read once at boot.
+startErrorTracker();
 
 // Resume hosted bots once the server process starts: kill children orphaned by
 // the previous run and relaunch the bots whose desired state is "running".
 // Fire-and-forget so a slow venv install never delays the first request.
 void import("./lib/hosting.server")
   .then((m) => m.reconcileHosting())
-  .catch((err) => console.error("Failed to start the hosting reconciler", err));
+  .catch((err) => log.error("Failed to start the hosting reconciler", { err }));
 
 // Load admin-editable settings at startup so hosting defaults see persisted
 // values instead of their built-in defaults.
 void import("./lib/app-settings.server")
   .then((m) => m.getAppSettings())
-  .catch((err) => console.error("Failed to load app settings", err));
+  .catch((err) => log.error("Failed to load app settings", { err }));
 
 // Periodic online backups of data/app.db. DB_BACKUP_INTERVAL_HOURS tunes the
 // schedule (0 disables it); the first backup runs after one interval.
 void import("./lib/db-backup.server")
   .then((m) => m.startBackupScheduler())
-  .catch((err) => console.error("Failed to start the database backup scheduler", err));
+  .catch((err) => log.error("Failed to start the database backup scheduler", { err }));
 
 // Email links must not be derived from an attacker-controllable Host header in
 // production, so fail fast when the public origin is missing instead of sending
@@ -80,7 +87,10 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
   const body = await response.clone().text();
   if (!isH3SwallowedErrorBody(body)) return response;
 
-  console.error(consumeCapturedError() ?? new Error(`h3 swallowed SSR error: ${body}`));
+  log.error("h3 swallowed an SSR error", {
+    err: consumeCapturedError() ?? new Error("h3 swallowed an SSR error"),
+    body,
+  });
   return new Response(renderErrorPage(), {
     status: 500,
     headers: { "content-type": "text/html; charset=utf-8" },
@@ -239,7 +249,11 @@ export default {
       );
       return applySecurityHeaders(await normalizeCatastrophicSsrResponse(response), request);
     } catch (error) {
-      console.error(error);
+      log.error("Unhandled server request error", {
+        err: error,
+        method: request.method,
+        path: new URL(request.url).pathname,
+      });
       const errorPage = new Response(renderErrorPage(), {
         status: 500,
         headers: { "content-type": "text/html; charset=utf-8" },

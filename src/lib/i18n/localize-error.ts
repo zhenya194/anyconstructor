@@ -1,5 +1,8 @@
 import { parseAppError } from "../errors";
+import { createLogger } from "../logger";
 import type { Translation } from "./types";
+
+const log = createLogger({ component: "i18n" });
 
 /**
  * Maps a server-function error to a localized, user-safe message.
@@ -9,7 +12,7 @@ import type { Translation } from "./types";
 export function localizeServerError(err: unknown, t: Translation): string {
   const parsed = parseAppError(err);
   if (!parsed) {
-    console.error("Untranslated server error", err);
+    log.error("Untranslated server error", { err });
     return t.errors.generic;
   }
   const entry = (t.errors as Record<string, unknown>)[parsed.code];
@@ -23,10 +26,10 @@ export function localizeServerError(err: unknown, t: Translation): string {
       const out = (entry as (...a: (string | number)[]) => string)(...args);
       if (typeof out === "string") return out;
     } catch (fnErr) {
-      console.error("Failed to format server error", parsed.code, fnErr);
+      log.error("Failed to format server error", { code: parsed.code, err: fnErr });
     }
   } else {
-    console.error("Unknown server error code", parsed.code);
+    log.error("Unknown server error code", { code: parsed.code });
   }
   return t.errors.generic;
 }

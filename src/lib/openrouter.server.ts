@@ -5,6 +5,9 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
 import { appError } from "./errors";
+import { createLogger } from "./logger";
+
+const log = createLogger({ component: "ai" });
 
 /**
  * Paid "Inkling 2 Small" reasoning model from Thinking Machines Lab. It has no
@@ -177,12 +180,16 @@ async function callOpenRouter(messages: ChatMessage[]): Promise<string> {
       }),
     });
   } catch (err) {
-    console.error("OpenRouter request failed", err);
+    log.error("OpenRouter request failed", { err });
     throw appError("aiUnavailable");
   }
   if (!res.ok) {
     const detail = await res.text().catch(() => "");
-    console.error(`OpenRouter responded ${res.status} for ${model}: ${detail.slice(0, 500)}`);
+    log.error("OpenRouter responded with an error", {
+      status: res.status,
+      model,
+      detail: detail.slice(0, 500),
+    });
     throw new OpenRouterHttpError(res.status);
   }
   let data: unknown;
@@ -233,7 +240,9 @@ function parseModelResponse(content: string): AiModelResponse {
   }
   const result = aiResponseSchema.safeParse(raw);
   if (!result.success) {
-    console.error("AI structured output failed validation", result.error.issues.slice(0, 5));
+    log.error("AI structured output failed validation", {
+      issues: result.error.issues.slice(0, 5),
+    });
     throw appError("aiStructuredOutput");
   }
   return result.data;
@@ -255,13 +264,13 @@ export async function generateAiResponse(messages: ChatMessage[]): Promise<AiMod
       // A missing key or a 4xx answer will never succeed on retry.
       if (err instanceof Error && err.message === "appError:aiNotConfigured") throw err;
       if (err instanceof OpenRouterHttpError && err.status < 500) {
-        console.error("AI request failed without retry", err);
+        log.error("AI request failed without retry", { err, status: err.status });
         throw appError("aiUnavailable");
       }
       lastError = err;
     }
   }
-  console.error("AI failed after retry", lastError);
+  log.error("AI failed after retry", { err: lastError });
   // Surface structured-output failures distinctly from transport failures when we know.
   if (lastError instanceof OpenRouterHttpError) throw appError("aiUnavailable");
   const known =

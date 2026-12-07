@@ -169,7 +169,10 @@ describe("startBackupScheduler", () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     try {
       const stop = startBackupScheduler();
-      expect(log).toHaveBeenCalledWith("Scheduled database backups are disabled");
+      expect(log).toHaveBeenCalledWith(
+        expect.stringContaining("Scheduled database backups are disabled"),
+        expect.objectContaining({ component: "db-backup" }),
+      );
       stop();
     } finally {
       if (original === undefined) delete process.env["DB_BACKUP_INTERVAL_HOURS"];

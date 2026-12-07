@@ -36,7 +36,10 @@ describe("/health", () => {
     const response = await handleHealthRequest(request("/health/"));
     expect(response?.status).toBe(503);
     expect(await response?.json()).toMatchObject({ status: "degraded", db: "error" });
-    expect(consoleError).toHaveBeenCalledWith(expect.stringContaining("Health check"), error);
+    expect(consoleError).toHaveBeenCalledWith(
+      expect.stringContaining("Health check failed to query the database"),
+      expect.objectContaining({ err: expect.objectContaining({ message: "database is locked" }) }),
+    );
     consoleError.mockRestore();
   });
 

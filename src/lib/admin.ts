@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { appError } from "./errors";
+import { createLogger } from "./logger";
 import type { AppSettings } from "./app-settings";
 import type { AdminUserBotRow, AdminUserRow, TemplateReview } from "./db.server";
 import type { TemplateStatus } from "./templates";
@@ -12,6 +13,8 @@ import {
   type AdminUserDetail,
   type AdminUserList,
 } from "./user-admin";
+
+const log = createLogger({ component: "admin" });
 
 export type { TemplateReview };
 export type { AdminUser, AdminUserBot, AdminUserDetail, AdminUserList } from "./user-admin";
@@ -237,7 +240,7 @@ export const setUserBan = createServerFn({ method: "POST" })
           try {
             await removeHosting(bot.id);
           } catch (err) {
-            console.error(`Failed to stop hosted bot ${bot.id} while blocking a user`, err);
+            log.error("Failed to stop hosted bot while blocking a user", { err, botId: bot.id });
           }
         }
       }

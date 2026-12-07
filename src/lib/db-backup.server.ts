@@ -7,6 +7,10 @@ import { chmodSync, mkdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
+import { createLogger } from "./logger";
+
+const log = createLogger({ component: "db-backup" });
+
 export const DEFAULT_BACKUP_INTERVAL_HOURS = 24;
 
 export type BackupOptions = {
@@ -56,9 +60,11 @@ export function backupIntervalHours(value = process.env["DB_BACKUP_INTERVAL_HOUR
   if (value === undefined || value.trim() === "") return DEFAULT_BACKUP_INTERVAL_HOURS;
   const hours = Number(value);
   if (!Number.isFinite(hours) || hours < 0) {
-    console.warn(
-      `Invalid DB_BACKUP_INTERVAL_HOURS=${JSON.stringify(value)}; using ${DEFAULT_BACKUP_INTERVAL_HOURS}h`,
-    );
+    log.warn("Invalid backup interval; using the default", {
+      envVar: "DB_BACKUP_INTERVAL_HOURS",
+      value,
+      defaultHours: DEFAULT_BACKUP_INTERVAL_HOURS,
+    });
     return DEFAULT_BACKUP_INTERVAL_HOURS;
   }
   return hours;
@@ -78,7 +84,7 @@ export type BackupSchedulerOptions = {
 export function startBackupScheduler(options: BackupSchedulerOptions = {}): () => void {
   const intervalMs = options.intervalMs ?? backupIntervalHours() * 60 * 60 * 1000;
   if (!Number.isFinite(intervalMs) || intervalMs <= 0) {
-    console.log("Scheduled database backups are disabled");
+    log.info("Scheduled database backups are disabled");
     return () => {};
   }
 
@@ -86,7 +92,7 @@ export function startBackupScheduler(options: BackupSchedulerOptions = {}): () =
     options.run ??
     (() => {
       const result = backupDatabase();
-      console.log(`Scheduled database backup written to ${result.path}`);
+      log.info("Scheduled database backup written", { path: result.path });
     });
 
   let running = false;
@@ -97,7 +103,7 @@ export function startBackupScheduler(options: BackupSchedulerOptions = {}): () =
       run();
     } catch (error) {
       // A failed backup must never take the app down; the next tick retries.
-      console.error("Scheduled database backup failed", error);
+      log.error("Scheduled database backup failed", { err: error });
     } finally {
       running = false;
     }
@@ -105,6 +111,8 @@ export function startBackupScheduler(options: BackupSchedulerOptions = {}): () =
 
   const timer = setInterval(tick, intervalMs);
   timer.unref?.();
-  console.log(`Scheduled database backups every ${Math.round(intervalMs / 60_000)} minute(s)`);
+  log.info("Scheduled database backups enabled", {
+    intervalMinutes: Math.round(intervalMs / 60_000),
+  });
   return () => clearInterval(timer);
 }

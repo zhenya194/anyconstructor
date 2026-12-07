@@ -13,6 +13,9 @@ import { type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { Toaster } from "@/components/ui/sonner";
 import { LocaleProvider } from "@/lib/i18n";
+import { createLogger } from "@/lib/logger";
+
+const log = createLogger({ component: "app" });
 
 // ---------------------------------------------------------------------------
 // Error-page strings. This module renders outside the router/i18n context, so
@@ -106,7 +109,7 @@ function NotFoundComponent() {
 }
 
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
-  console.error(error);
+  log.error("Route error boundary caught an error", { err: error });
   const router = useRouter();
   const t = errorStrings();
 

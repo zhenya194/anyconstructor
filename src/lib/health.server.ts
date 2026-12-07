@@ -2,6 +2,9 @@
 // Kept out of the SSR pipeline: the landing page does session lookups and
 // renders a whole document, which is both slow and misleading as a probe.
 
+import { createLogger } from "./logger";
+
+const log = createLogger({ component: "health" });
 const STARTED_AT = Date.now();
 
 export type HealthReport = {
@@ -20,7 +23,7 @@ async function databaseIsHealthy(): Promise<boolean> {
     db.pingDatabase();
     return true;
   } catch (error) {
-    console.error("Health check failed to query the database", error);
+    log.error("Health check failed to query the database", { err: error });
     return false;
   }
 }

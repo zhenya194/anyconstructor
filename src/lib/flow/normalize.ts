@@ -1,4 +1,5 @@
 import { appError } from "../errors";
+import { createLogger } from "../logger";
 import type {
   AdminEntry,
   AdminPermission,
@@ -64,6 +65,8 @@ import {
 const ADMIN_PERMISSION_SET: ReadonlySet<string> = new Set<string>(ADMIN_PERMISSION_KEYS);
 
 /** Telegram caps: poll/quiz question 300, option 100, quiz explanation 200; button label 80. */
+const log = createLogger({ component: "flow" });
+
 const MAX_POLL_QUESTION = 300;
 const MAX_POLL_OPTION = 100;
 const MAX_QUIZ_EXPLANATION = 200;
@@ -281,7 +284,7 @@ function toInlineButtons(raw: unknown, labels: NewBlockLabels): InlineButton[] {
     if (label.length === 0) continue;
     if (kind === "url") {
       if (!URL_SCHEME_RE.test(value)) {
-        console.warn(`BotForge: url button dropped (invalid url): ${value}`);
+        log.warn("BotForge: url button dropped (invalid url)", { value });
         continue;
       }
     } else if (value.length === 0) {
