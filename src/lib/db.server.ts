@@ -53,6 +53,11 @@ mkdirSync(path.dirname(DB_PATH), { recursive: true });
 
 const db = new DatabaseSync(DB_PATH);
 
+/** Cheap readiness probe: throws when the database cannot answer a query. */
+export function pingDatabase(): void {
+  db.prepare("SELECT 1").get();
+}
+
 // Ordered migrations applied once and recorded in schema_migrations.
 // Fresh DBs run every entry; existing pre-versioning DBs are stamped at 0 first
 // (the initial statements are CREATE IF NOT EXISTS, so re-running them is safe).
