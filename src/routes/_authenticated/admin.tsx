@@ -11,11 +11,13 @@ import {
   type TemplateReview,
 } from "@/lib/admin";
 import type { AppSettings } from "@/lib/app-settings";
+import { AdminUsersPanel } from "@/components/AdminUsersPanel";
 import { PlatformBadges } from "@/components/PlatformPicker";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { useTranslation } from "@/lib/i18n";
 import { reviewCopy } from "@/lib/i18n/review-copy";
 import { hostingCopy, type HostingCopy } from "@/lib/i18n/hosting-copy";
+import { userAdminCopy } from "@/lib/i18n/user-admin-copy";
 
 export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({
@@ -191,6 +193,7 @@ function AdminPanel() {
   const { t, locale } = useTranslation();
   const copy = reviewCopy(locale);
   const hostingText = hostingCopy(locale);
+  const userText = userAdminCopy(locale);
   const qc = useQueryClient();
 
   const hostingData = useQuery({
@@ -346,6 +349,8 @@ function AdminPanel() {
         <p className="mt-4 rounded-xl border bg-card p-3 text-sm text-muted-foreground">
           {copy.admin.hint}
         </p>
+
+        <AdminUsersPanel currentUserId={user.id} copy={userText} />
 
         {hostingData.isLoading && (
           <p className="mt-8 text-muted-foreground">{hostingText.admin.loading}</p>
