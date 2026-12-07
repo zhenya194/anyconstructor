@@ -4,12 +4,16 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ChevronRight, MonitorSmartphone, Trash2 } from "lucide-react";
 import {
+  confirmEmailChange,
   deleteAccount,
+  requestEmailChange,
+  resendEmailChangeCode,
   signOut,
   updateDisplayName,
   updateLocale,
   updatePassword,
 } from "@/lib/auth";
+import { normalizeVerificationCode } from "@/lib/verification-code";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { MailButton } from "@/components/MailButton";
 import {
@@ -50,9 +54,18 @@ function AccountPage() {
   const [currentPassword, setCurrentPassword] = useState("");
   const [password, setPassword] = useState("");
   const [selectedLocale, setSelectedLocale] = useState<Locale>(locale);
+  const [newEmail, setNewEmail] = useState("");
+  const [emailPassword, setEmailPassword] = useState("");
+  const [emailCode, setEmailCode] = useState("");
+  const [emailChallenge, setEmailChallenge] = useState<{
+    challengeId: string;
+    email: string;
+    devCode: string | null;
+  } | null>(null);
   const [savingName, setSavingName] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
   const [savingLocale, setSavingLocale] = useState(false);
+  const [savingEmail, setSavingEmail] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deletePassword, setDeletePassword] = useState("");
   const [deleting, setDeleting] = useState(false);
@@ -61,9 +74,74 @@ function AccountPage() {
     setSelectedLocale(locale);
   }, [locale]);
 
+  // Any in-flight account write locks the others, so a slow request cannot race a second one.
+  const busy = savingName || savingPassword || savingLocale || savingEmail || deleting;
+
+  async function submitEmail(e: FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    setSavingEmail(true);
+    try {
+      const challenge = await requestEmailChange({
+        data: { email: newEmail, password: emailPassword },
+      });
+      setEmailChallenge(challenge);
+      setEmailCode("");
+      setEmailPassword("");
+      toast.success(t.account.emailChangeSent);
+    } catch (err) {
+      toast.error(localizeServerError(err, t));
+    } finally {
+      setSavingEmail(false);
+    }
+  }
+
+  async function confirmEmail(e: FormEvent) {
+    e.preventDefault();
+    if (busy || !emailChallenge) return;
+    setSavingEmail(true);
+    try {
+      await confirmEmailChange({
+        data: { challengeId: emailChallenge.challengeId, code: emailCode },
+      });
+      setEmailChallenge(null);
+      setNewEmail("");
+      setEmailCode("");
+      await router.invalidate();
+      toast.success(t.account.emailChanged);
+    } catch (err) {
+      toast.error(localizeServerError(err, t));
+    } finally {
+      setSavingEmail(false);
+    }
+  }
+
+  async function resendEmailCode() {
+    if (busy || !emailChallenge) return;
+    setSavingEmail(true);
+    try {
+      const result = await resendEmailChangeCode({
+        data: { challengeId: emailChallenge.challengeId },
+      });
+      setEmailChallenge({ ...emailChallenge, devCode: result.devCode });
+      setEmailCode("");
+      toast.success(t.auth.resendSent);
+    } catch (err) {
+      toast.error(localizeServerError(err, t));
+    } finally {
+      setSavingEmail(false);
+    }
+  }
+
+  function cancelEmailChangeRequest() {
+    setEmailChallenge(null);
+    setEmailCode("");
+    setEmailPassword("");
+  }
+
   async function submitName(e: FormEvent) {
     e.preventDefault();
-    if (savingName || savingPassword || savingLocale || deleting) return;
+    if (busy) return;
     setSavingName(true);
     try {
       await updateDisplayName({ data: { name } });
@@ -78,7 +156,7 @@ function AccountPage() {
 
   async function submitPassword(e: FormEvent) {
     e.preventDefault();
-    if (savingName || savingPassword || savingLocale || deleting) return;
+    if (busy) return;
     setSavingPassword(true);
     try {
       await updatePassword({ data: { currentPassword, password } });
@@ -94,7 +172,7 @@ function AccountPage() {
 
   async function submitLocale(e: FormEvent) {
     e.preventDefault();
-    if (savingName || savingPassword || savingLocale || deleting) return;
+    if (busy) return;
     setSavingLocale(true);
     try {
       await updateLocale({ data: { locale: selectedLocale } });
@@ -118,7 +196,7 @@ function AccountPage() {
   }
 
   async function removeAccount() {
-    if (savingName || savingPassword || savingLocale || deleting) return;
+    if (busy) return;
     setDeleting(true);
     try {
       await deleteAccount({ data: { password: deletePassword } });
@@ -157,6 +235,85 @@ function AccountPage() {
       <main className="mx-auto max-w-3xl px-6 py-10">
         <h1 className="text-3xl font-bold">{t.account.accountSettings}</h1>
         <p className="mt-2 text-muted-foreground">{user.email}</p>
+
+        {!user.is_admin && (
+          <form
+            onSubmit={emailChallenge ? confirmEmail : submitEmail}
+            className="mt-8 space-y-3 rounded-2xl border bg-card p-6"
+          >
+            <h2 className="font-semibold">{t.account.emailSection}</h2>
+            <p className="text-sm text-muted-foreground">{t.account.emailHint}</p>
+            {emailChallenge ? (
+              <>
+                <p className="text-sm font-semibold">{emailChallenge.email}</p>
+                <label className="block text-sm font-medium" htmlFor="email-code">
+                  {t.account.emailCodeLabel}
+                </label>
+                <input
+                  id="email-code"
+                  className={`${field} text-center text-lg uppercase tracking-[0.4em]`}
+                  value={emailCode}
+                  onChange={(e) => setEmailCode(normalizeVerificationCode(e.target.value))}
+                  maxLength={6}
+                  autoComplete="one-time-code"
+                  autoFocus
+                  required
+                />
+                {emailChallenge.devCode && (
+                  <p className="rounded-xl border bg-secondary/40 p-3 text-sm text-muted-foreground">
+                    {t.auth.devCodeNote(emailChallenge.devCode)}
+                  </p>
+                )}
+                <div className="flex flex-wrap items-center gap-4">
+                  <button disabled={savingEmail || emailCode.length < 6} className={button}>
+                    {savingEmail ? t.account.saving : t.account.confirmEmailChange}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={resendEmailCode}
+                    disabled={savingEmail}
+                    className="text-sm text-primary"
+                  >
+                    {t.auth.resendCode}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={cancelEmailChangeRequest}
+                    disabled={savingEmail}
+                    className="text-sm text-muted-foreground"
+                  >
+                    {t.account.cancelEmailChange}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <input
+                  type="email"
+                  required
+                  autoComplete="email"
+                  value={newEmail}
+                  onChange={(e) => setNewEmail(e.target.value)}
+                  placeholder={t.account.newEmailPlaceholder}
+                  maxLength={254}
+                  className={field}
+                />
+                <input
+                  type="password"
+                  required
+                  autoComplete="current-password"
+                  value={emailPassword}
+                  onChange={(e) => setEmailPassword(e.target.value)}
+                  placeholder={t.account.currentPasswordPlaceholder}
+                  className={field}
+                />
+                <button disabled={savingEmail} className={button}>
+                  {savingEmail ? t.account.saving : t.account.sendCode}
+                </button>
+              </>
+            )}
+          </form>
+        )}
 
         <form onSubmit={submitLocale} className="mt-8 space-y-3 rounded-2xl border bg-card p-6">
           <h2 className="font-semibold">{t.account.language}</h2>
