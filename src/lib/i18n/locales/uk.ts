@@ -180,6 +180,10 @@ export const uk: Translation = {
     ownerOnly: "Тільки власник може виконати цю дію",
     permissionDenied: "У вас немає прав на цю дію",
     adminOnly: "Доступно лише адміністратору",
+    accountBanned: "Акаунт заблоковано адміністратором",
+    cannotBanAdmin: "Не можна заблокувати акаунт адміністратора",
+    botQuotaExceeded: (max) => `Досягнуто ліміту ботів: ${max}`,
+    invalidBotQuota: "Некоректна квота ботів",
     collaboratorNotFound: "Співавтора не знайдено",
     rateLimited: (seconds) =>
       seconds < 60

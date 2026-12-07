@@ -191,6 +191,10 @@ export const de: Translation = {
     ownerOnly: "Nur der Besitzer kann das",
     permissionDenied: "Du hast keine Berechtigung dafür",
     adminOnly: "Nur für Administratoren verfügbar",
+    accountBanned: "Dieses Konto wurde von einem Administrator gesperrt",
+    cannotBanAdmin: "Administratorkonten können nicht gesperrt werden",
+    botQuotaExceeded: (max) => `Bot-Limit erreicht: ${max}`,
+    invalidBotQuota: "Ungültiges Bot-Kontingent",
     collaboratorNotFound: "Mitautor nicht gefunden",
     rateLimited: (seconds) =>
       seconds < 60

@@ -180,6 +180,10 @@ export const hi: Translation = {
     ownerOnly: "केवल मालिक ही यह कर सकता है",
     permissionDenied: "आपके पास ऐसा करने की अनुमति नहीं है",
     adminOnly: "केवल व्यवस्थापकों के लिए उपलब्ध",
+    accountBanned: "यह खाता किसी व्यवस्थापक द्वारा ब्लॉक किया गया है",
+    cannotBanAdmin: "व्यवस्थापक खाते ब्लॉक नहीं किए जा सकते",
+    botQuotaExceeded: (max) => `बॉट सीमा पूरी हो गई: ${max}`,
+    invalidBotQuota: "अमान्य बॉट कोटा",
     collaboratorNotFound: "सह-लेखक नहीं मिला",
     rateLimited: (seconds) =>
       seconds < 60

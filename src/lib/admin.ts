@@ -1,10 +1,20 @@
 import { createServerFn } from "@tanstack/react-start";
 import { appError } from "./errors";
 import type { AppSettings } from "./app-settings";
-import type { TemplateReview } from "./db.server";
+import type { AdminUserBotRow, AdminUserRow, TemplateReview } from "./db.server";
 import type { TemplateStatus } from "./templates";
+import {
+  ADMIN_USERS_PAGE_SIZE,
+  MAX_BOT_QUOTA,
+  normalizeAdminUsersPage,
+  normalizeUserSearch,
+  type AdminUser,
+  type AdminUserDetail,
+  type AdminUserList,
+} from "./user-admin";
 
 export type { TemplateReview };
+export type { AdminUser, AdminUserBot, AdminUserDetail, AdminUserList } from "./user-admin";
 
 export type HostingMonitorRow = {
   botId: string;
@@ -117,4 +127,136 @@ export const saveHostingSettings = createServerFn({ method: "POST" })
     await requireAdmin();
     const { updateAppSettings } = await import("./app-settings.server");
     return { settings: updateAppSettings(data.settings) };
+  });
+
+// ---------------------------------------------------------------------------
+// User directory: search, account status, bots and bot quotas
+// ---------------------------------------------------------------------------
+
+function parseAdminUserId(input: unknown): string {
+  const id = (input as { id?: unknown } | null)?.id;
+  if (typeof id !== "string" || !id.trim()) throw appError("invalidUserId");
+  return id.trim();
+}
+
+function toAdminUser(row: AdminUserRow): AdminUser {
+  return {
+    id: row.id,
+    email: row.email,
+    displayName: row.display_name,
+    locale: row.locale,
+    createdAt: row.created_at,
+    isAdmin: row.is_admin === 1,
+    isBanned: row.is_banned === 1,
+    banReason: row.ban_reason,
+    bannedAt: row.banned_at,
+    botQuota: row.bot_quota,
+    ownedBots: row.owned_bots,
+    sharedBots: row.shared_bots,
+    hostedBots: row.hosted_bots,
+    templates: row.templates,
+  };
+}
+
+function toAdminUserBot(row: AdminUserBotRow) {
+  return {
+    id: row.id,
+    name: row.name,
+    platform: row.platform,
+    isActive: row.is_active === 1,
+    createdAt: row.created_at,
+    hostingStatus: row.hosting_status,
+    desiredRunning: row.desired_running === 1,
+  };
+}
+
+/** One page of accounts matching an email/name search, newest first. */
+export const listAdminUsers = createServerFn({ method: "POST" })
+  .validator((input: unknown): { search: string; page: number } => {
+    const i = input as { search?: unknown; page?: unknown } | null;
+    return {
+      search: normalizeUserSearch(i?.search),
+      page: normalizeAdminUsersPage(i?.page),
+    };
+  })
+  .handler(async ({ data }): Promise<AdminUserList> => {
+    const { db } = await requireAdmin();
+    const total = db.countAdminUsers(data.search);
+    const users = db.listAdminUsers(
+      data.search,
+      ADMIN_USERS_PAGE_SIZE,
+      data.page * ADMIN_USERS_PAGE_SIZE,
+    );
+    return {
+      users: users.map(toAdminUser),
+      total,
+      page: data.page,
+      pageSize: ADMIN_USERS_PAGE_SIZE,
+    };
+  });
+
+/** One account with the bots it owns, for the admin detail panel. */
+export const getAdminUser = createServerFn({ method: "POST" })
+  .validator((input: unknown): { id: string } => ({ id: parseAdminUserId(input) }))
+  .handler(async ({ data }): Promise<AdminUserDetail | null> => {
+    const { db } = await requireAdmin();
+    const user = db.getAdminUser(data.id);
+    if (!user) return null;
+    return {
+      ...toAdminUser(user),
+      bots: db.listAdminUserBots(data.id).map(toAdminUserBot),
+    };
+  });
+
+/** Blocks or unblocks one account; blocking also signs it out and stops its bots. */
+export const setUserBan = createServerFn({ method: "POST" })
+  .validator((input: unknown): { id: string; banned: boolean; reason: string | null } => {
+    const i = input as { id?: unknown; banned?: unknown; reason?: unknown } | null;
+    return {
+      id: parseAdminUserId(input),
+      banned: i?.banned === true,
+      reason:
+        typeof i?.reason === "string" && i.reason.trim() ? i.reason.trim().slice(0, 500) : null,
+    };
+  })
+  .handler(async ({ data }): Promise<{ ok: true }> => {
+    const { db } = await requireAdmin();
+    const target = db.getAdminUser(data.id);
+    if (!target) throw appError("accountNotFound");
+    if (target.is_admin === 1) throw appError("cannotBanAdmin");
+    if (!db.setUserBanned(data.id, data.banned, data.reason)) {
+      throw appError("accountNotFound");
+    }
+    if (data.banned) {
+      // A blocked account must not keep browsing or keep running processes.
+      db.destroyAllSessions(data.id);
+      const owned = db.listBots(data.id).filter((bot) => bot.user_id === data.id);
+      if (owned.length > 0) {
+        const { removeHosting } = await import("./hosting.server");
+        for (const bot of owned) {
+          try {
+            await removeHosting(bot.id);
+          } catch (err) {
+            console.error(`Failed to stop hosted bot ${bot.id} while blocking a user`, err);
+          }
+        }
+      }
+    }
+    return { ok: true };
+  });
+
+/** Overrides an account's bot allowance; null restores the built-in default. */
+export const setUserBotQuota = createServerFn({ method: "POST" })
+  .validator((input: unknown): { id: string; quota: number | null } => {
+    const i = input as { id?: unknown; quota?: unknown } | null;
+    const quota = i?.quota === null || i?.quota === undefined ? null : Number(i.quota);
+    if (quota !== null && (!Number.isInteger(quota) || quota < 0 || quota > MAX_BOT_QUOTA)) {
+      throw appError("invalidBotQuota");
+    }
+    return { id: parseAdminUserId(input), quota };
+  })
+  .handler(async ({ data }): Promise<{ ok: true; quota: number | null }> => {
+    const { db } = await requireAdmin();
+    if (!db.setUserBotQuota(data.id, data.quota)) throw appError("accountNotFound");
+    return { ok: true, quota: data.quota };
   });

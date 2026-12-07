@@ -176,6 +176,10 @@ export const ru: Translation = {
     ownerOnly: "Только владелец может выполнить это действие",
     permissionDenied: "У вас нет прав на это действие",
     adminOnly: "Доступно только администратору",
+    accountBanned: "Аккаунт заблокирован администратором",
+    cannotBanAdmin: "Нельзя заблокировать аккаунт администратора",
+    botQuotaExceeded: (max) => `Достигнут лимит ботов: ${max}`,
+    invalidBotQuota: "Некорректная квота ботов",
     collaboratorNotFound: "Соавтор не найден",
     rateLimited: (seconds) =>
       seconds < 60

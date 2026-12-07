@@ -175,6 +175,10 @@ export const ko: Translation = {
     ownerOnly: "소유자만 이 작업을 할 수 있습니다",
     permissionDenied: "이 작업을 수행할 권한이 없습니다",
     adminOnly: "관리자만 사용할 수 있습니다",
+    accountBanned: "이 계정은 관리자에 의해 차단되었습니다",
+    cannotBanAdmin: "관리자 계정은 차단할 수 없습니다",
+    botQuotaExceeded: (max) => `봇 한도에 도달했습니다: ${max}`,
+    invalidBotQuota: "잘못된 봇 할당량입니다",
     collaboratorNotFound: "공동 작업자를 찾을 수 없습니다",
     rateLimited: (seconds) =>
       seconds < 60

@@ -173,6 +173,10 @@ export const be: Translation = {
     ownerOnly: "Гэта можа зрабіць толькі ўладальнік",
     permissionDenied: "У вас няма правоў на гэта дзеянне",
     adminOnly: "Даступна толькі адміністратару",
+    accountBanned: "Акаўнт заблакаваны адміністратарам",
+    cannotBanAdmin: "Нельга заблакаваць акаўнт адміністратара",
+    botQuotaExceeded: (max) => `Дасягнуты ліміт ботаў: ${max}`,
+    invalidBotQuota: "Некарэктная квота ботаў",
     collaboratorNotFound: "Суаўтара не знойдзена",
     rateLimited: (seconds) =>
       seconds < 60

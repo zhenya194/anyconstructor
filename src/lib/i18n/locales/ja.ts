@@ -174,6 +174,10 @@ export const ja: Translation = {
     ownerOnly: "オーナーのみが実行できます",
     permissionDenied: "この操作を行う権限がありません",
     adminOnly: "管理者のみ利用できます",
+    accountBanned: "このアカウントは管理者によってブロックされています",
+    cannotBanAdmin: "管理者アカウントはブロックできません",
+    botQuotaExceeded: (max) => `ボット数の上限に達しました: ${max}`,
+    invalidBotQuota: "ボットの上限値が無効です",
     collaboratorNotFound: "共同編集者が見つかりません",
     rateLimited: (seconds) =>
       seconds < 60
