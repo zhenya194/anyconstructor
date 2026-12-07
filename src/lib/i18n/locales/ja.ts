@@ -135,6 +135,9 @@ export const ja: Translation = {
     rights: "© 2026 BotForge. All rights reserved.",
   },
   errors: {
+    emailTaken: "このメールアドレスは既に使用されています",
+    emailUnchanged: "これは既にあなたのメールアドレスです",
+    adminEmailLocked: "管理者のメールアドレスはサーバー設定で決まります",
     generic: "問題が発生しました。もう一度お試しください。",
 
     flowConflict:
@@ -639,6 +642,15 @@ export const ja: Translation = {
     noBlocks: "ブロックはまだありません。",
   },
   account: {
+    emailSection: "メールアドレス",
+    emailHint: "サインイン用アドレスです。変更前に新しいアドレスへ確認コードを送ります。",
+    newEmailPlaceholder: "new@example.com",
+    sendCode: "コードを送信",
+    emailChangeSent: "確認コードを新しいアドレスに送信しました",
+    emailCodeLabel: "確認コード",
+    confirmEmailChange: "新しいメールアドレスを確認",
+    emailChanged: "メールアドレスを更新しました",
+    cancelEmailChange: "キャンセル",
     pageTitle: "アカウント設定 — BotForge",
     backToBots: "← ボット",
     signOut: "ログアウト",
@@ -675,6 +687,12 @@ export const ja: Translation = {
     accountDeleted: "アカウントを削除しました",
   },
   mails: {
+    emailChangeCodeSubject: "新しい BotForge メールアドレスの確認",
+    emailChangeCodeBody: (code, minutes) =>
+      `BotForge のメールアドレス変更コード：${code}\n\nサインイン用アドレスを変更するには入力してください。コードの有効期限は ${minutes} 分です。変更をリクエストしていない場合は、このメッセージを無視してください。`,
+    emailChangedSubject: "BotForge のメールアドレスが変更されました",
+    emailChangedBody: (newEmail) =>
+      `BotForge アカウントのサインイン用メールアドレスが ${newEmail} に変更されました。\n\n心当たりがない場合は、すぐにサポートへご連絡ください。`,
     welcomeSubject: "BotForge へようこそ！",
     welcomeBody: (name) =>
       `こんにちは${name ? `、${name}さん` : ""}！\n\nBotForge へのご登録ありがとうございます。Telegram と Discord のボットを、プログラミングなしで作成できます。\n\nご質問があればサポートまでお問い合わせください。\n\nBotForge チーム`,

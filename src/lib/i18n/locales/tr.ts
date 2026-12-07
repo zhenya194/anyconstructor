@@ -138,6 +138,9 @@ export const tr: Translation = {
     rights: "© 2026 BotForge. Tüm hakları saklıdır.",
   },
   errors: {
+    emailTaken: "Bu e-posta zaten kullanılıyor",
+    emailUnchanged: "Bu zaten sizin e-postanız",
+    adminEmailLocked: "Yönetici e-postası sunucu yapılandırmasında belirlenir",
     generic: "Bir sorun oluştu. Lütfen tekrar deneyin.",
 
     flowConflict:
@@ -642,6 +645,15 @@ export const tr: Translation = {
     noBlocks: "Henüz blok yok.",
   },
   account: {
+    emailSection: "E-posta",
+    emailHint: "Giriş adresi. Değiştirmeden önce yeni adrese bir doğrulama kodu göndereceğiz.",
+    newEmailPlaceholder: "yeni@example.com",
+    sendCode: "Kod gönder",
+    emailChangeSent: "Doğrulama kodu yeni adrese gönderildi",
+    emailCodeLabel: "Doğrulama kodu",
+    confirmEmailChange: "Yeni e-postayı doğrula",
+    emailChanged: "E-posta güncellendi",
+    cancelEmailChange: "İptal",
     pageTitle: "Hesap Ayarları — BotForge",
     backToBots: "← Botlar",
     signOut: "Çıkış yap",
@@ -678,6 +690,12 @@ export const tr: Translation = {
     accountDeleted: "Hesap silindi",
   },
   mails: {
+    emailChangeCodeSubject: "Yeni BotForge e-postanızı doğrulayın",
+    emailChangeCodeBody: (code, minutes) =>
+      `BotForge e-posta değişikliği kodunuz: ${code}\n\nGiriş adresinizi değiştirmek için kodu girin. Kod ${minutes} dakika geçerlidir. Değişikliği siz istemediyseniz bu mesajı yok sayın.`,
+    emailChangedSubject: "BotForge e-postası değişti",
+    emailChangedBody: (newEmail) =>
+      `BotForge hesabınızın giriş e-postası ${newEmail} olarak değiştirildi.\n\nBu siz değilseniz hemen destek ekibiyle iletişime geçin.`,
     welcomeSubject: "BotForge'a hoş geldiniz!",
     welcomeBody: (name) =>
       `Merhaba${name ? `, ${name}` : ""}!\n\nBotForge'a kaydolduğunuz için teşekkürler. Burada Telegram ve Discord için kod yazmadan bot oluşturabilirsiniz.\n\nSorularınız olursa desteğe yazın.\n\nSaygılarımızla,\nBotForge ekibi`,

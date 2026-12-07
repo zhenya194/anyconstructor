@@ -138,6 +138,9 @@ export const ru: Translation = {
     rights: "© 2026 BotForge. Все права защищены.",
   },
   errors: {
+    emailTaken: "Этот email уже используется",
+    emailUnchanged: "Это уже ваш email",
+    adminEmailLocked: "Email администратора задаётся настройками сервера",
     generic: "Что-то пошло не так. Попробуйте ещё раз.",
 
     flowConflict: "Бота изменил другой пользователь. Обновите страницу и повторите правку.",
@@ -629,6 +632,15 @@ export const ru: Translation = {
     noBlocks: "Блоков пока нет.",
   },
   account: {
+    emailSection: "Email",
+    emailHint: "Адрес для входа. Перед сменой мы отправим код подтверждения на новый адрес.",
+    newEmailPlaceholder: "new@example.com",
+    sendCode: "Отправить код",
+    emailChangeSent: "Код подтверждения отправлен на новый адрес",
+    emailCodeLabel: "Код подтверждения",
+    confirmEmailChange: "Подтвердить новый email",
+    emailChanged: "Email изменён",
+    cancelEmailChange: "Отмена",
     pageTitle: "Настройки аккаунта — BotForge",
     backToBots: "← Боты",
     signOut: "Выйти",
@@ -664,6 +676,12 @@ export const ru: Translation = {
     accountDeleted: "Аккаунт удалён",
   },
   mails: {
+    emailChangeCodeSubject: "Подтвердите новый email BotForge",
+    emailChangeCodeBody: (code, minutes) =>
+      `Код для смены email BotForge: ${code}\n\nВведите его, чтобы изменить адрес входа. Код действует ${minutes} минут. Если вы не запрашивали смену, проигнорируйте письмо.`,
+    emailChangedSubject: "Email BotForge изменён",
+    emailChangedBody: (newEmail) =>
+      `Email для входа в аккаунт BotForge изменён на ${newEmail}.\n\nЕсли это были не вы, немедленно обратитесь в поддержку.`,
     welcomeSubject: "Добро пожаловать в BotForge!",
     welcomeBody: (name) =>
       `Здравствуйте${name ? `, ${name}` : ""}!\n\nСпасибо за регистрацию в BotForge. Здесь вы можете создавать ботов для Telegram и Discord — без программирования.\n\nЕсли у вас возникнут вопросы — напишите в поддержку.\n\nС уважением,\nкоманда BotForge`,

@@ -135,6 +135,9 @@ export const be: Translation = {
     rights: "© 2026 BotForge. Усе правы захаваны.",
   },
   errors: {
+    emailTaken: "Гэты email ужо выкарыстоўваецца",
+    emailUnchanged: "Гэта ўжо ваш email",
+    adminEmailLocked: "Email адміністратара задаецца наладамі сервера",
     generic: "Нешта пайшло не так. Паспрабуйце яшчэ раз.",
 
     flowConflict: "Бота змяніў іншы карыстальнік. Абнавіце старонку і паўтарыце праўку.",
@@ -632,6 +635,15 @@ export const be: Translation = {
     noBlocks: "Блокаў пакуль няма.",
   },
   account: {
+    emailSection: "Email",
+    emailHint: "Адрас для ўваходу. Перад зменай мы дашлём код пацверджання на новы адрас.",
+    newEmailPlaceholder: "new@example.com",
+    sendCode: "Даслаць код",
+    emailChangeSent: "Код пацверджання дасланы на новы адрас",
+    emailCodeLabel: "Код пацверджання",
+    confirmEmailChange: "Пацвердзіць новы email",
+    emailChanged: "Email зменены",
+    cancelEmailChange: "Скасаваць",
     pageTitle: "Налады акаўнта — BotForge",
     backToBots: "← Боты",
     signOut: "Выйсці",
@@ -667,6 +679,12 @@ export const be: Translation = {
     accountDeleted: "Акаўнт выдалены",
   },
   mails: {
+    emailChangeCodeSubject: "Пацвердзіце новы email BotForge",
+    emailChangeCodeBody: (code, minutes) =>
+      `Код для змены email BotForge: ${code}\n\nУвядзіце яго, каб змяніць адрас уваходу. Код дзейнічае ${minutes} хвілін. Калі вы не запытвалі змену, праігнаруйце ліст.`,
+    emailChangedSubject: "Email BotForge зменены",
+    emailChangedBody: (newEmail) =>
+      `Email для ўваходу ў акаўнт BotForge зменены на ${newEmail}.\n\nКалі гэта былі не вы, неадкладна звярніцеся ў падтрымку.`,
     welcomeSubject: "Сардэчна запрашаем у BotForge!",
     welcomeBody: (name) =>
       `Вітаю${name ? `, ${name}` : ""}!\n\nДзякуй за рэгістрацыю ў BotForge. Тут можна ствараць ботаў для Telegram і Discord — без праграмавання.\n\nКалі ёсць пытанні, напішыце ў падтрымку.\n\nЗ павагай,\nкаманда BotForge`,

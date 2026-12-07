@@ -140,6 +140,9 @@ export const es: Translation = {
     rights: "© 2026 BotForge. Todos los derechos reservados.",
   },
   errors: {
+    emailTaken: "Este email ya está en uso",
+    emailUnchanged: "Este ya es tu email",
+    adminEmailLocked: "El email del administrador se define en la configuración del servidor",
     generic: "Algo salió mal. Inténtalo de nuevo.",
 
     flowConflict: "Otra persona cambió este bot. Recarga y vuelve a aplicar tu cambio.",
@@ -642,6 +645,16 @@ export const es: Translation = {
     noBlocks: "Aún no hay bloques.",
   },
   account: {
+    emailSection: "Email",
+    emailHint:
+      "Dirección de inicio de sesión. Antes de cambiarla enviaremos un código de confirmación a la nueva dirección.",
+    newEmailPlaceholder: "nuevo@example.com",
+    sendCode: "Enviar código",
+    emailChangeSent: "Código de confirmación enviado a la nueva dirección",
+    emailCodeLabel: "Código de confirmación",
+    confirmEmailChange: "Confirmar nuevo email",
+    emailChanged: "Email actualizado",
+    cancelEmailChange: "Cancelar",
     pageTitle: "Configuración de cuenta — BotForge",
     backToBots: "← Bots",
     signOut: "Cerrar sesión",
@@ -678,6 +691,12 @@ export const es: Translation = {
     accountDeleted: "Cuenta eliminada",
   },
   mails: {
+    emailChangeCodeSubject: "Confirma tu nuevo email de BotForge",
+    emailChangeCodeBody: (code, minutes) =>
+      `Código para cambiar el email de BotForge: ${code}\n\nIntrodúcelo para cambiar tu dirección de inicio de sesión. El código es válido durante ${minutes} minutos. Si no solicitaste el cambio, ignora este mensaje.`,
+    emailChangedSubject: "Email de BotForge cambiado",
+    emailChangedBody: (newEmail) =>
+      `El email de inicio de sesión de tu cuenta de BotForge se cambió a ${newEmail}.\n\nSi no fuiste tú, contacta con soporte de inmediato.`,
     welcomeSubject: "¡Bienvenido a BotForge!",
     welcomeBody: (name) =>
       `¡Hola${name ? `, ${name}` : ""}!\n\nGracias por registrarte en BotForge. Aquí puedes crear bots para Telegram y Discord — sin programar.\n\nSi tienes preguntas, escribe a soporte.\n\nUn saludo,\nel equipo de BotForge`,

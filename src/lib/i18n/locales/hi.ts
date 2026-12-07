@@ -142,6 +142,9 @@ export const hi: Translation = {
     rights: "© 2026 BotForge. सर्वाधिकार सुरक्षित।",
   },
   errors: {
+    emailTaken: "यह ईमेल पहले से उपयोग में है",
+    emailUnchanged: "यह पहले से ही आपका ईमेल है",
+    adminEmailLocked: "व्यवस्थापक का ईमेल सर्वर कॉन्फ़िगरेशन में तय होता है",
     generic: "कुछ गलत हो गया। कृपया फिर कोशिश करें।",
 
     flowConflict: "इस बॉट को किसी और ने बदला है। पुनः लोड करें और अपना बदलाव फिर से लागू करें।",
@@ -637,6 +640,15 @@ export const hi: Translation = {
     noBlocks: "अभी कोई ब्लॉक नहीं है।",
   },
   account: {
+    emailSection: "ईमेल",
+    emailHint: "साइन-इन पता। बदलने से पहले हम नए पते पर पुष्टि कोड भेजेंगे।",
+    newEmailPlaceholder: "new@example.com",
+    sendCode: "कोड भेजें",
+    emailChangeSent: "पुष्टि कोड नए पते पर भेजा गया",
+    emailCodeLabel: "पुष्टि कोड",
+    confirmEmailChange: "नया ईमेल पुष्टि करें",
+    emailChanged: "ईमेल अपडेट हुआ",
+    cancelEmailChange: "रद्द करें",
     pageTitle: "खाता सेटिंग्स — BotForge",
     backToBots: "← बॉट",
     signOut: "साइन आउट",
@@ -672,6 +684,12 @@ export const hi: Translation = {
     accountDeleted: "खाता हटा दिया गया",
   },
   mails: {
+    emailChangeCodeSubject: "अपना नया BotForge ईमेल पुष्टि करें",
+    emailChangeCodeBody: (code, minutes) =>
+      `BotForge ईमेल बदलने का कोड: ${code}\n\nअपना साइन-इन पता बदलने के लिए इसे दर्ज करें। कोड ${minutes} मिनट तक मान्य है। यदि आपने यह बदलाव नहीं मांगा, तो इस संदेश को अनदेखा करें।`,
+    emailChangedSubject: "BotForge ईमेल बदला गया",
+    emailChangedBody: (newEmail) =>
+      `आपके BotForge खाते का साइन-इन ईमेल ${newEmail} में बदल दिया गया है।\n\nयदि यह आपने नहीं किया, तो तुरंत सहायता से संपर्क करें।`,
     welcomeSubject: "BotForge में आपका स्वागत है!",
     welcomeBody: (name) =>
       `नमस्ते${name ? `, ${name}` : ""}!\n\nBotForge में साइन अप करने के लिए धन्यवाद। यहाँ आप Telegram और Discord के लिए बॉट बना सकते हैं — बिना कोडिंग।\n\nकोई प्रश्न हो तो सहायता टीम को लिखें।\n\nशुभकामनाएँ,\nBotForge टीम`,

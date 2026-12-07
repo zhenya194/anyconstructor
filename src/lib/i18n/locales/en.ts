@@ -137,6 +137,9 @@ export const en: Translation = {
     rights: "© 2026 BotForge. All rights reserved.",
   },
   errors: {
+    emailTaken: "This email is already in use",
+    emailUnchanged: "This is already your email",
+    adminEmailLocked: "The administrator email is set by the server configuration",
     generic: "Something went wrong. Please try again.",
 
     flowConflict: "This bot was changed by someone else. Reload and reapply your edit.",
@@ -634,6 +637,16 @@ export const en: Translation = {
     noBlocks: "No blocks yet.",
   },
   account: {
+    emailSection: "Email",
+    emailHint:
+      "Your sign-in address. We'll email a confirmation code to the new address before switching.",
+    newEmailPlaceholder: "new@example.com",
+    sendCode: "Send code",
+    emailChangeSent: "Confirmation code sent to the new address",
+    emailCodeLabel: "Confirmation code",
+    confirmEmailChange: "Confirm new email",
+    emailChanged: "Email updated",
+    cancelEmailChange: "Cancel",
     pageTitle: "Account Settings — BotForge",
     backToBots: "← Bots",
     signOut: "Sign out",
@@ -670,6 +683,12 @@ export const en: Translation = {
     accountDeleted: "Account deleted",
   },
   mails: {
+    emailChangeCodeSubject: "Confirm your new BotForge email",
+    emailChangeCodeBody: (code, minutes) =>
+      `Your BotForge email change code: ${code}\n\nEnter it to switch your sign-in address. The code is valid for ${minutes} minutes. If you did not request this, ignore this message.`,
+    emailChangedSubject: "BotForge email changed",
+    emailChangedBody: (newEmail) =>
+      `The sign-in email of your BotForge account was changed to ${newEmail}.\n\nIf this wasn't you, contact support immediately.`,
     welcomeSubject: "Welcome to BotForge!",
     welcomeBody: (name) =>
       `Hello${name ? `, ${name}` : ""}!\n\nThanks for signing up for BotForge. Here you can build bots for Telegram and Discord — without coding.\n\nIf you have any questions, write to support.\n\nKind regards,\nthe BotForge team`,

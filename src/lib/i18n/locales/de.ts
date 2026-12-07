@@ -152,6 +152,9 @@ export const de: Translation = {
     rights: "© 2026 BotForge. Alle Rechte vorbehalten.",
   },
   errors: {
+    emailTaken: "Diese E-Mail wird bereits verwendet",
+    emailUnchanged: "Das ist bereits Ihre E-Mail",
+    adminEmailLocked: "Die Administrator-E-Mail wird durch die Serverkonfiguration festgelegt",
     generic: "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.",
 
     flowConflict:
@@ -659,6 +662,16 @@ export const de: Translation = {
     noBlocks: "Noch keine Blöcke.",
   },
   account: {
+    emailSection: "E-Mail",
+    emailHint:
+      "Anmeldeadresse. Vor der Änderung senden wir einen Bestätigungscode an die neue Adresse.",
+    newEmailPlaceholder: "neu@example.com",
+    sendCode: "Code senden",
+    emailChangeSent: "Bestätigungscode an die neue Adresse gesendet",
+    emailCodeLabel: "Bestätigungscode",
+    confirmEmailChange: "Neue E-Mail bestätigen",
+    emailChanged: "E-Mail aktualisiert",
+    cancelEmailChange: "Abbrechen",
     pageTitle: "Kontoeinstellungen — BotForge",
     backToBots: "← Bots",
     signOut: "Abmelden",
@@ -695,6 +708,12 @@ export const de: Translation = {
     accountDeleted: "Konto gelöscht",
   },
   mails: {
+    emailChangeCodeSubject: "Bestätigen Sie Ihre neue BotForge-E-Mail",
+    emailChangeCodeBody: (code, minutes) =>
+      `Ihr Code für die BotForge-E-Mail-Änderung: ${code}\n\nGeben Sie ihn ein, um Ihre Anmeldeadresse zu ändern. Der Code ist ${minutes} Minuten gültig. Falls Sie die Änderung nicht angefordert haben, ignorieren Sie diese Nachricht.`,
+    emailChangedSubject: "BotForge-E-Mail geändert",
+    emailChangedBody: (newEmail) =>
+      `Die Anmelde-E-Mail Ihres BotForge-Kontos wurde auf ${newEmail} geändert.\n\nWenn Sie das nicht waren, kontaktieren Sie sofort den Support.`,
     welcomeSubject: "Willkommen bei BotForge!",
     welcomeBody: (name) =>
       `Hallo${name ? `, ${name}` : ""}!\n\nDanke für Ihre Registrierung bei BotForge. Hier können Sie Bots für Telegram und Discord erstellen — ohne Programmierung.\n\nBei Fragen schreiben Sie an den Support.\n\nViele Grüße,\nIhr BotForge-Team`,

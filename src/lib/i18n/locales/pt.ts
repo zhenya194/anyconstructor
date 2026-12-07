@@ -142,6 +142,9 @@ export const pt: Translation = {
     rights: "© 2026 BotForge. Todos os direitos reservados.",
   },
   errors: {
+    emailTaken: "Este e-mail já está em uso",
+    emailUnchanged: "Este já é o seu e-mail",
+    adminEmailLocked: "O e-mail do administrador é definido pela configuração do servidor",
     generic: "Algo deu errado. Tente novamente.",
 
     flowConflict: "Outra pessoa alterou este bot. Recarregue e reaplique sua alteração.",
@@ -646,6 +649,16 @@ export const pt: Translation = {
     noBlocks: "Ainda não há blocos.",
   },
   account: {
+    emailSection: "E-mail",
+    emailHint:
+      "Endereço de acesso. Antes da troca, enviaremos um código de confirmação para o novo endereço.",
+    newEmailPlaceholder: "novo@example.com",
+    sendCode: "Enviar código",
+    emailChangeSent: "Código de confirmação enviado para o novo endereço",
+    emailCodeLabel: "Código de confirmação",
+    confirmEmailChange: "Confirmar novo e-mail",
+    emailChanged: "E-mail atualizado",
+    cancelEmailChange: "Cancelar",
     pageTitle: "Configurações da conta — BotForge",
     backToBots: "← Bots",
     signOut: "Sair",
@@ -682,6 +695,12 @@ export const pt: Translation = {
     accountDeleted: "Conta excluída",
   },
   mails: {
+    emailChangeCodeSubject: "Confirme seu novo e-mail BotForge",
+    emailChangeCodeBody: (code, minutes) =>
+      `Código para alterar o e-mail BotForge: ${code}\n\nDigite-o para alterar seu endereço de acesso. O código é válido por ${minutes} minutos. Se você não solicitou a alteração, ignore esta mensagem.`,
+    emailChangedSubject: "E-mail BotForge alterado",
+    emailChangedBody: (newEmail) =>
+      `O e-mail de acesso da sua conta BotForge foi alterado para ${newEmail}.\n\nSe não foi você, entre em contato com o suporte imediatamente.`,
     welcomeSubject: "Boas-vindas ao BotForge!",
     welcomeBody: (name) =>
       `Olá${name ? `, ${name}` : ""}!\n\nObrigado por se cadastrar no BotForge. Aqui você pode criar bots para Telegram e Discord — sem programar.\n\nSe tiver alguma dúvida, escreva para o suporte.\n\nAtenciosamente,\nequipe BotForge`,

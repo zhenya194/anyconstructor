@@ -134,6 +134,9 @@ export const zh: Translation = {
     rights: "© 2026 BotForge. 保留所有权利。",
   },
   errors: {
+    emailTaken: "该邮箱已被使用",
+    emailUnchanged: "这已经是你的邮箱",
+    adminEmailLocked: "管理员邮箱由服务器配置决定",
     generic: "出了点问题。请重试。",
 
     flowConflict: "此机器人已被其他用户修改。请刷新后重新应用您的更改。",
@@ -613,6 +616,15 @@ export const zh: Translation = {
     noBlocks: "还没有区块。",
   },
   account: {
+    emailSection: "邮箱",
+    emailHint: "登录邮箱。更改前我们会向新地址发送验证码。",
+    newEmailPlaceholder: "new@example.com",
+    sendCode: "发送验证码",
+    emailChangeSent: "验证码已发送到新地址",
+    emailCodeLabel: "验证码",
+    confirmEmailChange: "确认新邮箱",
+    emailChanged: "邮箱已更新",
+    cancelEmailChange: "取消",
     pageTitle: "账户设置 — BotForge",
     backToBots: "← 机器人",
     signOut: "退出登录",
@@ -647,6 +659,12 @@ export const zh: Translation = {
     accountDeleted: "账户已删除",
   },
   mails: {
+    emailChangeCodeSubject: "确认你的新 BotForge 邮箱",
+    emailChangeCodeBody: (code, minutes) =>
+      `BotForge 邮箱更改验证码：${code}\n\n输入验证码以更改登录邮箱。验证码 ${minutes} 分钟内有效。如果不是你本人操作，请忽略此邮件。`,
+    emailChangedSubject: "BotForge 邮箱已更改",
+    emailChangedBody: (newEmail) =>
+      `你的 BotForge 账户登录邮箱已更改为 ${newEmail}。\n\n如果不是你本人操作，请立即联系支持团队。`,
     welcomeSubject: "欢迎来到 BotForge！",
     welcomeBody: (name) =>
       `你好${name ? `，${name}` : ""}！\n\n感谢注册 BotForge。在这里你可以为 Telegram 和 Discord 创建机器人——无需编程。\n\n如有问题，请联系支持团队。\n\n此致，\nBotForge 团队`,

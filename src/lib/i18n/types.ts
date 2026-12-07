@@ -213,6 +213,16 @@ export interface Translation {
     backToBots: string;
     signOut: string;
     accountSettings: string;
+    /** Sign-in address block: changing it needs a code sent to the new address. */
+    emailSection: string;
+    emailHint: string;
+    newEmailPlaceholder: string;
+    sendCode: string;
+    emailChangeSent: string;
+    emailCodeLabel: string;
+    confirmEmailChange: string;
+    emailChanged: string;
+    cancelEmailChange: string;
     displayName: string;
     nameUsedIn: string;
     namePlaceholder: string;
@@ -257,6 +267,12 @@ export interface Translation {
     /** Login / sign-up confirmation code (6 uppercase letters and digits). */
     verificationCodeSubject: string;
     verificationCodeBody: (code: string, minutes: number) => string;
+    /** Confirmation code for moving the account to a new email address. */
+    emailChangeCodeSubject: string;
+    emailChangeCodeBody: (code: string, minutes: number) => string;
+    /** Security notice sent to the previous address once the change is done. */
+    emailChangedSubject: string;
+    emailChangedBody: (newEmail: string) => string;
     inviteSubject: string;
     inviteBody: (inviterName: string, botName: string) => string;
     botDownSubject: (botName: string) => string;
@@ -450,6 +466,12 @@ export interface Translation {
     flowConflict: string;
     unauthorized: string;
     invalidEmail: string;
+    /** The new address already belongs to another account. */
+    emailTaken: string;
+    /** The submitted address is the one already on the account. */
+    emailUnchanged: string;
+    /** The built-in administrator address comes from ADMIN_EMAIL. */
+    adminEmailLocked: string;
     passwordTooShort: string;
     passwordRequired: string;
     invalidCredentials: string;

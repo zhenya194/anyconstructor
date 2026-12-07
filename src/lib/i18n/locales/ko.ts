@@ -137,6 +137,9 @@ export const ko: Translation = {
     rights: "© 2026 BotForge. 모든 권리 보유.",
   },
   errors: {
+    emailTaken: "이미 사용 중인 이메일입니다",
+    emailUnchanged: "이미 내 이메일입니다",
+    adminEmailLocked: "관리자 이메일은 서버 설정으로 지정됩니다",
     generic: "문제가 발생했습니다. 다시 시도해 주세요.",
 
     flowConflict: "다른 사용자가 이 봇을 수정했습니다. 새로 고친 뒤 변경 사항을 다시 적용하세요.",
@@ -626,6 +629,15 @@ export const ko: Translation = {
     noBlocks: "아직 블록이 없습니다.",
   },
   account: {
+    emailSection: "이메일",
+    emailHint: "로그인 주소입니다. 변경 전에 새 주소로 확인 코드를 보냅니다.",
+    newEmailPlaceholder: "new@example.com",
+    sendCode: "코드 보내기",
+    emailChangeSent: "확인 코드를 새 주소로 보냈습니다",
+    emailCodeLabel: "확인 코드",
+    confirmEmailChange: "새 이메일 확인",
+    emailChanged: "이메일이 변경되었습니다",
+    cancelEmailChange: "취소",
     pageTitle: "계정 설정 — BotForge",
     backToBots: "← 봇",
     signOut: "로그아웃",
@@ -660,6 +672,12 @@ export const ko: Translation = {
     accountDeleted: "계정이 삭제되었습니다",
   },
   mails: {
+    emailChangeCodeSubject: "새 BotForge 이메일을 확인하세요",
+    emailChangeCodeBody: (code, minutes) =>
+      `BotForge 이메일 변경 코드: ${code}\n\n로그인 주소를 변경하려면 코드를 입력하세요. 코드는 ${minutes}분 동안 유효합니다. 변경을 요청하지 않았다면 이 메시지를 무시하세요.`,
+    emailChangedSubject: "BotForge 이메일이 변경되었습니다",
+    emailChangedBody: (newEmail) =>
+      `BotForge 계정의 로그인 이메일이 ${newEmail}(으)로 변경되었습니다.\n\n본인이 아니라면 즉시 지원팀에 문의하세요.`,
     welcomeSubject: "BotForge에 오신 것을 환영합니다!",
     welcomeBody: (name) =>
       `안녕하세요${name ? `, ${name}님` : ""}!\n\nBotForge에 가입해 주셔서 감사합니다. 여기에서 코드 없이 Telegram과 Discord용 봇을 만들 수 있습니다.\n\n질문이 있으시면 지원팀에 문의하세요.\n\n감사합니다,\nBotForge 팀`,

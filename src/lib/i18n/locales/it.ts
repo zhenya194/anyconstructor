@@ -139,6 +139,9 @@ export const it: Translation = {
     rights: "© 2026 BotForge. Tutti i diritti riservati.",
   },
   errors: {
+    emailTaken: "Questa email è già in uso",
+    emailUnchanged: "Questa è già la tua email",
+    adminEmailLocked: "L'email dell'amministratore è impostata dalla configurazione del server",
     generic: "Qualcosa è andato storto. Riprova.",
 
     flowConflict:
@@ -644,6 +647,16 @@ export const it: Translation = {
     noBlocks: "Ancora nessun blocco.",
   },
   account: {
+    emailSection: "Email",
+    emailHint:
+      "Indirizzo di accesso. Prima del cambio invieremo un codice di conferma al nuovo indirizzo.",
+    newEmailPlaceholder: "nuovo@example.com",
+    sendCode: "Invia codice",
+    emailChangeSent: "Codice di conferma inviato al nuovo indirizzo",
+    emailCodeLabel: "Codice di conferma",
+    confirmEmailChange: "Conferma la nuova email",
+    emailChanged: "Email aggiornata",
+    cancelEmailChange: "Annulla",
     pageTitle: "Impostazioni dell'account — BotForge",
     backToBots: "← Bot",
     signOut: "Esci",
@@ -680,6 +693,12 @@ export const it: Translation = {
     accountDeleted: "Account eliminato",
   },
   mails: {
+    emailChangeCodeSubject: "Conferma la tua nuova email BotForge",
+    emailChangeCodeBody: (code, minutes) =>
+      `Codice per cambiare l'email BotForge: ${code}\n\nInseriscilo per modificare l'indirizzo di accesso. Il codice è valido per ${minutes} minuti. Se non hai richiesto il cambio, ignora questo messaggio.`,
+    emailChangedSubject: "Email BotForge modificata",
+    emailChangedBody: (newEmail) =>
+      `L'email di accesso del tuo account BotForge è stata cambiata in ${newEmail}.\n\nSe non sei stato tu, contatta subito l'assistenza.`,
     welcomeSubject: "Benvenuto in BotForge!",
     welcomeBody: (name) =>
       `Ciao${name ? `, ${name}` : ""}!\n\nGrazie per esserti registrato a BotForge. Qui puoi creare bot per Telegram e Discord — senza scrivere codice.\n\nSe hai domande, scrivi all'assistenza.\n\nCordiali saluti,\nil team di BotForge`,
