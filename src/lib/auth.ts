@@ -102,6 +102,34 @@ async function deliverConfirmationCode(
   return delivered ? null : code;
 }
 
+/**
+ * Sends the email-change code to the NEW address. Returns the code only in
+ * development without SMTP, mirroring `deliverConfirmationCode`.
+ */
+async function deliverEmailChangeCode(
+  email: string,
+  code: string,
+  locale: string | null,
+): Promise<string | null> {
+  const { EMAIL_CODE_TTL_MS } = await import("./verification-code");
+  const { isEmailConfigured, sendEmail } = await import("./email.server");
+  const { userContentLocale } = await import("./server-locale.server");
+  const { mailStrings } = await import("./i18n/server-mail");
+  const mails = mailStrings(userContentLocale(locale));
+  const configured = isEmailConfigured();
+  const delivered = configured
+    ? await sendEmail({
+        to: email,
+        subject: mails.emailChangeCodeSubject,
+        text: mails.emailChangeCodeBody(code, Math.round(EMAIL_CODE_TTL_MS / 60_000)),
+      })
+    : false;
+  if (!delivered && (configured || process.env["NODE_ENV"] === "production")) {
+    throw appError(configured ? "emailDeliveryFailed" : "emailNotConfigured");
+  }
+  return delivered ? null : code;
+}
+
 /** Creates a pending challenge, mails the code and returns the client payload. */
 async function startEmailChallenge(
   userId: string,
@@ -397,6 +425,116 @@ export const updateLocale = createServerFn({ method: "POST" })
     const user = requireUser(db.currentSessionUser());
     db.updateUserLocale(user.id, data.locale);
     return { ok: true };
+  });
+
+export type EmailChangeChallenge = {
+  /** Unguessable id of the pending change; sent back together with the code. */
+  challengeId: string;
+  /** The new address the code was mailed to. */
+  email: string;
+  /** Development only: the code itself when no SMTP transport is configured. */
+  devCode: string | null;
+};
+
+/**
+ * Starts an email change. The password is required so a hijacked session cannot
+ * move the account to an attacker's mailbox, and the confirmation code goes to
+ * the new address — proving that its owner agrees.
+ */
+export const requestEmailChange = createServerFn({ method: "POST" })
+  .validator((input: unknown): { email: string; password: string } => {
+    const i = input as Partial<{ email: string; password: string }> | null;
+    const email = typeof i?.email === "string" ? i.email.trim().toLowerCase() : "";
+    const password = typeof i?.password === "string" ? i.password : "";
+    if (!email.includes("@")) throw appError("invalidEmail");
+    if (email.length > MAX_EMAIL_LENGTH) throw appError("invalidEmail");
+    if (!password) throw appError("passwordRequired");
+    return { email, password };
+  })
+  .handler(async ({ data }): Promise<EmailChangeChallenge> => {
+    const db = await import("./db.server");
+    const { PASSWORD_CHANGE_LIMIT } = await import("./auth-rate");
+    const user = requireUser(db.currentSessionUser());
+    db.enforceRateLimit(`emailchange:${user.id}`, PASSWORD_CHANGE_LIMIT);
+    if (!db.verifyUserPassword(user.id, data.password)) throw appError("wrongPassword");
+    // The built-in administrator address is managed by ADMIN_EMAIL, so changing it
+    // here would only be undone (and duplicate the admin) on the next server start.
+    if (user.is_admin) throw appError("adminEmailLocked");
+    if (data.email === user.email) throw appError("emailUnchanged");
+    const existing = db.findUserByEmail(data.email);
+    if (existing && existing.id !== user.id) throw appError("emailTaken");
+    const { challengeId, code } = db.createEmailChange(user.id, data.email);
+    const devCode = await deliverEmailChangeCode(data.email, code, db.getUserLocale(user.id));
+    return { challengeId, email: data.email, devCode };
+  });
+
+/** Confirms the code mailed to the new address and switches the account over. */
+export const confirmEmailChange = createServerFn({ method: "POST" })
+  .validator((input: unknown): { challengeId: string; code: string } => {
+    const challengeId = parseChallenge(input);
+    const code =
+      typeof (input as { code?: unknown } | null)?.code === "string"
+        ? (input as { code: string }).code
+        : "";
+    return { challengeId, code };
+  })
+  .handler(async ({ data }): Promise<SessionUser> => {
+    const db = await import("./db.server");
+    const { VERIFY_IP_LIMIT } = await import("./auth-rate");
+    const { isValidVerificationCode, normalizeVerificationCode } =
+      await import("./verification-code");
+    db.enforceRateLimit(`emailchangeverify:ip:${db.clientIp()}`, VERIFY_IP_LIMIT);
+    const code = normalizeVerificationCode(data.code);
+    if (!isValidVerificationCode(code)) throw appError("invalidVerificationCode");
+    const result = db.confirmEmailChange(data.challengeId, code);
+    if (!result.ok) {
+      throw appError(result.reason === "taken" ? "emailTaken" : "invalidVerificationCode");
+    }
+    const user = db.getUserById(result.userId);
+    if (!user) throw appError("invalidVerificationCode");
+    // A moved mailbox invalidates every other login, like a password change does.
+    db.destroyOtherSessions(user.id);
+    const { userContentLocale } = await import("./server-locale.server");
+    const { mailStrings } = await import("./i18n/server-mail");
+    const mails = mailStrings(userContentLocale(db.getUserLocale(user.id)));
+    db.createMail(
+      user.id,
+      mails.emailChangedSubject,
+      mails.emailChangedBody(result.newEmail),
+      "email_changed",
+    );
+    // Warn the OLD mailbox: if the owner did not ask for this, they still have a
+    // recent message explaining why sign-in no longer works. Best-effort only.
+    try {
+      const { sendEmail } = await import("./email.server");
+      await sendEmail({
+        to: result.oldEmail,
+        subject: mails.emailChangedSubject,
+        text: mails.emailChangedBody(result.newEmail),
+      });
+    } catch (err) {
+      console.error("Failed to notify the old address about the email change", err);
+    }
+    return user;
+  });
+
+/** Replaces the pending email-change code and mails a new one to the new address. */
+export const resendEmailChangeCode = createServerFn({ method: "POST" })
+  .validator((input: unknown): { challengeId: string } => ({ challengeId: parseChallenge(input) }))
+  .handler(async ({ data }): Promise<{ ok: true; devCode: string | null }> => {
+    const db = await import("./db.server");
+    const { RESEND_IP_LIMIT } = await import("./auth-rate");
+    db.enforceRateLimit(`resend:ip:${db.clientIp()}`, RESEND_IP_LIMIT);
+    const refreshed = db.refreshEmailChangeCode(data.challengeId);
+    if (!refreshed) throw appError("verificationExpired");
+    const user = db.getUserById(refreshed.userId);
+    if (!user) throw appError("verificationExpired");
+    const devCode = await deliverEmailChangeCode(
+      refreshed.newEmail,
+      refreshed.code,
+      db.getUserLocale(refreshed.userId),
+    );
+    return { ok: true, devCode };
   });
 
 // ---------------------------------------------------------------------------
