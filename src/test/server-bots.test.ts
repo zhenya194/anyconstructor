@@ -30,6 +30,7 @@ vi.mock("@/lib/db.server", () => ({
   currentSessionUser: vi.fn(),
   listBots: vi.fn(),
   createBot: vi.fn(),
+  enforceBotQuota: vi.fn(),
   getBot: vi.fn(),
   getUserTemplate: vi.fn(),
   getPublicTemplate: vi.fn(),
@@ -180,6 +181,28 @@ describe("bots: listing and creation", () => {
     expect(args[1]).toBe("My bot");
     expect(args[2]).toBe("discord");
     expect((args[3] as Flow).commands.length).toBeGreaterThan(0);
+  });
+
+  it("refuses to create a bot once the quota is exhausted", async () => {
+    vi.mocked(db.enforceBotQuota).mockImplementationOnce(() => {
+      throw new Error("appError:botQuotaExceeded:3");
+    });
+
+    expect(await errorCodeOf(createBot, { name: "One too many", template: "empty" })).toBe(
+      "botQuotaExceeded",
+    );
+    expect(db.createBot).not.toHaveBeenCalled();
+  });
+
+  it("applies the same quota when copying a public template", async () => {
+    vi.mocked(db.enforceBotQuota).mockImplementationOnce(() => {
+      throw new Error("appError:botQuotaExceeded:3");
+    });
+
+    expect(await errorCodeOf(createBotFromPublicTemplate, { name: "Copy", templateId: "p1" })).toBe(
+      "botQuotaExceeded",
+    );
+    expect(db.createBot).not.toHaveBeenCalled();
   });
 
   it("defaults platform and template when the client sends junk", async () => {

@@ -51,6 +51,7 @@ vi.mock("@/lib/db.server", () => ({
   verifyPassword: vi.fn(),
   verifyEmailCode: vi.fn(),
   getUserById: vi.fn(),
+  isUserBanned: vi.fn(() => false),
   clearRateLimit: vi.fn(),
   createSession: vi.fn(() => "session-token"),
   setSessionCookie: vi.fn(),
@@ -132,6 +133,7 @@ beforeEach(() => {
   vi.mocked(db.createSession).mockReturnValue("session-token" as never);
   vi.mocked(db.pendingInvitesForEmail).mockReturnValue([] as never);
   vi.mocked(db.listBots).mockReturnValue([] as never);
+  vi.mocked(db.isUserBanned).mockReturnValue(false);
   vi.mocked(isEmailConfigured).mockReturnValue(false as never);
   vi.mocked(sendEmail).mockResolvedValue(true as never);
 });
@@ -298,6 +300,25 @@ describe("sign in", () => {
     expect(result.challengeId).toBe(challenge.challengeId);
     expect(result.devCode).toBe("123456");
   });
+
+  it("refuses a blocked account only after the correct password", async () => {
+    vi.mocked(db.findUserByEmail).mockReturnValue({
+      ...user,
+      password_hash: "h",
+      is_banned: 1,
+    } as never);
+    vi.mocked(db.verifyPassword).mockReturnValue(true as never);
+
+    expect(await errorCodeOf(signIn, { email: "user@example.com", password: "123456" })).toBe(
+      "accountBanned",
+    );
+    expect(db.createEmailCode).not.toHaveBeenCalled();
+
+    vi.mocked(db.verifyPassword).mockReturnValue(false as never);
+    expect(await errorCodeOf(signIn, { email: "user@example.com", password: "bad" })).toBe(
+      "invalidCredentials",
+    );
+  });
 });
 
 describe("email code confirmation", () => {
@@ -334,6 +355,16 @@ describe("email code confirmation", () => {
     expect(db.clearRateLimit).toHaveBeenCalledWith("login:email:user@example.com");
     expect(db.createSession).toHaveBeenCalledWith("u1");
     expect(db.setSessionCookie).toHaveBeenCalledWith("session-token");
+  });
+
+  it("refuses to open a session for an account blocked mid-challenge", async () => {
+    vi.mocked(db.verifyEmailCode).mockReturnValue({ userId: "u1" } as never);
+    vi.mocked(db.getUserById).mockReturnValue(user as never);
+    vi.mocked(db.isUserBanned).mockReturnValue(true);
+
+    expect(await errorCodeOf(confirmEmailCode, valid)).toBe("accountBanned");
+    expect(db.createSession).not.toHaveBeenCalled();
+    expect(db.setSessionCookie).not.toHaveBeenCalled();
   });
 });
 

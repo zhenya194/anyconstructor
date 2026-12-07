@@ -27,6 +27,14 @@ vi.mock("@/lib/db.server", () => ({
   setTemplateStatus: vi.fn(() => true),
   listBotHostingOverview: vi.fn(() => []),
   listRecentHostingAlerts: vi.fn(() => []),
+  countAdminUsers: vi.fn(() => 0),
+  listAdminUsers: vi.fn(() => []),
+  getAdminUser: vi.fn(() => null),
+  listAdminUserBots: vi.fn(() => []),
+  setUserBanned: vi.fn(() => true),
+  setUserBotQuota: vi.fn(() => true),
+  destroyAllSessions: vi.fn(() => 1),
+  listBots: vi.fn(() => []),
 }));
 
 vi.mock("@/lib/app-settings.server", () => ({
@@ -34,19 +42,48 @@ vi.mock("@/lib/app-settings.server", () => ({
   updateAppSettings: vi.fn((settings: unknown) => settings),
 }));
 
+vi.mock("@/lib/hosting.server", () => ({
+  removeHosting: vi.fn(async () => undefined),
+}));
+
 import * as db from "@/lib/db.server";
 import { getAppSettings } from "@/lib/app-settings.server";
+import { removeHosting } from "@/lib/hosting.server";
 import {
+  getAdminUser,
   getHostingAdminData,
+  listAdminUsers,
   listTemplateReviews,
   reviewTemplate,
   saveHostingSettings,
+  setUserBan,
+  setUserBotQuota,
+  type AdminUserDetail,
+  type AdminUserList,
   type HostingAdminData,
   type TemplateReview,
 } from "@/lib/admin";
+import { MAX_BOT_QUOTA } from "@/lib/user-admin";
 
 const admin = { id: "a1", email: "admin@example.com", is_admin: true };
 const viewer = { id: "u1", email: "user@example.com", is_admin: false };
+
+const targetRow = {
+  id: "u1",
+  email: "user@example.com",
+  display_name: "User",
+  locale: "en",
+  created_at: "2026-01-01T00:00:00.000Z",
+  is_admin: 0,
+  is_banned: 1,
+  ban_reason: "Spam",
+  banned_at: "2026-01-02T00:00:00.000Z",
+  bot_quota: 5,
+  owned_bots: 2,
+  shared_bots: 1,
+  hosted_bots: 1,
+  templates: 3,
+};
 
 const review: TemplateReview = {
   id: "t1",
@@ -67,6 +104,12 @@ beforeEach(() => {
   vi.mocked(db.currentSessionUser).mockReturnValue(admin as never);
   vi.mocked(db.listTemplatesForReview).mockReturnValue([review]);
   vi.mocked(db.setTemplateStatus).mockReturnValue(true);
+  vi.mocked(db.countAdminUsers).mockReturnValue(1);
+  vi.mocked(db.listAdminUsers).mockReturnValue([targetRow] as never);
+  vi.mocked(db.getAdminUser).mockReturnValue(targetRow as never);
+  vi.mocked(db.setUserBanned).mockReturnValue(true);
+  vi.mocked(db.setUserBotQuota).mockReturnValue(true);
+  vi.mocked(db.listBots).mockReturnValue([] as never);
 });
 
 describe("listTemplateReviews", () => {
@@ -197,5 +240,152 @@ describe("saveHostingSettings", () => {
     const settings = { hosting: { telegramMemoryMb: 256 }, pythonPath: "/usr/bin/python3" };
     const result = await callServerFn(saveHostingSettings, settings);
     expect(result).toEqual({ settings });
+  });
+});
+
+describe("listAdminUsers", () => {
+  it("requires an administrator", async () => {
+    vi.mocked(db.currentSessionUser).mockReturnValue(null);
+    expect(await errorCodeOf(listAdminUsers)).toBe("unauthorized");
+
+    vi.mocked(db.currentSessionUser).mockReturnValue(viewer as never);
+    expect(await errorCodeOf(listAdminUsers)).toBe("adminOnly");
+  });
+
+  it("normalizes the search and page and maps the directory rows", async () => {
+    const result = await callServerFn<AdminUserList>(listAdminUsers, {
+      search: "  User  ",
+      page: -2,
+    });
+
+    expect(db.listAdminUsers).toHaveBeenCalledWith("User", 25, 0);
+    expect(result).toMatchObject({ total: 1, page: 0, pageSize: 25 });
+    expect(result.users[0]).toMatchObject({
+      id: "u1",
+      email: "user@example.com",
+      displayName: "User",
+      isAdmin: false,
+      isBanned: true,
+      banReason: "Spam",
+      botQuota: 5,
+      ownedBots: 2,
+      sharedBots: 1,
+      hostedBots: 1,
+      templates: 3,
+    });
+  });
+
+  it("clamps an absurd page to the hard ceiling", async () => {
+    await callServerFn(listAdminUsers, { search: "", page: 999_999 });
+    expect(db.listAdminUsers).toHaveBeenCalledWith("", 25, 100_000 * 25);
+  });
+});
+
+describe("getAdminUser", () => {
+  it("rejects an invalid id", async () => {
+    expect(await errorCodeOf(getAdminUser, { id: "  " })).toBe("invalidUserId");
+  });
+
+  it("returns the account with its owned bots", async () => {
+    vi.mocked(db.listAdminUserBots).mockReturnValue([
+      {
+        id: "b1",
+        name: "Alpha",
+        platform: "telegram",
+        is_active: 1,
+        created_at: "2026-01-03T00:00:00.000Z",
+        hosting_status: "running",
+        desired_running: 1,
+      },
+    ] as never);
+
+    const result = await callServerFn<AdminUserDetail>(getAdminUser, { id: "u1" });
+
+    expect(result?.email).toBe("user@example.com");
+    expect(result?.bots[0]).toEqual({
+      id: "b1",
+      name: "Alpha",
+      platform: "telegram",
+      isActive: true,
+      createdAt: "2026-01-03T00:00:00.000Z",
+      hostingStatus: "running",
+      desiredRunning: true,
+    });
+  });
+
+  it("returns null for a missing account", async () => {
+    vi.mocked(db.getAdminUser).mockReturnValue(null);
+    await expect(callServerFn(getAdminUser, { id: "u1" })).resolves.toBeNull();
+  });
+});
+
+describe("setUserBan", () => {
+  it("rejects an invalid id", async () => {
+    expect(await errorCodeOf(setUserBan, { id: "", banned: true })).toBe("invalidUserId");
+  });
+
+  it("refuses to block an administrator", async () => {
+    vi.mocked(db.getAdminUser).mockReturnValue({ ...targetRow, is_admin: 1 } as never);
+    expect(await errorCodeOf(setUserBan, { id: "u1", banned: true })).toBe("cannotBanAdmin");
+    expect(db.setUserBanned).not.toHaveBeenCalled();
+  });
+
+  it("blocks an account, ends its sessions and trims the reason", async () => {
+    vi.mocked(db.listBots).mockReturnValue([
+      { id: "b1", user_id: "u1" },
+      { id: "b2", user_id: "owner2" },
+    ] as never);
+
+    await expect(
+      callServerFn(setUserBan, { id: "u1", banned: true, reason: `  ${"x".repeat(600)}  ` }),
+    ).resolves.toEqual({ ok: true });
+
+    expect(db.setUserBanned).toHaveBeenCalledWith("u1", true, "x".repeat(500));
+    expect(db.destroyAllSessions).toHaveBeenCalledWith("u1");
+    expect(removeHosting).toHaveBeenCalledTimes(1);
+    expect(removeHosting).toHaveBeenCalledWith("b1");
+  });
+
+  it("unblocks without ending sessions", async () => {
+    await expect(callServerFn(setUserBan, { id: "u1", banned: false })).resolves.toEqual({
+      ok: true,
+    });
+    expect(db.setUserBanned).toHaveBeenCalledWith("u1", false, null);
+    expect(db.destroyAllSessions).not.toHaveBeenCalled();
+  });
+
+  it("reports a missing account", async () => {
+    vi.mocked(db.getAdminUser).mockReturnValue(null);
+    expect(await errorCodeOf(setUserBan, { id: "u1", banned: true })).toBe("accountNotFound");
+
+    vi.mocked(db.getAdminUser).mockReturnValue(targetRow as never);
+    vi.mocked(db.setUserBanned).mockReturnValue(false);
+    expect(await errorCodeOf(setUserBan, { id: "u1", banned: true })).toBe("accountNotFound");
+  });
+});
+
+describe("setUserBotQuota", () => {
+  it("rejects invalid quotas", async () => {
+    for (const quota of [-1, 1.5, MAX_BOT_QUOTA + 1, "many"]) {
+      expect(await errorCodeOf(setUserBotQuota, { id: "u1", quota })).toBe("invalidBotQuota");
+    }
+  });
+
+  it("saves an explicit quota and null restores the default", async () => {
+    await expect(callServerFn(setUserBotQuota, { id: "u1", quota: 25 })).resolves.toEqual({
+      ok: true,
+      quota: 25,
+    });
+    await expect(callServerFn(setUserBotQuota, { id: "u1", quota: null })).resolves.toEqual({
+      ok: true,
+      quota: null,
+    });
+    expect(db.setUserBotQuota).toHaveBeenNthCalledWith(1, "u1", 25);
+    expect(db.setUserBotQuota).toHaveBeenNthCalledWith(2, "u1", null);
+  });
+
+  it("reports a missing account", async () => {
+    vi.mocked(db.setUserBotQuota).mockReturnValue(false);
+    expect(await errorCodeOf(setUserBotQuota, { id: "u1", quota: 1 })).toBe("accountNotFound");
   });
 });
