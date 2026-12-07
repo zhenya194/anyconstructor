@@ -337,9 +337,15 @@ describe("account page errors", () => {
     fireEvent.click(screen.getByRole("button", { name: en.account.saveName }));
     await waitFor(() => expect(auth.updateDisplayName).toHaveBeenCalled());
 
-    fireEvent.change(screen.getByPlaceholderText(en.account.currentPasswordPlaceholder), {
-      target: { value: "old" },
-    });
+    // The email-change form has its own current-password field, so scope this to
+    // the password form.
+    const passwordForm = screen
+      .getByPlaceholderText(en.account.newPasswordPlaceholder)
+      .closest("form")!;
+    fireEvent.change(
+      within(passwordForm).getByPlaceholderText(en.account.currentPasswordPlaceholder),
+      { target: { value: "old" } },
+    );
     fireEvent.change(screen.getByPlaceholderText(en.account.newPasswordPlaceholder), {
       target: { value: "new" },
     });

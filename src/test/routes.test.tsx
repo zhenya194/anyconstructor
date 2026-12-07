@@ -62,6 +62,9 @@ vi.mock("@/lib/auth", () => ({
   checkPasswordReset: vi.fn(),
   resetPassword: vi.fn(),
   deleteAccount: vi.fn(),
+  requestEmailChange: vi.fn(),
+  confirmEmailChange: vi.fn(),
+  resendEmailChangeCode: vi.fn(),
   updateDisplayName: vi.fn(),
   updateLocale: vi.fn(),
   updatePassword: vi.fn(),
@@ -340,6 +343,87 @@ describe("Account page", () => {
     fireEvent.change(localeSelect, { target: { value: "de" } });
     fireEvent.click(screen.getByRole("button", { name: en.account.saveLanguage }));
     await waitFor(() => expect(auth.updateLocale).toHaveBeenCalled());
+  });
+
+  it("requests and confirms an email change", async () => {
+    routerState.context = { user: { ...user, is_admin: false } };
+    vi.mocked(auth.requestEmailChange).mockResolvedValue({
+      challengeId: "c1",
+      email: "new@example.com",
+      devCode: "ABC123",
+    } as never);
+    vi.mocked(auth.confirmEmailChange).mockResolvedValue({
+      ...user,
+      is_admin: false,
+      email: "new@example.com",
+    } as never);
+
+    renderPage(AccountRoute.options.component);
+
+    const emailInput = screen.getByPlaceholderText(en.account.newEmailPlaceholder);
+    const emailForm = emailInput.closest("form")!;
+    fireEvent.change(emailInput, { target: { value: "new@example.com" } });
+    fireEvent.change(
+      within(emailForm).getByPlaceholderText(en.account.currentPasswordPlaceholder),
+      { target: { value: "secret" } },
+    );
+    fireEvent.click(within(emailForm).getByRole("button", { name: en.account.sendCode }));
+
+    await waitFor(() =>
+      expect(auth.requestEmailChange).toHaveBeenCalledWith({
+        data: { email: "new@example.com", password: "secret" },
+      }),
+    );
+    expect(toast.success).toHaveBeenCalledWith(en.account.emailChangeSent);
+    expect(await screen.findByText(en.auth.devCodeNote("ABC123"))).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(en.account.emailCodeLabel), {
+      target: { value: "abc123" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: en.account.confirmEmailChange }));
+
+    await waitFor(() =>
+      expect(auth.confirmEmailChange).toHaveBeenCalledWith({
+        data: { challengeId: "c1", code: "ABC123" },
+      }),
+    );
+    expect(toast.success).toHaveBeenCalledWith(en.account.emailChanged);
+    expect(routerState.invalidate).toHaveBeenCalled();
+  });
+
+  it("resends and cancels a pending email change", async () => {
+    routerState.context = { user: { ...user, is_admin: false } };
+    vi.mocked(auth.requestEmailChange).mockResolvedValue({
+      challengeId: "c1",
+      email: "new@example.com",
+      devCode: null,
+    } as never);
+    vi.mocked(auth.resendEmailChangeCode).mockResolvedValue({
+      ok: true,
+      devCode: "NEW123",
+    } as never);
+
+    renderPage(AccountRoute.options.component);
+
+    const emailInput = screen.getByPlaceholderText(en.account.newEmailPlaceholder);
+    const emailForm = emailInput.closest("form")!;
+    fireEvent.change(emailInput, { target: { value: "new@example.com" } });
+    fireEvent.change(
+      within(emailForm).getByPlaceholderText(en.account.currentPasswordPlaceholder),
+      { target: { value: "secret" } },
+    );
+    fireEvent.click(within(emailForm).getByRole("button", { name: en.account.sendCode }));
+
+    await screen.findByLabelText(en.account.emailCodeLabel);
+    fireEvent.click(screen.getByRole("button", { name: en.auth.resendCode }));
+
+    await waitFor(() =>
+      expect(auth.resendEmailChangeCode).toHaveBeenCalledWith({ data: { challengeId: "c1" } }),
+    );
+    expect(await screen.findByText(en.auth.devCodeNote("NEW123"))).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: en.account.cancelEmailChange }));
+    expect(screen.getByPlaceholderText(en.account.newEmailPlaceholder)).toBeInTheDocument();
   });
 
   it("opens the delete dialog and deletes the account", async () => {

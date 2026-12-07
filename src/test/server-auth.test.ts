@@ -35,6 +35,10 @@ const mails = {
   passwordResetRequestedSubject: "Reset",
   passwordResetRequestedBody: (path: string) => `reset at ${path}`,
   passwordResetDoneBody: "done",
+  emailChangeCodeSubject: "Confirm new email",
+  emailChangeCodeBody: (code: string) => `change code ${code}`,
+  emailChangedSubject: "Email changed",
+  emailChangedBody: (newEmail: string) => `now ${newEmail}`,
 };
 
 vi.mock("@/lib/db.server", () => ({
@@ -56,6 +60,9 @@ vi.mock("@/lib/db.server", () => ({
   createSession: vi.fn(() => "session-token"),
   setSessionCookie: vi.fn(),
   refreshEmailCode: vi.fn(),
+  createEmailChange: vi.fn(),
+  confirmEmailChange: vi.fn(),
+  refreshEmailChangeCode: vi.fn(),
   destroyCurrentSession: vi.fn(),
   currentSessionUser: vi.fn(),
   listUserSessions: vi.fn(),
@@ -95,11 +102,14 @@ import { isEmailConfigured, sendEmail } from "@/lib/email.server";
 import { removeHosting } from "@/lib/hosting.server";
 import {
   checkPasswordReset,
+  confirmEmailChange,
   confirmEmailCode,
   deleteAccount,
   getSessionUser,
   listSessions,
+  requestEmailChange,
   requestPasswordReset,
+  resendEmailChangeCode,
   resendEmailCode,
   resetPassword,
   revokeSession,
@@ -480,6 +490,133 @@ describe("profile updates", () => {
     expect(await errorCodeOf(updateDisplayName, { name: "n".repeat(81) })).toBe(
       "displayNameTooLong",
     );
+  });
+});
+
+describe("email change", () => {
+  const challengeId = "b".repeat(48);
+
+  it("validates the new address and the password", async () => {
+    expect(await errorCodeOf(requestEmailChange, { email: "nope", password: "x" })).toBe(
+      "invalidEmail",
+    );
+    expect(
+      await errorCodeOf(requestEmailChange, {
+        email: `${"a".repeat(250)}@x.com`,
+        password: "x",
+      }),
+    ).toBe("invalidEmail");
+    expect(await errorCodeOf(requestEmailChange, { email: "new@example.com", password: "" })).toBe(
+      "passwordRequired",
+    );
+  });
+
+  it("requires a session and the current password", async () => {
+    vi.mocked(db.currentSessionUser).mockReturnValue(null as never);
+    expect(await errorCodeOf(requestEmailChange, { email: "new@example.com", password: "x" })).toBe(
+      "unauthorized",
+    );
+
+    vi.mocked(db.currentSessionUser).mockReturnValue(user as never);
+    vi.mocked(db.verifyUserPassword).mockReturnValue(false as never);
+    expect(
+      await errorCodeOf(requestEmailChange, { email: "new@example.com", password: "bad" }),
+    ).toBe("wrongPassword");
+  });
+
+  it("refuses the same address, a taken address and the seeded administrator", async () => {
+    vi.mocked(db.currentSessionUser).mockReturnValue(user as never);
+    vi.mocked(db.verifyUserPassword).mockReturnValue(true as never);
+    expect(
+      await errorCodeOf(requestEmailChange, { email: "user@example.com", password: "x" }),
+    ).toBe("emailUnchanged");
+
+    vi.mocked(db.findUserByEmail).mockReturnValue({ id: "u2" } as never);
+    expect(
+      await errorCodeOf(requestEmailChange, { email: "taken@example.com", password: "x" }),
+    ).toBe("emailTaken");
+
+    vi.mocked(db.findUserByEmail).mockReturnValue(undefined as never);
+    vi.mocked(db.currentSessionUser).mockReturnValue({ ...user, is_admin: true } as never);
+    expect(await errorCodeOf(requestEmailChange, { email: "new@example.com", password: "x" })).toBe(
+      "adminEmailLocked",
+    );
+    expect(db.createEmailChange).not.toHaveBeenCalled();
+  });
+
+  it("mails the code to the new address and returns it in development", async () => {
+    vi.mocked(db.currentSessionUser).mockReturnValue(user as never);
+    vi.mocked(db.verifyUserPassword).mockReturnValue(true as never);
+    vi.mocked(db.findUserByEmail).mockReturnValue(undefined as never);
+    vi.mocked(db.createEmailChange).mockReturnValue({
+      challengeId,
+      code: "ABC123",
+      expiresAt: "",
+    } as never);
+
+    await expect(
+      callServerFn(requestEmailChange, { email: " NEW@Example.com ", password: "secret" }),
+    ).resolves.toEqual({ challengeId, email: "new@example.com", devCode: "ABC123" });
+    expect(db.createEmailChange).toHaveBeenCalledWith("u1", "new@example.com");
+    expect(db.enforceRateLimit).toHaveBeenCalledWith("emailchange:u1", expect.anything());
+  });
+
+  it("switches the address, drops other sessions and warns the old mailbox", async () => {
+    vi.mocked(db.confirmEmailChange).mockReturnValue({
+      ok: true,
+      userId: "u1",
+      oldEmail: "old@example.com",
+      newEmail: "new@example.com",
+    } as never);
+    vi.mocked(db.getUserById).mockReturnValue({ ...user, email: "new@example.com" } as never);
+
+    await expect(
+      callServerFn(confirmEmailChange, { challengeId, code: "abc-123" }),
+    ).resolves.toEqual({ ...user, email: "new@example.com" });
+    expect(db.confirmEmailChange).toHaveBeenCalledWith(challengeId, "ABC123");
+    expect(db.destroyOtherSessions).toHaveBeenCalledWith("u1");
+    expect(db.createMail).toHaveBeenCalledWith(
+      "u1",
+      "Email changed",
+      "now new@example.com",
+      "email_changed",
+    );
+    expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({ to: "old@example.com" }));
+  });
+
+  it("rejects a wrong code and an address taken in the meantime", async () => {
+    vi.mocked(db.confirmEmailChange).mockReturnValue({ ok: false, reason: "invalid" } as never);
+    expect(await errorCodeOf(confirmEmailChange, { challengeId, code: "ABC123" })).toBe(
+      "invalidVerificationCode",
+    );
+    vi.mocked(db.confirmEmailChange).mockReturnValue({ ok: false, reason: "taken" } as never);
+    expect(await errorCodeOf(confirmEmailChange, { challengeId, code: "ABC123" })).toBe(
+      "emailTaken",
+    );
+    expect(await errorCodeOf(confirmEmailChange, { challengeId, code: "bad" })).toBe(
+      "invalidVerificationCode",
+    );
+    expect(await errorCodeOf(confirmEmailChange, { challengeId: "short", code: "ABC123" })).toBe(
+      "verificationExpired",
+    );
+  });
+
+  it("resends the code to the new address", async () => {
+    vi.mocked(db.refreshEmailChangeCode).mockReturnValue({
+      userId: "u1",
+      newEmail: "new@example.com",
+      code: "XYZ789",
+      expiresAt: "",
+    } as never);
+    vi.mocked(db.getUserById).mockReturnValue(user as never);
+
+    await expect(callServerFn(resendEmailChangeCode, { challengeId })).resolves.toEqual({
+      ok: true,
+      devCode: "XYZ789",
+    });
+
+    vi.mocked(db.refreshEmailChangeCode).mockReturnValue(undefined as never);
+    expect(await errorCodeOf(resendEmailChangeCode, { challengeId })).toBe("verificationExpired");
   });
 });
 
