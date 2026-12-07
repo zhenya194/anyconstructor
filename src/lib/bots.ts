@@ -92,6 +92,7 @@ export const createBot = createServerFn({ method: "POST" })
     const db = await import("./db.server");
     const user = db.currentSessionUser();
     if (!user) throw appError("unauthorized");
+    db.enforceBotQuota(user.id);
     const { userContentLocale } = await import("./server-locale.server");
     const locale = userContentLocale(data.locale ?? user.locale);
     const flow = initialFlowFor(db, user.id, data.template, data.platform, locale);
@@ -119,6 +120,7 @@ export const createBotFromPublicTemplate = createServerFn({ method: "POST" })
     const db = await import("./db.server");
     const user = db.currentSessionUser();
     if (!user) throw appError("unauthorized");
+    db.enforceBotQuota(user.id);
     const builtin = builtinTemplateRef(data.templateId);
     if (builtin) {
       const platform = data.platform ?? builtin.platform ?? "telegram";
