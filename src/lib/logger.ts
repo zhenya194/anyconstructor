@@ -10,8 +10,7 @@
 // JSON line through the matching console method, in the browser the same fields
 // are passed as a second argument so devtools/error trackers keep them
 // structured. An optional external tracker can be registered with
-// setErrorTracker (see error-tracker.server.ts for the Sentry-compatible one);
-// it receives every error-level entry.
+// setErrorTracker; it receives every error-level entry.
 
 export type LogLevel = "debug" | "info" | "warn" | "error";
 
@@ -23,7 +22,7 @@ export type LogEntry = {
   msg: string;
 } & LogFields;
 
-/** External sink for error-level entries (Sentry, GlitchTip, a webhook, ...). */
+/** External sink for error-level entries (a webhook, a log shipper, ...). */
 export type ErrorTracker = (entry: LogEntry) => void;
 
 const LEVEL_RANK: Record<LogLevel, number> = { debug: 10, info: 20, warn: 30, error: 40 };

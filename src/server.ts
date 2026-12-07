@@ -1,14 +1,10 @@
 import "./lib/error-capture";
 
 import { consumeCapturedError, runWithErrorCapture } from "./lib/error-capture";
-import { startErrorTracker } from "./lib/error-tracker.server";
 import { renderErrorPage } from "./lib/error-page";
 import { createLogger } from "./lib/logger";
 
 const log = createLogger({ component: "server" });
-
-// Opt-in external error tracking: SENTRY_DSN is read once at boot.
-startErrorTracker();
 
 // Resume hosted bots once the server process starts: kill children orphaned by
 // the previous run and relaunch the bots whose desired state is "running".
