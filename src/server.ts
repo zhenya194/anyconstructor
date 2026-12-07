@@ -16,6 +16,12 @@ void import("./lib/app-settings.server")
   .then((m) => m.getAppSettings())
   .catch((err) => console.error("Failed to load app settings", err));
 
+// Periodic online backups of data/app.db. DB_BACKUP_INTERVAL_HOURS tunes the
+// schedule (0 disables it); the first backup runs after one interval.
+void import("./lib/db-backup.server")
+  .then((m) => m.startBackupScheduler())
+  .catch((err) => console.error("Failed to start the database backup scheduler", err));
+
 // Email links must not be derived from an attacker-controllable Host header in
 // production, so fail fast when the public origin is missing instead of sending
 // password-reset links built from whatever proxy/header the request carried.
@@ -219,6 +225,10 @@ async function handleWebhookRequest(request: Request): Promise<Response | null> 
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      const healthResponse = await (
+        await import("./lib/health.server")
+      ).handleHealthRequest(request);
+      if (healthResponse) return applySecurityHeaders(healthResponse, request);
       const realtimeResponse = await handleRealtimeRequest(request);
       if (realtimeResponse) return applySecurityHeaders(realtimeResponse, request);
       const webhookResponse = await handleWebhookRequest(request);
