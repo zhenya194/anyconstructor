@@ -391,6 +391,25 @@ const MIGRATIONS: string[] = [
 
   CREATE INDEX IF NOT EXISTS idx_users_banned ON users(is_banned);
   `,
+  `
+  -- Pending "change email" requests. The code is mailed to the NEW address and
+  -- only a confirmed code rewrites users.email, so a typo cannot lock the owner
+  -- out of the account.
+  CREATE TABLE IF NOT EXISTS email_changes (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    challenge_hash TEXT NOT NULL UNIQUE,
+    code_hash TEXT NOT NULL,
+    new_email TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    expires_at TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    used_at TEXT
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_email_changes_user
+    ON email_changes(user_id, created_at);
+  `,
 ];
 
 /**
@@ -878,6 +897,115 @@ export function refreshEmailCode(
     "UPDATE email_codes SET code_hash = ?, attempts = 0, expires_at = ?, created_at = ? WHERE id = ?",
   ).run(hashPassword(code), expiresAt, now.toISOString(), row.id);
   return { userId: row.user_id, code, expiresAt };
+}
+
+// ---------------------------------------------------------------------------
+// Email address change (confirmed by a code sent to the NEW address)
+// ---------------------------------------------------------------------------
+
+type EmailChangeRow = {
+  id: string;
+  user_id: string;
+  new_email: string;
+  code_hash: string;
+  attempts: number;
+  expires_at: string;
+  used_at: string | null;
+};
+
+/** Issues a code for moving an account to `newEmail`; drops earlier pending ones. */
+export function createEmailChange(
+  userId: string,
+  newEmail: string,
+): { challengeId: string; code: string; expiresAt: string } {
+  const challengeId = randomBytes(24).toString("hex");
+  const code = createVerificationCode(randomInt);
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const expiresAt = new Date(now.getTime() + EMAIL_CODE_TTL_MS).toISOString();
+  db.prepare("DELETE FROM email_changes WHERE expires_at <= ?").run(nowIso);
+  db.prepare("DELETE FROM email_changes WHERE user_id = ? AND used_at IS NULL").run(userId);
+  db.prepare(
+    `INSERT INTO email_changes
+       (id, user_id, challenge_hash, code_hash, new_email, attempts, expires_at, created_at)
+     VALUES (?, ?, ?, ?, ?, 0, ?, ?)`,
+  ).run(
+    randomUUID(),
+    userId,
+    hashToken(challengeId),
+    hashPassword(code),
+    newEmail,
+    expiresAt,
+    nowIso,
+  );
+  return { challengeId, code, expiresAt };
+}
+
+/** An unused, unexpired, not-burnt email-change challenge; null otherwise. */
+function activeEmailChange(challengeId: string): EmailChangeRow | undefined {
+  const row = db
+    .prepare("SELECT * FROM email_changes WHERE challenge_hash = ?")
+    .get(hashToken(challengeId)) as EmailChangeRow | undefined;
+  if (!row || row.used_at) return undefined;
+  const expires = Date.parse(row.expires_at);
+  if (!Number.isFinite(expires) || expires <= Date.now()) return undefined;
+  if (row.attempts >= EMAIL_CODE_ATTEMPT_LIMIT) return undefined;
+  return row;
+}
+
+export type EmailChangeResult =
+  | { ok: true; userId: string; oldEmail: string; newEmail: string }
+  | { ok: false; reason: "invalid" | "taken" };
+
+/**
+ * Checks the mailed code and, in one transaction, moves the account to the new
+ * address. The address is re-checked here because it may have been taken after
+ * the request was made. A successful code is burnt either way.
+ */
+export function confirmEmailChange(challengeId: string, rawCode: string): EmailChangeResult {
+  const code = normalizeVerificationCode(rawCode);
+  const row = activeEmailChange(challengeId);
+  if (!code || !row) return { ok: false, reason: "invalid" };
+  if (!verifyPassword(code, row.code_hash)) {
+    db.prepare("UPDATE email_changes SET attempts = attempts + 1 WHERE id = ?").run(row.id);
+    return { ok: false, reason: "invalid" };
+  }
+  const nowIso = new Date().toISOString();
+  const taken = db
+    .prepare("SELECT id FROM users WHERE email = ? AND id != ?")
+    .get(row.new_email, row.user_id) as { id: string } | undefined;
+  if (taken) {
+    db.prepare("UPDATE email_changes SET used_at = ? WHERE id = ?").run(nowIso, row.id);
+    return { ok: false, reason: "taken" };
+  }
+  const owner = db.prepare("SELECT email FROM users WHERE id = ?").get(row.user_id) as
+    { email: string } | undefined;
+  if (!owner) return { ok: false, reason: "invalid" };
+  db.exec("BEGIN");
+  try {
+    db.prepare("UPDATE users SET email = ? WHERE id = ?").run(row.new_email, row.user_id);
+    db.prepare("UPDATE email_changes SET used_at = ? WHERE user_id = ?").run(nowIso, row.user_id);
+    db.exec("COMMIT");
+  } catch (err) {
+    db.exec("ROLLBACK");
+    throw err;
+  }
+  return { ok: true, userId: row.user_id, oldEmail: owner.email, newEmail: row.new_email };
+}
+
+/** Replaces the code of a still-pending email change ("resend code"). */
+export function refreshEmailChangeCode(
+  challengeId: string,
+): { userId: string; newEmail: string; code: string; expiresAt: string } | null {
+  const row = activeEmailChange(challengeId);
+  if (!row) return null;
+  const code = createVerificationCode(randomInt);
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + EMAIL_CODE_TTL_MS).toISOString();
+  db.prepare(
+    "UPDATE email_changes SET code_hash = ?, attempts = 0, expires_at = ?, created_at = ? WHERE id = ?",
+  ).run(hashPassword(code), expiresAt, now.toISOString(), row.id);
+  return { userId: row.user_id, newEmail: row.new_email, code, expiresAt };
 }
 
 /**
