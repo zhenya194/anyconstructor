@@ -37,6 +37,7 @@ import {
   type CollaboratorRole,
 } from "./roles";
 import type { TemplateStatus, TemplateVisibility } from "./templates";
+import { assertBotQuota, userSearchPattern } from "./user-admin";
 import type { HostingStatus } from "./hosting";
 import { parseFlow } from "./flow";
 import { isResetTokenActive, PASSWORD_RESET_TTL_MS } from "./password-reset";
@@ -375,6 +376,16 @@ const MIGRATIONS: string[] = [
   -- Subscription plans were removed; drop the leftover account column.
   ALTER TABLE users DROP COLUMN plan;
   `,
+  `
+  -- Administrator controls: block an account and override its bot allowance.
+  -- bot_quota NULL means the built-in DEFAULT_BOT_QUOTA applies.
+  ALTER TABLE users ADD COLUMN is_banned INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE users ADD COLUMN ban_reason TEXT;
+  ALTER TABLE users ADD COLUMN banned_at TEXT;
+  ALTER TABLE users ADD COLUMN bot_quota INTEGER;
+
+  CREATE INDEX IF NOT EXISTS idx_users_banned ON users(is_banned);
+  `,
 ];
 
 /**
@@ -468,6 +479,10 @@ type UserRow = {
   display_name: string | null;
   locale: string | null;
   is_admin: number;
+  is_banned: number;
+  ban_reason: string | null;
+  banned_at: string | null;
+  bot_quota: number | null;
   created_at: string;
 };
 
@@ -648,6 +663,125 @@ export function getUserById(userId: string): SessionUser | null {
 }
 
 // ---------------------------------------------------------------------------
+// Administrator user directory
+// ---------------------------------------------------------------------------
+
+export type AdminUserRow = {
+  id: string;
+  email: string;
+  display_name: string | null;
+  locale: string | null;
+  created_at: string;
+  is_admin: number;
+  is_banned: number;
+  ban_reason: string | null;
+  banned_at: string | null;
+  bot_quota: number | null;
+  owned_bots: number;
+  shared_bots: number;
+  hosted_bots: number;
+  templates: number;
+};
+
+const ADMIN_USER_SELECT = `
+  SELECT u.id, u.email, u.display_name, u.locale, u.created_at, u.is_admin, u.is_banned,
+         u.ban_reason, u.banned_at, u.bot_quota,
+         (SELECT COUNT(*) FROM bots b WHERE b.user_id = u.id) AS owned_bots,
+         (SELECT COUNT(*) FROM bot_collaborators c WHERE c.user_id = u.id) AS shared_bots,
+         (SELECT COUNT(*) FROM bot_hostings h
+           WHERE h.user_id = u.id AND h.status IN ('running', 'starting')) AS hosted_bots,
+         (SELECT COUNT(*) FROM bot_templates t WHERE t.user_id = u.id) AS templates
+  FROM users u`;
+
+const ADMIN_USER_SEARCH =
+  "WHERE u.email LIKE ? ESCAPE '\\' OR lower(coalesce(u.display_name, '')) LIKE ? ESCAPE '\\'";
+
+/** Users matching an email/name search, newest first. */
+export function listAdminUsers(search: string, limit: number, offset: number): AdminUserRow[] {
+  const pattern = userSearchPattern(search);
+  return db
+    .prepare(
+      `${ADMIN_USER_SELECT} ${ADMIN_USER_SEARCH} ORDER BY u.created_at DESC, u.id DESC LIMIT ? OFFSET ?`,
+    )
+    .all(pattern, pattern, limit, offset) as AdminUserRow[];
+}
+
+export function countAdminUsers(search: string): number {
+  const pattern = userSearchPattern(search);
+  const row = db
+    .prepare(`SELECT COUNT(*) AS count FROM users u ${ADMIN_USER_SEARCH}`)
+    .get(pattern, pattern) as { count: number };
+  return row.count;
+}
+
+/** One user with the same counters as the directory row. */
+export function getAdminUser(id: string): AdminUserRow | null {
+  const row = db.prepare(`${ADMIN_USER_SELECT} WHERE u.id = ?`).get(id) as AdminUserRow | undefined;
+  return row ?? null;
+}
+
+export type AdminUserBotRow = {
+  id: string;
+  name: string;
+  platform: string;
+  is_active: number;
+  created_at: string;
+  hosting_status: string | null;
+  desired_running: number | null;
+};
+
+/** Bots owned by one user, with their hosting state when present. */
+export function listAdminUserBots(userId: string): AdminUserBotRow[] {
+  return db
+    .prepare(
+      `SELECT b.id, b.name, b.platform, b.is_active, b.created_at,
+              h.status AS hosting_status, h.desired_running
+       FROM bots b
+       LEFT JOIN bot_hostings h ON h.bot_id = b.id
+       WHERE b.user_id = ?
+       ORDER BY b.created_at DESC`,
+    )
+    .all(userId) as AdminUserBotRow[];
+}
+
+/** Blocks or unblocks an account. Administrators are never blocked. */
+export function setUserBanned(userId: string, banned: boolean, reason: string | null): boolean {
+  const now = new Date().toISOString();
+  const result = db
+    .prepare(
+      `UPDATE users SET is_banned = ?, ban_reason = ?, banned_at = ?
+       WHERE id = ? AND is_admin = 0`,
+    )
+    .run(banned ? 1 : 0, banned ? reason : null, banned ? now : null, userId);
+  return Number(result.changes) > 0;
+}
+
+/** Overrides a user's bot allowance; null restores the built-in default. */
+export function setUserBotQuota(userId: string, quota: number | null): boolean {
+  const result = db.prepare("UPDATE users SET bot_quota = ? WHERE id = ?").run(quota, userId);
+  return Number(result.changes) > 0;
+}
+
+export function isUserBanned(userId: string): boolean {
+  const row = db.prepare("SELECT is_banned FROM users WHERE id = ?").get(userId) as
+    { is_banned: number } | undefined;
+  return row?.is_banned === 1;
+}
+
+/** Throws when the account already owns as many bots as its allowance permits. */
+export function enforceBotQuota(userId: string): void {
+  const row = db
+    .prepare(
+      `SELECT bot_quota,
+              (SELECT COUNT(*) FROM bots WHERE user_id = users.id) AS owned_bots
+       FROM users WHERE id = ?`,
+    )
+    .get(userId) as { bot_quota: number | null; owned_bots: number } | undefined;
+  if (!row) throw appError("accountNotFound");
+  assertBotQuota(row.owned_bots, row.bot_quota);
+}
+
+// ---------------------------------------------------------------------------
 // Email confirmation codes (sign-in and sign-up)
 // ---------------------------------------------------------------------------
 
@@ -809,7 +943,7 @@ function userByToken(token: string): SessionUser | null {
       `SELECT u.id, u.email, u.display_name, u.locale, u.is_admin, s.last_seen
        FROM sessions s
        JOIN users u ON u.id = s.user_id
-       WHERE s.token_hash = ? AND s.expires_at > ?`,
+       WHERE s.token_hash = ? AND s.expires_at > ? AND u.is_banned = 0`,
     )
     .get(tokenHash, new Date().toISOString()) as
     (Omit<SessionUser, "is_admin"> & { is_admin: number; last_seen: string | null }) | undefined;
