@@ -483,6 +483,14 @@ export interface Translation {
     ownerOnly: string;
     permissionDenied: string;
     adminOnly: string;
+    /** Sign-in was refused because an administrator blocked the account. */
+    accountBanned: string;
+    /** Only non-administrator accounts can be blocked. */
+    cannotBanAdmin: string;
+    /** The account's bot allowance is used up; receives the allowance. */
+    botQuotaExceeded: (max: number) => string;
+    /** The submitted bot quota is not a valid number. */
+    invalidBotQuota: string;
     collaboratorNotFound: string;
     /** Rate-limit hit; receives seconds until the window resets. */
     rateLimited: (seconds: number) => string;

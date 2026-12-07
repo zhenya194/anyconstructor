@@ -177,6 +177,10 @@ export const tr: Translation = {
     ownerOnly: "Bunu yalnızca sahip yapabilir",
     permissionDenied: "Bunu yapma izniniz yok",
     adminOnly: "Yalnızca yöneticiler kullanabilir",
+    accountBanned: "Bu hesap bir yönetici tarafından engellendi",
+    cannotBanAdmin: "Yönetici hesapları engellenemez",
+    botQuotaExceeded: (max) => `Bot sınırına ulaşıldı: ${max}`,
+    invalidBotQuota: "Geçersiz bot kotası",
     collaboratorNotFound: "Ortak yazar bulunamadı",
     rateLimited: (seconds) =>
       seconds < 60

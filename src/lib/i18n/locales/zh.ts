@@ -172,6 +172,10 @@ export const zh: Translation = {
     ownerOnly: "只有所有者可以执行此操作",
     permissionDenied: "您没有执行此操作的权限",
     adminOnly: "仅限管理员使用",
+    accountBanned: "该账户已被管理员封禁",
+    cannotBanAdmin: "无法封禁管理员账户",
+    botQuotaExceeded: (max) => `机器人数量已达上限：${max}`,
+    invalidBotQuota: "机器人配额无效",
     collaboratorNotFound: "未找到协作者",
     rateLimited: (seconds) =>
       seconds < 60

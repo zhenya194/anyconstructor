@@ -175,6 +175,10 @@ export const en: Translation = {
     ownerOnly: "Only the owner can do that",
     permissionDenied: "You don't have permission to do that",
     adminOnly: "Available to administrators only",
+    accountBanned: "This account has been blocked by an administrator",
+    cannotBanAdmin: "Administrator accounts cannot be blocked",
+    botQuotaExceeded: (max) => `Bot limit reached: ${max}`,
+    invalidBotQuota: "Invalid bot quota",
     collaboratorNotFound: "Co-author not found",
     rateLimited: (seconds) =>
       seconds < 60
