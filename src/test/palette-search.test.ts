@@ -112,6 +112,14 @@ describe("palette search", () => {
     expect(types(searchPalette(inits, "бд"))).toEqual(["db_init"]);
   });
 
+  it("ignores punctuation-only fields and matches longer word forms", () => {
+    const items = [
+      { kind: "block" as const, type: "custom", label: "Кнопка", keywords: ["!!!"] },
+      { kind: "block" as const, type: "other", label: "Other" },
+    ];
+    expect(types(searchPalette(items, "кнопками"))).toEqual(["custom"]);
+  });
+
   it("returns nothing when no block matches", () => {
     expect(searchPalette(blocks(ru), "zzz")).toEqual([]);
   });

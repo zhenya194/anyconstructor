@@ -426,6 +426,25 @@ describe("Account page", () => {
     expect(screen.getByPlaceholderText(en.account.newEmailPlaceholder)).toBeInTheDocument();
   });
 
+  it("closes the delete dialog with Escape and clears the password", async () => {
+    renderPage(AccountRoute.options.component);
+    fireEvent.click(screen.getByRole("button", { name: en.account.deleteAccount }));
+    const dialog = await screen.findByRole("dialog");
+    const password = within(dialog).getByPlaceholderText(
+      en.account.deleteAccountPasswordPlaceholder,
+    );
+    fireEvent.change(password, { target: { value: "secret" } });
+
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    fireEvent.click(screen.getByRole("button", { name: en.account.deleteAccount }));
+    const reopened = await screen.findByRole("dialog");
+    expect(
+      within(reopened).getByPlaceholderText(en.account.deleteAccountPasswordPlaceholder),
+    ).toHaveValue("");
+  });
+
   it("opens the delete dialog and deletes the account", async () => {
     vi.mocked(auth.deleteAccount).mockResolvedValue({ ok: true } as never);
 

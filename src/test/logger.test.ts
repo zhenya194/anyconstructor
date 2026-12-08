@@ -93,6 +93,28 @@ describe("logger (server)", () => {
     expect(entry["when"]).toBe("2026-01-02T03:04:05.000Z");
   });
 
+  it("serializes arrays recursively", () => {
+    logger.info("List", { items: [1, "two", { nested: 3n }] });
+
+    const entry = JSON.parse(output[0]!.args[0] as string) as LogEntry;
+    expect(entry["items"]).toEqual([1, "two", { nested: "3" }]);
+  });
+
+  it("falls back to the core fields when an entry cannot be stringified", () => {
+    const spy = vi.spyOn(JSON, "stringify").mockImplementationOnce(() => {
+      throw new Error("unserializable");
+    });
+    logger.info("Still logged");
+    spy.mockRestore();
+
+    expect(output).toHaveLength(1);
+    expect(JSON.parse(output[0]!.args[0] as string)).toEqual({
+      time: expect.any(String),
+      level: "info",
+      msg: "Still logged",
+    });
+  });
+
   it("drops records below LOG_LEVEL", () => {
     process.env["LOG_LEVEL"] = "warn";
     logger.debug("hidden");
