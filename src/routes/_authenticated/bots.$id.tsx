@@ -33,6 +33,7 @@ import {
 } from "@/lib/bots";
 import { getBotHosting, startBotHosting, stopBotHosting, type HostingState } from "@/lib/hosting";
 import { flowFileName, parseFlowFile, serializeFlowFile } from "@/lib/flow-io";
+import { downloadBlob } from "@/lib/download";
 import { saveBotAsTemplate, type TemplateVisibility } from "@/lib/user-templates";
 import { MAX_TEMPLATE_DESCRIPTION, templateOutline } from "@/lib/templates";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -1743,12 +1744,7 @@ function Editor() {
         data: { id, flow, style: downloadStyle, includeSecrets },
       });
       const bytes = Uint8Array.from(atob(content), (c) => c.charCodeAt(0));
-      const url = URL.createObjectURL(new Blob([bytes], { type: "application/zip" }));
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = filename;
-      a.click();
-      URL.revokeObjectURL(url);
+      downloadBlob(new Blob([bytes], { type: "application/zip" }), filename);
       setDownloadOpen(false);
     } catch (err) {
       toast.error(localizeServerError(err, t));
@@ -1866,12 +1862,7 @@ function Editor() {
   function exportFlow() {
     const meta = exportedMeta();
     const text = serializeFlowFile(flowRef.current, meta);
-    const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = flowFileName(meta.name);
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadBlob(new Blob([text], { type: "application/json" }), flowFileName(meta.name));
   }
 
   const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
