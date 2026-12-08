@@ -336,6 +336,53 @@ describe("editor page: selection keyboard shortcuts", () => {
   });
 });
 
+describe("editor page: resilience", () => {
+  it("falls back to the default sidebar width when storage fails", async () => {
+    const getItem = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+
+    await openEditor();
+    expect(screen.getAllByText("Alpha").length).toBeGreaterThan(0);
+
+    getItem.mockRestore();
+    setItem.mockRestore();
+  });
+
+  it("opens hosting from the running status button", async () => {
+    vi.mocked(hostingApi.getBotHosting).mockResolvedValue({
+      ...hosting,
+      status: "running",
+      pid: 123,
+    } as never);
+    await openEditor();
+
+    const status = await screen.findByRole("button", { name: /running/i });
+    fireEvent.click(status);
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("reports a failed stop request", async () => {
+    vi.mocked(hostingApi.getBotHosting).mockResolvedValue({
+      ...hosting,
+      status: "running",
+      pid: 123,
+    } as never);
+    vi.mocked(hostingApi.stopBotHosting).mockRejectedValueOnce(new Error("appError:notRunning"));
+    await openEditor();
+
+    fireEvent.click(screen.getAllByRole("button", { name: en.editor.hosting.button })[0]!);
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: en.editor.hosting.stop }));
+
+    await waitFor(() => expect(hostingApi.stopBotHosting).toHaveBeenCalled());
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+  });
+});
+
 describe("editor page: hosting dialog", () => {
   it("opens hosting, toggles the token editor and reports start failures", async () => {
     vi.mocked(hostingApi.startBotHosting).mockRejectedValueOnce(new Error("appError:rateLimited"));

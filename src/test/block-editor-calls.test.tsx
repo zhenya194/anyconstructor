@@ -109,6 +109,17 @@ describe("db init editor", () => {
     expect(db.tables).toHaveLength(1);
     expect(updateInit).toHaveBeenCalled();
   });
+
+  it("changes a column type", () => {
+    const db = {
+      ...newInitBlock("db_init"),
+      tables: [{ name: "users", columns: [{ name: "id", type: "integer" as const }] }],
+    };
+    const { container } = renderInit(db);
+
+    chooseOption(container, en.blocks.dbInit.typeText);
+    expect(db.tables[0]!.columns[0]!.type).toBe("text");
+  });
 });
 
 describe("admin editor", () => {
@@ -179,6 +190,19 @@ describe("action editors", () => {
     variable.unmount();
   });
 
+  it("changes a Discord role action and the inline button kind", () => {
+    const role = { ...newBlock("set_role") } as Block;
+    const roleRender = renderBlock(role);
+    chooseOption(roleRender.container, en.blocks.discord.remove);
+    expect((role as { action: string }).action).toBe("remove");
+    roleRender.unmount();
+
+    const buttons = { ...newBlock("buttons") } as Block;
+    const buttonsRender = renderBlock(buttons);
+    chooseOption(buttonsRender.container, en.blocks.message.linkButtonKind);
+    expect((buttons as { buttons: { kind: string }[] }).buttons[0]!.kind).toBe("url");
+  });
+
   it("changes the delete target and the http method and body", () => {
     const del = renderBlock(newBlock("delete_message") as Block);
     chooseOption(del.container, en.blocks.deleteMessage.user);
@@ -215,6 +239,19 @@ function chooseOption(container: HTMLElement, name: string) {
 }
 
 describe("poll editor", () => {
+  it("moves the quiz answer down when the answered option is removed", () => {
+    const quiz = {
+      ...newBlock("quiz"),
+      options: ["A", "B", "C"],
+      correct: 1,
+    } as Block;
+    const { block } = renderBlock(quiz);
+    const removes = screen.getAllByRole("button", { name: en.blocks.poll.removeOption });
+    fireEvent.click(removes[1]!);
+    expect((block as { correct: number }).correct).toBe(1);
+    expect((block as { options: string[] }).options).toHaveLength(2);
+  });
+
   it("adds options and picks the quiz answer", () => {
     const poll = renderBlock(newBlock("poll") as Block);
     const before = (poll.block as { options: string[] }).options.length;

@@ -208,10 +208,28 @@ describe("EditorCanvas block actions", () => {
     expect(addInit).toHaveBeenCalledWith("admin");
   });
 
+  it("adds dialog blocks from the command menu", async () => {
+    const { container, addBlock } = renderCanvas();
+    const card = container.querySelector('[data-card-id="c1"]') as HTMLElement;
+    const trigger = within(card).getAllByRole("button", {
+      name: new RegExp(en.editor.block),
+    })[0]!;
+    fireEvent.pointerDown(trigger, { button: 0, pointerType: "mouse" });
+    fireEvent.click(trigger);
+
+    const menu = await screen.findByRole("menu");
+    const item = within(menu)
+      .getAllByRole("menuitem")
+      .find((el) => el.textContent?.trim() === en.editor.blockMeta.fsm_set)!;
+    fireEvent.click(item);
+    expect(addBlock).toHaveBeenCalledWith("fsm_set", { cid: "c1" });
+  });
+
   it("updates the command name and description", () => {
     const { container, updateCmd } = renderCanvas();
     fireEvent.change(screen.getByDisplayValue("start"), { target: { value: "help" } });
     expect(updateCmd).toHaveBeenCalled();
+    expect(screen.getByDisplayValue("hello")).toBeInTheDocument();
 
     const description = container.querySelector(
       `input[placeholder="${en.editor.descriptionPlaceholder}"]`,
@@ -231,6 +249,18 @@ describe("EditorCanvas block actions", () => {
 });
 
 describe("EditorCanvas connections", () => {
+  it("ignores a connection between two command cards", () => {
+    const { container, updaters } = renderCanvas();
+    const from = container.querySelector<HTMLElement>('[data-port="c1:out"]')!;
+    const to = container.querySelector<HTMLElement>('[data-port="c2:out"]')!;
+
+    fireEvent.pointerDown(from, { button: 0, pointerId: 30, clientX: 5, clientY: 5 });
+    fireEvent.pointerUp(window, { pointerId: 30, clientX: 1000, clientY: 1000 });
+    fireEvent.pointerDown(to, { button: 0, pointerId: 31, clientX: 5, clientY: 5 });
+
+    expect(updaters).toHaveLength(0);
+  });
+
   it("connects on a click of the second port and cancels with Escape", () => {
     const { container, updaters } = renderCanvas();
     const from = container.querySelector<HTMLElement>('[data-port="m1:out"]')!;
@@ -311,6 +341,14 @@ describe("EditorCanvas plane gestures", () => {
     expect(onDropToGrid).toHaveBeenCalled();
   });
 
+  it("accepts a drag over the init card", () => {
+    const { container } = renderCanvas();
+    const initCard = container.querySelector("[data-card]") as HTMLElement;
+    const event = new Event("dragover", { bubbles: true, cancelable: true });
+    initCard.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+  });
+
   it("starts card drags and ignores interactive targets", () => {
     const startBlockDrag = vi.fn();
     const { container } = renderCanvas({ context: { startBlockDrag } });
@@ -332,6 +370,22 @@ describe("EditorCanvas plane gestures", () => {
     fireEvent.drop(initGrid, { clientX: 5, clientY: 5 });
     fireEvent.drop(cmdGrid, { clientX: 5, clientY: 5 });
     expect(onDropToGrid).toHaveBeenCalledTimes(2);
+
+    const event = new Event("dragover", { bubbles: true, cancelable: true });
+    cmdGrid.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it("duplicates the whole selection when several blocks are selected", () => {
+    const duplicateBlocks = vi.fn();
+    const { container } = renderCanvas({
+      context: { duplicateBlocks, selectedIds: new Set(["m1", "a1"]) },
+    });
+
+    fireEvent.click(
+      within(block(container, "m1")).getByRole("button", { name: en.editor.selectionDuplicate }),
+    );
+    expect(duplicateBlocks).toHaveBeenCalledWith(undefined);
   });
 
   it("connects standalone and nested ports", () => {
@@ -408,6 +462,35 @@ describe("EditorCanvas nested containers", () => {
       .find((el) => el.textContent?.trim() === en.editor.blockMeta.message)!;
     fireEvent.click(item);
     expect(addBlock).toHaveBeenCalledWith("message", { cid: "c1", parentId: "a1" });
+  });
+
+  it("adds dialog blocks from a container's own menu", async () => {
+    const addBlock = vi.fn();
+    const { container } = renderCanvas({ context: { addBlock } });
+    const card = block(container, "a1");
+    const trigger = within(card).getAllByRole("button", { name: new RegExp(en.editor.block) })[0]!;
+    fireEvent.pointerDown(trigger, { button: 0, pointerType: "mouse" });
+    fireEvent.click(trigger);
+
+    const menu = await screen.findByRole("menu");
+    const item = within(menu)
+      .getAllByRole("menuitem")
+      .find((el) => el.textContent?.trim() === en.editor.blockMeta.fsm_set)!;
+    fireEvent.click(item);
+    expect(addBlock).toHaveBeenCalledWith("fsm_set", { cid: "c1", parentId: "a1" });
+  });
+
+  it("removes a nested block from its container when deleted", () => {
+    const updateBlock = vi.fn();
+    const { container } = renderCanvas({ context: { updateBlock } });
+
+    fireEvent.click(within(block(container, "n1")).getAllByRole("button", { name: "Delete" })[0]!);
+    const call = updateBlock.mock.calls.at(-1)!;
+    const mutate = call.find((arg) => typeof arg === "function") as (x: unknown) => void;
+    const next = structuredClone(makeFlow());
+    const outer = next.commands.flatMap((c) => c.blocks).find((b) => b.id === "a1")!;
+    mutate(outer);
+    expect((outer as { blocks: { id: string }[] }).blocks).toHaveLength(0);
   });
 
   it("drops tiles into the nested grid", () => {

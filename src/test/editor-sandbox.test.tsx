@@ -8,6 +8,7 @@ vi.mock("@/lib/secrets", () => ({
 import { LocaleProvider } from "@/lib/i18n";
 import { parseFlow } from "@/lib/flow";
 import { EditorSandbox } from "@/components/editor/EditorSandbox";
+import { testBotHttpRequest } from "@/lib/secrets";
 
 const flow = parseFlow({
   init: [
@@ -86,6 +87,63 @@ describe("EditorSandbox", () => {
     fireEvent.change(input, { target: { value: "ping" } });
     fireEvent.submit(input.closest("form")!);
     await waitFor(() => expect(screen.getAllByText("ping").length).toBeGreaterThan(0));
+  });
+
+  it("sends a reply-keyboard label back to the bot", async () => {
+    const boardFlow = parseFlow({
+      commands: [
+        {
+          id: "c3",
+          trigger: "command",
+          name: "board",
+          description: "",
+          blocks: [{ id: "k1", type: "reply_keyboard", text: "Pick", rows: [["Yes", "No"]] }],
+        },
+      ],
+    });
+
+    render(
+      <LocaleProvider initialLocale="en">
+        <EditorSandbox flow={boardFlow} platform="telegram" botId="bot1" />
+      </LocaleProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "/board" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Yes" }));
+    await waitFor(() => expect(screen.getAllByText(/Yes/).length).toBeGreaterThan(0));
+  });
+
+  it("surfaces an http proxy failure inside the sandbox", async () => {
+    vi.mocked(testBotHttpRequest).mockRejectedValueOnce(new Error("offline"));
+    const httpFlow = parseFlow({
+      commands: [
+        {
+          id: "c9",
+          trigger: "command",
+          name: "net",
+          description: "",
+          blocks: [
+            {
+              id: "h1",
+              type: "http_request",
+              method: "GET",
+              url: "https://api.test/{secret:TOKEN}",
+              body: "",
+              variable: "resp",
+            },
+          ],
+        },
+      ],
+    });
+
+    render(
+      <LocaleProvider initialLocale="en">
+        <EditorSandbox flow={httpFlow} platform="telegram" botId="bot1" />
+      </LocaleProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "/net" }));
+    await waitFor(() => expect(testBotHttpRequest).toHaveBeenCalled());
   });
 
   it("toggles the state inspector", async () => {
