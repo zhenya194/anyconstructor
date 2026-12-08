@@ -44,6 +44,7 @@ import {
   type HostingStatus,
 } from "./hosting";
 import { createLogger } from "./logger";
+import { writeFileSecure } from "./secure-fs.server";
 
 const log = createLogger({ component: "hosting" });
 
@@ -551,7 +552,8 @@ function writeProject(opts: StartOptions): void {
       `WEBHOOK_SECRET=${webhook.secret}`,
     );
   }
-  writeFileSync(path.join(dir, ".env"), `${envLines.join("\n")}\n`, "utf8");
+  // The .env holds the decrypted bot token and secret values: keep it owner-only.
+  writeFileSecure(path.join(dir, ".env"), `${envLines.join("\n")}\n`);
 }
 
 // ---------------------------------------------------------------------------
