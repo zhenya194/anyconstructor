@@ -14,6 +14,7 @@ vi.mock("@/lib/mail", () => ({
   clearMails: vi.fn(),
 }));
 
+import { toast } from "sonner";
 import { clearMails, deleteMail, listMails, markAllMailsRead, markMailRead } from "@/lib/mail";
 import { LocaleProvider } from "@/lib/i18n";
 import { MailButton } from "@/components/MailButton";
@@ -96,6 +97,30 @@ describe("MailButton", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /^clear$/i }));
     await waitFor(() => expect(clearMails).toHaveBeenCalled());
+  });
+
+  it("reports failed read, delete, mark-all and clear actions", async () => {
+    vi.mocked(markMailRead).mockRejectedValueOnce(new Error("read failed"));
+    vi.mocked(deleteMail).mockRejectedValueOnce(new Error("delete failed"));
+    vi.mocked(markAllMailsRead).mockRejectedValueOnce(new Error("mark all failed"));
+    vi.mocked(clearMails).mockRejectedValueOnce(new Error("clear failed"));
+    vi.mocked(toast.error).mockClear();
+
+    renderMailButton();
+    await waitFor(() => expect(listMails).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: /inbox|mail/i }));
+
+    fireEvent.click(screen.getByRole("button", { name: /mark as read/i }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
+
+    fireEvent.click(screen.getAllByRole("button", { name: /delete/i })[0]!);
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(2));
+
+    fireEvent.click(screen.getByRole("button", { name: /mark all read/i }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(3));
+
+    fireEvent.click(screen.getByRole("button", { name: /^clear$/i }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(4));
   });
 
   it("closes on Escape and on an outside pointer press", async () => {

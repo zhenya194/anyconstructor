@@ -196,6 +196,15 @@ describe("root route", () => {
     expect(screen.getByText("Page not found")).toBeInTheDocument();
   });
 
+  it("falls back to English when storage is unavailable", () => {
+    const spy = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    render(<options.notFoundComponent />);
+    expect(screen.getByText("Page not found")).toBeInTheDocument();
+    spy.mockRestore();
+  });
+
   it("renders the error page and retries", () => {
     const reset = vi.fn();
     render(<options.errorComponent error={new Error("boom")} reset={reset} />);

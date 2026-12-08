@@ -20,6 +20,7 @@ vi.mock("@/lib/realtime/client", () => ({
   }),
 }));
 
+import { toast } from "sonner";
 import { listChatMessages, listChatPartners, sendChatMessage } from "@/lib/chat";
 import { LocaleProvider } from "@/lib/i18n";
 import type { RealtimeEvent } from "@/lib/realtime/protocol";
@@ -127,6 +128,19 @@ describe("ChatPanel", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(await screen.findByText("Pick a co-author")).toBeInTheDocument();
+  });
+
+  it("reports a failed send", async () => {
+    vi.mocked(sendChatMessage).mockRejectedValueOnce(new Error("offline"));
+    renderPanel();
+    await screen.findByText("Hi team");
+
+    fireEvent.change(screen.getByPlaceholderText("Message…"), {
+      target: { value: "lost message" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
   });
 
   it("does not send empty messages", async () => {

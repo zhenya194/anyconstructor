@@ -155,6 +155,18 @@ describe("AiPanel", () => {
     await waitFor(() => expect(toast.info).toHaveBeenCalledWith(en.ai.skippedOps(3)));
   });
 
+  it("reports a failed AI request", async () => {
+    vi.mocked(sendAiMessage).mockRejectedValueOnce(new Error("provider down"));
+
+    renderPanel();
+    fireEvent.change(screen.getByPlaceholderText(en.ai.placeholder), {
+      target: { value: "Change" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: en.ai.send }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+  });
+
   it("shows an error toast when saving the accepted flow fails", async () => {
     vi.mocked(listAiMessages).mockResolvedValue([
       { id: "m1", role: "user", content: "Hello", created_at: "2026-01-02T10:00:00.000Z" },
@@ -251,6 +263,29 @@ describe("SecretsPanel", () => {
     expect(await screen.findByText("TOKEN")).toBeInTheDocument();
     expect(screen.getByText(en.errors.permissionDenied)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: en.editor.secrets.add })).not.toBeInTheDocument();
+  });
+
+  it("reports failed saves and deletes", async () => {
+    vi.mocked(listBotSecrets).mockResolvedValue([
+      { id: "s1", name: "TOKEN", created_at: "2026-01-01", updated_at: "2026-01-02" },
+    ]);
+    vi.mocked(saveBotSecret).mockRejectedValueOnce(new Error("save failed"));
+    vi.mocked(deleteBotSecret).mockRejectedValueOnce(new Error("delete failed"));
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+
+    wrap(<SecretsPanel botId="b1" role="owner" permissions={OWNER_PERMISSIONS} />);
+
+    fireEvent.change(await screen.findByPlaceholderText(en.editor.secrets.namePlaceholder), {
+      target: { value: "API_KEY" },
+    });
+    fireEvent.change(screen.getByPlaceholderText(en.editor.secrets.valuePlaceholder), {
+      target: { value: "sk_1" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: en.editor.secrets.add }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
+
+    fireEvent.click(screen.getByRole("button", { name: en.editor.secrets.delete }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(2));
   });
 
   it("shows the empty state", async () => {
