@@ -54,7 +54,6 @@ describe("simulator wiring", () => {
     engine.votePoll(user.id, 0);
     engine.pressSelect(bot.id, 0);
     engine.pressInline(flow, user.id, 0);
-    await engine.payInvoice(flow, user.id);
     expect(bots(engine).length).toBe(1);
   });
 
@@ -200,32 +199,6 @@ describe("simulator interactions", () => {
     const quiz2 = bots(engine).at(-1)!;
     await engine.votePoll(quiz2.id, 0);
     expect(notes(engine).at(-1)!.tone).toBe("ok");
-  });
-
-  it("ignores payments on invalid invoices and reports missing handlers", async () => {
-    const noHandler = makeFlow([
-      cmd("pay", "command", [
-        { id: bid(), type: "stars_invoice", title: "T", description: "", payload: "", amount: 5 },
-      ]),
-    ]);
-    const engine = fresh(noHandler);
-    await engine.payInvoice(noHandler, "missing");
-    await engine.sendText(noHandler, "/pay");
-    const invoice = bots(engine).at(-1)!;
-    await engine.payInvoice(noHandler, invoice.id);
-    expect(notes(engine).at(-1)!.text.length).toBeGreaterThan(0);
-    await engine.payInvoice(noHandler, invoice.id); // already paid
-
-    const noInvoice = makeFlow([
-      cmd("msg", "command", [{ id: bid(), type: "message", text: "hi" }]),
-    ]);
-    const e2 = fresh(noInvoice);
-    await e2.sendText(noInvoice, "/msg");
-    await e2.payInvoice(noInvoice, bots(e2).at(-1)!.id);
-
-    const wrongKind = fresh(noHandler);
-    await wrongKind.sendText(noHandler, "unhandled");
-    await wrongKind.payInvoice(noHandler, wrongKind.getSnapshot().feed[0]!.id);
   });
 
   it("dispatches commands by slash name with bot suffix and case", async () => {
@@ -499,8 +472,6 @@ describe("simulator platform-specific edges", () => {
         },
         { id: bid(), type: "embed", title: "t", description: "d", color: "" },
         { id: bid(), type: "set_role", action: "give", roleId: "" },
-        { id: bid(), type: "stars_invoice", title: "T", description: "", payload: "", amount: 1 },
-        { id: bid(), type: "stars_refund", chargeVariable: "", payerVariable: "" },
       ]),
     ]);
     const telegram = fresh(flow);
@@ -550,19 +521,6 @@ describe("simulator platform-specific edges", () => {
     await engine.sendText(flow, "/guarded");
     expect(notes(engine).length).toBeGreaterThanOrEqual(2);
     expect(bots(engine).some((b) => b.kind === "bot" && b.text === "secret")).toBe(false);
-  });
-
-  it("reports a refund that has no matching invoice", async () => {
-    const flow = makeFlow([
-      cmd("refund", "command", [
-        { id: bid(), type: "set_variable", variable: "payer", value: "42" },
-        { id: bid(), type: "set_variable", variable: "charge", value: "ch_1" },
-        { id: bid(), type: "stars_refund", chargeVariable: "charge", payerVariable: "payer" },
-      ]),
-    ]);
-    const engine = fresh(flow);
-    await engine.sendText(flow, "/refund");
-    expect(notes(engine).at(-1)!.tone).toBe("ok");
   });
 
   it("subscribes, unsubscribes and ignores stale runs after restart", async () => {

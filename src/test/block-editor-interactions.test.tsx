@@ -32,8 +32,6 @@ const BLOCK_TYPES: BlockType[] = [
   "pin_message",
   "delete_message",
   "http_request",
-  "stars_invoice",
-  "stars_refund",
   "goto",
   "delay",
   "fsm_set",

@@ -245,6 +245,29 @@ describe("JournalPanel", () => {
     expect(screen.getByText("Journal")).toBeInTheDocument();
   });
 
+  it("expands and collapses a long journal detail", async () => {
+    const detail = "x".repeat(200);
+    recordJournalEvent("b1", {
+      id: "long-1",
+      ts: Date.parse("2026-01-04T12:00:00.000Z"),
+      kind: "note",
+      actorId: null,
+      command: null,
+      blockType: null,
+      blockId: null,
+      text: detail,
+      tone: "info",
+    });
+
+    wrap(<JournalPanel botId="b1" active />);
+    const expand = await screen.findByRole("button", { name: "Details" });
+    fireEvent.click(expand);
+
+    const collapse = screen.getByRole("button", { name: "Collapse" });
+    fireEvent.click(collapse);
+    expect(screen.getByRole("button", { name: "Details" })).toBeInTheDocument();
+  });
+
   it("refreshes both the audit and the hosting state", async () => {
     wrap(<JournalPanel botId="b1" active />);
     fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
@@ -292,8 +315,8 @@ describe("JournalPanel", () => {
 
     push({ kind: "command", command: null });
     push({ kind: "command", command: { id: "c2", name: "buy", trigger: "callback" } });
-    push({ kind: "command", command: { id: "c3", name: "", trigger: "payment" } });
-    push({ kind: "command", command: { id: "c4", name: "pay", trigger: "payment" } });
+    push({ kind: "command", command: { id: "c3", name: "", trigger: "message" } });
+    push({ kind: "command", command: { id: "c4", name: "pay", trigger: "message" } });
     push({ kind: "command", command: { id: "c5", name: "hi", trigger: "message" } });
     push({ kind: "block", command: null });
     push({
@@ -321,8 +344,7 @@ describe("JournalPanel", () => {
     expect(screen.getByText(/Edited: edit/)).toBeInTheDocument();
     expect(screen.getByText(/Initialization changed/)).toBeInTheDocument();
     expect(screen.getAllByText(/⚡buy/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/Stars/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/⭐pay/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("pay").length).toBeGreaterThan(0);
     expect(screen.getAllByText("hi").length).toBeGreaterThan(0);
     expect(screen.getByText("Hello")).toBeInTheDocument();
     expect(screen.getByText("Warned")).toBeInTheDocument();

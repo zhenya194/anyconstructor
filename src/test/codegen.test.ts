@@ -8,7 +8,7 @@ import { zipFilesBase64 } from "@/lib/zip.server";
 const cmd = (
   name: string,
   blocks: Block[],
-  trigger: "command" | "message" | "callback" | "payment" = "command",
+  trigger: "command" | "message" | "callback" = "command",
 ): CommandBlock => ({
   id: `id-${name}`,
   trigger,
@@ -995,62 +995,17 @@ describe("generateBotFiles: Discord platform", () => {
   });
 });
 
-describe("Telegram Stars codegen", () => {
-  const invoice: Block = {
-    id: "si",
-    type: "stars_invoice",
-    title: "Coffee",
-    description: "A tasty coffee",
-    payload: "coffee",
-    amount: 42,
-  };
-
-  it("sends XTR invoices and confirms pre-checkout in the single-file layout", () => {
-    const files = generateBotFiles(
-      "stars",
-      flow([cmd("start", [invoice]), cmd("", [msg("Спасибо!")], "payment")]),
-      "single",
-    );
-    const py = files["bot.py"]!;
-    expect(py).toContain('currency="XTR"');
-    expect(py).toContain('prices=[LabeledPrice(label="Coffee", amount=42)]');
-    expect(py).toContain("@router.pre_checkout_query()");
-    expect(py).toContain("async def on_pre_checkout(query: PreCheckoutQuery) -> None:");
-    expect(py).toContain("await query.answer(ok=True)");
-    expect(py).toContain("@router.message(F.successful_payment)");
-    expect(py).toContain('uvars["stars_charge_id"] = _paid.telegram_payment_charge_id');
-    // Only XTR receipts feed the payment variables.
-    expect(py).toContain('if _paid is not None and _paid.currency == "XTR":');
-    // The payment handler must run before the generic reply capture.
-    expect(py.indexOf("F.successful_payment")).toBeLessThan(py.indexOf("capture_reply"));
-  });
-
-  it("puts the pre-checkout handler into common.py in the multi-file layout", () => {
-    const files = generateBotFiles("stars", flow([cmd("start", [invoice])]), "multi");
-    expect(files["handlers/common.py"]).toContain("async def on_pre_checkout(");
-    expect(files["handlers/common.py"]).toContain("PreCheckoutQuery");
-    expect(files["handlers/h_start.py"]).toContain("LabeledPrice");
-  });
-
-  it("generates a Stars refund from the saved payment variables", () => {
-    const files = generateBotFiles(
-      "stars",
-      flow([
-        cmd("refund", [
-          {
-            id: "sr",
-            type: "stars_refund",
-            chargeVariable: "stars_charge_id",
-            payerVariable: "stars_payer_id",
-          },
-        ]),
-      ]),
-      "single",
-    );
-    const py = files["bot.py"]!;
-    expect(py).toContain('_payer = uvars.get("stars_payer_id", "")');
-    expect(py).toContain('_charge = uvars.get("stars_charge_id", "")');
-    expect(py).toContain("await message.bot.refund_star_payment(");
+describe("Telegram Stars codegen removal", () => {
+  it("emits no invoice, refund or pre-checkout code", () => {
+    for (const style of ["single", "multi"] as const) {
+      const files = generateBotFiles("plain", flow([cmd("start", [msg("hi")])]), style);
+      const source = Object.values(files).join("\n");
+      expect(source).not.toContain("answer_invoice");
+      expect(source).not.toContain("PreCheckoutQuery");
+      expect(source).not.toContain("successful_payment");
+      expect(source).not.toContain("refund_star_payment");
+      expect(source).not.toContain("LabeledPrice");
+    }
   });
 });
 

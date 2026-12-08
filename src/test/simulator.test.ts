@@ -335,89 +335,6 @@ describe("FlowSimulator", () => {
     expect(botTexts(engine.getSnapshot())).toContain("ok");
   });
 
-  it("a Stars invoice can be paid and dispatches the payment trigger", async () => {
-    const flow = makeFlow([
-      cmd("buy", "command", [
-        {
-          id: bid(),
-          type: "stars_invoice",
-          title: "Кофе",
-          description: "Вкусный кофе",
-          payload: "coffee",
-          amount: 42,
-        },
-      ]),
-      cmd("", "payment", [
-        { id: bid(), type: "message", text: "Спасибо! {stars_amount} ⭐, payload {stars_payload}" },
-      ]),
-    ]);
-    const engine = freshEngine(flow);
-    await engine.sendText(flow, "/buy");
-    const invoice = engine.getSnapshot().feed.find((f) => f.kind === "bot" && f.invoice);
-    expect(invoice).toBeDefined();
-    expect(invoice!.kind === "bot" && invoice!.invoice?.paid).toBe(false);
-
-    await engine.payInvoice(flow, invoice!.id);
-    const snap = engine.getSnapshot();
-    expect(snap.vars["stars_amount"]).toBe("42");
-    expect(snap.vars["stars_payload"]).toBe("coffee");
-    expect(snap.vars["stars_payer_id"]).toBe("0");
-    expect(snap.vars["stars_charge_id"]).toMatch(/^sim_/);
-    expect(botTexts(snap)).toContain("Спасибо! 42 ⭐, payload coffee");
-    const paid = snap.feed.find((f) => f.id === invoice!.id);
-    expect(paid?.kind === "bot" && paid.invoice?.paid).toBe(true);
-
-    // A paid invoice cannot be paid again: the trigger does not run twice.
-    await engine.payInvoice(flow, invoice!.id);
-    expect(botTexts(engine.getSnapshot()).filter((t) => t.startsWith("Спасибо!"))).toHaveLength(1);
-  });
-
-  it("a Stars refund needs the receipt variables and marks the paid invoice", async () => {
-    const flow = makeFlow([
-      cmd("buy", "command", [
-        {
-          id: bid(),
-          type: "stars_invoice",
-          title: "Кофе",
-          description: "",
-          payload: "coffee",
-          amount: 7,
-        },
-      ]),
-      cmd("", "payment", []),
-      cmd("refund", "command", [
-        {
-          id: bid(),
-          type: "stars_refund",
-          chargeVariable: "stars_charge_id",
-          payerVariable: "stars_payer_id",
-        },
-      ]),
-    ]);
-    const engine = freshEngine(flow);
-    // No payment yet: the refund is skipped with a warning.
-    await engine.sendText(flow, "/refund");
-    expect(
-      engine
-        .getSnapshot()
-        .feed.some(
-          (f) => f.kind === "note" && f.tone === "warn" && f.text.includes("Возврат пропущен"),
-        ),
-    ).toBe(true);
-
-    await engine.sendText(flow, "/buy");
-    const invoice = engine.getSnapshot().feed.find((f) => f.kind === "bot" && f.invoice);
-    await engine.payInvoice(flow, invoice!.id);
-    await engine.sendText(flow, "/refund");
-    const refunded = engine.getSnapshot().feed.find((f) => f.id === invoice!.id);
-    expect(refunded?.kind === "bot" && refunded.invoice?.refunded).toBe(true);
-    expect(
-      engine
-        .getSnapshot()
-        .feed.some((f) => f.kind === "note" && f.text.includes("Возвращено 7 ⭐")),
-    ).toBe(true);
-  });
-
   it("admin_if runs its blocks only for registered administrators", async () => {
     const flow = makeFlow(
       [
@@ -444,6 +361,37 @@ describe("FlowSimulator", () => {
     engine.testerId = "777";
     await engine.sendText(flow, "/secret");
     expect(botTexts(engine.getSnapshot())).toContain("секрет");
+  });
+
+  it("runs a listener nested in an admin guard for an allowed admin", async () => {
+    const flow = makeFlow(
+      [
+        cmd("start", "command", [
+          { id: bid(), type: "fsm_set", step: "awaiting", blocks: [] } as Block,
+          {
+            id: bid(),
+            type: "admin_if",
+            permission: "settings",
+            blocks: [
+              {
+                id: bid(),
+                type: "fsm_listen",
+                step: "awaiting",
+                variable: "",
+                blocks: [{ id: bid(), type: "message", text: "heard" }],
+              } as Block,
+            ],
+          },
+        ]),
+      ],
+      [{ id: bid(), type: "admin", admins: [{ userId: "777", permissions: ["settings"] }] }],
+    );
+    const engine = freshEngine(flow);
+    engine.testerId = "777";
+    await engine.sendText(flow, "/start");
+    expect(engine.getSnapshot().step).toBe("awaiting");
+    await engine.sendText(flow, "ping");
+    expect(botTexts(engine.getSnapshot())).toContain("heard");
   });
 
   it("admin_if with a permission the admin lacks stays closed", async () => {
@@ -528,27 +476,6 @@ describe("FlowSimulator", () => {
     const engine = freshEngine(flow);
     await engine.sendText(flow, "/start");
     expect(botTexts(engine.getSnapshot())).toContain("on step");
-  });
-
-  it("payment handlers that ask for input suspend without hanging the tester", async () => {
-    const flow = makeFlow([
-      cmd("paid", "payment", [{ id: bid(), type: "ask", text: "email?", variable: "email" }]),
-      cmd("buy", "command", [
-        {
-          id: bid(),
-          type: "stars_invoice",
-          title: "T",
-          description: "D",
-          payload: "p",
-          amount: 5,
-        } as Block,
-      ]),
-    ]);
-    const engine = freshEngine(flow);
-    await engine.sendText(flow, "/buy");
-    const invoice = engine.getSnapshot().feed.find((f) => f.kind === "bot" && f.invoice);
-    expect(invoice).toBeTruthy();
-    await expect(engine.payInvoice(flow, invoice!.id)).resolves.toBeUndefined();
   });
 
   it("commands_menu stores command ids and shows their names", () => {

@@ -220,6 +220,24 @@ describe("VersionsPanel", () => {
     expect(toast.success).toHaveBeenCalled();
   });
 
+  it("closes the restore dialog with Cancel and Escape", async () => {
+    renderVersions();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Restore" }));
+    expect(await screen.findByText("Restore this version?")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() =>
+      expect(screen.queryByText("Restore this version?")).not.toBeInTheDocument(),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Restore" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() =>
+      expect(screen.queryByText("Restore this version?")).not.toBeInTheDocument(),
+    );
+  });
+
   it("disables create, restore and host for a viewer", async () => {
     renderVersions({ role: "viewer", permissions: NO_PERMISSIONS });
     expect(screen.getByPlaceholderText("Version name")).toBeDisabled();
@@ -447,6 +465,33 @@ describe("CollaboratorsPanel management actions", () => {
     expect(toast.success).toHaveBeenCalled();
   });
 
+  it("changes the invite lifetime and closes the permissions dialog", async () => {
+    renderCollaborators();
+    await screen.findByText("Friend");
+
+    const lifetime = screen.getByRole("combobox", { name: "Invite lifetime" });
+    fireEvent.change(lifetime, { target: { value: "30" } });
+    expect(lifetime).toHaveValue("30");
+
+    fireEvent.pointerDown(screen.getAllByRole("button", { name: "Actions" })[0]!, {
+      button: 0,
+      pointerType: "mouse",
+    });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Change permissions" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    fireEvent.pointerDown(screen.getAllByRole("button", { name: "Actions" })[0]!, {
+      button: 0,
+      pointerType: "mouse",
+    });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Change permissions" }));
+    const reopened = await screen.findByRole("dialog");
+    fireEvent.click(within(reopened).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
   it("reverts the toggle when the permission autosave fails", async () => {
     vi.mocked(updateCollaborator).mockRejectedValue(new Error("appError:forbidden") as never);
     renderCollaborators();
@@ -605,7 +650,7 @@ describe("VersionsPanel extras", () => {
       commands: [
         {
           id: "c1",
-          trigger: "payment",
+          trigger: "message",
           name: "",
           description: "",
           blocks: [

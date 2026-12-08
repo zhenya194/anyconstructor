@@ -175,14 +175,12 @@ describe("Discord codegen edge branches", () => {
         placeholder: "",
       }),
       b({ id: "rmk", type: "remove_keyboard", text: "" }),
-      b({ id: "si", type: "stars_invoice", title: "t", description: "", payload: "", amount: 1 }),
-      b({ id: "sr", type: "stars_refund", chargeVariable: "", payerVariable: "" }),
       b({ id: "fs", type: "fsm_set", step: "s" }),
       b({ id: "fr", type: "fsm_reset" }),
       b({ id: "fi", type: "fsm_if", step: "s", blocks: [] }),
       b({ id: "fl", type: "fsm_listen", step: "s", variable: "", blocks: [] }),
     ]);
-    expect(py.match(/блок не поддерживается в Discord/g)!.length).toBe(9);
+    expect(py.match(/блок не поддерживается в Discord/g)!.length).toBe(7);
   });
 
   it("renders every database block form and its invalid guards", () => {
@@ -319,27 +317,6 @@ describe("Telegram codegen edge branches", () => {
     expect(py).toContain("await message.delete()");
     expect(py).toContain("sent_msg.delete()");
     expect(py).toContain('uvars["v"] = await http_request');
-  });
-
-  it("handles stars invoices and refunds with empty fields", () => {
-    const py = telegram([
-      b({ id: "s0", type: "stars_invoice", title: " ", description: "", payload: "", amount: 1 }),
-      b({
-        id: "s1",
-        type: "stars_invoice",
-        title: "Item",
-        description: "",
-        payload: "",
-        amount: 5,
-      }),
-      b({ id: "s2", type: "stars_refund", chargeVariable: "", payerVariable: "" }),
-      b({ id: "s3", type: "stars_refund", chargeVariable: "c", payerVariable: "p" }),
-    ]);
-    expect(py).toContain("pass  # укажите название товара");
-    expect(py).toContain('payload="stars"');
-    expect(py).toContain('description="Item"');
-    expect(py).toContain('uvars.get("p"');
-    expect(py).toContain('uvars.get("c"');
   });
 
   it("handles fsm blocks with and without a step", () => {

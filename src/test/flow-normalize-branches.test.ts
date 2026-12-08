@@ -99,7 +99,6 @@ describe("normalize helpers", () => {
   it("gates triggers and blocks per platform", () => {
     expect(triggerSupportedOn("callback", "telegram")).toBe(true);
     expect(triggerSupportedOn("callback", "discord")).toBe(false);
-    expect(triggerSupportedOn("payment", "discord")).toBe(false);
     expect(triggerSupportedOn("command", "discord")).toBe(true);
 
     expect(blockSupportedOn("embed", "telegram")).toBe(false);
@@ -110,8 +109,6 @@ describe("normalize helpers", () => {
     expect(blockSupportedOn("reply_keyboard", "discord")).toBe(false);
     expect(blockSupportedOn("remove_keyboard", "discord")).toBe(false);
     expect(blockSupportedOn("quiz", "discord")).toBe(false);
-    expect(blockSupportedOn("stars_invoice", "discord")).toBe(false);
-    expect(blockSupportedOn("stars_refund", "discord")).toBe(false);
     expect(blockSupportedOn("fsm_set", "discord")).toBe(false);
     expect(blockSupportedOn("fsm_listen", "discord")).toBe(false);
     expect(blockSupportedOn("message", "discord")).toBe(true);
@@ -223,7 +220,7 @@ describe("normalizeBlock defaults", () => {
     expect(block({ type: "delete_message" })).toMatchObject({ target: "bot_last" });
   });
 
-  it("normalizes variables, http requests and stars blocks", () => {
+  it("normalizes variables and http requests", () => {
     expect(block({ type: "ask", variable: "my var" })).toMatchObject({ variable: "myvar" });
     expect(block({ type: "set_variable", variable: "v", value: 4 })).toMatchObject({ value: "" });
     expect(block({ type: "http_request", method: "POST", variable: "res" })).toMatchObject({
@@ -231,15 +228,6 @@ describe("normalizeBlock defaults", () => {
       variable: "res",
     });
     expect(block({ type: "http_request", method: "PUT" })).toMatchObject({ method: "GET" });
-    expect(block({ type: "stars_invoice", amount: 0, title: "t", description: "d" })).toMatchObject(
-      {
-        title: "t",
-        description: "d",
-      },
-    );
-    expect(
-      block({ type: "stars_refund", chargeVariable: "a b", payerVariable: "p" }),
-    ).toMatchObject({ chargeVariable: "ab", payerVariable: "p" });
     expect(block({ type: "delay", seconds: "x" })).toMatchObject({ seconds: 1 });
     expect(block({ type: "goto", command: " /Help " })).toMatchObject({ command: "help" });
     expect(block({ type: "fsm_set", step: 1 })).toMatchObject({ step: "" });
@@ -476,7 +464,7 @@ describe("parseFlow structure", () => {
     expect(parsed.commands.map((c) => [c.trigger, c.name])).toEqual([
       ["message", "line break"],
       ["callback", "/data"],
-      ["payment", "paid"],
+      ["message", "paid"],
       ["command", "ok"],
     ]);
   });
@@ -567,11 +555,11 @@ describe("filterFlowForPlatform and getCommandBlocks", () => {
           ],
         },
         { id: "c2", trigger: "callback", name: "cb", blocks: [] },
-        { id: "c3", trigger: "payment", name: "pay", blocks: [] },
+        { id: "c3", trigger: "message", name: "pay", blocks: [] },
       ],
     });
     const discord = filterFlowForPlatform(flow, "discord");
-    expect(discord.commands.map((c) => c.id)).toEqual(["c1"]);
+    expect(discord.commands.map((c) => c.id)).toEqual(["c1", "c3"]);
     expect(discord.commands[0]!.blocks.map((b) => b.id)).toEqual(["b1", "b3"]);
     expect(discord.init.map((b) => b.id)).toEqual(["i2"]);
 

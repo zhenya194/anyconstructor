@@ -332,7 +332,6 @@ describe("bot editor page: palette and selection", () => {
     clickPalette(en.editor.triggers.command);
     clickPalette(en.editor.triggers.message);
     clickPalette(en.editor.triggers.callback);
-    clickPalette(en.editor.triggers.payment);
     clickPalette(en.editor.initMeta.admin);
     clickPalette(en.editor.initMeta.db_init);
     clickPalette(en.editor.blockMeta.message);
@@ -380,7 +379,6 @@ describe("bot editor page: drag and drop", () => {
     dropOn(plane, "new:message", 120, 120);
     dropOn(plane, "new:command", 120, 120);
     dropOn(plane, "new:callback_trigger", 140, 140);
-    dropOn(plane, "new:payment_trigger", 160, 160);
     dropOn(plane, "new:message_trigger", 180, 180);
     dropOn(plane, "new:admin", 200, 200);
     dropOn(cmdGrid, "new:message", 20, 20);
@@ -394,6 +392,7 @@ describe("bot editor page: drag and drop", () => {
     dropOn(plane, "moveinitcard", 110, 110);
 
     dropOn(cmdGrid, "movestandalone:s1", 20, 20);
+    dropOn(initGrid, "movestandalone:s1", 10, 10);
     dropOn(initGrid, "move:c1:m1", 10, 10);
     dropOn(cmdGrid, "moveinit:i1", 20, 20);
 
@@ -497,6 +496,33 @@ describe("bot editor page: header actions", () => {
     fireEvent.click(within(palette()).getByRole("button", { name: en.editor.blockMeta.message }));
     fireEvent.click(screen.getByRole("button", { name: en.editor.save }));
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
+  });
+
+  it("pulls the remote revision after a conflicting save", async () => {
+    vi.mocked(botsApi.saveBotFlow).mockRejectedValueOnce(new Error("appError:flowConflict"));
+    renderPage();
+    await screen.findAllByText("Alpha");
+
+    fireEvent.click(within(palette()).getByRole("button", { name: en.editor.blockMeta.message }));
+    fireEvent.click(screen.getByRole("button", { name: en.editor.save }));
+    await waitFor(() => expect(botsApi.saveBotFlow).toHaveBeenCalled());
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+  });
+
+  it("warns when a Discord bot gets a Telegram-only trigger", async () => {
+    vi.mocked(botsApi.getBot).mockResolvedValue(makeBot({ platform: "discord" }) as never);
+    const { container } = renderPage();
+    await screen.findAllByText("Alpha");
+
+    const plane = container.querySelector('[data-drop-kind="plane"]')!;
+    dropOn(plane, "new:callback_trigger", 120, 120);
+    await waitFor(() => expect(toast.info).toHaveBeenCalledWith(en.editor.callbackTelegramOnly));
+  });
+
+  it("shows the not-found state when the bot request fails", async () => {
+    vi.mocked(botsApi.getBot).mockRejectedValue(new Error("gone"));
+    renderPage();
+    expect(await screen.findByText(en.editor.botNotFound)).toBeInTheDocument();
   });
 
   it("exports the flow and imports a file", async () => {
@@ -643,7 +669,14 @@ describe("bot editor page: hosting", () => {
 
     const confirm = await screen.findByRole("dialog");
     expect(within(confirm).getByText(en.editor.versions.confirmTitle)).toBeInTheDocument();
-    fireEvent.click(within(confirm).getByRole("button", { name: en.editor.versions.confirm }));
+
+    fireEvent.keyDown(confirm, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    const hostAgain = await screen.findAllByRole("button", { name: en.editor.versions.host });
+    fireEvent.click(hostAgain[hostAgain.length - 1]!);
+    const reopened = await screen.findByRole("dialog");
+    fireEvent.click(within(reopened).getByRole("button", { name: en.editor.versions.confirm }));
 
     expect(
       await screen.findByText(en.editor.versions.hostingVersion("Snapshot")),
@@ -879,6 +912,25 @@ describe("bot editor page: block editing and selection targets", () => {
     const standalone = container.querySelector('[data-block-id="s1"] textarea') as HTMLElement;
     fireEvent.change(standalone, { target: { value: "Standalone edited" } });
     expect(screen.getByRole("button", { name: en.editor.save })).toBeEnabled();
+
+    const nested = container.querySelector(
+      '[data-block-id="n1"] input[type="number"]',
+    ) as HTMLInputElement;
+    fireEvent.change(nested, { target: { value: "5" } });
+    expect(nested.value).toBe("5");
+  });
+
+  it("keeps the local flow when a refetch returns the same snapshot", async () => {
+    renderPage();
+    await screen.findAllByText("Alpha");
+
+    fireEvent.click(within(palette()).getByRole("button", { name: en.editor.blockMeta.message }));
+    fireEvent.click(screen.getByRole("button", { name: en.editor.save }));
+    await waitFor(() => expect(botsApi.saveBotFlow).toHaveBeenCalled());
+
+    // Saving invalidates the bot query; the unchanged snapshot must not wipe edits.
+    await waitFor(() => expect(botsApi.getBot).toHaveBeenCalledTimes(2));
+    expect(screen.getAllByText("Alpha").length).toBeGreaterThan(0);
   });
 
   it("copies, pastes, duplicates and deletes init, standalone and nested blocks", async () => {

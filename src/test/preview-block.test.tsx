@@ -16,8 +16,6 @@ const BLOCK_TYPES: BlockType[] = [
   "pin_message",
   "delete_message",
   "http_request",
-  "stars_invoice",
-  "stars_refund",
   "goto",
   "delay",
   "fsm_set",
@@ -104,6 +102,19 @@ describe("PreviewBlock", () => {
     };
     const adminRender = preview(admin);
     expect(adminRender.getByText("ID 42")).toBeInTheDocument();
+
+    const insert = {
+      id: "i1",
+      type: "db_insert" as const,
+      table: "users",
+      values: [
+        { column: "name", value: "Ada" },
+        { column: "", value: "skipped" },
+      ],
+    };
+    const insertRender = preview(insert);
+    expect(insertRender.getByText(/name=Ada/)).toBeInTheDocument();
+    expect(insertRender.container.textContent).not.toContain("skipped");
 
     const menu = {
       id: "m1",
@@ -195,7 +206,6 @@ describe("PreviewBlock", () => {
         variable: "v",
         conditions: [{ column: "id", value: "1" }],
       },
-      { id: "23", type: "stars_invoice", title: "", description: "Desc", amount: 3 },
       { id: "24", type: "embed", title: "", description: "", color: "" },
       { id: "25", type: "embed", title: "", description: "Body", color: "#fff" },
       { id: "26", type: "set_role", action: "remove", roleId: "" },

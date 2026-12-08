@@ -42,7 +42,7 @@ describe("codegen shared helpers", () => {
 
   it("disambiguates duplicate command identifiers", () => {
     const idents = commandIdents(
-      flow([cmd("start", []), cmd("start", []), cmd("", [], "payment"), cmd("hi", [], "message")]),
+      flow([cmd("start", []), cmd("start", []), cmd("", [], "message"), cmd("hi", [], "message")]),
     );
     expect(idents[0]).toBe("start");
     expect(idents[1]).toBe("start_1");
@@ -154,7 +154,7 @@ describe("telegram codegen: remaining branches", () => {
     const files = generateBotFiles(
       "demo",
       flow([
-        cmd("paid", [b({ id: "m1", type: "message", text: "thanks" })], "payment"),
+        cmd("paid", [b({ id: "m1", type: "message", text: "thanks" })], "message"),
         cmd("press", [b({ id: "m2", type: "message", text: "pressed" })], "callback"),
         cmd("hello", [b({ id: "m3", type: "message", text: "hi" })], "message"),
         cmd("start", [
@@ -174,7 +174,7 @@ describe("telegram codegen: remaining branches", () => {
       "telegram",
     );
 
-    expect(files["handlers/h_paid.py"]).toContain("@router.message(F.successful_payment)");
+    expect(files["handlers/h_paid.py"]).toContain('@router.message(F.text == "paid")');
     expect(files["handlers/h_press.py"]).toContain("@router.callback_query(");
     expect(files["handlers/__init__.py"]).toContain("include_router");
     expect(files["handlers/steps.py"]).toContain("from config import is_admin");

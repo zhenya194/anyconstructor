@@ -432,38 +432,4 @@ describe("simulator platform-specific blocks", () => {
     expect(engine.getSnapshot().feed.some((f) => f.kind === "bot" && f.embed)).toBe(true);
     expect(notes(engine).length).toBe(1);
   });
-
-  it("warns when an invoice has no title", async () => {
-    const flow = makeFlow([
-      cmd("buy", "command", [
-        {
-          id: bid(),
-          type: "stars_invoice",
-          title: "  ",
-          description: "",
-          payload: "",
-          amount: 5,
-        },
-      ]),
-    ]);
-    const engine = freshEngine(flow);
-    await engine.sendText(flow, "/buy");
-    expect(notes(engine)).toHaveLength(1);
-  });
-
-  it("warns when a refund has no receipt", async () => {
-    const flow = makeFlow([
-      cmd("refund", "command", [
-        {
-          id: bid(),
-          type: "stars_refund",
-          chargeVariable: "missing_charge",
-          payerVariable: "missing_payer",
-        },
-      ]),
-    ]);
-    const engine = freshEngine(flow);
-    await engine.sendText(flow, "/refund");
-    expect(notes(engine)).toHaveLength(1);
-  });
 });

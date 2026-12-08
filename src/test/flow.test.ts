@@ -29,7 +29,6 @@ import {
   stackedBlocks,
   stackedPixelSize,
   TILE_GAP,
-  triggerSupportedOn,
   TILE_H,
   TILE_W,
   type PlacedItem,
@@ -781,6 +780,11 @@ describe("grid placement", () => {
     ).toEqual({ c: 4, r: 0 });
   });
 
+  it("falls back below everything when the whole lattice is taken", () => {
+    const taken = Array.from({ length: 256 }, (_, r) => at(`row${r}`, 0, r, 256, 1));
+    expect(firstFreeCell(taken, { cw: 1, ch: 1 })).toEqual({ c: 0, r: 256 });
+  });
+
   it("clampCell keeps the exact drop position but never goes off the canvas", () => {
     expect(clampCell({ c: 1.2345, r: 0.5 })).toEqual({ c: 1.235, r: 0.5 });
     expect(clampCell({ c: -2, r: -0.4 })).toEqual({ c: 0, r: 0 });
@@ -1199,37 +1203,8 @@ describe("auto-stacked container children", () => {
   });
 });
 
-describe("Telegram Stars flow support", () => {
-  it("clamps a Stars invoice and keeps the payment trigger without a name", () => {
-    const f = parseFlow({
-      commands: [
-        {
-          id: "pay",
-          trigger: "payment",
-          name: "",
-          description: "",
-          blocks: [
-            {
-              id: "inv",
-              type: "stars_invoice",
-              title: "  Coffee  ",
-              description: "",
-              payload: "",
-              amount: 999999,
-            },
-          ],
-        },
-      ],
-    });
-    expect(f.commands[0]!.trigger).toBe("payment");
-    expect(f.commands[0]!.blocks[0]).toMatchObject({
-      type: "stars_invoice",
-      title: "Coffee",
-      amount: 10000,
-    });
-  });
-
-  it("limits the invoice payload to 128 UTF-8 bytes instead of characters", () => {
+describe("removed Telegram Stars support", () => {
+  it("drops a saved Stars invoice block and keeps its handler", () => {
     const f = parseFlow({
       commands: [
         {
@@ -1243,53 +1218,30 @@ describe("Telegram Stars flow support", () => {
               type: "stars_invoice",
               title: "Coffee",
               description: "",
-              payload: "⭐".repeat(100), // 3 bytes each in UTF-8
-              amount: 1,
+              payload: "",
+              amount: 5,
             },
+            { id: "msg", type: "message", text: "Спасибо!" },
           ],
         },
       ],
     });
-    const block = f.commands[0]!.blocks[0]!;
-    expect(block.type).toBe("stars_invoice");
-    if (block.type !== "stars_invoice") return;
-    expect(new TextEncoder().encode(block.payload).length).toBeLessThanOrEqual(128);
-    expect(block.payload).toHaveLength(42);
+    expect(f.commands[0]!.blocks).toEqual([{ id: "msg", type: "message", text: "Спасибо!" }]);
+  });
 
-    const ascii = parseFlow({
+  it("turns a saved Stars payment trigger into a message handler", () => {
+    const f = parseFlow({
       commands: [
         {
-          ...f.commands[0]!,
-          blocks: [
-            {
-              id: "inv2",
-              type: "stars_invoice",
-              title: "Coffee",
-              description: "",
-              payload: "a".repeat(200),
-              amount: 1,
-            },
-          ],
+          id: "pay",
+          trigger: "payment",
+          name: "",
+          description: "",
+          blocks: [{ id: "r", type: "stars_refund", chargeVariable: "", payerVariable: "" }],
         },
       ],
-    }).commands[0]!.blocks[0]!;
-    expect(ascii.type === "stars_invoice" && ascii.payload).toBe("a".repeat(128));
-  });
-
-  it("defaults a refund block to the payment-trigger variables", () => {
-    expect(newBlock("stars_refund")).toMatchObject({
-      type: "stars_refund",
-      chargeVariable: "stars_charge_id",
-      payerVariable: "stars_payer_id",
     });
-  });
-
-  it("offers Stars blocks and the payment trigger on Telegram only", () => {
-    expect(blockSupportedOn("stars_invoice", "telegram")).toBe(true);
-    expect(blockSupportedOn("stars_refund", "telegram")).toBe(true);
-    expect(blockSupportedOn("stars_invoice", "discord")).toBe(false);
-    expect(blockSupportedOn("stars_refund", "discord")).toBe(false);
-    expect(triggerSupportedOn("payment", "telegram")).toBe(true);
-    expect(triggerSupportedOn("payment", "discord")).toBe(false);
+    expect(f.commands[0]!.trigger).toBe("message");
+    expect(f.commands[0]!.blocks).toEqual([]);
   });
 });

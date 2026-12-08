@@ -209,61 +209,6 @@ describe("EditorSandbox rich cards", () => {
     fireEvent.change(plain, { target: { value: "0" } });
   });
 
-  it("pays and refunds Stars invoices", async () => {
-    const invoiceFlow = parseFlow({
-      commands: [
-        {
-          id: "c1",
-          trigger: "command",
-          name: "buy",
-          description: "",
-          blocks: [
-            {
-              id: "b1",
-              type: "stars_invoice",
-              title: "Coffee",
-              description: "Hot coffee",
-              payload: "coffee",
-              amount: 42,
-            },
-          ],
-        },
-        { id: "c2", trigger: "payment", name: "", description: "", blocks: [] },
-        {
-          id: "c3",
-          trigger: "command",
-          name: "refund",
-          description: "",
-          blocks: [
-            {
-              id: "b2",
-              type: "stars_refund",
-              chargeVariable: "stars_charge_id",
-              payerVariable: "stars_payer_id",
-            },
-          ],
-        },
-      ],
-      layout: {
-        c1: { c: 0, r: 0 },
-        b1: { c: 0, r: 0 },
-        c2: { c: 0, r: 1 },
-        c3: { c: 0, r: 2 },
-        b2: { c: 0, r: 0 },
-      },
-    });
-
-    renderSandbox(invoiceFlow, "telegram");
-    fireEvent.click(screen.getByRole("button", { name: "/buy" }));
-    expect(await screen.findByText("Hot coffee")).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: /42/ }));
-    await waitFor(() => expect(screen.getByText(/42/)).toBeInTheDocument());
-
-    fireEvent.click(screen.getByRole("button", { name: "/refund" }));
-    await waitFor(() => expect(screen.getAllByText(/refunded/i).length).toBeGreaterThan(0));
-  });
-
   it("shows an empty state in the inspector before any run", () => {
     renderSandbox(parseFlow({ commands: [], layout: {} }), "telegram");
     fireEvent.click(screen.getByRole("button", { name: /state/i }));
