@@ -346,6 +346,16 @@ describe("setUserBan", () => {
     expect(removeHosting).toHaveBeenCalledWith("b1");
   });
 
+  it("keeps blocking when a hosted bot cannot be stopped", async () => {
+    vi.mocked(db.listBots).mockReturnValue([{ id: "b1", user_id: "u1" }] as never);
+    vi.mocked(removeHosting).mockRejectedValueOnce(new Error("stop failed"));
+
+    await expect(callServerFn(setUserBan, { id: "u1", banned: true })).resolves.toEqual({
+      ok: true,
+    });
+    expect(removeHosting).toHaveBeenCalledWith("b1");
+  });
+
   it("unblocks without ending sessions", async () => {
     await expect(callServerFn(setUserBan, { id: "u1", banned: false })).resolves.toEqual({
       ok: true,

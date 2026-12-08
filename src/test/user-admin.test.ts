@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { parseAppError } from "@/lib/errors";
+import { userAdminCopy } from "@/lib/i18n/user-admin-copy";
 import {
   assertBotQuota,
   DEFAULT_BOT_QUOTA,
@@ -44,6 +45,31 @@ describe("assertBotQuota", () => {
   it("treats a zero allowance as no bots at all", () => {
     expect(() => assertBotQuota(0, 0)).toThrow();
     expect(() => assertBotQuota(0, 1)).not.toThrow();
+  });
+});
+
+describe("userAdminCopy", () => {
+  it("uses Russian copy only for the ru locale", () => {
+    expect(userAdminCopy("ru").title).toBe("Пользователи");
+    expect(userAdminCopy("en").title).toBe("Users");
+    expect(userAdminCopy("de").title).toBe("Users");
+    expect(userAdminCopy(null).title).toBe("Users");
+    expect(userAdminCopy(undefined).title).toBe("Users");
+  });
+
+  it("interpolates every count and date placeholder", () => {
+    for (const copy of [userAdminCopy("en"), userAdminCopy("ru")]) {
+      expect(copy.total(7)).toContain("7");
+      expect(copy.page(2, 5)).toContain("2");
+      expect(copy.ownedBots(3)).toContain("3");
+      expect(copy.sharedBots(4)).toContain("4");
+      expect(copy.templates(5)).toContain("5");
+      expect(copy.quotaHint(10)).toContain("10");
+      expect(copy.quotaPlaceholder(10)).toContain("10");
+      expect(copy.quotaDefault(10)).toContain("10");
+      expect(copy.quotaNow(11)).toContain("11");
+      expect(copy.bannedAt("Jan 1")).toContain("Jan 1");
+    }
   });
 });
 

@@ -58,6 +58,9 @@ vi.mock("@/lib/auth", () => ({
   updateLocale: vi.fn(),
   updatePassword: vi.fn(),
   deleteAccount: vi.fn(),
+  requestEmailChange: vi.fn(),
+  confirmEmailChange: vi.fn(),
+  resendEmailChangeCode: vi.fn(),
 }));
 
 vi.mock("@/lib/bots", () => ({
@@ -91,6 +94,7 @@ import { Route as MarketplaceRoute } from "@/routes/marketplace";
 import { Route as TemplateRoute } from "@/routes/templates.$id";
 import { Route as AdminRoute } from "@/routes/_authenticated/admin";
 import { Route as AuthRoute } from "@/routes/auth";
+import { Route as TermsRoute } from "@/routes/terms";
 import * as adminApi from "@/lib/admin";
 
 import {
@@ -258,7 +262,8 @@ describe("dashboard roles and states", () => {
       target: { value: "zzz" },
     });
     expect(await screen.findByText(en.dashboard.noResults)).toBeInTheDocument();
-    fireEvent.click(screen.getAllByText(en.dashboard.clearFilters)[0]!);
+    const clearButtons = screen.getAllByText(en.dashboard.clearFilters);
+    fireEvent.click(clearButtons[clearButtons.length - 1]!);
     expect(await screen.findByText("Alpha")).toBeInTheDocument();
   });
 
@@ -317,6 +322,11 @@ describe("dashboard roles and states", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: en.dashboard.createBot }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(2));
+
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    vi.mocked(bots.deleteBot).mockRejectedValueOnce(new Error("appError:forbidden") as never);
+    fireEvent.click(screen.getAllByText(en.dashboard.delete)[0]!);
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(3));
   });
 });
 
@@ -366,6 +376,49 @@ describe("account page errors", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: en.account.deleteAccountForever }));
     await waitFor(() => expect(auth.deleteAccount).toHaveBeenCalled());
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
+  });
+});
+
+describe("account email change errors", () => {
+  it("reports failures while requesting, resending and confirming", async () => {
+    vi.mocked(auth.requestEmailChange).mockRejectedValueOnce(
+      new Error("appError:wrongPassword") as never,
+    );
+    renderPage(AccountRoute.options.component);
+
+    const emailInput = screen.getByPlaceholderText(en.account.newEmailPlaceholder);
+    const emailForm = emailInput.closest("form")!;
+    fireEvent.change(emailInput, { target: { value: "new@example.com" } });
+    fireEvent.change(
+      within(emailForm).getByPlaceholderText(en.account.currentPasswordPlaceholder),
+      { target: { value: "secret" } },
+    );
+    fireEvent.click(within(emailForm).getByRole("button", { name: en.account.sendCode }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
+
+    vi.mocked(auth.requestEmailChange).mockResolvedValue({
+      challengeId: "c1",
+      email: "new@example.com",
+      devCode: null,
+    } as never);
+    vi.mocked(auth.resendEmailChangeCode).mockRejectedValueOnce(
+      new Error("appError:challengeExpired") as never,
+    );
+    vi.mocked(auth.confirmEmailChange).mockRejectedValueOnce(
+      new Error("appError:invalidCode") as never,
+    );
+
+    fireEvent.click(within(emailForm).getByRole("button", { name: en.account.sendCode }));
+    await screen.findByLabelText(en.account.emailCodeLabel);
+
+    fireEvent.click(screen.getByRole("button", { name: en.auth.resendCode }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(2));
+
+    fireEvent.change(screen.getByLabelText(en.account.emailCodeLabel), {
+      target: { value: "000000" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: en.account.confirmEmailChange }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(3));
   });
 });
 
@@ -435,6 +488,10 @@ describe("marketplace branches", () => {
     });
     fireEvent.click(within(dialog2).getByRole("button", { name: en.marketplace.create }));
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
+
+    // Dismissing the dialog resets the draft for the next open.
+    fireEvent.keyDown(dialog2, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
   it("reports save errors", async () => {
@@ -510,6 +567,9 @@ describe("template detail branches", () => {
     fireEvent.click(within(dialog2).getByRole("button", { name: "Telegram" }));
     fireEvent.click(within(dialog2).getByRole("button", { name: en.marketplace.create }));
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
+
+    fireEvent.keyDown(dialog2, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 });
 
@@ -665,17 +725,25 @@ describe("admin extra states", () => {
       alerts: [],
     } as never);
     vi.mocked(adminApi.listTemplateReviews).mockResolvedValue([reviewFixture] as never);
+    vi.mocked(adminApi.listTemplateReviews).mockResolvedValue([
+      { ...reviewFixture, features: ["Fast replies"] },
+    ] as never);
     vi.mocked(adminApi.reviewTemplate).mockResolvedValue({ ok: true, status: "rejected" } as never);
 
     renderPage(AdminRoute.options.component);
 
     expect(await screen.findAllByText(hostingCopy("en").admin.noAlerts)).toHaveLength(1);
+    expect(screen.getByText("Fast replies")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: reviewCopy("en").admin.reject }));
     await waitFor(() =>
       expect(adminApi.reviewTemplate).toHaveBeenCalledWith({
         data: { id: "custom:9", decision: "reject" },
       }),
     );
+
+    vi.mocked(adminApi.reviewTemplate).mockRejectedValueOnce(new Error("boom"));
+    fireEvent.click(screen.getByRole("button", { name: reviewCopy("en").admin.approve }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(en.errors.generic));
   });
 
   it("saves settings and reports failures", async () => {
@@ -862,6 +930,12 @@ describe("route metadata and guards", () => {
       const head = (route.options.head as () => { meta: { title?: string }[] })();
       expect(head.meta[0]?.title).toBeTruthy();
     }
+  });
+
+  it("falls back to an anonymous visitor when the session probe fails", async () => {
+    vi.mocked(auth.getSessionUser).mockRejectedValue(new Error("offline") as never);
+    const result = await (TermsRoute.options.beforeLoad as () => Promise<{ user: unknown }>)();
+    expect(result).toEqual({ user: null });
   });
 
   it("resolves the optional user in public-route guards", async () => {

@@ -584,6 +584,37 @@ describe("email change", () => {
     expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({ to: "old@example.com" }));
   });
 
+  it("keeps the change when warning the old mailbox fails", async () => {
+    vi.mocked(db.confirmEmailChange).mockReturnValue({
+      ok: true,
+      userId: "u1",
+      oldEmail: "old@example.com",
+      newEmail: "new@example.com",
+    } as never);
+    vi.mocked(db.getUserById).mockReturnValue({ ...user, email: "new@example.com" } as never);
+    vi.mocked(sendEmail).mockRejectedValue(new Error("smtp down") as never);
+
+    await expect(
+      callServerFn(confirmEmailChange, { challengeId, code: "ABC123" }),
+    ).resolves.toEqual({ ...user, email: "new@example.com" });
+    expect(db.createMail).toHaveBeenCalled();
+  });
+
+  it("fails the email change when the code cannot be delivered", async () => {
+    vi.mocked(db.findUserByEmail).mockReturnValue(undefined as never);
+    vi.mocked(db.createEmailChange).mockReturnValue({
+      challengeId,
+      code: "ABC123",
+      expiresAt: "",
+    } as never);
+    vi.mocked(isEmailConfigured).mockReturnValue(true as never);
+    vi.mocked(sendEmail).mockResolvedValue(false as never);
+
+    expect(
+      await errorCodeOf(requestEmailChange, { email: "new@example.com", password: "secret" }),
+    ).toBe("emailDeliveryFailed");
+  });
+
   it("rejects a wrong code and an address taken in the meantime", async () => {
     vi.mocked(db.confirmEmailChange).mockReturnValue({ ok: false, reason: "invalid" } as never);
     expect(await errorCodeOf(confirmEmailChange, { challengeId, code: "ABC123" })).toBe(
