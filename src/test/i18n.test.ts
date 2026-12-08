@@ -1,5 +1,5 @@
 import { createElement } from "react";
-import { render } from "@testing-library/react";
+import { fireEvent, render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
   LOCALES,
@@ -137,6 +137,29 @@ describe("i18n localization system", () => {
     const { getByText } = render(createElement(LocaleProvider, null, createElement(Probe)));
     expect(getByText("de")).toBeTruthy();
     localStorage.removeItem("locale");
+  });
+
+  it("keeps setLocale stable across locale changes so effects do not re-run", () => {
+    const seen: Array<(locale: Locale) => void> = [];
+    const Probe = () => {
+      const { locale, setLocale } = useTranslation();
+      seen.push(setLocale);
+      return createElement(
+        "button",
+        { onClick: () => setLocale(locale === "en" ? "de" : "en") },
+        locale,
+      );
+    };
+    const { getByRole, getByText } = render(
+      createElement(LocaleProvider, { initialLocale: "en", children: createElement(Probe) }),
+    );
+    expect(getByText("en")).toBeTruthy();
+    const first = seen[0];
+
+    fireEvent.click(getByRole("button"));
+
+    expect(getByText("de")).toBeTruthy();
+    expect(seen.every((fn) => fn === first)).toBe(true);
   });
 
   it("throws when the translation hook is used outside the provider", () => {

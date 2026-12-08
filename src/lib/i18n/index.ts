@@ -1,4 +1,12 @@
-import { createContext, createElement, useContext, useState, type ReactNode } from "react";
+import {
+  createContext,
+  createElement,
+  useCallback,
+  useContext,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import type { Locale, Translation } from "./types";
 import { be } from "./locales/be";
 import { de } from "./locales/de";
@@ -88,7 +96,9 @@ export function LocaleProvider({ initialLocale, children }: LocaleProviderProps)
     return getSystemLocale();
   });
 
-  function setLocale(next: Locale) {
+  // Stable identity: consumers list setLocale in effect dependencies (session
+  // and locale syncing), and a fresh function on every render would re-run them.
+  const setLocale = useCallback((next: Locale) => {
     setLocaleState(next);
     if (typeof localStorage !== "undefined") {
       try {
@@ -100,13 +110,12 @@ export function LocaleProvider({ initialLocale, children }: LocaleProviderProps)
     if (typeof document !== "undefined") {
       document.documentElement.lang = next;
     }
-  }
+  }, []);
 
-  const value: LocaleContextValue = {
-    locale,
-    setLocale,
-    t: translations[locale] ?? translations.en,
-  };
+  const value: LocaleContextValue = useMemo(
+    () => ({ locale, setLocale, t: translations[locale] ?? translations.en }),
+    [locale, setLocale],
+  );
 
   return createElement(LocaleContext.Provider, { value }, children);
 }
