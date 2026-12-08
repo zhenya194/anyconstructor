@@ -96,6 +96,33 @@ describe("applyAiOperations", () => {
     expect(result.flow.layout[blockId]).toBeUndefined();
   });
 
+  it("delete_command keeps the cells of unrelated standalone blocks", () => {
+    const base = parseFlow({
+      commands: [
+        {
+          id: "c1",
+          trigger: "command",
+          name: "doomed",
+          description: "",
+          blocks: [{ id: "b1", type: "message", text: "hi" }],
+        },
+        { id: "c2", trigger: "command", name: "keeper", description: "", blocks: [] },
+      ],
+      init: [],
+      standaloneBlocks: [{ id: "s1", type: "message", text: "canvas" }],
+      layout: { s1: { c: 7, r: 3 } },
+      initPos: { c: 0, r: 0 },
+    });
+    expect(base.layout["s1"]).toEqual({ c: 7, r: 3 });
+
+    const result = applyAiOperations(base, [op({ op: "delete_command", commandId: "doomed" })]);
+
+    expect(result.applied).toBe(1);
+    expect(result.flow.commands.map((c) => c.name)).toEqual(["keeper"]);
+    // The canvas block was not part of the deleted command: it must stay where the user dropped it.
+    expect(result.flow.layout["s1"]).toEqual({ c: 7, r: 3 });
+  });
+
   it("add_block can nest inside a container block", () => {
     const base = applyAiOperations(emptyFlow(), [
       op({ op: "add_command", trigger: "command", name: "fsm" }),

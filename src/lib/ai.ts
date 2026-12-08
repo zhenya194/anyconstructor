@@ -218,7 +218,15 @@ export function applyAiOperations(flow: Flow, ops: AiOperation[]): ApplyResult {
           break;
         }
         f.commands = f.commands.filter((c) => c.id !== cmd.id);
-        for (const id of collectBlockIds({ ...f, commands: [cmd], init: [] })) {
+        // Only this command's own ids may lose their cells: collecting them from a
+        // copy restricted to the deleted command keeps unrelated standalone and
+        // init blocks where the user placed them.
+        for (const id of collectBlockIds({
+          ...f,
+          commands: [cmd],
+          init: [],
+          standaloneBlocks: [],
+        })) {
           delete f.layout[id];
         }
         delete f.layout[cmd.id];
