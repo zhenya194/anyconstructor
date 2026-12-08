@@ -125,9 +125,7 @@ export function EditorPalette({
                     ? "new:command"
                     : m.type === "callback"
                       ? "new:callback_trigger"
-                      : m.type === "payment"
-                        ? "new:payment_trigger"
-                        : "new:message_trigger"
+                      : "new:message_trigger"
                 }
                 icon={m.icon}
                 label={m.label}
@@ -151,13 +149,7 @@ export function EditorPalette({
                 payload={`new:${b.type}`}
                 icon={b.icon}
                 label={b.label}
-                tone={
-                  b.group === "db" || b.group === "stars"
-                    ? "yellow"
-                    : b.group === "dialog"
-                      ? "green"
-                      : undefined
-                }
+                tone={b.group === "db" ? "yellow" : b.group === "dialog" ? "green" : undefined}
                 onClick={() => addBlock(b.type)}
               />
             ))}

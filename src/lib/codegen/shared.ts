@@ -102,7 +102,7 @@ export function commandIdents(flow: Flow): string[] {
   return flow.commands.map((c, i) => {
     const n = counters[c.trigger] ?? 0;
     counters[c.trigger] = n + 1;
-    const fallback = `${c.trigger === "command" ? "cmd" : c.trigger === "callback" ? "cb" : c.trigger === "payment" ? "pay" : "msg"}${n}`;
+    const fallback = `${c.trigger === "command" ? "cmd" : c.trigger === "callback" ? "cb" : "msg"}${n}`;
     let ident = pyIdent(c.name, fallback);
     if (used.has(ident)) ident = `${ident}_${i}`;
     used.add(ident);
@@ -158,10 +158,6 @@ export function blockTexts(b: Block): string[] {
       return [b.value];
     case "http_request":
       return [b.url, b.body];
-    case "stars_invoice":
-      return [b.title, b.description];
-    case "stars_refund":
-      return [];
     case "db_insert":
       return b.values.map((v) => v.value);
     case "db_get":

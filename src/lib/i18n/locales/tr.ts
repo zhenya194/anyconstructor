@@ -372,18 +372,6 @@ export const tr: Translation = {
           ? `Mesajın altında açılır liste (seçim menüsü). Seçilen seçenek “${variable}” değişkenine kaydedilir. Yalnızca Discord.`
           : "Mesajın altında açılır liste (seçim menüsü). Seçilen seçenek bir değişkene kaydedilir. Yalnızca Discord.",
     },
-    starsInvoice: {
-      titlePlaceholder: "Ürün adı",
-      descriptionPlaceholder: "Ürün açıklaması",
-      payloadPlaceholder: "Dahili payload (isteğe bağlı)",
-      amountLabel: "Fiyat",
-      hint: "Telegram Stars faturası gönderir (para birimi XTR). Ödeme otomatik onaylanır; tutar, ödeme kimliği ve ödeyen kimliği «Telegram Stars ödemesi» tetikleyicisi için kaydedilir.",
-    },
-    starsRefund: {
-      chargePlaceholder: "Ödeme kimliği değişkeni (varsayılan stars_charge_id)",
-      payerPlaceholder: "Ödeyen kimliği değişkeni (varsayılan stars_payer_id)",
-      hint: "Ödenmiş Stars faturasını iade eder (refundStarPayment). Değerleri «Telegram Stars ödemesi» tetikleyicisi doldurur.",
-    },
     discord: {
       embedTitle: "Başlık",
       embedTitlePlaceholder: "Gömülü mesaj başlığı",
@@ -401,9 +389,6 @@ export const tr: Translation = {
     },
   },
   preview: {
-    starsInvoiceFallback: "Telegram Stars faturası",
-    starsInvoiceAmount: (amount) => `${amount} ⭐`,
-    starsRefundNote: "Stars ödemesini iade eder",
     emptyMessage: "Boş mesaj",
     adminsHeader: "Yöneticiler",
     idNotSet: "Kimlik ayarlanmadı",
@@ -450,14 +435,6 @@ export const tr: Translation = {
     selectVariableNote: (name) => `Seçim → “${name}”`,
   },
   simulator: {
-    starsInvoiceNoTitle: "⭐ Fatura gönderilmedi: önce ürün adını girin",
-    starsPayInvoice: (amount) => `${amount} ⭐ öde`,
-    starsNoPaymentHandler:
-      "⭐ Ödeme alındı, ancak akışta «Telegram Stars ödemesi» tetikleyicisi yok",
-    starsRefunded: (amount) =>
-      amount === undefined ? "⭐ Stars ödemesi iade edildi" : `⭐ ${amount} ⭐ iade edildi`,
-    starsRefundUnavailable:
-      "⭐ İade atlandı: kayıtlı ödeme ve ödeyen kimliği yok — önce bir fatura ödeyin",
     initStart: "Bot başlatılıyor…",
     adminsRegistered: (n) => `Kayıtlı yöneticiler: ${n}`,
     commandsMenuTelegramOnly: "“Menüdeki komutlar” atlandı: yalnızca Telegram",
@@ -1083,8 +1060,6 @@ export const tr: Translation = {
       db_init: "Veritabanı",
     },
     blockMeta: {
-      stars_invoice: "Telegram Stars faturası",
-      stars_refund: "Stars iadesi",
       admin_if: "Yöneticiyse",
       set_role: "Rol ver/kaldır",
       message: "Mesaj",
@@ -1113,7 +1088,6 @@ export const tr: Translation = {
       fsm_reset: "Adımı sıfırla",
     },
     blockGroups: {
-      stars: "Telegram Stars",
       message: "Mesaj",
       keyboard: "Klavyeler",
       db: "Veritabanı",
@@ -1121,7 +1095,6 @@ export const tr: Translation = {
       more: "Diğer",
     },
     triggers: {
-      payment: "Telegram Stars ödemesi",
       command: "Komut",
       message: "Mesaj tepkisi",
       callback: "Geri arama düğmesi",

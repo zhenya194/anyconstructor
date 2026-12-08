@@ -681,34 +681,30 @@ export function EditorCanvas({
                         </IconBtn>
                       </div>
                     </div>
-                    <div
-                      className={`grid gap-2 ${c.trigger === "payment" ? "" : "sm:grid-cols-2"}`}
-                    >
-                      {c.trigger !== "payment" && (
-                        <div className="flex items-center rounded-lg border bg-background pl-3 focus-within:border-primary">
-                          {c.trigger === "command" && (
-                            <span className="text-muted-foreground">/</span>
-                          )}
-                          <input
-                            value={c.name}
-                            placeholder={triggerMeta(c.trigger).hint}
-                            maxLength={c.trigger === "command" ? 32 : MAX_TRIGGER_TEXT}
-                            className="w-full bg-transparent px-1 py-2 text-sm outline-none"
-                            onChange={(e) =>
-                              updateCmd(
-                                c.id,
-                                (x) => {
-                                  x.name =
-                                    x.trigger === "command"
-                                      ? normalizeCommand(e.target.value)
-                                      : e.target.value;
-                                },
-                                { coalesce: `cmd:${c.id}` },
-                              )
-                            }
-                          />
-                        </div>
-                      )}
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <div className="flex items-center rounded-lg border bg-background pl-3 focus-within:border-primary">
+                        {c.trigger === "command" && (
+                          <span className="text-muted-foreground">/</span>
+                        )}
+                        <input
+                          value={c.name}
+                          placeholder={triggerMeta(c.trigger).hint}
+                          maxLength={c.trigger === "command" ? 32 : MAX_TRIGGER_TEXT}
+                          className="w-full bg-transparent px-1 py-2 text-sm outline-none"
+                          onChange={(e) =>
+                            updateCmd(
+                              c.id,
+                              (x) => {
+                                x.name =
+                                  x.trigger === "command"
+                                    ? normalizeCommand(e.target.value)
+                                    : e.target.value;
+                              },
+                              { coalesce: `cmd:${c.id}` },
+                            )
+                          }
+                        />
+                      </div>
                       <input
                         value={c.description}
                         placeholder={t.editor.descriptionPlaceholder}

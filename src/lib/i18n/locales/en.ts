@@ -370,18 +370,6 @@ export const en: Translation = {
           ? `Dropdown below the message (select menu). The picked option is saved to the variable “${variable}”. Discord only.`
           : "Dropdown below the message (select menu). The picked option is saved to a variable. Discord only.",
     },
-    starsInvoice: {
-      titlePlaceholder: "Product name",
-      descriptionPlaceholder: "Product description",
-      payloadPlaceholder: "Internal payload (optional)",
-      amountLabel: "Price",
-      hint: "Sends a Telegram Stars invoice (currency XTR). The payment is confirmed automatically; the amount, charge id and payer id are saved for the Telegram Stars payment trigger.",
-    },
-    starsRefund: {
-      chargePlaceholder: "Charge id variable (default stars_charge_id)",
-      payerPlaceholder: "Payer id variable (default stars_payer_id)",
-      hint: "Refunds a paid Stars invoice (refundStarPayment). The values are filled in by the Telegram Stars payment trigger.",
-    },
     discord: {
       embedTitle: "Title",
       embedTitlePlaceholder: "Embed message title",
@@ -399,9 +387,6 @@ export const en: Translation = {
     },
   },
   preview: {
-    starsInvoiceFallback: "Telegram Stars invoice",
-    starsInvoiceAmount: (amount) => `${amount} ⭐`,
-    starsRefundNote: "refunds the Stars payment",
     emptyMessage: "Empty message",
     adminsHeader: "Administrators",
     idNotSet: "ID not set",
@@ -448,14 +433,6 @@ export const en: Translation = {
     selectVariableNote: (name) => `Choice → “${name}”`,
   },
   simulator: {
-    starsInvoiceNoTitle: "⭐ Invoice skipped: set a product name first",
-    starsPayInvoice: (amount) => `Pay ${amount} ⭐`,
-    starsNoPaymentHandler:
-      "⭐ Payment received, but the flow has no «Telegram Stars payment» trigger",
-    starsRefunded: (amount) =>
-      amount === undefined ? "⭐ Stars payment refunded" : `⭐ Refunded ${amount} ⭐`,
-    starsRefundUnavailable:
-      "⭐ Refund skipped: no saved charge id and payer id — pay an invoice first",
     initStart: "Initializing the bot…",
     adminsRegistered: (n) => `Administrators registered: ${n}`,
     commandsMenuTelegramOnly: "“Commands in menu” skipped: Telegram only",
@@ -1073,8 +1050,6 @@ export const en: Translation = {
       db_init: "Database",
     },
     blockMeta: {
-      stars_invoice: "Telegram Stars invoice",
-      stars_refund: "Refund Stars",
       admin_if: "If admin",
       set_role: "Grant/revoke role",
       message: "Message",
@@ -1103,7 +1078,6 @@ export const en: Translation = {
       fsm_reset: "Reset step",
     },
     blockGroups: {
-      stars: "Telegram Stars",
       message: "Message",
       keyboard: "Keyboards",
       db: "Database",
@@ -1111,7 +1085,6 @@ export const en: Translation = {
       more: "More",
     },
     triggers: {
-      payment: "Telegram Stars payment",
       command: "Command",
       message: "Message reaction",
       callback: "Callback button",

@@ -52,9 +52,7 @@ export function EditorPreview({
                   ? `/${preview.name || "…"}`
                   : preview.trigger === "callback"
                     ? `⚡${preview.name || "…"}`
-                    : preview.trigger === "payment"
-                      ? `⭐ ${t.editor.triggers.payment}`
-                      : preview.name || "…"}
+                    : preview.name || "…"}
               </p>
               {preview.blocks.map((b) => (
                 <PreviewBlock key={b.id} b={b} commandNames={commandNames} />
@@ -75,9 +73,7 @@ export function EditorPreview({
                 ? `/${c.name || "…"}`
                 : c.trigger === "callback"
                   ? `⚡${c.name || "…"}`
-                  : c.trigger === "payment"
-                    ? `⭐ ${t.editor.triggers.payment}`
-                    : `«${c.name || "…"}»`}
+                  : `«${c.name || "…"}»`}
             </button>
           ))}
         </div>

@@ -74,16 +74,3 @@ export const MAX_DB_COLUMNS = 16;
 
 /** Cap for one insert/update values list or one conditions list of a DB block. */
 export const MAX_DB_PAIRS = 8;
-
-/** Telegram Stars invoice limits: title 32, description 255, payload 128 bytes. */
-export const MAX_STARS_TITLE = 32;
-export const MAX_STARS_DESCRIPTION = 255;
-export const MAX_STARS_PAYLOAD = 128;
-/** A single Stars price must be a positive integer; 10000 is a safe bot-side cap. */
-export const MIN_STARS_AMOUNT = 1;
-export const MAX_STARS_AMOUNT = 10000;
-/** Variables the «Оплата Stars» trigger fills in before running its blocks. */
-export const STARS_AMOUNT_VAR = "stars_amount";
-export const STARS_CHARGE_VAR = "stars_charge_id";
-export const STARS_PAYLOAD_VAR = "stars_payload";
-export const STARS_PAYER_VAR = "stars_payer_id";

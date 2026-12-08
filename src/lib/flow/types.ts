@@ -88,33 +88,6 @@ export type MessageTarget = "bot_last" | "user";
 
 export type DeleteMessageBlock = { id: string; type: "delete_message"; target: MessageTarget };
 
-/**
- * Telegram Stars invoice (currency XTR). The payment is confirmed automatically by the
- * generated pre-checkout handler; the paid amount is stored by the «Оплата Stars» trigger.
- */
-export type StarsInvoiceBlock = {
-  id: string;
-  type: "stars_invoice";
-  /** Product name, 1–32 characters. */
-  title: string;
-  /** Product description, 1–255 characters. */
-  description: string;
-  /** Bot-defined payload, 1–128 bytes. */
-  payload: string;
-  /** Price in Stars (a single price item, as Telegram requires for XTR). */
-  amount: number;
-};
-
-/** Refunds a paid Stars invoice (refundStarPayment) using values saved by the payment trigger. */
-export type StarsRefundBlock = {
-  id: string;
-  type: "stars_refund";
-  /** Variable holding telegram_payment_charge_id. */
-  chargeVariable: string;
-  /** Variable holding the payer's user id. */
-  payerVariable: string;
-};
-
 /** Calls an external endpoint and optionally stores the response body in a variable. */
 export type HttpRequestBlock = {
   id: string;
@@ -239,8 +212,6 @@ export type Block =
   | PinMessageBlock
   | DeleteMessageBlock
   | HttpRequestBlock
-  | StarsInvoiceBlock
-  | StarsRefundBlock
   | GotoBlock
   | AdminIfBlock
   | FsmSetBlock
@@ -260,11 +231,10 @@ export type InitBlock = AdminBlock | CommandsMenuBlock | DbInitBlock;
 export type InitBlockType = InitBlock["type"];
 
 /**
- * What starts a handler: a /slash command, a specific incoming message, an
- * inline-button callback (Telegram only; the button's callback_data is matched) or a
- * successful Telegram Stars payment (Telegram only).
+ * What starts a handler: a /slash command, a specific incoming message or an
+ * inline-button callback (Telegram only; the button's callback_data is matched).
  */
-export type TriggerKind = "command" | "message" | "callback" | "payment";
+export type TriggerKind = "command" | "message" | "callback";
 export type CommandBlock = {
   id: string;
   trigger: TriggerKind;

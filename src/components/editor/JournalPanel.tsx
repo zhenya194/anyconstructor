@@ -753,7 +753,6 @@ function commandLabel(command: { name: string; trigger: TriggerKind }): string {
   const name = command.name.trim() || "-";
   if (command.trigger === "command") return `/${name}`;
   if (command.trigger === "callback") return `⚡${name}`;
-  if (command.trigger === "payment") return name === "-" ? "⭐ Stars" : `⭐${name}`;
   return name;
 }
 

@@ -366,18 +366,6 @@ export const ko: Translation = {
           ? `메시지 아래의 드롭다운 (선택 메뉴). 선택한 옵션은 “${variable}” 변수에 저장됩니다. Discord 전용.`
           : "메시지 아래의 드롭다운 (선택 메뉴). 선택한 옵션은 변수에 저장됩니다. Discord 전용.",
     },
-    starsInvoice: {
-      titlePlaceholder: "상품 이름",
-      descriptionPlaceholder: "상품 설명",
-      payloadPlaceholder: "내부 payload(선택)",
-      amountLabel: "가격",
-      hint: "Telegram Stars 청구서를 보냅니다(통화 XTR). 결제는 자동으로 확인되며 금액, 결제 id, 결제자 id는 「Telegram Stars 결제」 트리거용으로 저장됩니다.",
-    },
-    starsRefund: {
-      chargePlaceholder: "결제 id 변수(기본값 stars_charge_id)",
-      payerPlaceholder: "결제자 id 변수(기본값 stars_payer_id)",
-      hint: "결제한 Stars를 환불합니다(refundStarPayment). 값은 「Telegram Stars 결제」 트리거가 채웁니다.",
-    },
     discord: {
       embedTitle: "제목",
       embedTitlePlaceholder: "임베드 메시지 제목",
@@ -395,9 +383,6 @@ export const ko: Translation = {
     },
   },
   preview: {
-    starsInvoiceFallback: "Telegram Stars 청구서",
-    starsInvoiceAmount: (amount) => `${amount} ⭐`,
-    starsRefundNote: "Stars 결제 환불",
     emptyMessage: "빈 메시지",
     adminsHeader: "관리자",
     idNotSet: "ID가 설정되지 않음",
@@ -442,13 +427,6 @@ export const ko: Translation = {
     selectVariableNote: (name) => `선택 → “${name}”`,
   },
   simulator: {
-    starsInvoiceNoTitle: "⭐ 청구서를 보내지 않았습니다: 먼저 상품명을 입력하세요",
-    starsPayInvoice: (amount) => `${amount} ⭐ 결제`,
-    starsNoPaymentHandler: "⭐ 결제를 받았지만 흐름에 「Telegram Stars 결제」 트리거가 없습니다",
-    starsRefunded: (amount) =>
-      amount === undefined ? "⭐ Stars 결제를 환불했습니다" : `⭐ ${amount} ⭐ 환불됨`,
-    starsRefundUnavailable:
-      "⭐ 환불을 건너뜀: 저장된 결제 id와 결제자 id가 없습니다 — 먼저 청구서를 결제하세요",
     initStart: "봇 초기화 중…",
     adminsRegistered: (n) => `등록된 관리자: ${n}`,
     commandsMenuTelegramOnly: "“메뉴의 명령” 건너뜀: Telegram 전용",
@@ -1062,8 +1040,6 @@ export const ko: Translation = {
       db_init: "데이터베이스",
     },
     blockMeta: {
-      stars_invoice: "Telegram Stars 청구서",
-      stars_refund: "Stars 환불",
       admin_if: "관리자인 경우",
       set_role: "역할 부여/회수",
       message: "메시지",
@@ -1092,7 +1068,6 @@ export const ko: Translation = {
       fsm_reset: "단계 초기화",
     },
     blockGroups: {
-      stars: "Telegram Stars",
       message: "메시지",
       keyboard: "키보드",
       db: "데이터베이스",
@@ -1100,7 +1075,6 @@ export const ko: Translation = {
       more: "더 보기",
     },
     triggers: {
-      payment: "Telegram Stars 결제",
       command: "명령",
       message: "메시지 반응",
       callback: "콜백 버튼",

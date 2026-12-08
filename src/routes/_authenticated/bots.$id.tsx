@@ -1398,20 +1398,9 @@ function Editor() {
     const parts = data.split(":");
     if (parts[0] === "new") {
       const type = parts[1]!;
-      if (
-        type === "command" ||
-        type === "message_trigger" ||
-        type === "callback_trigger" ||
-        type === "payment_trigger"
-      ) {
+      if (type === "command" || type === "message_trigger" || type === "callback_trigger") {
         addTrigger(
-          type === "command"
-            ? "command"
-            : type === "callback_trigger"
-              ? "callback"
-              : type === "payment_trigger"
-                ? "payment"
-                : "message",
+          type === "command" ? "command" : type === "callback_trigger" ? "callback" : "message",
           planeCell,
         );
         return;

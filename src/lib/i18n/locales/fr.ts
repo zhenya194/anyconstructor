@@ -377,18 +377,6 @@ export const fr: Translation = {
           ? `Menu déroulant sous le message (select menu). L'option choisie est enregistrée dans la variable « ${variable} ». Discord uniquement.`
           : "Menu déroulant sous le message (select menu). L'option choisie est enregistrée dans une variable. Discord uniquement.",
     },
-    starsInvoice: {
-      titlePlaceholder: "Nom du produit",
-      descriptionPlaceholder: "Description du produit",
-      payloadPlaceholder: "Payload interne (facultatif)",
-      amountLabel: "Prix",
-      hint: "Envoie une facture Telegram Stars (devise XTR). Le paiement est confirmé automatiquement ; le montant, l'id du paiement et celui du payeur sont enregistrés pour le déclencheur « Paiement Telegram Stars ».",
-    },
-    starsRefund: {
-      chargePlaceholder: "Variable de l'id du paiement (par défaut stars_charge_id)",
-      payerPlaceholder: "Variable de l'id du payeur (par défaut stars_payer_id)",
-      hint: "Rembourse une facture payée en Stars (refundStarPayment). Les valeurs sont fournies par le déclencheur « Paiement Telegram Stars ».",
-    },
     discord: {
       embedTitle: "Titre",
       embedTitlePlaceholder: "Titre du message embed",
@@ -406,9 +394,6 @@ export const fr: Translation = {
     },
   },
   preview: {
-    starsInvoiceFallback: "Facture Telegram Stars",
-    starsInvoiceAmount: (amount) => `${amount} ⭐`,
-    starsRefundNote: "rembourse le paiement en Stars",
     emptyMessage: "Message vide",
     adminsHeader: "Administrateurs",
     idNotSet: "Identifiant non défini",
@@ -455,14 +440,6 @@ export const fr: Translation = {
     selectVariableNote: (name) => `Choix → « ${name} »`,
   },
   simulator: {
-    starsInvoiceNoTitle: "⭐ Facture non envoyée : indiquez d'abord le nom du produit",
-    starsPayInvoice: (amount) => `Payer ${amount} ⭐`,
-    starsNoPaymentHandler:
-      "⭐ Paiement reçu, mais le flux n'a pas de déclencheur « Paiement Telegram Stars »",
-    starsRefunded: (amount) =>
-      amount === undefined ? "⭐ Paiement Stars remboursé" : `⭐ ${amount} ⭐ remboursés`,
-    starsRefundUnavailable:
-      "⭐ Remboursement ignoré : aucun id de paiement ni id du payeur enregistré — payez d'abord une facture",
     initStart: "Initialisation du bot…",
     adminsRegistered: (n) => `Administrateurs enregistrés : ${n}`,
     commandsMenuTelegramOnly: "« Commandes du menu » ignoré : Telegram uniquement",
@@ -1099,8 +1076,6 @@ export const fr: Translation = {
       db_init: "Base de données",
     },
     blockMeta: {
-      stars_invoice: "Facture Telegram Stars",
-      stars_refund: "Rembourser des Stars",
       admin_if: "Si admin",
       set_role: "Attribuer/retirer un rôle",
       message: "Message",
@@ -1129,7 +1104,6 @@ export const fr: Translation = {
       fsm_reset: "Réinitialiser l'étape",
     },
     blockGroups: {
-      stars: "Telegram Stars",
       message: "Message",
       keyboard: "Claviers",
       db: "Base de données",
@@ -1137,7 +1111,6 @@ export const fr: Translation = {
       more: "Plus",
     },
     triggers: {
-      payment: "Paiement Telegram Stars",
       command: "Commande",
       message: "Réaction au message",
       callback: "Bouton callback",

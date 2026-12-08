@@ -358,18 +358,6 @@ export const zh: Translation = {
           ? `消息下方的下拉列表（select menu）。所选选项保存到变量「${variable}」。仅限 Discord。`
           : "消息下方的下拉列表（select menu）。所选选项保存到变量。仅限 Discord。",
     },
-    starsInvoice: {
-      titlePlaceholder: "商品名称",
-      descriptionPlaceholder: "商品描述",
-      payloadPlaceholder: "内部 payload（可选）",
-      amountLabel: "价格",
-      hint: "发送 Telegram Stars 账单（货币 XTR）。付款会自动确认；金额、付款 id 和付款人 id 会保存给「Telegram Stars 付款」触发器。",
-    },
-    starsRefund: {
-      chargePlaceholder: "付款 id 变量（默认 stars_charge_id）",
-      payerPlaceholder: "付款人 id 变量（默认 stars_payer_id）",
-      hint: "退还已支付的 Stars（refundStarPayment）。这些值由「Telegram Stars 付款」触发器填写。",
-    },
     discord: {
       embedTitle: "标题",
       embedTitlePlaceholder: "嵌入消息标题",
@@ -387,9 +375,6 @@ export const zh: Translation = {
     },
   },
   preview: {
-    starsInvoiceFallback: "Telegram Stars 账单",
-    starsInvoiceAmount: (amount) => `${amount} ⭐`,
-    starsRefundNote: "退还 Stars 付款",
     emptyMessage: "空消息",
     adminsHeader: "管理员",
     idNotSet: "未设置 ID",
@@ -433,12 +418,6 @@ export const zh: Translation = {
     selectVariableNote: (name) => `选择 →「${name}」`,
   },
   simulator: {
-    starsInvoiceNoTitle: "⭐ 未发送账单：请先填写商品名称",
-    starsPayInvoice: (amount) => `支付 ${amount} ⭐`,
-    starsNoPaymentHandler: "⭐ 已收到付款，但流程中没有「Telegram Stars 付款」触发器",
-    starsRefunded: (amount) =>
-      amount === undefined ? "⭐ 已退还 Stars 付款" : `⭐ 已退还 ${amount} ⭐`,
-    starsRefundUnavailable: "⭐ 已跳过退款：没有保存的付款 id 和付款人 id — 请先支付账单",
     initStart: "正在初始化机器人…",
     adminsRegistered: (n) => `已注册管理员：${n}`,
     commandsMenuTelegramOnly: "已跳过「菜单中的命令」：仅限 Telegram",
@@ -1044,8 +1023,6 @@ export const zh: Translation = {
       db_init: "数据库",
     },
     blockMeta: {
-      stars_invoice: "Telegram Stars 账单",
-      stars_refund: "退还 Stars",
       admin_if: "如果是管理员",
       set_role: "授予/移除角色",
       message: "消息",
@@ -1074,7 +1051,6 @@ export const zh: Translation = {
       fsm_reset: "重置步骤",
     },
     blockGroups: {
-      stars: "Telegram Stars",
       message: "消息",
       keyboard: "键盘",
       db: "数据库",
@@ -1082,7 +1058,6 @@ export const zh: Translation = {
       more: "更多",
     },
     triggers: {
-      payment: "Telegram Stars 付款",
       command: "命令",
       message: "消息回应",
       callback: "回调按钮",

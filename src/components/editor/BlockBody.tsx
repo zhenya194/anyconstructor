@@ -22,7 +22,6 @@ import {
   DelayEditor,
 } from "./blocks/actions";
 import { DbInsertEditor, DbGetEditor, DbUpdateEditor, DbDeleteEditor } from "./blocks/db";
-import { StarsInvoiceEditor, StarsRefundEditor } from "./blocks/stars";
 import { EmbedEditor, SetRoleEditor, SelectMenuEditor } from "./blocks/discord";
 
 /** Renders the settings panel of one block (or init block). */
@@ -87,10 +86,6 @@ export function BlockBody({ cid, b }: { cid: string | null; b: Block | InitBlock
       return <DbUpdateEditor b={b} upd={upd} cid={cid} />;
     case "db_delete":
       return <DbDeleteEditor b={b} upd={upd} cid={cid} />;
-    case "stars_invoice":
-      return <StarsInvoiceEditor b={b} upd={upd} cid={cid} />;
-    case "stars_refund":
-      return <StarsRefundEditor b={b} upd={upd} cid={cid} />;
     case "embed":
       return <EmbedEditor b={b} upd={upd} cid={cid} />;
     case "set_role":

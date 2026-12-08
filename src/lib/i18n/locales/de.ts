@@ -389,18 +389,6 @@ export const de: Translation = {
           ? `Dropdown unter der Nachricht (select menu). Die gewählte Option wird in der Variablen „${variable}“ gespeichert. Nur in Discord.`
           : "Dropdown unter der Nachricht (select menu). Die gewählte Option wird in einer Variablen gespeichert. Nur in Discord.",
     },
-    starsInvoice: {
-      titlePlaceholder: "Produktname",
-      descriptionPlaceholder: "Produktbeschreibung",
-      payloadPlaceholder: "Interner Payload (optional)",
-      amountLabel: "Preis",
-      hint: "Sendet eine Telegram-Stars-Rechnung (Währung XTR). Die Zahlung wird automatisch bestätigt; Betrag, Zahlungs-ID und Nutzer-ID werden für den Trigger „Telegram-Stars-Zahlung“ gespeichert.",
-    },
-    starsRefund: {
-      chargePlaceholder: "Variable mit Zahlungs-ID (Standard stars_charge_id)",
-      payerPlaceholder: "Variable mit Zahler-ID (Standard stars_payer_id)",
-      hint: "Erstattet eine bezahlte Stars-Rechnung (refundStarPayment). Werte füllt der Trigger „Telegram-Stars-Zahlung“.",
-    },
     discord: {
       embedTitle: "Titel",
       embedTitlePlaceholder: "Titel der Embed-Nachricht",
@@ -418,9 +406,6 @@ export const de: Translation = {
     },
   },
   preview: {
-    starsInvoiceFallback: "Telegram-Stars-Rechnung",
-    starsInvoiceAmount: (amount) => `${amount} ⭐`,
-    starsRefundNote: "erstattet die Stars-Zahlung",
     emptyMessage: "Leere Nachricht",
     adminsHeader: "Administratoren",
     idNotSet: "ID nicht angegeben",
@@ -467,14 +452,6 @@ export const de: Translation = {
     selectVariableNote: (name) => `Auswahl → „${name}“`,
   },
   simulator: {
-    starsInvoiceNoTitle: "⭐ Rechnung nicht gesendet: Zuerst einen Produktnamen angeben",
-    starsPayInvoice: (amount) => `${amount} ⭐ bezahlen`,
-    starsNoPaymentHandler:
-      "⭐ Zahlung erhalten, aber der Ablauf hat keinen Trigger „Telegram-Stars-Zahlung“",
-    starsRefunded: (amount) =>
-      amount === undefined ? "⭐ Stars-Zahlung erstattet" : `⭐ ${amount} ⭐ erstattet`,
-    starsRefundUnavailable:
-      "⭐ Erstattung übersprungen: keine gespeicherte Zahlungs- und Zahler-ID — zuerst eine Rechnung bezahlen",
     initStart: "Bot wird initialisiert…",
     adminsRegistered: (n) => `Administratoren registriert: ${n}`,
     commandsMenuTelegramOnly: "„Befehle ins Menü“ übersprungen: nur in Telegram verfügbar",
@@ -1106,8 +1083,6 @@ export const de: Translation = {
       db_init: "Datenbank",
     },
     blockMeta: {
-      stars_invoice: "Telegram-Stars-Rechnung",
-      stars_refund: "Stars erstatten",
       admin_if: "Wenn Admin",
       set_role: "Rolle vergeben/entziehen",
       message: "Nachricht",
@@ -1136,7 +1111,6 @@ export const de: Translation = {
       fsm_reset: "Schritt zurücksetzen",
     },
     blockGroups: {
-      stars: "Telegram Stars",
       message: "Nachricht",
       keyboard: "Tastaturen",
       db: "Datenbank",
@@ -1144,7 +1118,6 @@ export const de: Translation = {
       more: "Mehr",
     },
     triggers: {
-      payment: "Telegram-Stars-Zahlung",
       command: "Befehl",
       message: "Nachrichtenreaktion",
       callback: "Callback-Taste",

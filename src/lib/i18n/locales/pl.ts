@@ -376,18 +376,6 @@ export const pl: Translation = {
           ? `Lista rozwijana pod wiadomością (menu wyboru). Wybrana opcja jest zapisywana w zmiennej „${variable}”. Tylko Discord.`
           : "Lista rozwijana pod wiadomością (menu wyboru). Wybrana opcja jest zapisywana w zmiennej. Tylko Discord.",
     },
-    starsInvoice: {
-      titlePlaceholder: "Nazwa produktu",
-      descriptionPlaceholder: "Opis produktu",
-      payloadPlaceholder: "Wewnętrzny payload (opcjonalnie)",
-      amountLabel: "Cena",
-      hint: "Wysyła fakturę Telegram Stars (waluta XTR). Płatność jest potwierdzana automatycznie; kwota, id płatności i id płatnika są zapisywane dla wyzwalacza „Płatność Telegram Stars”.",
-    },
-    starsRefund: {
-      chargePlaceholder: "Zmienna z id płatności (domyślnie stars_charge_id)",
-      payerPlaceholder: "Zmienna z id płatnika (domyślnie stars_payer_id)",
-      hint: "Zwraca opłacone Stars (refundStarPayment). Wartości uzupełnia wyzwalacz „Płatność Telegram Stars”.",
-    },
     discord: {
       embedTitle: "Tytuł",
       embedTitlePlaceholder: "Tytuł wiadomości embed",
@@ -405,9 +393,6 @@ export const pl: Translation = {
     },
   },
   preview: {
-    starsInvoiceFallback: "Faktura Telegram Stars",
-    starsInvoiceAmount: (amount) => `${amount} ⭐`,
-    starsRefundNote: "zwraca płatność Stars",
     emptyMessage: "Pusta wiadomość",
     adminsHeader: "Administratorzy",
     idNotSet: "ID nie ustawiono",
@@ -454,14 +439,6 @@ export const pl: Translation = {
     selectVariableNote: (name) => `Wybór → „${name}”`,
   },
   simulator: {
-    starsInvoiceNoTitle: "⭐ Faktura niewysłana: najpierw podaj nazwę produktu",
-    starsPayInvoice: (amount) => `Zapłać ${amount} ⭐`,
-    starsNoPaymentHandler:
-      "⭐ Płatność otrzymana, ale schemat nie ma wyzwalacza „Płatność Telegram Stars”",
-    starsRefunded: (amount) =>
-      amount === undefined ? "⭐ Płatność Stars zwrócona" : `⭐ Zwrócono ${amount} ⭐`,
-    starsRefundUnavailable:
-      "⭐ Zwrot pominięty: brak zapisanego id płatności i id płatnika — najpierw opłać fakturę",
     initStart: "Inicjowanie bota…",
     adminsRegistered: (n) => `Zarejestrowani administratorzy: ${n}`,
     commandsMenuTelegramOnly: "„Komendy w menu” pominięto: tylko Telegram",
@@ -1085,8 +1062,6 @@ export const pl: Translation = {
       db_init: "Baza danych",
     },
     blockMeta: {
-      stars_invoice: "Faktura Telegram Stars",
-      stars_refund: "Zwrot Stars",
       admin_if: "Jeśli administrator",
       set_role: "Nadaj/usuń rolę",
       message: "Wiadomość",
@@ -1115,7 +1090,6 @@ export const pl: Translation = {
       fsm_reset: "Zresetuj krok",
     },
     blockGroups: {
-      stars: "Telegram Stars",
       message: "Wiadomość",
       keyboard: "Klawiatury",
       db: "Baza danych",
@@ -1123,7 +1097,6 @@ export const pl: Translation = {
       more: "Więcej",
     },
     triggers: {
-      payment: "Płatność Telegram Stars",
       command: "Komenda",
       message: "Reakcja na wiadomość",
       callback: "Przycisk callback",

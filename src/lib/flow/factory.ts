@@ -1,14 +1,5 @@
 import type { Block, BlockType, InitBlock, InitBlockType } from "./types";
-import {
-  MAX_POLL_OPTIONS,
-  MAX_STARS_AMOUNT,
-  MIN_POLL_OPTIONS,
-  MIN_STARS_AMOUNT,
-  MAX_STARS_PAYLOAD,
-  REACTION_EMOJIS,
-  STARS_CHARGE_VAR,
-  STARS_PAYER_VAR,
-} from "./constants";
+import { MAX_POLL_OPTIONS, MIN_POLL_OPTIONS, REACTION_EMOJIS } from "./constants";
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
 
@@ -64,10 +55,6 @@ export function newBlock(
       return { id, type, target: "bot_last" };
     case "http_request":
       return { id, type, method: "GET", url: "", body: "", variable: "" };
-    case "stars_invoice":
-      return { id, type, title: "", description: "", payload: "", amount: 1 };
-    case "stars_refund":
-      return { id, type, chargeVariable: STARS_CHARGE_VAR, payerVariable: STARS_PAYER_VAR };
     case "goto":
       return { id, type, command: "" };
     case "delay":
@@ -156,29 +143,6 @@ export function normalizeCommand(name: string): string {
 /** Clamps a delay to 1–60 seconds. */
 export function clampDelay(n: number): number {
   return Math.min(60, Math.max(1, Math.round(Number.isFinite(n) ? n : 1)));
-}
-
-/** Clamps a Stars price to a positive integer within the UI cap. */
-export function clampStarsAmount(n: number): number {
-  const v = Math.round(Number.isFinite(n) ? n : MIN_STARS_AMOUNT);
-  return Math.min(MAX_STARS_AMOUNT, Math.max(MIN_STARS_AMOUNT, v));
-}
-
-/** UTF-8 byte length of a Stars invoice payload (Telegram's limit is bytes, not characters). */
-export function starsPayloadBytes(text: string): number {
-  return new TextEncoder().encode(text).length;
-}
-
-/** Trims a Stars invoice payload to Telegram's 128-byte limit without splitting a character. */
-export function clampStarsPayload(text: string): string {
-  const trimmed = text.trim();
-  if (starsPayloadBytes(trimmed) <= MAX_STARS_PAYLOAD) return trimmed;
-  let out = "";
-  for (const ch of trimmed) {
-    if (starsPayloadBytes(out + ch) > MAX_STARS_PAYLOAD) break;
-    out += ch;
-  }
-  return out;
 }
 
 /** Clamps poll option count to the Telegram limit. */
