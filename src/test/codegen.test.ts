@@ -184,8 +184,9 @@ describe("generateBotFiles: single style", () => {
     );
     const py = files["bot.py"]!;
     expect(py).toContain("await run_help(message, uid)");
-    expect(py).toContain("if is_admin(uid):");
-    expect(py).toMatch(/if is_admin\(uid\):\n {8}await message\.answer\("секрет"\)/);
+    // The guard carries the block's permission: any admin is not enough.
+    expect(py).toContain('if is_admin(uid, "settings"):');
+    expect(py).toMatch(/if is_admin\(uid, "settings"\):\n {8}await message\.answer\("секрет"\)/);
   });
 
   it("raises loudly on a missing goto target instead of failing silently", () => {
@@ -318,7 +319,41 @@ describe("generateBotFiles: single style", () => {
     );
     expect(files["bot.py"]).toContain("ADMIN_PERMISSIONS: dict[int, set[str]] = {");
     expect(files["bot.py"]).toContain('123: {"broadcast", "settings"},');
-    expect(files["bot.py"]).toContain("def is_admin(user_id: int) -> bool:");
+    expect(files["bot.py"]).toContain('def is_admin(user_id: int, permission: str = "") -> bool:');
+    expect(files["bot.py"]).toContain(
+      'return permission == "" or permission in ADMIN_PERMISSIONS[user_id]',
+    );
+  });
+
+  it("gates «Если админ» on the block's permission in both styles", () => {
+    const guardedFlow = () =>
+      flow(
+        [
+          cmd("start", [
+            {
+              id: "ai",
+              type: "admin_if",
+              permission: "stats",
+              blocks: [msg("stats only")],
+            },
+          ]),
+        ],
+        [{ id: "adm", type: "admin", admins: [{ userId: "7", permissions: ["stats"] }] }],
+      );
+
+    const single = generateBotFiles("demo", guardedFlow(), "single");
+    const py = single["bot.py"]!;
+    expect(py).toContain('if is_admin(uid, "stats"):');
+    expect(py).not.toContain("if is_admin(uid):");
+    // The runtime check must consult the administrator's permission set.
+    expect(py).toContain('return permission == "" or permission in ADMIN_PERMISSIONS[user_id]');
+
+    const multi = generateBotFiles("demo", guardedFlow(), "multi");
+    const all = Object.values(multi).join("\n");
+    expect(multi["config.py"]).toContain(
+      'def is_admin(user_id: int, permission: str = "") -> bool:',
+    );
+    expect(all).toContain('if is_admin(uid, "stats"):');
   });
 
   it("generates variable blocks, message pin/delete and {variable} substitution", () => {
@@ -569,7 +604,7 @@ describe("generateBotFiles: FSM dialog steps", () => {
     );
     const py = files["bot.py"]!;
     expect(py).toMatch(
-      /on_dialog_step0[\s\S]*?if is_admin\(uid\):\n {8}await message\.answer\("ok"\)/,
+      /on_dialog_step0[\s\S]*?if is_admin\(uid, "settings"\):\n {8}await message\.answer\("ok"\)/,
     );
   });
 

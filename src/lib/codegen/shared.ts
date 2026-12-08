@@ -110,6 +110,24 @@ export function commandIdents(flow: Flow): string[] {
   });
 }
 
+/**
+ * Python guard for «Если админ»: the triggering user must be a registered
+ * administrator holding the permission chosen in the block. Mirrors the
+ * simulator's isAdmin(flow, permission) so the preview and the generated bot
+ * agree on who runs the inner blocks.
+ */
+export function adminGuard(permission: string | null | undefined): string {
+  return `is_admin(uid, ${pyStr(permission ?? "settings")})`;
+}
+
+/** Runtime definition of the guard used by adminGuard(), emitted once per bot. */
+export const IS_ADMIN_DEF = [
+  'def is_admin(user_id: int, permission: str = "") -> bool:',
+  `${INDENT}if user_id not in ADMIN_PERMISSIONS:`,
+  `${INDENT}${INDENT}return False`,
+  `${INDENT}return permission == "" or permission in ADMIN_PERMISSIONS[user_id]`,
+].join("\n");
+
 export function adminDict(flow: Flow): string {
   const admins = new Map<string, Set<string>>();
   for (const b of flow.init) {

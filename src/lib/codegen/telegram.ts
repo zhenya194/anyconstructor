@@ -6,7 +6,9 @@ import {
   DB_HELPERS_BODY,
   INDENT,
   STORAGE_BODY,
+  IS_ADMIN_DEF,
   adminDict,
+  adminGuard,
   blockTexts,
   commandIdents,
   docText,
@@ -209,7 +211,7 @@ function collectStepListeners(blocks: Block[], guards: string[], out: StepListen
         break;
       }
       case "admin_if":
-        collectStepListeners(b.blocks, [...guards, "is_admin(uid)"], out);
+        collectStepListeners(b.blocks, [...guards, adminGuard(b.permission)], out);
         break;
       case "fsm_if": {
         const step = b.step.trim();
@@ -385,7 +387,7 @@ function renderBlock(b: Block, level: number, ctx: Ctx, track: boolean): string[
       ];
     case "admin_if":
       return [
-        `${i}if is_admin(uid):`,
+        `${i}if ${adminGuard(b.permission)}:`,
         ...suite(renderBlocks(b.blocks, level + 1, ctx, track), level + 1),
       ];
     case "db_insert": {
@@ -641,8 +643,7 @@ ${webhookConfig(defs)}
 ${adminDict(flow)}
 
 
-def is_admin(user_id: int) -> bool:
-    return user_id in ADMIN_PERMISSIONS`,
+${IS_ADMIN_DEF}`,
   );
   files["storage.py"] = pythonFile(
     "Переменные пользователей и ожидание их ответов.",
@@ -943,8 +944,7 @@ function singleFile(
   lines.push("PENDING_REPLIES: dict[int, asyncio.Future[str]] = {}");
   lines.push("");
   lines.push("");
-  lines.push("def is_admin(user_id: int) -> bool:");
-  lines.push(`${INDENT}return user_id in ADMIN_PERMISSIONS`);
+  lines.push(IS_ADMIN_DEF);
   lines.push("");
   lines.push("");
   lines.push("def user_vars_of(user_id: int) -> dict[str, str]:");

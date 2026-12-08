@@ -158,7 +158,7 @@ describe("Discord codegen edge branches", () => {
       b({ id: "ai", type: "admin_if", permission: "settings", blocks: [] }),
     ]);
     expect(py).toContain("asyncio.sleep(2)");
-    expect(py).toContain("if is_admin(uid):");
+    expect(py).toContain('if is_admin(uid, "settings"):');
     expect(py).toContain("help");
   });
 

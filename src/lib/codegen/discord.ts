@@ -6,7 +6,9 @@ import {
   API_DEFS,
   DB_HELPERS_BODY,
   INDENT,
+  IS_ADMIN_DEF,
   adminDict,
+  adminGuard,
   blockTexts,
   commandIdents,
   docText,
@@ -455,7 +457,7 @@ function renderDiscordBlock(b: Block, level: number, ctx: Ctx, track: boolean): 
       return [`${i}pass  # блок не поддерживается в Discord`];
     case "admin_if":
       return [
-        `${i}if is_admin(uid):`,
+        `${i}if ${adminGuard(b.permission)}:`,
         ...suite(renderDiscordBlocks(b.blocks, level + 1, ctx, track), level + 1),
       ];
     case "db_insert": {
@@ -575,8 +577,7 @@ function singleFileDiscord(
   lines.push("PENDING_REPLIES: dict[int, asyncio.Future[str]] = {}");
   lines.push("");
   lines.push("");
-  lines.push("def is_admin(user_id: int) -> bool:");
-  lines.push(`${INDENT}return user_id in ADMIN_PERMISSIONS`);
+  lines.push(IS_ADMIN_DEF);
   lines.push("");
   lines.push("");
   lines.push("def user_vars_of(user_id: int) -> dict[str, str]:");
@@ -822,8 +823,7 @@ if not DISCORD_TOKEN:
 ${adminDict(flow)}
 
 
-def is_admin(user_id: int) -> bool:
-    return user_id in ADMIN_PERMISSIONS`,
+${IS_ADMIN_DEF}`,
   );
 
   const storageParts = [DISCORD_STORAGE_BODY];
