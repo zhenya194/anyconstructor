@@ -1277,7 +1277,7 @@ function toBot(row: BotRow, role: BotRole = "owner", permissions?: BotPermission
     name: row.name,
     platform: row.platform,
     username: row.username,
-    flow: parseFlow(row.flow),
+    flow: parseFlow(JSON.parse(row.flow) as unknown),
     is_active: row.is_active === 1,
     created_at: row.created_at,
     updated_at: row.updated_at,
