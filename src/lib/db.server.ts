@@ -2866,7 +2866,7 @@ export function pruneBotHostingLogs(botId: string, keep = HOSTING_LOG_KEEP_ROWS)
      WHERE bot_id = ? AND id < (
        SELECT id FROM bot_hosting_logs WHERE bot_id = ? ORDER BY id DESC LIMIT 1 OFFSET ?
      )`,
-  ).run(botId, botId, keep);
+  ).run(botId, botId, Math.max(0, keep - 1));
 }
 
 /** Newest log lines joined into one string, capped at `maxChars` from the end. */
