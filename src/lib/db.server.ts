@@ -2768,13 +2768,14 @@ export function addBotHostingAlert(input: {
     input.message.slice(0, 4000),
     createdAt,
   );
-  // Trim by id, not by created_at: alerts raised in the same millisecond share a
+  // Trim by rowid, not by created_at: alerts raised in the same millisecond share a
   // timestamp, so a created_at threshold keeps the whole burst and the table grows.
+  // rowid is the insertion order, so tied timestamps still drop the oldest first.
   db.prepare(
     `DELETE FROM bot_hosting_alerts
      WHERE bot_id = ? AND id NOT IN (
        SELECT id FROM bot_hosting_alerts WHERE bot_id = ?
-       ORDER BY created_at DESC, id DESC LIMIT ?
+       ORDER BY created_at DESC, rowid DESC LIMIT ?
      )`,
   ).run(input.botId, input.botId, HOSTING_ALERTS_PER_BOT);
 }
@@ -2784,7 +2785,7 @@ export function listBotHostingAlerts(botId: string, limit = 20): HostingAlertRec
   const rows = db
     .prepare(
       `SELECT * FROM bot_hosting_alerts WHERE bot_id = ?
-       ORDER BY created_at DESC, id DESC LIMIT ?`,
+       ORDER BY created_at DESC, rowid DESC LIMIT ?`,
     )
     .all(botId, Math.max(1, Math.min(200, Math.floor(limit)))) as HostingAlertRecord[];
   return rows.reverse();
@@ -2801,7 +2802,7 @@ export function listRecentHostingAlerts(limit = 50): (HostingAlertRecord & {
        FROM bot_hosting_alerts a
        LEFT JOIN bots b ON b.id = a.bot_id
        LEFT JOIN users u ON u.id = a.user_id
-       ORDER BY a.created_at DESC, a.id DESC LIMIT ?`,
+       ORDER BY a.created_at DESC, a.rowid DESC LIMIT ?`,
     )
     .all(Math.max(1, Math.min(500, Math.floor(limit)))) as (HostingAlertRecord & {
     bot_name: string;
