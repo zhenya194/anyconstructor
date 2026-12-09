@@ -51,7 +51,7 @@ export const tr: Translation = {
     demoSubtitle: "bot",
     faq: {
       title: "Sık sorulan sorular",
-      subtitle: "BotForge'un nasıl çalıştığının özü.",
+      subtitle: "AnyConstructor'un nasıl çalıştığının özü.",
       items: [
         {
           title: "Kod yazmayı bilmem gerekiyor mu?",
@@ -135,7 +135,7 @@ export const tr: Translation = {
     dashboard: "Panel",
     privacy: "Gizlilik Politikası",
     terms: "Kullanım Koşulları",
-    rights: "© 2026 BotForge. Tüm hakları saklıdır.",
+    rights: "© 2026 AnyConstructor. Tüm hakları saklıdır.",
   },
   errors: {
     emailTaken: "Bu e-posta zaten kullanılıyor",
@@ -487,7 +487,7 @@ export const tr: Translation = {
     consentConjunction: "ve",
     consentPrivacy: "Gizlilik Politikası",
     consentSuffix: ".",
-    pageTitle: "Giriş ve Kayıt — BotForge",
+    pageTitle: "Giriş ve Kayıt — AnyConstructor",
     signIn: "Hesabınıza giriş yapın",
     signUp: "Hesap oluşturun",
     namePlaceholder: "Ad",
@@ -532,7 +532,7 @@ export const tr: Translation = {
     devCodeNote: (code) => `E-posta gönderimi yapılandırılmamış. Geliştirme kodu: ${code}`,
   },
   dashboard: {
-    pageTitle: "Projelerim — BotForge",
+    pageTitle: "Projelerim — AnyConstructor",
     greeting: (name) => `Merhaba, ${name}!`,
     subtitle: "Botlarınız tek yerde.",
     settingsLink: "Ayarlar",
@@ -587,7 +587,7 @@ export const tr: Translation = {
     platformLabel: "Platform",
     title: "Pazar yeri",
     subtitle:
-      "BotForge topluluğunun paylaştığı ücretsiz bot şablonları. Birini seçin ve oluşturmaya başlayın.",
+      "AnyConstructor topluluğunun paylaştığı ücretsiz bot şablonları. Birini seçin ve oluşturmaya başlayın.",
     searchPlaceholder: "Şablonlarda ara…",
     filterAll: "Tümü",
     categoryLabel: "Kategori",
@@ -631,7 +631,7 @@ export const tr: Translation = {
     confirmEmailChange: "Yeni e-postayı doğrula",
     emailChanged: "E-posta güncellendi",
     cancelEmailChange: "İptal",
-    pageTitle: "Hesap Ayarları — BotForge",
+    pageTitle: "Hesap Ayarları — AnyConstructor",
     backToBots: "← Botlar",
     signOut: "Çıkış yap",
     accountSettings: "Hesap ayarları",
@@ -667,35 +667,35 @@ export const tr: Translation = {
     accountDeleted: "Hesap silindi",
   },
   mails: {
-    emailChangeCodeSubject: "Yeni BotForge e-postanızı doğrulayın",
+    emailChangeCodeSubject: "Yeni AnyConstructor e-postanızı doğrulayın",
     emailChangeCodeBody: (code, minutes) =>
-      `BotForge e-posta değişikliği kodunuz: ${code}\n\nGiriş adresinizi değiştirmek için kodu girin. Kod ${minutes} dakika geçerlidir. Değişikliği siz istemediyseniz bu mesajı yok sayın.`,
-    emailChangedSubject: "BotForge e-postası değişti",
+      `AnyConstructor e-posta değişikliği kodunuz: ${code}\n\nGiriş adresinizi değiştirmek için kodu girin. Kod ${minutes} dakika geçerlidir. Değişikliği siz istemediyseniz bu mesajı yok sayın.`,
+    emailChangedSubject: "AnyConstructor e-postası değişti",
     emailChangedBody: (newEmail) =>
-      `BotForge hesabınızın giriş e-postası ${newEmail} olarak değiştirildi.\n\nBu siz değilseniz hemen destek ekibiyle iletişime geçin.`,
-    welcomeSubject: "BotForge'a hoş geldiniz!",
+      `AnyConstructor hesabınızın giriş e-postası ${newEmail} olarak değiştirildi.\n\nBu siz değilseniz hemen destek ekibiyle iletişime geçin.`,
+    welcomeSubject: "AnyConstructor'a hoş geldiniz!",
     welcomeBody: (name) =>
-      `Merhaba${name ? `, ${name}` : ""}!\n\nBotForge'a kaydolduğunuz için teşekkürler. Burada Telegram ve Discord için kod yazmadan bot oluşturabilirsiniz.\n\nSorularınız olursa desteğe yazın.\n\nSaygılarımızla,\nBotForge ekibi`,
+      `Merhaba${name ? `, ${name}` : ""}!\n\nAnyConstructor'a kaydolduğunuz için teşekkürler. Burada Telegram ve Discord için kod yazmadan bot oluşturabilirsiniz.\n\nSorularınız olursa desteğe yazın.\n\nSaygılarımızla,\nAnyConstructor ekibi`,
     passwordChangedSubject: "Parola değiştirildi",
     passwordChangedBody:
       "Parolanız başarıyla değiştirildi.\n\nBu siz değilseniz hemen erişimi geri alın ve destekle iletişime geçin.",
     passwordResetRequestedSubject: "Parola sıfırlama",
     passwordResetRequestedBody: (link) =>
-      `Biri BotForge hesabınız için parola sıfırlama talep etti.\n\nYeni bir parola seçmek için bu bağlantıyı açın (bir saat geçerlidir):\n${link}\n\nBu siz değilseniz bu mesajı yok sayın.`,
+      `Biri AnyConstructor hesabınız için parola sıfırlama talep etti.\n\nYeni bir parola seçmek için bu bağlantıyı açın (bir saat geçerlidir):\n${link}\n\nBu siz değilseniz bu mesajı yok sayın.`,
     passwordResetDoneBody:
       "Parolanız kurtarma bağlantısıyla sıfırlandı.\n\nBu siz değilseniz yeniden sıfırlama isteyin ve destekle iletişime geçin.",
-    signupAttemptSubject: "BotForge'da kayıt denemesi",
+    signupAttemptSubject: "AnyConstructor'da kayıt denemesi",
     signupAttemptBody:
-      "Biri e-posta adresinizle bir BotForge hesabı oluşturmaya çalıştı.\n\nBu sizdeyseniz sadece giriş yapın. Değilse hemen parolanızı değiştirin.",
-    verificationCodeSubject: "BotForge doğrulama kodunuz",
+      "Biri e-posta adresinizle bir AnyConstructor hesabı oluşturmaya çalıştı.\n\nBu sizdeyseniz sadece giriş yapın. Değilse hemen parolanızı değiştirin.",
+    verificationCodeSubject: "AnyConstructor doğrulama kodunuz",
     verificationCodeBody: (code, minutes) =>
-      `BotForge doğrulama kodunuz: ${code}\n\nKod ${minutes} dakika geçerlidir. Giriş yapmayı denemediyseniz parolanızı değiştirin.`,
+      `AnyConstructor doğrulama kodunuz: ${code}\n\nKod ${minutes} dakika geçerlidir. Giriş yapmayı denemediyseniz parolanızı değiştirin.`,
     inviteSubject: "Bir projeye davet",
     inviteBody: (inviterName, botName) =>
-      `${inviterName} sizi BotForge'da “${botName}” proje-botuna ortak yazar olarak katılmaya davet etti. Daveti kabul etmek için aşağıdaki düğmeye tıklayın.`,
+      `${inviterName} sizi AnyConstructor'da “${botName}” proje-botuna ortak yazar olarak katılmaya davet etti. Daveti kabul etmek için aşağıdaki düğmeye tıklayın.`,
     botDownSubject: (botName) => `“${botName}” botu durdu`,
     botDownBody: (botName, reason, link) =>
-      `BotForge'daki “${botName}” botu beklenmedik şekilde durdu.\n\nNeden:\n${reason}\n\nGünlüğü incelemek ve botu yeniden başlatmak için projeyi açın:\n${link}`,
+      `AnyConstructor'daki “${botName}” botu beklenmedik şekilde durdu.\n\nNeden:\n${reason}\n\nGünlüğü incelemek ve botu yeniden başlatmak için projeyi açın:\n${link}`,
   },
   mail: {
     title: "Posta",
@@ -893,7 +893,7 @@ export const tr: Translation = {
     importErrors: {
       empty: "Dosya boş.",
       invalidJson: "Dosya geçerli JSON değil.",
-      notFlow: "Dosya bir BotForge akışı içermiyor.",
+      notFlow: "Dosya bir AnyConstructor akışı içermiyor.",
       noContent: "Akışta komut veya başlangıç bloğu yok.",
       tooLarge: "Dosya çok büyük.",
     },

@@ -8,7 +8,7 @@ export function SiteFooter() {
       <div className="mx-auto grid max-w-6xl gap-10 px-6 py-14 sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <span className="font-display text-xl font-bold">
-            Bot<span className="text-primary">Forge</span>
+            Any<span className="text-primary">Constructor</span>
           </span>
           <p className="mt-3 max-w-xs text-sm text-muted-foreground">{t.footer.tagline}</p>
         </div>

@@ -34,8 +34,8 @@ import {
 export const Route = createFileRoute("/marketplace")({
   head: () => ({
     meta: [
-      { title: "Marketplace — BotForge" },
-      { property: "og:title", content: "Marketplace — BotForge" },
+      { title: "Marketplace — AnyConstructor" },
+      { property: "og:title", content: "Marketplace — AnyConstructor" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],

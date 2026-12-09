@@ -8,7 +8,7 @@
 //   SMTP_PORT    port, defaults to 587
 //   SMTP_SECURE  "1" for an implicit TLS connection (usually port 465)
 //   SMTP_USER / SMTP_PASS  credentials when the server needs auth
-//   MAIL_FROM    From header, e.g. "BotForge <no-reply@botforge.app>"
+//   MAIL_FROM    From header, e.g. "AnyConstructor <no-reply@anyconstructor.app>"
 //   APP_BASE_URL public origin used in email links
 //
 // When SMTP is not configured the app keeps running: reset requests still land
@@ -36,7 +36,7 @@ function smtpUrl(): string | null {
 }
 
 function mailFrom(): string {
-  return process.env["MAIL_FROM"]?.trim() || "BotForge <no-reply@botforge.local>";
+  return process.env["MAIL_FROM"]?.trim() || "AnyConstructor <no-reply@anyconstructor.local>";
 }
 
 /** True when enough env is set for the app to attempt SMTP delivery. */

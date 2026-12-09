@@ -1,4 +1,4 @@
-export const DND = "application/x-botforge";
+export const DND = "application/x-anyconstructor";
 export const MIN_ZOOM = 0.35;
 export const MAX_ZOOM = 2.5;
 

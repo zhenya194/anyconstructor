@@ -28,7 +28,7 @@ function createDatabase(dir: string): string {
 }
 
 beforeEach(() => {
-  workDir = mkdtempSync(path.join(tmpdir(), "botforge-backup-"));
+  workDir = mkdtempSync(path.join(tmpdir(), "anyconstructor-backup-"));
 });
 
 afterEach(() => {

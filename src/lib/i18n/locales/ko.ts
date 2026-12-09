@@ -50,7 +50,7 @@ export const ko: Translation = {
     demoSubtitle: "봇",
     faq: {
       title: "자주 묻는 질문",
-      subtitle: "BotForge 작동 방식의 핵심.",
+      subtitle: "AnyConstructor 작동 방식의 핵심.",
       items: [
         {
           title: "코딩을 알아야 하나요?",
@@ -134,7 +134,7 @@ export const ko: Translation = {
     dashboard: "대시보드",
     privacy: "개인정보 처리방침",
     terms: "이용약관",
-    rights: "© 2026 BotForge. 모든 권리 보유.",
+    rights: "© 2026 AnyConstructor. 모든 권리 보유.",
   },
   errors: {
     emailTaken: "이미 사용 중인 이메일입니다",
@@ -478,7 +478,7 @@ export const ko: Translation = {
     consentConjunction: "및",
     consentPrivacy: "개인정보 처리방침",
     consentSuffix: "에 동의합니다.",
-    pageTitle: "로그인 및 가입 — BotForge",
+    pageTitle: "로그인 및 가입 — AnyConstructor",
     signIn: "계정에 로그인",
     signUp: "계정 만들기",
     namePlaceholder: "이름",
@@ -521,7 +521,7 @@ export const ko: Translation = {
     devCodeNote: (code) => `이메일 발송이 구성되지 않았습니다. 개발용 코드: ${code}`,
   },
   dashboard: {
-    pageTitle: "내 프로젝트 — BotForge",
+    pageTitle: "내 프로젝트 — AnyConstructor",
     greeting: (name) => `안녕하세요, ${name}님!`,
     subtitle: "모든 봇을 한곳에서.",
     settingsLink: "설정",
@@ -572,7 +572,8 @@ export const ko: Translation = {
   marketplace: {
     platformLabel: "플랫폼",
     title: "마켓플레이스",
-    subtitle: "BotForge 커뮤니티가 공유하는 무료 봇 템플릿입니다. 하나를 골라 만들기를 시작하세요.",
+    subtitle:
+      "AnyConstructor 커뮤니티가 공유하는 무료 봇 템플릿입니다. 하나를 골라 만들기를 시작하세요.",
     searchPlaceholder: "템플릿 검색…",
     filterAll: "전체",
     categoryLabel: "카테고리",
@@ -616,7 +617,7 @@ export const ko: Translation = {
     confirmEmailChange: "새 이메일 확인",
     emailChanged: "이메일이 변경되었습니다",
     cancelEmailChange: "취소",
-    pageTitle: "계정 설정 — BotForge",
+    pageTitle: "계정 설정 — AnyConstructor",
     backToBots: "← 봇",
     signOut: "로그아웃",
     accountSettings: "계정 설정",
@@ -650,35 +651,35 @@ export const ko: Translation = {
     accountDeleted: "계정이 삭제되었습니다",
   },
   mails: {
-    emailChangeCodeSubject: "새 BotForge 이메일을 확인하세요",
+    emailChangeCodeSubject: "새 AnyConstructor 이메일을 확인하세요",
     emailChangeCodeBody: (code, minutes) =>
-      `BotForge 이메일 변경 코드: ${code}\n\n로그인 주소를 변경하려면 코드를 입력하세요. 코드는 ${minutes}분 동안 유효합니다. 변경을 요청하지 않았다면 이 메시지를 무시하세요.`,
-    emailChangedSubject: "BotForge 이메일이 변경되었습니다",
+      `AnyConstructor 이메일 변경 코드: ${code}\n\n로그인 주소를 변경하려면 코드를 입력하세요. 코드는 ${minutes}분 동안 유효합니다. 변경을 요청하지 않았다면 이 메시지를 무시하세요.`,
+    emailChangedSubject: "AnyConstructor 이메일이 변경되었습니다",
     emailChangedBody: (newEmail) =>
-      `BotForge 계정의 로그인 이메일이 ${newEmail}(으)로 변경되었습니다.\n\n본인이 아니라면 즉시 지원팀에 문의하세요.`,
-    welcomeSubject: "BotForge에 오신 것을 환영합니다!",
+      `AnyConstructor 계정의 로그인 이메일이 ${newEmail}(으)로 변경되었습니다.\n\n본인이 아니라면 즉시 지원팀에 문의하세요.`,
+    welcomeSubject: "AnyConstructor에 오신 것을 환영합니다!",
     welcomeBody: (name) =>
-      `안녕하세요${name ? `, ${name}님` : ""}!\n\nBotForge에 가입해 주셔서 감사합니다. 여기에서 코드 없이 Telegram과 Discord용 봇을 만들 수 있습니다.\n\n질문이 있으시면 지원팀에 문의하세요.\n\n감사합니다,\nBotForge 팀`,
+      `안녕하세요${name ? `, ${name}님` : ""}!\n\nAnyConstructor에 가입해 주셔서 감사합니다. 여기에서 코드 없이 Telegram과 Discord용 봇을 만들 수 있습니다.\n\n질문이 있으시면 지원팀에 문의하세요.\n\n감사합니다,\nAnyConstructor 팀`,
     passwordChangedSubject: "비밀번호가 변경되었습니다",
     passwordChangedBody:
       "비밀번호가 성공적으로 변경되었습니다.\n\n본인이 아닌 경우 즉시 접근을 복구하고 지원팀에 문의하세요.",
     passwordResetRequestedSubject: "비밀번호 재설정",
     passwordResetRequestedBody: (link) =>
-      `BotForge 계정의 비밀번호 재설정이 요청되었습니다.\n\n새 비밀번호를 선택하려면 이 링크를 여세요 (한 시간 동안 유효):\n${link}\n\n본인이 아닌 경우 이 메시지를 무시하세요.`,
+      `AnyConstructor 계정의 비밀번호 재설정이 요청되었습니다.\n\n새 비밀번호를 선택하려면 이 링크를 여세요 (한 시간 동안 유효):\n${link}\n\n본인이 아닌 경우 이 메시지를 무시하세요.`,
     passwordResetDoneBody:
       "복구 링크를 통해 비밀번호가 재설정되었습니다.\n\n본인이 아닌 경우 다시 재설정을 요청하고 지원팀에 문의하세요.",
-    signupAttemptSubject: "BotForge 가입 시도",
+    signupAttemptSubject: "AnyConstructor 가입 시도",
     signupAttemptBody:
-      "누군가 귀하의 이메일 주소로 BotForge 계정을 만들려고 했습니다.\n\n본인이라면 그냥 로그인하세요. 본인이 아니라면 즉시 비밀번호를 변경하세요.",
-    verificationCodeSubject: "BotForge 확인 코드",
+      "누군가 귀하의 이메일 주소로 AnyConstructor 계정을 만들려고 했습니다.\n\n본인이라면 그냥 로그인하세요. 본인이 아니라면 즉시 비밀번호를 변경하세요.",
+    verificationCodeSubject: "AnyConstructor 확인 코드",
     verificationCodeBody: (code, minutes) =>
-      `BotForge 확인 코드: ${code}\n\n코드는 ${minutes}분 동안 유효합니다. 로그인하려 한 적이 없다면 비밀번호를 변경하세요.`,
+      `AnyConstructor 확인 코드: ${code}\n\n코드는 ${minutes}분 동안 유효합니다. 로그인하려 한 적이 없다면 비밀번호를 변경하세요.`,
     inviteSubject: "프로젝트 초대",
     inviteBody: (inviterName, botName) =>
-      `${inviterName}님이 BotForge의 프로젝트 봇 “${botName}”에 공동 작성자로 초대했습니다. 초대를 수락하려면 아래 버튼을 클릭하세요.`,
+      `${inviterName}님이 AnyConstructor의 프로젝트 봇 “${botName}”에 공동 작성자로 초대했습니다. 초대를 수락하려면 아래 버튼을 클릭하세요.`,
     botDownSubject: (botName) => `봇 “${botName}”이(가) 중지되었습니다`,
     botDownBody: (botName, reason, link) =>
-      `BotForge의 봇 “${botName}”이(가) 예기치 않게 중지되었습니다.\n\n이유:\n${reason}\n\n프로젝트를 열어 로그를 확인하고 봇을 다시 시작하세요:\n${link}`,
+      `AnyConstructor의 봇 “${botName}”이(가) 예기치 않게 중지되었습니다.\n\n이유:\n${reason}\n\n프로젝트를 열어 로그를 확인하고 봇을 다시 시작하세요:\n${link}`,
   },
   mail: {
     title: "메일",
@@ -877,7 +878,7 @@ export const ko: Translation = {
     importErrors: {
       empty: "파일이 비어 있습니다.",
       invalidJson: "파일이 유효한 JSON이 아닙니다.",
-      notFlow: "파일에 BotForge 플로우가 없습니다.",
+      notFlow: "파일에 AnyConstructor 플로우가 없습니다.",
       noContent: "플로우에 명령이나 초기화 블록이 없습니다.",
       tooLarge: "파일이 너무 큽니다.",
     },

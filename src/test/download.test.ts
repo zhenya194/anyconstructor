@@ -18,11 +18,11 @@ describe("downloadBlob", () => {
     const anchor = { href: "", download: "", rel: "", click } as unknown as HTMLAnchorElement;
     vi.spyOn(document, "createElement").mockReturnValue(anchor);
 
-    downloadBlob(new Blob(["x"], { type: "application/json" }), "bot.botforge.json");
+    downloadBlob(new Blob(["x"], { type: "application/json" }), "bot.anyconstructor.json");
 
     expect(createObjectURL).toHaveBeenCalledOnce();
     expect(anchor.href).toBe("blob:test");
-    expect(anchor.download).toBe("bot.botforge.json");
+    expect(anchor.download).toBe("bot.anyconstructor.json");
     expect(click).toHaveBeenCalledOnce();
     // Revoking synchronously would cancel the download in some browsers.
     expect(revokeObjectURL).not.toHaveBeenCalled();

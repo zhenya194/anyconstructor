@@ -52,7 +52,7 @@ export const uk: Translation = {
     demoSubtitle: "бот",
     faq: {
       title: "Часті запитання",
-      subtitle: "Коротко про те, як влаштований BotForge.",
+      subtitle: "Коротко про те, як влаштований AnyConstructor.",
       items: [
         {
           title: "Чи потрібно вміти програмувати?",
@@ -139,7 +139,7 @@ export const uk: Translation = {
     dashboard: "Особистий кабінет",
     privacy: "Політика конфіденційності",
     terms: "Умови використання",
-    rights: "© 2026 BotForge. Усі права захищені.",
+    rights: "© 2026 AnyConstructor. Усі права захищені.",
   },
   errors: {
     emailTaken: "Цей email уже використовується",
@@ -488,7 +488,7 @@ export const uk: Translation = {
     consentConjunction: "і",
     consentPrivacy: "політикою конфіденційності",
     consentSuffix: "",
-    pageTitle: "Вхід і реєстрація — BotForge",
+    pageTitle: "Вхід і реєстрація — AnyConstructor",
     signIn: "Вхід до акаунту",
     signUp: "Створити акаунт",
     namePlaceholder: "Ім'я",
@@ -533,7 +533,7 @@ export const uk: Translation = {
     devCodeNote: (code) => `Надсилання листів не налаштовано. Код для розробки: ${code}`,
   },
   dashboard: {
-    pageTitle: "Мої проєкти — BotForge",
+    pageTitle: "Мої проєкти — AnyConstructor",
     greeting: (name) => `Привіт, ${name}!`,
     subtitle: "Ваші боти в одному місці.",
     settingsLink: "Налаштування",
@@ -585,7 +585,7 @@ export const uk: Translation = {
     platformLabel: "Платформа",
     title: "Маркетплейс",
     subtitle:
-      "Безкоштовні шаблони ботів від спільноти BotForge. Оберіть шаблон і почніть збирання.",
+      "Безкоштовні шаблони ботів від спільноти AnyConstructor. Оберіть шаблон і почніть збирання.",
     searchPlaceholder: "Пошук шаблонів…",
     filterAll: "Усі",
     categoryLabel: "Категорія",
@@ -629,7 +629,7 @@ export const uk: Translation = {
     confirmEmailChange: "Підтвердити новий email",
     emailChanged: "Email змінено",
     cancelEmailChange: "Скасувати",
-    pageTitle: "Налаштування акаунту — BotForge",
+    pageTitle: "Налаштування акаунту — AnyConstructor",
     backToBots: "← Боти",
     signOut: "Вийти",
     accountSettings: "Налаштування акаунту",
@@ -664,35 +664,35 @@ export const uk: Translation = {
     accountDeleted: "Акаунт видалено",
   },
   mails: {
-    emailChangeCodeSubject: "Підтвердьте новий email BotForge",
+    emailChangeCodeSubject: "Підтвердьте новий email AnyConstructor",
     emailChangeCodeBody: (code, minutes) =>
-      `Код для зміни email BotForge: ${code}\n\nВведіть його, щоб змінити адресу входу. Код діє ${minutes} хвилин. Якщо ви не запитували зміну, проігноруйте цей лист.`,
-    emailChangedSubject: "Email BotForge змінено",
+      `Код для зміни email AnyConstructor: ${code}\n\nВведіть його, щоб змінити адресу входу. Код діє ${minutes} хвилин. Якщо ви не запитували зміну, проігноруйте цей лист.`,
+    emailChangedSubject: "Email AnyConstructor змінено",
     emailChangedBody: (newEmail) =>
-      `Email для входу в акаунт BotForge змінено на ${newEmail}.\n\nЯкщо це були не ви, негайно зверніться до підтримки.`,
-    welcomeSubject: "Ласкаво просимо до BotForge!",
+      `Email для входу в акаунт AnyConstructor змінено на ${newEmail}.\n\nЯкщо це були не ви, негайно зверніться до підтримки.`,
+    welcomeSubject: "Ласкаво просимо до AnyConstructor!",
     welcomeBody: (name) =>
-      `Вітаю${name ? `, ${name}` : ""}!\n\nДякуємо за реєстрацію в BotForge. Тут ви можете створювати ботів для Telegram і Discord — без програмування.\n\nЯкщо у вас виникнуть запитання — напишіть у підтримку.\n\nЗ повагою,\nкоманда BotForge`,
+      `Вітаю${name ? `, ${name}` : ""}!\n\nДякуємо за реєстрацію в AnyConstructor. Тут ви можете створювати ботів для Telegram і Discord — без програмування.\n\nЯкщо у вас виникнуть запитання — напишіть у підтримку.\n\nЗ повагою,\nкоманда AnyConstructor`,
     passwordChangedSubject: "Пароль змінено",
     passwordChangedBody:
       "Ваш пароль успішно змінено.\n\nЯкщо це були не ви, негайно відновіть доступ і зверніться до підтримки.",
     passwordResetRequestedSubject: "Скидання пароля",
     passwordResetRequestedBody: (link) =>
-      `Хтось запросив скидання пароля для вашого акаунта BotForge.\n\nВідкрийте це посилання, щоб задати новий пароль (діє одну годину):\n${link}\n\nЯкщо це були не ви, просто проігноруйте листа.`,
+      `Хтось запросив скидання пароля для вашого акаунта AnyConstructor.\n\nВідкрийте це посилання, щоб задати новий пароль (діє одну годину):\n${link}\n\nЯкщо це були не ви, просто проігноруйте листа.`,
     passwordResetDoneBody:
       "Пароль скинуто за посиланням відновлення.\n\nЯкщо це були не ви, запросіть скидання ще раз і зверніться до підтримки.",
-    signupAttemptSubject: "Спроба реєстрації в BotForge",
+    signupAttemptSubject: "Спроба реєстрації в AnyConstructor",
     signupAttemptBody:
-      "Хтось намагався створити акаунт BotForge з вашою поштою.\n\nЯкщо це були ви — просто увійдіть. Якщо ні — змініть пароль одразу.",
-    verificationCodeSubject: "Код підтвердження BotForge",
+      "Хтось намагався створити акаунт AnyConstructor з вашою поштою.\n\nЯкщо це були ви — просто увійдіть. Якщо ні — змініть пароль одразу.",
+    verificationCodeSubject: "Код підтвердження AnyConstructor",
     verificationCodeBody: (code, minutes) =>
-      `Ваш код підтвердження BotForge: ${code}\n\nКод дійсний ${minutes} хв. Якщо ви не намагалися увійти, змініть пароль.`,
+      `Ваш код підтвердження AnyConstructor: ${code}\n\nКод дійсний ${minutes} хв. Якщо ви не намагалися увійти, змініть пароль.`,
     inviteSubject: "Запрошення приєднатися до проєкту",
     inviteBody: (inviterName, botName) =>
-      `${inviterName} запросив(-ла) вас приєднатися до проєкту-бота «${botName}» у BotForge як співавтор. Натисніть кнопку нижче, щоб прийняти запрошення.`,
+      `${inviterName} запросив(-ла) вас приєднатися до проєкту-бота «${botName}» у AnyConstructor як співавтор. Натисніть кнопку нижче, щоб прийняти запрошення.`,
     botDownSubject: (botName) => `Бот «${botName}» зупинився`,
     botDownBody: (botName, reason, link) =>
-      `Бот «${botName}» на BotForge несподівано зупинився.\n\nПричина:\n${reason}\n\nВідкрийте проєкт, щоб переглянути журнал і запустити бота знову:\n${link}`,
+      `Бот «${botName}» на AnyConstructor несподівано зупинився.\n\nПричина:\n${reason}\n\nВідкрийте проєкт, щоб переглянути журнал і запустити бота знову:\n${link}`,
   },
   mail: {
     title: "Пошта",
@@ -891,7 +891,7 @@ export const uk: Translation = {
     importErrors: {
       empty: "Файл порожній.",
       invalidJson: "Файл не є коректним JSON.",
-      notFlow: "У файлі немає сценарію BotForge.",
+      notFlow: "У файлі немає сценарію AnyConstructor.",
       noContent: "У сценарії немає ні команд, ні блоків ініціалізації.",
       tooLarge: "Файл завеликий.",
     },

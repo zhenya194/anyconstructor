@@ -145,12 +145,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "BotForge" },
+      { title: "AnyConstructor" },
       {
         name: "description",
         content: "Visual constructor for Telegram and Discord bots",
       },
-      { property: "og:title", content: "BotForge" },
+      { property: "og:title", content: "AnyConstructor" },
       {
         property: "og:description",
         content: "Visual constructor for Telegram and Discord bots",

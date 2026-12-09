@@ -49,7 +49,7 @@ function discordReadme(
   secretsIncluded: boolean,
 ): string {
   const lines = [
-    "# Discord-бот из BotForge",
+    "# Discord-бот из AnyConstructor",
     "",
     "Код на Python 3.12+ + discord.py + python-dotenv.",
     "",
@@ -118,7 +118,7 @@ const DISCORD_SELECT_BODY = `def make_select_view(options: list[str], variable: 
     select = discord.ui.Select(
         placeholder=(placeholder or "Выберите вариант")[:150],
         options=[discord.SelectOption(label=o, value=o) for o in cleaned],
-        custom_id="botforge_select_" + str(abs(hash((variable, tuple(cleaned)))))[:16],
+        custom_id="anyconstructor_select_" + str(abs(hash((variable, tuple(cleaned)))))[:16],
         min_values=1,
         max_values=1,
     )
@@ -723,7 +723,10 @@ function singleFileDiscord(
   lines.push('if __name__ == "__main__":');
   lines.push(`${INDENT}main()`);
 
-  return pythonFile(`Discord-бот «${docText(botName)}», собранный в BotForge.`, lines.join("\n"));
+  return pythonFile(
+    `Discord-бот «${docText(botName)}», собранный в AnyConstructor.`,
+    lines.join("\n"),
+  );
 }
 
 function discordModuleFile(cmd: CommandBlock, ctx: Ctx): string {

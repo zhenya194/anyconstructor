@@ -56,8 +56,8 @@ describe("flow JSON export/import", () => {
   });
 
   it("builds a safe file name from the bot name", () => {
-    expect(flowFileName("Support bot")).toBe("support-bot.botforge.json");
-    expect(flowFileName("Поддержка")).toBe("bot.botforge.json");
+    expect(flowFileName("Support bot")).toBe("support-bot.anyconstructor.json");
+    expect(flowFileName("Поддержка")).toBe("bot.anyconstructor.json");
   });
 });
 

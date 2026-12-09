@@ -10,7 +10,7 @@ import { PASSWORD_RESET_TTL_MS } from "@/lib/password-reset";
  *
  * The rest of the suite mocks `@/lib/db.server`; only a real database can prove
  * the SQL, migrations and constraints of the persistence layer actually work.
- * `BOTFORGE_DB_PATH` redirects the module away from `data/app.db`.
+ * `ANYCONSTRUCTOR_DB_PATH` redirects the module away from `data/app.db`.
  */
 
 const serverMock = vi.hoisted(() => {
@@ -32,8 +32,8 @@ vi.mock("@tanstack/react-start/server", () => ({
   getRequestIP: () => serverMock.state.ip,
 }));
 
-const dir = mkdtempSync(path.join(tmpdir(), "botforge-db-layer-"));
-process.env["BOTFORGE_DB_PATH"] = path.join(dir, "app.db");
+const dir = mkdtempSync(path.join(tmpdir(), "anyconstructor-db-layer-"));
+process.env["ANYCONSTRUCTOR_DB_PATH"] = path.join(dir, "app.db");
 // Deterministic encryption key: importing the SQLite layer also pulls in the
 // secret cipher, which would otherwise generate data/.secret-key on disk.
 process.env["ANYCONSTRUCTOR_SECRET_KEY"] = "db-layer-test-key";
@@ -44,7 +44,7 @@ delete process.env["APP_BASE_URL"];
 const db = await import("@/lib/db.server");
 
 afterAll(() => {
-  delete process.env["BOTFORGE_DB_PATH"];
+  delete process.env["ANYCONSTRUCTOR_DB_PATH"];
   delete process.env["ANYCONSTRUCTOR_SECRET_KEY"];
   delete process.env["ADMIN_EMAIL"];
   delete process.env["ADMIN_PASSWORD"];

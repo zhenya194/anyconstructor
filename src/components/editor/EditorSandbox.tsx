@@ -339,7 +339,7 @@ function FeedRow({
 
 /**
  * Allows only external links with a http/https/tg scheme. Flow data is untrusted
- * (shared .botforge.json imports, co-author edits), so `javascript:` and friends must
+ * (shared .anyconstructor.json imports, co-author edits), so `javascript:` and friends must
  * never reach an anchor's href — render them as a plain button instead.
  */
 function safeExternalUrl(value: string): string | null {

@@ -270,7 +270,7 @@ function toInlineButtons(raw: unknown, labels: NewBlockLabels): InlineButton[] {
     if (label.length === 0) continue;
     if (kind === "url") {
       if (!URL_SCHEME_RE.test(value)) {
-        log.warn("BotForge: url button dropped (invalid url)", { value });
+        log.warn("AnyConstructor: url button dropped (invalid url)", { value });
         continue;
       }
     } else if (value.length === 0) {

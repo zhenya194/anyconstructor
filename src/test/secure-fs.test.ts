@@ -8,7 +8,7 @@ import { writeFileSecure } from "@/lib/secure-fs.server";
 const dirs: string[] = [];
 
 function tempDir(): string {
-  const dir = mkdtempSync(path.join(tmpdir(), "botforge-secure-fs-"));
+  const dir = mkdtempSync(path.join(tmpdir(), "anyconstructor-secure-fs-"));
   dirs.push(dir);
   return dir;
 }

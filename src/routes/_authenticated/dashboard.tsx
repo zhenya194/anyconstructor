@@ -19,8 +19,8 @@ import { reviewCopy } from "@/lib/i18n/review-copy";
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
     meta: [
-      { title: "BotForge" },
-      { property: "og:title", content: "BotForge" },
+      { title: "AnyConstructor" },
+      { property: "og:title", content: "AnyConstructor" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -158,7 +158,7 @@ function Dashboard() {
       <header className="border-b">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
           <Link to="/" className="font-display text-xl font-bold">
-            Bot<span className="text-primary">Forge</span>
+            Any<span className="text-primary">Constructor</span>
           </Link>
           <div className="flex items-center gap-4 text-sm">
             <MarketplaceLink />

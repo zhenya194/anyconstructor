@@ -9,8 +9,8 @@ import { localizeServerError, useTranslation } from "@/lib/i18n";
 export const Route = createFileRoute("/reset-password/$token")({
   head: () => ({
     meta: [
-      { title: "BotForge" },
-      { property: "og:title", content: "BotForge" },
+      { title: "AnyConstructor" },
+      { property: "og:title", content: "AnyConstructor" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -74,7 +74,7 @@ function ResetPasswordPage() {
       <div className="w-full max-w-md rounded-3xl border bg-card p-8 shadow-2xl">
         <div className="flex items-center justify-between">
           <Link to="/" className="font-display text-xl font-bold">
-            Bot<span className="text-primary">Forge</span>
+            Any<span className="text-primary">Constructor</span>
           </Link>
           <ThemeToggle />
         </div>

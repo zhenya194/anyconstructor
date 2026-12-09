@@ -25,12 +25,12 @@ const en: LegalContent = {
   privacy: {
     title: "Privacy Policy",
     intro:
-      "This Privacy Policy explains what data BotForge collects, why we collect it, and how we protect it. The short version: we do not sell your personal data to anyone, and we do not share it with advertisers or data brokers.",
+      "This Privacy Policy explains what data AnyConstructor collects, why we collect it, and how we protect it. The short version: we do not sell your personal data to anyone, and we do not share it with advertisers or data brokers.",
     sections: [
       {
         heading: "1. Who we are",
         paragraphs: [
-          "BotForge is a service for building and hosting Telegram and Discord bots with a visual editor. In this policy, “BotForge”, “we” and “us” refer to the team that operates the service. If you have any questions about this policy, contact us at support@botforge.app.",
+          "AnyConstructor is a service for building and hosting Telegram and Discord bots with a visual editor. In this policy, “AnyConstructor”, “we” and “us” refer to the team that operates the service. If you have any questions about this policy, contact us at support@anyconstructor.app.",
         ],
       },
       {
@@ -47,7 +47,7 @@ const en: LegalContent = {
       {
         heading: "3. We do not sell your data",
         paragraphs: [
-          "We do not sell, rent or trade personal data to third parties. We do not share it with advertising networks, data brokers or analytics companies that build profiles of you. BotForge has no third-party advertising trackers.",
+          "We do not sell, rent or trade personal data to third parties. We do not share it with advertising networks, data brokers or analytics companies that build profiles of you. AnyConstructor has no third-party advertising trackers.",
           "We may disclose data only when strictly required by law, to protect the rights and safety of our users, or to investigate abuse — and only to the extent necessary.",
         ],
       },
@@ -65,7 +65,7 @@ const en: LegalContent = {
       {
         heading: "5. Service providers",
         paragraphs: [
-          "We use a small number of infrastructure providers to operate BotForge — for example a hosting provider, a transactional email provider and, if you enable AI features, an AI model provider. These providers process data only on our instructions and are not allowed to use it for their own purposes or to sell it.",
+          "We use a small number of infrastructure providers to operate AnyConstructor — for example a hosting provider, a transactional email provider and, if you enable AI features, an AI model provider. These providers process data only on our instructions and are not allowed to use it for their own purposes or to sell it.",
           "Bots you connect to Telegram or Discord exchange messages with those platforms under their own privacy policies. We do not control how Telegram or Discord handle data on their side.",
         ],
       },
@@ -97,7 +97,7 @@ const en: LegalContent = {
       {
         heading: "10. Children",
         paragraphs: [
-          "BotForge is not intended for children under 16, and we do not knowingly collect data from them. If you believe a child has created an account, contact us and we will remove it.",
+          "AnyConstructor is not intended for children under 16, and we do not knowingly collect data from them. If you believe a child has created an account, contact us and we will remove it.",
         ],
       },
       {
@@ -108,19 +108,19 @@ const en: LegalContent = {
       },
       {
         heading: "12. Contact",
-        paragraphs: ["Questions about privacy? Write to support@botforge.app."],
+        paragraphs: ["Questions about privacy? Write to support@anyconstructor.app."],
       },
     ],
   },
   terms: {
     title: "Terms of Use",
     intro:
-      "These terms govern your use of BotForge. By creating an account or using the service, you agree to them. Please read them carefully.",
+      "These terms govern your use of AnyConstructor. By creating an account or using the service, you agree to them. Please read them carefully.",
     sections: [
       {
         heading: "1. The service",
         paragraphs: [
-          "BotForge lets you build, test, export and host bots for Telegram and Discord through a visual editor, and use templates from the marketplace.",
+          "AnyConstructor lets you build, test, export and host bots for Telegram and Discord through a visual editor, and use templates from the marketplace.",
         ],
       },
       {
@@ -131,7 +131,7 @@ const en: LegalContent = {
       },
       {
         heading: "3. Acceptable use",
-        paragraphs: ["You may not use BotForge to:"],
+        paragraphs: ["You may not use AnyConstructor to:"],
         bullets: [
           "break the law or the rules of Telegram, Discord or any other platform you connect;",
           "send spam, run mass unsolicited messaging, or mislead people about who is behind a bot;",
@@ -151,7 +151,7 @@ const en: LegalContent = {
       {
         heading: "5. Availability and changes",
         paragraphs: [
-          "We work to keep BotForge available but do not guarantee uninterrupted operation. We may change, suspend or discontinue features. If we discontinue the service entirely, we will give reasonable notice so you can export your bots and data.",
+          "We work to keep AnyConstructor available but do not guarantee uninterrupted operation. We may change, suspend or discontinue features. If we discontinue the service entirely, we will give reasonable notice so you can export your bots and data.",
         ],
       },
       {
@@ -169,18 +169,18 @@ const en: LegalContent = {
       {
         heading: "8. Termination",
         paragraphs: [
-          "You can stop using BotForge and delete your account at any time. We may suspend or terminate accounts that violate these terms, harm other users or expose us to legal risk. Sections that by their nature should survive termination (for example liability limits) remain in effect.",
+          "You can stop using AnyConstructor and delete your account at any time. We may suspend or terminate accounts that violate these terms, harm other users or expose us to legal risk. Sections that by their nature should survive termination (for example liability limits) remain in effect.",
         ],
       },
       {
         heading: "9. Changes to these terms",
         paragraphs: [
-          "We may update these terms. The date at the top shows the latest version. Material changes will be announced by email or in the app before they apply. Continuing to use BotForge after that means you accept the updated terms.",
+          "We may update these terms. The date at the top shows the latest version. Material changes will be announced by email or in the app before they apply. Continuing to use AnyConstructor after that means you accept the updated terms.",
         ],
       },
       {
         heading: "10. Contact",
-        paragraphs: ["Questions about these terms? Write to support@botforge.app."],
+        paragraphs: ["Questions about these terms? Write to support@anyconstructor.app."],
       },
     ],
   },
@@ -192,12 +192,12 @@ const ru: LegalContent = {
   privacy: {
     title: "Политика конфиденциальности",
     intro:
-      "Эта политика объясняет, какие данные BotForge собирает, зачем они нужны и как мы их защищаем. Коротко: мы не продаём ваши персональные данные и не передаём их рекламным сетям или брокерам данных.",
+      "Эта политика объясняет, какие данные AnyConstructor собирает, зачем они нужны и как мы их защищаем. Коротко: мы не продаём ваши персональные данные и не передаём их рекламным сетям или брокерам данных.",
     sections: [
       {
         heading: "1. Кто мы",
         paragraphs: [
-          "BotForge — сервис для сборки и хостинга ботов для Telegram и Discord в визуальном редакторе. В этой политике «BotForge», «мы» — команда, которая поддерживает сервис. По любым вопросам о политике пишите на support@botforge.app.",
+          "AnyConstructor — сервис для сборки и хостинга ботов для Telegram и Discord в визуальном редакторе. В этой политике «AnyConstructor», «мы» — команда, которая поддерживает сервис. По любым вопросам о политике пишите на support@anyconstructor.app.",
         ],
       },
       {
@@ -214,7 +214,7 @@ const ru: LegalContent = {
       {
         heading: "3. Мы не продаём ваши данные",
         paragraphs: [
-          "Мы не продаём, не сдаём в аренду и не обмениваем персональные данные третьим лицам. Мы не передаём их рекламным сетям, брокерам данных и аналитическим сервисам, которые строят профили пользователей. Рекламных сторонних трекеров в BotForge нет.",
+          "Мы не продаём, не сдаём в аренду и не обмениваем персональные данные третьим лицам. Мы не передаём их рекламным сетям, брокерам данных и аналитическим сервисам, которые строят профили пользователей. Рекламных сторонних трекеров в AnyConstructor нет.",
           "Данные могут быть раскрыты только если этого прямо требует закон, для защиты прав и безопасности пользователей или для расследования злоупотреблений — и только в необходимом объёме.",
         ],
       },
@@ -232,7 +232,7 @@ const ru: LegalContent = {
       {
         heading: "5. Поставщики услуг",
         paragraphs: [
-          "Для работы BotForge мы используем небольшое число инфраструктурных подрядчиков — например хостинг, сервис транзакционных писем и, если вы включаете функции ИИ, поставщика модели ИИ. Эти подрядчики обрабатывают данные только по нашим инструкциям и не вправе использовать их в своих целях или продавать.",
+          "Для работы AnyConstructor мы используем небольшое число инфраструктурных подрядчиков — например хостинг, сервис транзакционных писем и, если вы включаете функции ИИ, поставщика модели ИИ. Эти подрядчики обрабатывают данные только по нашим инструкциям и не вправе использовать их в своих целях или продавать.",
           "Боты, подключённые к Telegram или Discord, обмениваются сообщениями с этими платформами по их собственным политикам конфиденциальности. Мы не контролируем, как Telegram и Discord обрабатывают данные на своей стороне.",
         ],
       },
@@ -264,7 +264,7 @@ const ru: LegalContent = {
       {
         heading: "10. Дети",
         paragraphs: [
-          "BotForge не предназначен для детей младше 16 лет, и мы сознательно не собираем их данные. Если вы считаете, что ребёнок создал аккаунт, напишите нам — мы его удалим.",
+          "AnyConstructor не предназначен для детей младше 16 лет, и мы сознательно не собираем их данные. Если вы считаете, что ребёнок создал аккаунт, напишите нам — мы его удалим.",
         ],
       },
       {
@@ -275,19 +275,19 @@ const ru: LegalContent = {
       },
       {
         heading: "12. Связаться с нами",
-        paragraphs: ["Вопросы о конфиденциальности? Пишите на support@botforge.app."],
+        paragraphs: ["Вопросы о конфиденциальности? Пишите на support@anyconstructor.app."],
       },
     ],
   },
   terms: {
     title: "Условия использования",
     intro:
-      "Эти условия регулируют использование BotForge. Создавая аккаунт или пользуясь сервисом, вы соглашаетесь с ними. Пожалуйста, прочитайте их внимательно.",
+      "Эти условия регулируют использование AnyConstructor. Создавая аккаунт или пользуясь сервисом, вы соглашаетесь с ними. Пожалуйста, прочитайте их внимательно.",
     sections: [
       {
         heading: "1. Сервис",
         paragraphs: [
-          "BotForge позволяет собирать, тестировать, экспортировать и размещать ботов для Telegram и Discord в визуальном редакторе и использовать шаблоны из маркетплейса.",
+          "AnyConstructor позволяет собирать, тестировать, экспортировать и размещать ботов для Telegram и Discord в визуальном редакторе и использовать шаблоны из маркетплейса.",
         ],
       },
       {
@@ -298,7 +298,7 @@ const ru: LegalContent = {
       },
       {
         heading: "3. Допустимое использование",
-        paragraphs: ["Запрещено использовать BotForge, чтобы:"],
+        paragraphs: ["Запрещено использовать AnyConstructor, чтобы:"],
         bullets: [
           "нарушать закон или правила Telegram, Discord и других подключаемых платформ;",
           "рассылать спам, вести массовые нежелательные сообщения или вводить людей в заблуждение о том, кто стоит за ботом;",
@@ -318,7 +318,7 @@ const ru: LegalContent = {
       {
         heading: "5. Доступность и изменения",
         paragraphs: [
-          "Мы стараемся поддерживать BotForge в рабочем состоянии, но не гарантируем бесперебойную работу. Мы можем изменять, приостанавливать или прекращать отдельные функции. Если сервис будет закрыт полностью, мы сообщим об этом заранее, чтобы вы могли экспортировать ботов и данные.",
+          "Мы стараемся поддерживать AnyConstructor в рабочем состоянии, но не гарантируем бесперебойную работу. Мы можем изменять, приостанавливать или прекращать отдельные функции. Если сервис будет закрыт полностью, мы сообщим об этом заранее, чтобы вы могли экспортировать ботов и данные.",
         ],
       },
       {
@@ -336,18 +336,18 @@ const ru: LegalContent = {
       {
         heading: "8. Прекращение",
         paragraphs: [
-          "Вы можете перестать пользоваться BotForge и удалить аккаунт в любой момент. Мы можем приостановить или закрыть аккаунты, которые нарушают эти условия, вредят другим пользователям или создают для нас правовые риски. Положения, которые по смыслу должны действовать после прекращения (например, ограничение ответственности), сохраняют силу.",
+          "Вы можете перестать пользоваться AnyConstructor и удалить аккаунт в любой момент. Мы можем приостановить или закрыть аккаунты, которые нарушают эти условия, вредят другим пользователям или создают для нас правовые риски. Положения, которые по смыслу должны действовать после прекращения (например, ограничение ответственности), сохраняют силу.",
         ],
       },
       {
         heading: "9. Изменения условий",
         paragraphs: [
-          "Мы можем обновлять эти условия. Дата в начале страницы показывает актуальную версию. О существенных изменениях мы сообщим по почте или в приложении до их вступления в силу. Продолжая пользоваться BotForge после этого, вы принимаете обновлённые условия.",
+          "Мы можем обновлять эти условия. Дата в начале страницы показывает актуальную версию. О существенных изменениях мы сообщим по почте или в приложении до их вступления в силу. Продолжая пользоваться AnyConstructor после этого, вы принимаете обновлённые условия.",
         ],
       },
       {
         heading: "10. Связаться с нами",
-        paragraphs: ["Вопросы по условиям? Пишите на support@botforge.app."],
+        paragraphs: ["Вопросы по условиям? Пишите на support@anyconstructor.app."],
       },
     ],
   },

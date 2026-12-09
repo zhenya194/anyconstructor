@@ -161,7 +161,7 @@ async function callOpenRouter(messages: ChatMessage[]): Promise<string> {
       headers: {
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
-        "X-Title": "BotForge",
+        "X-Title": "AnyConstructor",
       },
       body: JSON.stringify({
         model,

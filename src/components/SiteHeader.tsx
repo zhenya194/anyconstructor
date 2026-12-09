@@ -15,7 +15,7 @@ export function SiteHeader({
   return (
     <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
       <Link to="/" className="font-display text-xl font-bold">
-        Bot<span className="text-primary">Forge</span>
+        Any<span className="text-primary">Constructor</span>
       </Link>
       <div className="flex items-center gap-4">
         {showMarketplace && <MarketplaceLink />}

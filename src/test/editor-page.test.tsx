@@ -272,7 +272,7 @@ function makeDataTransfer(payload?: string) {
 
 function dropOn(el: Element, payload: string, clientX = 0, clientY = 0) {
   const dt = makeDataTransfer();
-  dt.setData("application/x-botforge", payload);
+  dt.setData("application/x-anyconstructor", payload);
   fireEvent.drop(el, { dataTransfer: dt, clientX, clientY });
 }
 
@@ -401,7 +401,7 @@ describe("bot editor page: drag and drop", () => {
     });
     const dt = makeDataTransfer();
     fireEvent.dragStart(paletteBtn, { dataTransfer: dt });
-    expect(dt.getData("application/x-botforge")).toBe("new:message");
+    expect(dt.getData("application/x-anyconstructor")).toBe("new:message");
     fireEvent.dragOver(cmdGrid, { dataTransfer: dt });
     fireEvent.dragLeave(cmdGrid);
     fireEvent.drop(cmdGrid, { dataTransfer: dt, clientX: 10, clientY: 10 });
@@ -770,7 +770,7 @@ describe("bot editor page: versions and realtime", () => {
 describe("bot editor page: extra actions", () => {
   it("exposes the route head metadata", () => {
     const head = (Route.options.head as () => { meta: { title?: string }[] })();
-    expect(head.meta[0]?.title).toBe("BotForge");
+    expect(head.meta[0]?.title).toBe("AnyConstructor");
   });
 
   it("warns before unload when the flow is dirty", async () => {

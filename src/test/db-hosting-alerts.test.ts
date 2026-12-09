@@ -4,17 +4,17 @@ import path from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
 /**
- * Integration test against a real throwaway SQLite file (BOTFORGE_DB_PATH).
+ * Integration test against a real throwaway SQLite file (ANYCONSTRUCTOR_DB_PATH).
  * The rest of the suite mocks the db layer, so this is the only place that
  * exercises the actual SQL of the hosting-alert windows.
  */
-const dir = mkdtempSync(path.join(tmpdir(), "botforge-db-"));
-process.env["BOTFORGE_DB_PATH"] = path.join(dir, "app.db");
+const dir = mkdtempSync(path.join(tmpdir(), "anyconstructor-db-"));
+process.env["ANYCONSTRUCTOR_DB_PATH"] = path.join(dir, "app.db");
 
 const db = await import("@/lib/db.server");
 
 afterAll(() => {
-  delete process.env["BOTFORGE_DB_PATH"];
+  delete process.env["ANYCONSTRUCTOR_DB_PATH"];
   try {
     rmSync(dir, { recursive: true, force: true });
   } catch {

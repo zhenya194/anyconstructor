@@ -11,9 +11,9 @@ import {
   type Platform,
 } from "./flow";
 
-export const FLOW_FILE_FORMAT = "botforge.flow";
+export const FLOW_FILE_FORMAT = "anyconstructor.flow";
 export const FLOW_FILE_VERSION = 1;
-export const FLOW_FILE_EXTENSION = ".botforge.json";
+export const FLOW_FILE_EXTENSION = ".anyconstructor.json";
 
 export type FlowFile = {
   format: typeof FLOW_FILE_FORMAT;

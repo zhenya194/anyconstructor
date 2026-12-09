@@ -48,7 +48,7 @@ export const fr: Translation = {
     demoSubtitle: "bot",
     faq: {
       title: "Questions fréquentes",
-      subtitle: "L'essentiel du fonctionnement de BotForge.",
+      subtitle: "L'essentiel du fonctionnement de AnyConstructor.",
       items: [
         {
           title: "Faut-il savoir coder ?",
@@ -135,7 +135,7 @@ export const fr: Translation = {
     dashboard: "Tableau de bord",
     privacy: "Politique de confidentialité",
     terms: "Conditions d'utilisation",
-    rights: "© 2026 BotForge. Tous droits réservés.",
+    rights: "© 2026 AnyConstructor. Tous droits réservés.",
   },
   errors: {
     emailTaken: "Cet e-mail est déjà utilisé",
@@ -494,7 +494,7 @@ export const fr: Translation = {
     consentConjunction: "et la",
     consentPrivacy: "Politique de confidentialité",
     consentSuffix: "",
-    pageTitle: "Connexion et inscription — BotForge",
+    pageTitle: "Connexion et inscription — AnyConstructor",
     signIn: "Connectez-vous à votre compte",
     signUp: "Créez un compte",
     namePlaceholder: "Nom",
@@ -540,7 +540,7 @@ export const fr: Translation = {
     devCodeNote: (code) => `L'envoi d'e-mails n'est pas configuré. Code de développement : ${code}`,
   },
   dashboard: {
-    pageTitle: "Mes projets — BotForge",
+    pageTitle: "Mes projets — AnyConstructor",
     greeting: (name) => `Bonjour, ${name} !`,
     subtitle: "Vos bots au même endroit.",
     settingsLink: "Paramètres",
@@ -595,7 +595,7 @@ export const fr: Translation = {
     platformLabel: "Plateforme",
     title: "Marketplace",
     subtitle:
-      "Modèles de bots gratuits partagés par la communauté BotForge. Choisissez-en un et commencez à construire.",
+      "Modèles de bots gratuits partagés par la communauté AnyConstructor. Choisissez-en un et commencez à construire.",
     searchPlaceholder: "Rechercher des modèles…",
     filterAll: "Tous",
     categoryLabel: "Catégorie",
@@ -641,7 +641,7 @@ export const fr: Translation = {
     confirmEmailChange: "Confirmer le nouvel e-mail",
     emailChanged: "E-mail mis à jour",
     cancelEmailChange: "Annuler",
-    pageTitle: "Paramètres du compte — BotForge",
+    pageTitle: "Paramètres du compte — AnyConstructor",
     backToBots: "← Bots",
     signOut: "Se déconnecter",
     accountSettings: "Paramètres du compte",
@@ -677,35 +677,35 @@ export const fr: Translation = {
     accountDeleted: "Compte supprimé",
   },
   mails: {
-    emailChangeCodeSubject: "Confirmez votre nouvel e-mail BotForge",
+    emailChangeCodeSubject: "Confirmez votre nouvel e-mail AnyConstructor",
     emailChangeCodeBody: (code, minutes) =>
-      `Code pour changer l'e-mail BotForge : ${code}\n\nSaisissez-le pour modifier votre adresse de connexion. Le code est valable ${minutes} minutes. Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.`,
-    emailChangedSubject: "E-mail BotForge modifié",
+      `Code pour changer l'e-mail AnyConstructor : ${code}\n\nSaisissez-le pour modifier votre adresse de connexion. Le code est valable ${minutes} minutes. Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.`,
+    emailChangedSubject: "E-mail AnyConstructor modifié",
     emailChangedBody: (newEmail) =>
-      `L'e-mail de connexion de votre compte BotForge a été changé en ${newEmail}.\n\nSi ce n'est pas vous, contactez immédiatement le support.`,
-    welcomeSubject: "Bienvenue sur BotForge !",
+      `L'e-mail de connexion de votre compte AnyConstructor a été changé en ${newEmail}.\n\nSi ce n'est pas vous, contactez immédiatement le support.`,
+    welcomeSubject: "Bienvenue sur AnyConstructor !",
     welcomeBody: (name) =>
-      `Bonjour${name ? ` ${name}` : ""} !\n\nMerci de vous être inscrit sur BotForge. Ici, vous pouvez créer des bots pour Telegram et Discord — sans coder.\n\nSi vous avez des questions, écrivez au support.\n\nCordialement,\nl'équipe BotForge`,
+      `Bonjour${name ? ` ${name}` : ""} !\n\nMerci de vous être inscrit sur AnyConstructor. Ici, vous pouvez créer des bots pour Telegram et Discord — sans coder.\n\nSi vous avez des questions, écrivez au support.\n\nCordialement,\nl'équipe AnyConstructor`,
     passwordChangedSubject: "Mot de passe modifié",
     passwordChangedBody:
       "Votre mot de passe a bien été modifié.\n\nSi ce n'était pas vous, rétablissez immédiatement l'accès et contactez le support.",
     passwordResetRequestedSubject: "Réinitialisation du mot de passe",
     passwordResetRequestedBody: (link) =>
-      `Quelqu'un a demandé la réinitialisation du mot de passe de votre compte BotForge.\n\nOuvrez ce lien pour choisir un nouveau mot de passe (valable une heure) :\n${link}\n\nSi ce n'était pas vous, ignorez simplement ce message.`,
+      `Quelqu'un a demandé la réinitialisation du mot de passe de votre compte AnyConstructor.\n\nOuvrez ce lien pour choisir un nouveau mot de passe (valable une heure) :\n${link}\n\nSi ce n'était pas vous, ignorez simplement ce message.`,
     passwordResetDoneBody:
       "Votre mot de passe a été réinitialisé via le lien de récupération.\n\nSi ce n'était pas vous, redemandez une réinitialisation et contactez le support.",
-    signupAttemptSubject: "Tentative d'inscription sur BotForge",
+    signupAttemptSubject: "Tentative d'inscription sur AnyConstructor",
     signupAttemptBody:
-      "Quelqu'un a essayé de créer un compte BotForge avec votre adresse e-mail.\n\nSi c'était vous, connectez-vous simplement. Sinon, changez immédiatement votre mot de passe.",
-    verificationCodeSubject: "Votre code de confirmation BotForge",
+      "Quelqu'un a essayé de créer un compte AnyConstructor avec votre adresse e-mail.\n\nSi c'était vous, connectez-vous simplement. Sinon, changez immédiatement votre mot de passe.",
+    verificationCodeSubject: "Votre code de confirmation AnyConstructor",
     verificationCodeBody: (code, minutes) =>
-      `Votre code de confirmation BotForge : ${code}\n\nLe code est valable ${minutes} minutes. Si vous n'avez pas essayé de vous connecter, changez votre mot de passe.`,
+      `Votre code de confirmation AnyConstructor : ${code}\n\nLe code est valable ${minutes} minutes. Si vous n'avez pas essayé de vous connecter, changez votre mot de passe.`,
     inviteSubject: "Invitation à rejoindre un projet",
     inviteBody: (inviterName, botName) =>
-      `${inviterName} vous a invité à rejoindre le projet-bot « ${botName} » sur BotForge en tant que coauteur. Cliquez sur le bouton ci-dessous pour accepter l'invitation.`,
+      `${inviterName} vous a invité à rejoindre le projet-bot « ${botName} » sur AnyConstructor en tant que coauteur. Cliquez sur le bouton ci-dessous pour accepter l'invitation.`,
     botDownSubject: (botName) => `Le bot « ${botName} » s'est arrêté`,
     botDownBody: (botName, reason, link) =>
-      `Le bot « ${botName} » sur BotForge s'est arrêté de manière inattendue.\n\nRaison :\n${reason}\n\nOuvrez le projet pour consulter le journal et relancer le bot :\n${link}`,
+      `Le bot « ${botName} » sur AnyConstructor s'est arrêté de manière inattendue.\n\nRaison :\n${reason}\n\nOuvrez le projet pour consulter le journal et relancer le bot :\n${link}`,
   },
   mail: {
     title: "Courrier",
@@ -905,7 +905,7 @@ export const fr: Translation = {
     importErrors: {
       empty: "Le fichier est vide.",
       invalidJson: "Le fichier n'est pas un JSON valide.",
-      notFlow: "Le fichier ne contient pas de flux BotForge.",
+      notFlow: "Le fichier ne contient pas de flux AnyConstructor.",
       noContent: "Le flux n'a ni commandes ni blocs d'initialisation.",
       tooLarge: "Le fichier est trop volumineux.",
     },

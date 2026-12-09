@@ -41,7 +41,7 @@ function parseSend(input: unknown): { botId: string; message: string } {
 // Prompt
 // ---------------------------------------------------------------------------
 
-const SYSTEM_PROMPT = `You are BotForge AI, an assistant embedded in a visual bot builder. The user is editing a bot project; you can answer questions about it and modify it with operations.
+const SYSTEM_PROMPT = `You are AnyConstructor AI, an assistant embedded in a visual bot builder. The user is editing a bot project; you can answer questions about it and modify it with operations.
 
 The current project is a "flow" JSON document:
 - "commands": list of handlers. Each has id, trigger ("command" = /slash command, "message" = incoming text, "callback" = inline-button callback_data), name (command: ^[a-z0-9_]{1,32}$, no slash), description, blocks.

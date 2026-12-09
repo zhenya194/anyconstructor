@@ -48,9 +48,9 @@ import {
   normalizeVerificationCode,
 } from "./verification-code";
 
-// `BOTFORGE_DB_PATH` lets integration tests point the layer at a throwaway file.
-const DB_PATH = process.env["BOTFORGE_DB_PATH"]
-  ? path.resolve(process.env["BOTFORGE_DB_PATH"])
+// `ANYCONSTRUCTOR_DB_PATH` lets integration tests point the layer at a throwaway file.
+const DB_PATH = process.env["ANYCONSTRUCTOR_DB_PATH"]
+  ? path.resolve(process.env["ANYCONSTRUCTOR_DB_PATH"])
   : path.resolve(process.cwd(), "data", "app.db");
 mkdirSync(path.dirname(DB_PATH), { recursive: true });
 
@@ -551,7 +551,7 @@ let dummyHash: string | undefined;
  * unknown-account sign-in path costs the same as a real password check.
  */
 export function verifyPasswordDummy(password: string): void {
-  if (!dummyHash) dummyHash = hashPassword("botforge-dummy-password");
+  if (!dummyHash) dummyHash = hashPassword("anyconstructor-dummy-password");
   verifyPassword(password, dummyHash);
 }
 

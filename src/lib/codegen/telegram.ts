@@ -485,7 +485,7 @@ function readme(
   secretsIncluded: boolean,
 ): string {
   const lines = [
-    "# Бот из BotForge",
+    "# Бот из AnyConstructor",
     "",
     "Код на Python 3.14 + Aiogram 3 + python-dotenv.",
     "",
@@ -1123,5 +1123,8 @@ function singleFile(
   lines.push('if __name__ == "__main__":');
   lines.push(`${INDENT}asyncio.run(main())`);
 
-  return pythonFile(`Telegram-бот «${docText(botName)}», собранный в BotForge.`, lines.join("\n"));
+  return pythonFile(
+    `Telegram-бот «${docText(botName)}», собранный в AnyConstructor.`,
+    lines.join("\n"),
+  );
 }

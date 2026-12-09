@@ -544,7 +544,7 @@ function writeProject(opts: StartOptions): void {
   if (webhook) {
     envLines.push(
       "",
-      "# Режим webhook (выдаётся хостингом BotForge)",
+      "# Режим webhook (выдаётся хостингом AnyConstructor)",
       "WEBHOOK_MODE=1",
       `WEBHOOK_PORT=${webhook.port}`,
       `WEBHOOK_PATH=${webhook.path}`,

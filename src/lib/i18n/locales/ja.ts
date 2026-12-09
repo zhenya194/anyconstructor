@@ -48,7 +48,7 @@ export const ja: Translation = {
     demoSubtitle: "ボット",
     faq: {
       title: "よくある質問",
-      subtitle: "BotForge の仕組みについて。",
+      subtitle: "AnyConstructor の仕組みについて。",
       items: [
         {
           title: "プログラミングは必要ですか？",
@@ -132,7 +132,7 @@ export const ja: Translation = {
     dashboard: "ダッシュボード",
     privacy: "プライバシーポリシー",
     terms: "利用規約",
-    rights: "© 2026 BotForge. All rights reserved.",
+    rights: "© 2026 AnyConstructor. All rights reserved.",
   },
   errors: {
     emailTaken: "このメールアドレスは既に使用されています",
@@ -486,7 +486,7 @@ export const ja: Translation = {
     consentConjunction: "と",
     consentPrivacy: "プライバシーポリシー",
     consentSuffix: "に同意します。",
-    pageTitle: "ログインと登録 — BotForge",
+    pageTitle: "ログインと登録 — AnyConstructor",
     signIn: "アカウントにログイン",
     signUp: "アカウントを作成",
     namePlaceholder: "名前",
@@ -531,7 +531,7 @@ export const ja: Translation = {
     devCodeNote: (code) => `メール送信が未設定です。開発用コード：${code}`,
   },
   dashboard: {
-    pageTitle: "マイプロジェクト — BotForge",
+    pageTitle: "マイプロジェクト — AnyConstructor",
     greeting: (name) => `こんにちは、${name}さん！`,
     subtitle: "すべてのボットをひとつの場所に。",
     settingsLink: "設定",
@@ -583,7 +583,7 @@ export const ja: Translation = {
     platformLabel: "プラットフォーム",
     title: "テンプレート市場",
     subtitle:
-      "BotForge コミュニティによる無料のボットテンプレート。ひとつ選んですぐに始められます。",
+      "AnyConstructor コミュニティによる無料のボットテンプレート。ひとつ選んですぐに始められます。",
     searchPlaceholder: "テンプレートを検索…",
     filterAll: "すべて",
     categoryLabel: "カテゴリ",
@@ -628,7 +628,7 @@ export const ja: Translation = {
     confirmEmailChange: "新しいメールアドレスを確認",
     emailChanged: "メールアドレスを更新しました",
     cancelEmailChange: "キャンセル",
-    pageTitle: "アカウント設定 — BotForge",
+    pageTitle: "アカウント設定 — AnyConstructor",
     backToBots: "← ボット",
     signOut: "ログアウト",
     accountSettings: "アカウント設定",
@@ -664,35 +664,35 @@ export const ja: Translation = {
     accountDeleted: "アカウントを削除しました",
   },
   mails: {
-    emailChangeCodeSubject: "新しい BotForge メールアドレスの確認",
+    emailChangeCodeSubject: "新しい AnyConstructor メールアドレスの確認",
     emailChangeCodeBody: (code, minutes) =>
-      `BotForge のメールアドレス変更コード：${code}\n\nサインイン用アドレスを変更するには入力してください。コードの有効期限は ${minutes} 分です。変更をリクエストしていない場合は、このメッセージを無視してください。`,
-    emailChangedSubject: "BotForge のメールアドレスが変更されました",
+      `AnyConstructor のメールアドレス変更コード：${code}\n\nサインイン用アドレスを変更するには入力してください。コードの有効期限は ${minutes} 分です。変更をリクエストしていない場合は、このメッセージを無視してください。`,
+    emailChangedSubject: "AnyConstructor のメールアドレスが変更されました",
     emailChangedBody: (newEmail) =>
-      `BotForge アカウントのサインイン用メールアドレスが ${newEmail} に変更されました。\n\n心当たりがない場合は、すぐにサポートへご連絡ください。`,
-    welcomeSubject: "BotForge へようこそ！",
+      `AnyConstructor アカウントのサインイン用メールアドレスが ${newEmail} に変更されました。\n\n心当たりがない場合は、すぐにサポートへご連絡ください。`,
+    welcomeSubject: "AnyConstructor へようこそ！",
     welcomeBody: (name) =>
-      `こんにちは${name ? `、${name}さん` : ""}！\n\nBotForge へのご登録ありがとうございます。Telegram と Discord のボットを、プログラミングなしで作成できます。\n\nご質問があればサポートまでお問い合わせください。\n\nBotForge チーム`,
+      `こんにちは${name ? `、${name}さん` : ""}！\n\nAnyConstructor へのご登録ありがとうございます。Telegram と Discord のボットを、プログラミングなしで作成できます。\n\nご質問があればサポートまでお問い合わせください。\n\nAnyConstructor チーム`,
     passwordChangedSubject: "パスワードを変更しました",
     passwordChangedBody:
       "パスワードが正常に変更されました。\n\n心当たりがない場合は、すぐにアクセスを回復し、サポートまでご連絡ください。",
     passwordResetRequestedSubject: "パスワードのリセット",
     passwordResetRequestedBody: (link) =>
-      `BotForge アカウントのパスワード再設定がリクエストされました。\n\n次のリンクを開いて新しいパスワードを設定してください（1時間有効）：\n${link}\n\n心当たりがない場合は、このメールを無視してください。`,
+      `AnyConstructor アカウントのパスワード再設定がリクエストされました。\n\n次のリンクを開いて新しいパスワードを設定してください（1時間有効）：\n${link}\n\n心当たりがない場合は、このメールを無視してください。`,
     passwordResetDoneBody:
       "再設定リンクからパスワードが変更されました。\n\n心当たりがない場合は、もう一度リセットをリクエストし、サポートまでご連絡ください。",
-    signupAttemptSubject: "BotForge への登録試行",
+    signupAttemptSubject: "AnyConstructor への登録試行",
     signupAttemptBody:
-      "あなたのメールアドレスで BotForge アカウントの作成が試行されました。\n\nご本人の場合はそのままログインしてください。心当たりがない場合は、すぐにパスワードを変更してください。",
-    verificationCodeSubject: "BotForge の確認コード",
+      "あなたのメールアドレスで AnyConstructor アカウントの作成が試行されました。\n\nご本人の場合はそのままログインしてください。心当たりがない場合は、すぐにパスワードを変更してください。",
+    verificationCodeSubject: "AnyConstructor の確認コード",
     verificationCodeBody: (code, minutes) =>
-      `BotForge の確認コード：${code}\n\nコードは${minutes}分間有効です。ログインを試みていない場合は、パスワードを変更してください。`,
+      `AnyConstructor の確認コード：${code}\n\nコードは${minutes}分間有効です。ログインを試みていない場合は、パスワードを変更してください。`,
     inviteSubject: "プロジェクトへの招待",
     inviteBody: (inviterName, botName) =>
-      `${inviterName} さんが BotForge のボットプロジェクト「${botName}」に共同編集者として招待しています。下のボタンを押して招待を承認してください。`,
+      `${inviterName} さんが AnyConstructor のボットプロジェクト「${botName}」に共同編集者として招待しています。下のボタンを押して招待を承認してください。`,
     botDownSubject: (botName) => `ボット「${botName}」が停止しました`,
     botDownBody: (botName, reason, link) =>
-      `BotForge のボット「${botName}」が予期せず停止しました。\n\n理由：\n${reason}\n\nプロジェクトを開いてログを確認し、ボットを再起動してください：\n${link}`,
+      `AnyConstructor のボット「${botName}」が予期せず停止しました。\n\n理由：\n${reason}\n\nプロジェクトを開いてログを確認し、ボットを再起動してください：\n${link}`,
   },
   mail: {
     title: "メール",
@@ -892,7 +892,7 @@ export const ja: Translation = {
     importErrors: {
       empty: "ファイルが空です。",
       invalidJson: "ファイルが有効な JSON ではありません。",
-      notFlow: "ファイルに BotForge のフローが含まれていません。",
+      notFlow: "ファイルに AnyConstructor のフローが含まれていません。",
       noContent: "フローにコマンドも初期化ブロックもありません。",
       tooLarge: "ファイルが大きすぎます。",
     },

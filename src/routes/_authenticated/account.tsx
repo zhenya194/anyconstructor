@@ -29,8 +29,8 @@ import { localizeServerError, useTranslation, LOCALES, type Locale } from "@/lib
 export const Route = createFileRoute("/_authenticated/account")({
   head: () => ({
     meta: [
-      { title: "BotForge" },
-      { property: "og:title", content: "BotForge" },
+      { title: "AnyConstructor" },
+      { property: "og:title", content: "AnyConstructor" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],

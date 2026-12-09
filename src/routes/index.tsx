@@ -9,12 +9,12 @@ import { useTranslation, type DemoBot } from "@/lib/i18n";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "BotForge" },
+      { title: "AnyConstructor" },
       {
         name: "description",
         content: "Visual constructor for Telegram and Discord bots",
       },
-      { property: "og:title", content: "BotForge" },
+      { property: "og:title", content: "AnyConstructor" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

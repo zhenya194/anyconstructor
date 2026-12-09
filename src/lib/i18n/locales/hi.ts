@@ -50,7 +50,7 @@ export const hi: Translation = {
     demoSubtitle: "बॉट",
     faq: {
       title: "अक्सर पूछे जाने वाले प्रश्न",
-      subtitle: "BotForge कैसे काम करता है, इसकी मुख्य बातें।",
+      subtitle: "AnyConstructor कैसे काम करता है, इसकी मुख्य बातें।",
       items: [
         {
           title: "क्या मुझे कोडिंग आनी चाहिए?",
@@ -139,7 +139,7 @@ export const hi: Translation = {
     dashboard: "डैशबोर्ड",
     privacy: "गोपनीयता नीति",
     terms: "उपयोग की शर्तें",
-    rights: "© 2026 BotForge. सर्वाधिकार सुरक्षित।",
+    rights: "© 2026 AnyConstructor. सर्वाधिकार सुरक्षित।",
   },
   errors: {
     emailTaken: "यह ईमेल पहले से उपयोग में है",
@@ -485,7 +485,7 @@ export const hi: Translation = {
     consentConjunction: "और",
     consentPrivacy: "गोपनीयता नीति",
     consentSuffix: "से सहमत हूँ।",
-    pageTitle: "साइन इन और साइन अप — BotForge",
+    pageTitle: "साइन इन और साइन अप — AnyConstructor",
     signIn: "अपने खाते में साइन इन करें",
     signUp: "खाता बनाएँ",
     namePlaceholder: "नाम",
@@ -529,7 +529,7 @@ export const hi: Translation = {
     devCodeNote: (code) => `ईमेल भेजना कॉन्फ़िगर नहीं है। डेवलपमेंट कोड: ${code}`,
   },
   dashboard: {
-    pageTitle: "मेरे प्रोजेक्ट — BotForge",
+    pageTitle: "मेरे प्रोजेक्ट — AnyConstructor",
     greeting: (name) => `नमस्ते, ${name}!`,
     subtitle: "आपके बॉट एक ही जगह।",
     settingsLink: "सेटिंग्स",
@@ -581,7 +581,7 @@ export const hi: Translation = {
     platformLabel: "प्लेटफ़ॉर्म",
     title: "मार्केटप्लेस",
     subtitle:
-      "BotForge समुदाय द्वारा साझा किए गए मुफ़्त बॉट टेम्पलेट। एक चुनें और बनाना शुरू करें।",
+      "AnyConstructor समुदाय द्वारा साझा किए गए मुफ़्त बॉट टेम्पलेट। एक चुनें और बनाना शुरू करें।",
     searchPlaceholder: "टेम्पलेट खोजें…",
     filterAll: "सभी",
     categoryLabel: "श्रेणी",
@@ -626,7 +626,7 @@ export const hi: Translation = {
     confirmEmailChange: "नया ईमेल पुष्टि करें",
     emailChanged: "ईमेल अपडेट हुआ",
     cancelEmailChange: "रद्द करें",
-    pageTitle: "खाता सेटिंग्स — BotForge",
+    pageTitle: "खाता सेटिंग्स — AnyConstructor",
     backToBots: "← बॉट",
     signOut: "साइन आउट",
     accountSettings: "खाता सेटिंग्स",
@@ -661,35 +661,35 @@ export const hi: Translation = {
     accountDeleted: "खाता हटा दिया गया",
   },
   mails: {
-    emailChangeCodeSubject: "अपना नया BotForge ईमेल पुष्टि करें",
+    emailChangeCodeSubject: "अपना नया AnyConstructor ईमेल पुष्टि करें",
     emailChangeCodeBody: (code, minutes) =>
-      `BotForge ईमेल बदलने का कोड: ${code}\n\nअपना साइन-इन पता बदलने के लिए इसे दर्ज करें। कोड ${minutes} मिनट तक मान्य है। यदि आपने यह बदलाव नहीं मांगा, तो इस संदेश को अनदेखा करें।`,
-    emailChangedSubject: "BotForge ईमेल बदला गया",
+      `AnyConstructor ईमेल बदलने का कोड: ${code}\n\nअपना साइन-इन पता बदलने के लिए इसे दर्ज करें। कोड ${minutes} मिनट तक मान्य है। यदि आपने यह बदलाव नहीं मांगा, तो इस संदेश को अनदेखा करें।`,
+    emailChangedSubject: "AnyConstructor ईमेल बदला गया",
     emailChangedBody: (newEmail) =>
-      `आपके BotForge खाते का साइन-इन ईमेल ${newEmail} में बदल दिया गया है।\n\nयदि यह आपने नहीं किया, तो तुरंत सहायता से संपर्क करें।`,
-    welcomeSubject: "BotForge में आपका स्वागत है!",
+      `आपके AnyConstructor खाते का साइन-इन ईमेल ${newEmail} में बदल दिया गया है।\n\nयदि यह आपने नहीं किया, तो तुरंत सहायता से संपर्क करें।`,
+    welcomeSubject: "AnyConstructor में आपका स्वागत है!",
     welcomeBody: (name) =>
-      `नमस्ते${name ? `, ${name}` : ""}!\n\nBotForge में साइन अप करने के लिए धन्यवाद। यहाँ आप Telegram और Discord के लिए बॉट बना सकते हैं — बिना कोडिंग।\n\nकोई प्रश्न हो तो सहायता टीम को लिखें।\n\nशुभकामनाएँ,\nBotForge टीम`,
+      `नमस्ते${name ? `, ${name}` : ""}!\n\nAnyConstructor में साइन अप करने के लिए धन्यवाद। यहाँ आप Telegram और Discord के लिए बॉट बना सकते हैं — बिना कोडिंग।\n\nकोई प्रश्न हो तो सहायता टीम को लिखें।\n\nशुभकामनाएँ,\nAnyConstructor टीम`,
     passwordChangedSubject: "पासवर्ड बदला गया",
     passwordChangedBody:
       "आपका पासवर्ड सफलतापूर्वक बदल दिया गया है।\n\nयदि आपने नहीं किया, तो तुरंत पहुँच बहाल करें और सहायता से संपर्क करें।",
     passwordResetRequestedSubject: "पासवर्ड रीसेट",
     passwordResetRequestedBody: (link) =>
-      `किसी ने आपके BotForge खाते के लिए पासवर्ड रीसेट का अनुरोध किया है।\n\nनया पासवर्ड चुनने के लिए यह लिंक खोलें (एक घंटे के लिए वैध):\n${link}\n\nयदि आपने नहीं किया, तो इस संदेश को अनदेखा करें।`,
+      `किसी ने आपके AnyConstructor खाते के लिए पासवर्ड रीसेट का अनुरोध किया है।\n\nनया पासवर्ड चुनने के लिए यह लिंक खोलें (एक घंटे के लिए वैध):\n${link}\n\nयदि आपने नहीं किया, तो इस संदेश को अनदेखा करें।`,
     passwordResetDoneBody:
       "रिकवरी लिंक के माध्यम से आपका पासवर्ड रीसेट कर दिया गया है।\n\nयदि आपने नहीं किया, तो फिर से रीसेट का अनुरोध करें और सहायता से संपर्क करें।",
-    signupAttemptSubject: "BotForge पर साइनअप का प्रयास",
+    signupAttemptSubject: "AnyConstructor पर साइनअप का प्रयास",
     signupAttemptBody:
-      "किसी ने आपके ईमेल पते से BotForge खाता बनाने का प्रयास किया।\n\nयदि यह आप थे, तो बस साइन इन करें। नहीं तो तुरंत अपना पासवर्ड बदलें।",
-    verificationCodeSubject: "आपका BotForge पुष्टिकरण कोड",
+      "किसी ने आपके ईमेल पते से AnyConstructor खाता बनाने का प्रयास किया।\n\nयदि यह आप थे, तो बस साइन इन करें। नहीं तो तुरंत अपना पासवर्ड बदलें।",
+    verificationCodeSubject: "आपका AnyConstructor पुष्टिकरण कोड",
     verificationCodeBody: (code, minutes) =>
-      `आपका BotForge पुष्टिकरण कोड: ${code}\n\nकोड ${minutes} मिनट के लिए वैध है। यदि आपने साइन इन करने की कोशिश नहीं की, तो अपना पासवर्ड बदलें।`,
+      `आपका AnyConstructor पुष्टिकरण कोड: ${code}\n\nकोड ${minutes} मिनट के लिए वैध है। यदि आपने साइन इन करने की कोशिश नहीं की, तो अपना पासवर्ड बदलें।`,
     inviteSubject: "प्रोजेक्ट में शामिल होने का आमंत्रण",
     inviteBody: (inviterName, botName) =>
-      `${inviterName} ने आपको BotForge पर प्रोजेक्ट-बॉट “${botName}” में सह-लेखक के रूप में आमंत्रित किया है। आमंत्रण स्वीकार करने के लिए नीचे बटन पर क्लिक करें।`,
+      `${inviterName} ने आपको AnyConstructor पर प्रोजेक्ट-बॉट “${botName}” में सह-लेखक के रूप में आमंत्रित किया है। आमंत्रण स्वीकार करने के लिए नीचे बटन पर क्लिक करें।`,
     botDownSubject: (botName) => `बॉट “${botName}” रुक गया`,
     botDownBody: (botName, reason, link) =>
-      `BotForge पर बॉट “${botName}” अचानक रुक गया।\n\nकारण:\n${reason}\n\nलॉग देखने और बॉट फिर शुरू करने के लिए प्रोजेक्ट खोलें:\n${link}`,
+      `AnyConstructor पर बॉट “${botName}” अचानक रुक गया।\n\nकारण:\n${reason}\n\nलॉग देखने और बॉट फिर शुरू करने के लिए प्रोजेक्ट खोलें:\n${link}`,
   },
   mail: {
     title: "मेल",
@@ -887,7 +887,7 @@ export const hi: Translation = {
     importErrors: {
       empty: "फ़ाइल खाली है।",
       invalidJson: "फ़ाइल मान्य JSON नहीं है।",
-      notFlow: "फ़ाइल में BotForge फ़्लो नहीं है।",
+      notFlow: "फ़ाइल में AnyConstructor फ़्लो नहीं है।",
       noContent: "फ़्लो में कोई कमांड या इनिशियलाइज़ेशन ब्लॉक नहीं है।",
       tooLarge: "फ़ाइल बहुत बड़ी है।",
     },

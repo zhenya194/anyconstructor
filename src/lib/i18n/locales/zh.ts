@@ -47,7 +47,7 @@ export const zh: Translation = {
     demoSubtitle: "机器人",
     faq: {
       title: "常见问题",
-      subtitle: "关于 BotForge 工作原理的关键信息。",
+      subtitle: "关于 AnyConstructor 工作原理的关键信息。",
       items: [
         {
           title: "需要会编程吗？",
@@ -131,7 +131,7 @@ export const zh: Translation = {
     dashboard: "控制台",
     privacy: "隐私政策",
     terms: "使用条款",
-    rights: "© 2026 BotForge. 保留所有权利。",
+    rights: "© 2026 AnyConstructor. 保留所有权利。",
   },
   errors: {
     emailTaken: "该邮箱已被使用",
@@ -467,7 +467,7 @@ export const zh: Translation = {
     consentConjunction: "和",
     consentPrivacy: "隐私政策",
     consentSuffix: "",
-    pageTitle: "登录与注册 — BotForge",
+    pageTitle: "登录与注册 — AnyConstructor",
     signIn: "登录你的账户",
     signUp: "创建账户",
     namePlaceholder: "姓名",
@@ -509,7 +509,7 @@ export const zh: Translation = {
     devCodeNote: (code) => `邮件发送尚未配置。开发验证码：${code}`,
   },
   dashboard: {
-    pageTitle: "我的项目 — BotForge",
+    pageTitle: "我的项目 — AnyConstructor",
     greeting: (name) => `你好，${name}！`,
     subtitle: "你的所有机器人集中一处。",
     settingsLink: "设置",
@@ -560,7 +560,7 @@ export const zh: Translation = {
   marketplace: {
     platformLabel: "平台",
     title: "模板市场",
-    subtitle: "来自 BotForge 社区的免费机器人模板。选择一个即可开始创作。",
+    subtitle: "来自 AnyConstructor 社区的免费机器人模板。选择一个即可开始创作。",
     searchPlaceholder: "搜索模板…",
     filterAll: "全部",
     categoryLabel: "分类",
@@ -604,7 +604,7 @@ export const zh: Translation = {
     confirmEmailChange: "确认新邮箱",
     emailChanged: "邮箱已更新",
     cancelEmailChange: "取消",
-    pageTitle: "账户设置 — BotForge",
+    pageTitle: "账户设置 — AnyConstructor",
     backToBots: "← 机器人",
     signOut: "退出登录",
     accountSettings: "账户设置",
@@ -638,35 +638,35 @@ export const zh: Translation = {
     accountDeleted: "账户已删除",
   },
   mails: {
-    emailChangeCodeSubject: "确认你的新 BotForge 邮箱",
+    emailChangeCodeSubject: "确认你的新 AnyConstructor 邮箱",
     emailChangeCodeBody: (code, minutes) =>
-      `BotForge 邮箱更改验证码：${code}\n\n输入验证码以更改登录邮箱。验证码 ${minutes} 分钟内有效。如果不是你本人操作，请忽略此邮件。`,
-    emailChangedSubject: "BotForge 邮箱已更改",
+      `AnyConstructor 邮箱更改验证码：${code}\n\n输入验证码以更改登录邮箱。验证码 ${minutes} 分钟内有效。如果不是你本人操作，请忽略此邮件。`,
+    emailChangedSubject: "AnyConstructor 邮箱已更改",
     emailChangedBody: (newEmail) =>
-      `你的 BotForge 账户登录邮箱已更改为 ${newEmail}。\n\n如果不是你本人操作，请立即联系支持团队。`,
-    welcomeSubject: "欢迎来到 BotForge！",
+      `你的 AnyConstructor 账户登录邮箱已更改为 ${newEmail}。\n\n如果不是你本人操作，请立即联系支持团队。`,
+    welcomeSubject: "欢迎来到 AnyConstructor！",
     welcomeBody: (name) =>
-      `你好${name ? `，${name}` : ""}！\n\n感谢注册 BotForge。在这里你可以为 Telegram 和 Discord 创建机器人——无需编程。\n\n如有问题，请联系支持团队。\n\n此致，\nBotForge 团队`,
+      `你好${name ? `，${name}` : ""}！\n\n感谢注册 AnyConstructor。在这里你可以为 Telegram 和 Discord 创建机器人——无需编程。\n\n如有问题，请联系支持团队。\n\n此致，\nAnyConstructor 团队`,
     passwordChangedSubject: "密码已更改",
     passwordChangedBody:
       "你的密码已成功更改。\n\n如果不是你本人操作，请立即恢复访问并联系支持团队。",
     passwordResetRequestedSubject: "密码重置",
     passwordResetRequestedBody: (link) =>
-      `有人请求重置你 BotForge 账户的密码。\n\n打开此链接选择新密码（一小时内有效）：\n${link}\n\n如果不是你本人操作，请忽略此邮件。`,
+      `有人请求重置你 AnyConstructor 账户的密码。\n\n打开此链接选择新密码（一小时内有效）：\n${link}\n\n如果不是你本人操作，请忽略此邮件。`,
     passwordResetDoneBody:
       "你的密码已通过重置链接更改。\n\n如果不是你本人操作，请重新申请重置并联系支持团队。",
-    signupAttemptSubject: "BotForge 注册尝试",
+    signupAttemptSubject: "AnyConstructor 注册尝试",
     signupAttemptBody:
-      "有人尝试使用你的邮箱创建 BotForge 账户。\n\n如果是你本人，直接登录即可。如果不是，请立即更改密码。",
-    verificationCodeSubject: "你的 BotForge 验证码",
+      "有人尝试使用你的邮箱创建 AnyConstructor 账户。\n\n如果是你本人，直接登录即可。如果不是，请立即更改密码。",
+    verificationCodeSubject: "你的 AnyConstructor 验证码",
     verificationCodeBody: (code, minutes) =>
-      `你的 BotForge 验证码：${code}\n\n验证码 ${minutes} 分钟内有效。如果你没有尝试登录，请更改密码。`,
+      `你的 AnyConstructor 验证码：${code}\n\n验证码 ${minutes} 分钟内有效。如果你没有尝试登录，请更改密码。`,
     inviteSubject: "项目邀请",
     inviteBody: (inviterName, botName) =>
-      `${inviterName} 邀请你作为协作者加入 BotForge 上的机器人项目「${botName}」。点击下方按钮接受邀请。`,
+      `${inviterName} 邀请你作为协作者加入 AnyConstructor 上的机器人项目「${botName}」。点击下方按钮接受邀请。`,
     botDownSubject: (botName) => `机器人「${botName}」已停止`,
     botDownBody: (botName, reason, link) =>
-      `BotForge 上的机器人「${botName}」意外停止。\n\n原因：\n${reason}\n\n打开项目查看日志并重启机器人：\n${link}`,
+      `AnyConstructor 上的机器人「${botName}」意外停止。\n\n原因：\n${reason}\n\n打开项目查看日志并重启机器人：\n${link}`,
   },
   mail: {
     title: "邮件",
@@ -862,7 +862,7 @@ export const zh: Translation = {
     importErrors: {
       empty: "文件为空。",
       invalidJson: "文件不是有效的 JSON。",
-      notFlow: "文件不包含 BotForge 流程。",
+      notFlow: "文件不包含 AnyConstructor 流程。",
       noContent: "流程中没有命令或初始化模块。",
       tooLarge: "文件过大。",
     },

@@ -18,8 +18,8 @@ import { MailButton } from "@/components/MailButton";
 export const Route = createFileRoute("/_authenticated/sessions")({
   head: () => ({
     meta: [
-      { title: "BotForge" },
-      { property: "og:title", content: "BotForge" },
+      { title: "AnyConstructor" },
+      { property: "og:title", content: "AnyConstructor" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
