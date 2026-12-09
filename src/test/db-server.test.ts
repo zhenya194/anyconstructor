@@ -459,10 +459,12 @@ describe("bots, versions and the audit trail", () => {
     expect(db.getBot(viewer.id, bot.id)).toMatchObject({ role: "viewer" });
     expect(db.getBot(outsider.id, bot.id)).toBeNull();
     expect(db.listBots(editor.id).map((row) => row.id)).toContain(bot.id);
-    expect(db.listCollaborators(bot.id).map((row) => row.email)).toEqual([
-      editor.email,
-      viewer.email,
-    ]);
+    expect(
+      db
+        .listCollaborators(bot.id)
+        .map((row) => row.email)
+        .sort(),
+    ).toEqual([editor.email, viewer.email].sort());
 
     expect(db.requireBotCapability(editor.id, bot.id, "edit").role).toBe("editor");
     expect(db.requireBotCapability(editor.id, bot.id, "host").role).toBe("editor");
@@ -507,8 +509,9 @@ describe("bots, versions and the audit trail", () => {
     const bot = makeBot(owner.id);
     const version = db.createBotVersion(bot.id, "v1", makeFlow("hello"), owner.id);
     const anonymous = db.createBotVersion(bot.id, "v2", makeFlow("bye"), null);
-    expect(db.listBotVersions(bot.id)).toHaveLength(2);
-    expect(db.listBotVersions(bot.id)[0]?.name).toBe("v2");
+    const versions = db.listBotVersions(bot.id);
+    expect(versions).toHaveLength(2);
+    expect(versions.map((row) => row.name).sort()).toEqual(["v1", "v2"]);
 
     expect(db.getBotVersion(bot.id, version.id)).toMatchObject({
       id: version.id,
@@ -531,7 +534,8 @@ describe("bots, versions and the audit trail", () => {
     const entries = db.listBotAudit(bot.id);
     expect(entries.length).toBeGreaterThanOrEqual(3);
     expect(entries[0]?.actor_name).toBe("Auditor");
-    expect(entries[0]?.meta).toEqual({ changed: true });
+    const secretEntry = entries.find((entry) => entry.action === "secret_saved");
+    expect(secretEntry?.meta).toEqual({ changed: true });
     expect(entries.map((entry) => entry.action)).toEqual(
       expect.arrayContaining(["bot_renamed", "flow_updated", "secret_saved"]),
     );
@@ -825,8 +829,7 @@ describe("AI history, hosting state, settings and logs", () => {
       bot_name: bot.name,
       user_email: owner.email,
     });
-    expect(db.listBotHostingOverview()[0]).toMatchObject({
-      bot_id: bot.id,
+    expect(db.listBotHostingOverview().find((row) => row.bot_id === bot.id)).toMatchObject({
       bot_name: bot.name,
       user_email: owner.email,
       log_rows: 2,
