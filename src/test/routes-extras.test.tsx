@@ -818,7 +818,7 @@ describe("auth extra branches", () => {
 
     fireEvent.click(screen.getByRole("button", { name: en.auth.resendCode }));
     await waitFor(() => expect(resendEmailCode).toHaveBeenCalled());
-    expect(screen.getByText(en.auth.devCodeNote("654321"))).toBeInTheDocument();
+    expect(await screen.findByText(en.auth.devCodeNote("654321"))).toBeInTheDocument();
   });
 
   it("signs up with consent and shows reset links", async () => {
