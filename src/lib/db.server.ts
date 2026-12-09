@@ -48,7 +48,10 @@ import {
   normalizeVerificationCode,
 } from "./verification-code";
 
-const DB_PATH = path.resolve(process.cwd(), "data", "app.db");
+// `BOTFORGE_DB_PATH` lets integration tests point the layer at a throwaway file.
+const DB_PATH = process.env["BOTFORGE_DB_PATH"]
+  ? path.resolve(process.env["BOTFORGE_DB_PATH"])
+  : path.resolve(process.cwd(), "data", "app.db");
 mkdirSync(path.dirname(DB_PATH), { recursive: true });
 
 const db = new DatabaseSync(DB_PATH);
@@ -2765,11 +2768,13 @@ export function addBotHostingAlert(input: {
     input.message.slice(0, 4000),
     createdAt,
   );
+  // Trim by id, not by created_at: alerts raised in the same millisecond share a
+  // timestamp, so a created_at threshold keeps the whole burst and the table grows.
   db.prepare(
     `DELETE FROM bot_hosting_alerts
-     WHERE bot_id = ? AND created_at < (
-       SELECT created_at FROM bot_hosting_alerts WHERE bot_id = ?
-       ORDER BY created_at DESC LIMIT 1 OFFSET ?
+     WHERE bot_id = ? AND id NOT IN (
+       SELECT id FROM bot_hosting_alerts WHERE bot_id = ?
+       ORDER BY created_at DESC, id DESC LIMIT ?
      )`,
   ).run(input.botId, input.botId, HOSTING_ALERTS_PER_BOT);
 }
