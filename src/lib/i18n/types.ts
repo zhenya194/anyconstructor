@@ -535,6 +535,11 @@ export interface Translation {
     displayNameTooLong: string;
     passwordTooLong: string;
     flowTooLarge: string;
+    /** Uploaded media file exceeds the per-kind size cap (size, limit in bytes). */
+    mediaTooLarge: (size: number, limit: number) => string;
+    mediaTypeMismatch: string;
+    mediaNotFound: string;
+    mediaEmpty: string;
     inviteExpired: string;
     /** Command name must be a safe Telegram/Discord identifier. */
     invalidCommandName: string;
@@ -588,6 +593,34 @@ export interface Translation {
       botLast: string;
       user: string;
       hint: string;
+    };
+    editMessage: {
+      textPlaceholder: string;
+      hint: string;
+    };
+    media: {
+      attach: string;
+      remove: string;
+      kind: string;
+      sourceUrl: string;
+      sourceFileId: string;
+      sourceFile: string;
+      urlPlaceholder: string;
+      fileIdPlaceholder: string;
+      chooseFile: string;
+      uploading: string;
+      /** Max-size hint shown under the upload control (limit formatted by the caller). */
+      limitHint: (limit: string) => string;
+      /** Compact label of an attached uploaded file. */
+      fileAttached: string;
+      kinds: {
+        photo: string;
+        video: string;
+        animation: string;
+        document: string;
+        audio: string;
+        sticker: string;
+      };
     };
     httpRequest: {
       bodyPlaceholder: string;
@@ -745,6 +778,8 @@ export interface Translation {
     askSaves: string;
     intoVariable: (name: string) => string;
     pinNote: string;
+    editNote: string;
+    mediaNote: string;
     deletePrefix: string;
     deleteUserMessage: string;
     deleteBotMessage: string;
@@ -785,6 +820,7 @@ export interface Translation {
     reactionNote: (emoji: string, big: boolean) => string;
     pinNothing: string;
     deleteNothing: string;
+    editNothing: string;
     httpNoUrl: string;
     httpError: (method: string, url: string, msg: string) => string;
     /** The sandbox needs the server proxy for secret-bearing requests, but it is unavailable. */
@@ -1027,6 +1063,7 @@ export interface Translation {
       reaction: string;
       pin_message: string;
       delete_message: string;
+      edit_message: string;
       ask: string;
       set_variable: string;
       http_request: string;
