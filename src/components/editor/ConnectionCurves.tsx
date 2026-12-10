@@ -61,120 +61,150 @@ export function ConnectionCurves({
   }, [connections, flow, viewScale, planeRef]);
 
   return (
-    <svg
-      aria-hidden
-      className="pointer-events-none absolute inset-0 z-10 overflow-visible"
-      style={{ width: "100%", height: "100%" }}
-    >
-      <defs>
-        <marker
-          id="conn-arrow"
-          viewBox="0 0 10 10"
-          refX="8"
-          refY="5"
-          markerWidth="7"
-          markerHeight="7"
-          orient="auto-start-reverse"
-        >
-          <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="currentColor" className="text-primary" />
-        </marker>
-      </defs>
+    <>
+      {/*
+        Saved strips are painted *under* the cards (negative z-index): a line crossing a
+        card must never steal the pointer from it, otherwise dragging a block that sits
+        below a connection stops working. Only the exposed parts of a curve in the gaps
+        stay hoverable for the delete button.
+      */}
+      <svg
+        aria-hidden
+        data-connection-layer="saved"
+        className="pointer-events-none absolute inset-0 -z-10 overflow-visible"
+        style={{ width: "100%", height: "100%" }}
+      >
+        <defs>
+          <marker
+            id="conn-arrow"
+            viewBox="0 0 10 10"
+            refX="8"
+            refY="5"
+            markerWidth="7"
+            markerHeight="7"
+            orient="auto-start-reverse"
+          >
+            <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="currentColor" className="text-primary" />
+          </marker>
+        </defs>
 
-      {/* Saved connections: a single clean strip with a hover-only delete button. */}
-      {strips.map((strip) => {
-        const path = getCurvedPath(strip.from.x, strip.from.y, strip.to.x, strip.to.y);
-        const mid = getCurveMidpoint(strip.from.x, strip.from.y, strip.to.x, strip.to.y);
+        {/* Saved connections: a single clean strip with a hover-only delete button. */}
+        {strips.map((strip) => {
+          const path = getCurvedPath(strip.from.x, strip.from.y, strip.to.x, strip.to.y);
+          const mid = getCurveMidpoint(strip.from.x, strip.from.y, strip.to.x, strip.to.y);
 
-        return (
-          <g key={strip.id} className="group pointer-events-auto">
-            {/* Wide transparent hit area for the delete button's hover state. */}
+          return (
+            <g key={strip.id} className="group pointer-events-auto">
+              {/* Wide transparent hit area for the delete button's hover state. */}
+              <path
+                d={path}
+                fill="none"
+                stroke="transparent"
+                strokeWidth={20}
+                className="cursor-pointer"
+              />
+
+              <path
+                d={path}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={3}
+                strokeLinecap="round"
+                markerEnd="url(#conn-arrow)"
+                className="text-primary/70 transition-colors group-hover:text-primary"
+              />
+
+              <g
+                transform={`translate(${mid.x}, ${mid.y})`}
+                className="cursor-pointer opacity-0 transition-opacity group-hover:opacity-100"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onDeleteConnection(strip.id);
+                }}
+              >
+                <circle
+                  r={10}
+                  className="fill-background stroke-primary/60 transition-colors hover:fill-destructive hover:stroke-destructive"
+                  strokeWidth={1.5}
+                />
+                <line
+                  x1={-3}
+                  y1={-3}
+                  x2={3}
+                  y2={3}
+                  className="stroke-foreground"
+                  strokeWidth={1.5}
+                  strokeLinecap="round"
+                />
+                <line
+                  x1={3}
+                  y1={-3}
+                  x2={-3}
+                  y2={3}
+                  className="stroke-foreground"
+                  strokeWidth={1.5}
+                  strokeLinecap="round"
+                />
+              </g>
+            </g>
+          );
+        })}
+      </svg>
+
+      {/* Live preview sits above the cards but never intercepts pointers. */}
+      <svg
+        aria-hidden
+        data-connection-layer="live"
+        className="pointer-events-none absolute inset-0 z-20 overflow-visible"
+        style={{ width: "100%", height: "100%" }}
+      >
+        <defs>
+          <marker
+            id="conn-arrow-live"
+            viewBox="0 0 10 10"
+            refX="8"
+            refY="5"
+            markerWidth="7"
+            markerHeight="7"
+            orient="auto-start-reverse"
+          >
+            <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="currentColor" className="text-primary" />
+          </marker>
+        </defs>
+        {/* Live connecting preview strip: solid and glowing once it snaps to a port. */}
+        {connecting && (
+          <>
             <path
-              d={path}
-              fill="none"
-              stroke="transparent"
-              strokeWidth={20}
-              className="cursor-pointer"
-            />
-
-            <path
-              d={path}
+              d={getCurvedPath(
+                connecting.startPos.x,
+                connecting.startPos.y,
+                connecting.currentPos.x,
+                connecting.currentPos.y,
+              )}
               fill="none"
               stroke="currentColor"
-              strokeWidth={3}
+              strokeWidth={connectTarget ? 4 : 3}
+              strokeDasharray={connectTarget ? undefined : "6 6"}
               strokeLinecap="round"
-              markerEnd="url(#conn-arrow)"
-              className="text-primary/70 transition-colors group-hover:text-primary"
+              markerEnd="url(#conn-arrow-live)"
+              className={`pointer-events-none transition-all ${
+                connectTarget
+                  ? "text-primary drop-shadow-[0_0_4px_var(--color-primary)]"
+                  : "text-primary/80"
+              }`}
             />
-
-            <g
-              transform={`translate(${mid.x}, ${mid.y})`}
-              className="cursor-pointer opacity-0 transition-opacity group-hover:opacity-100"
-              onClick={(e) => {
-                e.stopPropagation();
-                onDeleteConnection(strip.id);
-              }}
-            >
+            {connectTarget && (
               <circle
-                r={10}
-                className="fill-background stroke-primary/60 transition-colors hover:fill-destructive hover:stroke-destructive"
-                strokeWidth={1.5}
+                cx={connectTarget.pos.x}
+                cy={connectTarget.pos.y}
+                r={16}
+                className="pointer-events-none fill-primary/25 stroke-primary"
+                strokeWidth={2.5}
               />
-              <line
-                x1={-3}
-                y1={-3}
-                x2={3}
-                y2={3}
-                className="stroke-foreground"
-                strokeWidth={1.5}
-                strokeLinecap="round"
-              />
-              <line
-                x1={3}
-                y1={-3}
-                x2={-3}
-                y2={3}
-                className="stroke-foreground"
-                strokeWidth={1.5}
-                strokeLinecap="round"
-              />
-            </g>
-          </g>
-        );
-      })}
-
-      {/* Live connecting preview strip: solid and glowing once it snaps to a port. */}
-      {connecting && (
-        <>
-          <path
-            d={getCurvedPath(
-              connecting.startPos.x,
-              connecting.startPos.y,
-              connecting.currentPos.x,
-              connecting.currentPos.y,
             )}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={connectTarget ? 4 : 3}
-            strokeDasharray={connectTarget ? undefined : "6 6"}
-            strokeLinecap="round"
-            markerEnd="url(#conn-arrow)"
-            className={`pointer-events-none transition-all ${
-              connectTarget
-                ? "text-primary drop-shadow-[0_0_4px_var(--color-primary)]"
-                : "text-primary/80"
-            }`}
-          />
-          {connectTarget && (
-            <circle
-              cx={connectTarget.pos.x}
-              cy={connectTarget.pos.y}
-              r={16}
-              className="pointer-events-none fill-primary/25 stroke-primary"
-              strokeWidth={2.5}
-            />
-          )}
-        </>
-      )}
-    </svg>
+          </>
+        )}
+      </svg>
+    </>
   );
 }

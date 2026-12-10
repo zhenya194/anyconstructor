@@ -59,6 +59,7 @@ import {
 } from "./meta";
 import { BlockBody } from "./BlockBody";
 import { BlockCard } from "./BlockCard";
+import { PortHandle } from "./PortHandle";
 import { IconBtn } from "./IconBtn";
 import { TileGrid } from "./TileGrid";
 import { NestedBlocks, NestedFooter } from "./blocks/NestedBlocks";
@@ -162,6 +163,21 @@ export function EditorCanvas({
     };
   }, []);
 
+  // A pending «click another port» strip must not survive a press somewhere else:
+  // otherwise the next port press would connect from a stale source.
+  useEffect(() => {
+    if (!connecting) return;
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest("[data-port]")) return;
+      connectCleanupRef.current?.();
+      setConnecting(null);
+      setConnectTarget(null);
+    };
+    window.addEventListener("pointerdown", onPointerDown, true);
+    return () => window.removeEventListener("pointerdown", onPointerDown, true);
+  }, [connecting]);
+
   const addConnection = (fromId: string, toId: string, fromPort?: string, toPort?: string) => {
     if (fromId === toId) return;
     update((f) => {
@@ -226,17 +242,31 @@ export function EditorCanvas({
     return toPlanePoint(r.left + r.width / 2, r.top + r.height / 2);
   };
 
+  /** How close (screen px) a released strip must land to a port to attach to it. */
+  const CONNECT_SNAP_PX = 48;
+
   /**
    * Nearest connectable port to the pointer, measured from the DOM rects instead of
-   * hit-testing: the strip snaps while the cursor is simply near a dot (44 screen px),
-   * so a slightly imprecise release still attaches to the intended port.
+   * hit-testing: the strip snaps while the cursor is simply near a dot, so a slightly
+   * imprecise release still attaches to the intended port.
+   *
+   * During a drag, releasing anywhere over another node card is accepted as that node's
+   * natural port (input for a block, output for a command). Ports are small and a user
+   * aiming at a card should not have to hit a 24 px dot exactly; click-to-connect keeps
+   * the stricter port-only rule so a plain click never creates an accidental link.
    */
-  const portAt = (clientX: number, clientY: number, fromId: string) => {
+  const portAt = (
+    clientX: number,
+    clientY: number,
+    fromId: string,
+    opts: { fallbackToCard?: boolean } = {},
+  ) => {
     const plane = planeRef.current;
     if (!plane) return null;
+    const ports = Array.from(plane.querySelectorAll<HTMLElement>("[data-port]"));
     let best: { nodeId: string; pos: { x: number; y: number } } | null = null;
     let bestDist = Infinity;
-    for (const el of Array.from(plane.querySelectorAll<HTMLElement>("[data-port]"))) {
+    for (const el of ports) {
       const nodeId = el.dataset["nodeId"];
       if (!nodeId || nodeId === fromId) continue;
       const r = el.getBoundingClientRect();
@@ -246,7 +276,32 @@ export function EditorCanvas({
         best = { nodeId, pos: portPlanePos(el) };
       }
     }
-    return best && bestDist <= 44 ? best : null;
+    if (best && bestDist <= CONNECT_SNAP_PX) return best;
+    if (!opts.fallbackToCard) return null;
+
+    // No dot in range: use the innermost node card under the pointer.
+    let node: HTMLElement | null = null;
+    let bestArea = Infinity;
+    for (const el of Array.from(
+      plane.querySelectorAll<HTMLElement>("[data-block-id], [data-card-id]"),
+    )) {
+      const nodeId = el.dataset["blockId"] ?? el.dataset["cardId"];
+      if (!nodeId || nodeId === fromId) continue;
+      const r = el.getBoundingClientRect();
+      if (clientX < r.left || clientX > r.right || clientY < r.top || clientY > r.bottom) continue;
+      const area = r.width * r.height;
+      if (area < bestArea) {
+        bestArea = area;
+        node = el;
+      }
+    }
+    const blockId = node?.dataset["blockId"];
+    const cardId = node?.dataset["cardId"];
+    const nodeId = blockId ?? cardId;
+    if (!nodeId) return null;
+    const portType = blockId ? "in" : "out";
+    const portEl = ports.find((el) => el.dataset["port"] === `${nodeId}:${portType}`) ?? null;
+    return { nodeId, pos: portEl ? portPlanePos(portEl) : { x: clientX, y: clientY } };
   };
 
   /**
@@ -258,6 +313,8 @@ export function EditorCanvas({
   const beginConnect = (e: ReactPointerEvent, fromId: string, fromPort: string = "out") => {
     const plane = planeRef.current;
     if (!plane) return;
+    // One gesture follows one pointer: a second finger must not complete or cancel it.
+    const pointerId = e.pointerId;
     const startPos = portPlanePos(e.currentTarget as HTMLElement);
     const startX = e.clientX;
     const startY = e.clientY;
@@ -267,15 +324,17 @@ export function EditorCanvas({
     document.body.classList.add("select-none");
 
     const cleanup = () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-      window.removeEventListener("pointercancel", cancel);
+      window.removeEventListener("pointermove", move, true);
+      window.removeEventListener("pointerup", up, true);
+      window.removeEventListener("pointercancel", cancel, true);
+      window.removeEventListener("blur", cancel);
       document.body.classList.remove("select-none");
       if (connectCleanupRef.current === cleanup) connectCleanupRef.current = null;
     };
     const move = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
       if (!moved && Math.hypot(ev.clientX - startX, ev.clientY - startY) > 4) moved = true;
-      const hit = portAt(ev.clientX, ev.clientY, fromId);
+      const hit = portAt(ev.clientX, ev.clientY, fromId, { fallbackToCard: true });
       setConnectTarget(hit ? { nodeId: hit.nodeId, pos: hit.pos } : null);
       setConnecting((prev) =>
         prev
@@ -287,7 +346,11 @@ export function EditorCanvas({
       );
     };
     const up = (ev: PointerEvent) => {
-      const hit = portAt(ev.clientX, ev.clientY, fromId);
+      if (ev.pointerId !== pointerId) return;
+      // A deliberate drag may attach to a port or anywhere over the target card.
+      // A plain click only completes on a dot, so clicking a port never links the
+      // block it sits on by accident.
+      const hit = portAt(ev.clientX, ev.clientY, fromId, { fallbackToCard: moved });
       if (hit) {
         cleanup();
         connectNodes(fromId, fromPort, hit.nodeId);
@@ -302,8 +365,8 @@ export function EditorCanvas({
         return;
       }
       // Plain click: keep following the pointer until another port (or Escape) is hit.
-      window.removeEventListener("pointerup", up);
-      window.removeEventListener("pointercancel", cancel);
+      window.removeEventListener("pointerup", up, true);
+      window.removeEventListener("pointercancel", cancel, true);
     };
     const cancel = () => {
       cleanup();
@@ -312,9 +375,11 @@ export function EditorCanvas({
     };
     connectCleanupRef.current?.();
     connectCleanupRef.current = cleanup;
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
-    window.addEventListener("pointercancel", cancel);
+    // Capture phase: child handlers that stop propagation must not strand the gesture.
+    window.addEventListener("pointermove", move, true);
+    window.addEventListener("pointerup", up, true);
+    window.addEventListener("pointercancel", cancel, true);
+    window.addEventListener("blur", cancel);
   };
 
   /** Every port is functional: press one to start a strip, or press another to complete it. */
@@ -793,19 +858,12 @@ export function EditorCanvas({
                     </button>
                   </div>
                   {/* Commands are triggers: the single port is their output. */}
-                  <div
-                    data-port={`${c.id}:out`}
-                    data-port-type="out"
-                    data-node-id={c.id}
-                    title="Выход / Output (потяните, чтобы связать)"
-                    onPointerDown={(e) => {
-                      e.stopPropagation();
-                      handlePortPointerDown(e, c.id, "out");
-                    }}
-                    className="absolute -bottom-3 left-1/2 z-20 flex h-6 w-6 -translate-x-1/2 cursor-crosshair items-center justify-center rounded-full border-2 border-primary bg-background shadow-md transition-all hover:scale-125 hover:bg-primary/20 active:scale-95"
-                  >
-                    <div className="h-2 w-2 rounded-full bg-primary" />
-                  </div>
+                  <PortHandle
+                    nodeId={c.id}
+                    portType="out"
+                    onPointerDown={handlePortPointerDown}
+                    className="-bottom-[22px] left-1/2"
+                  />
                 </div>
 
                 <TileGrid
