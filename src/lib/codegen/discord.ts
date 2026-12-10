@@ -1,4 +1,4 @@
-import type { Block, CommandBlock, Flow } from "../flow";
+import type { Block, CommandBlock, Flow, MediaAttachment } from "../flow";
 import { flowSecretRefs, getCommandBlocks, hasSecretRef } from "../flow";
 import { nestedBlocks } from "../flow/grid";
 import {
@@ -15,6 +15,7 @@ import {
   emitHttpText,
   emitText,
   escapeIdent,
+  mediaRefPath,
   gotoLines,
   hasVarRef,
   initDbDef,
@@ -47,6 +48,7 @@ function discordReadme(
   withDb: boolean,
   secretNames: string[],
   secretsIncluded: boolean,
+  withMedia = false,
 ): string {
   const lines = [
     "# Discord-бот из AnyConstructor",
@@ -78,6 +80,9 @@ function discordReadme(
   lines.push(`5. Запустите бота: \`python ${entry}\`.`);
   if (withDb) {
     lines.push("   Файл базы данных `bot.db` создастся рядом с кодом при первом запуске.");
+  }
+  if (withMedia) {
+    lines.push("   Загруженные медиа лежат в папке `media/` рядом с кодом.");
   }
   lines.push("");
   return lines.join("\n");
@@ -198,6 +203,19 @@ async def wait_for_reply(message: discord.Message) -> str:
     PENDING_REPLIES[uid] = fut
     return await fut`;
 
+/**
+ * Discord attachment expression for a media block: a URL or Telegram file_id
+ * cannot be attached by discord.py, so those become a text link; an uploaded
+ * file is sent as `discord.File` from the project `media/` directory.
+ */
+function discordMediaFileExpr(media: MediaAttachment, ctx: Ctx): string | null {
+  if (media.source === "file") {
+    const projectPath = ctx.mediaPaths?.get(media.file) ?? mediaRefPath(media.file);
+    return `discord.File(${pyStr(projectPath)})`;
+  }
+  return null;
+}
+
 type DiscordNeeds = {
   http: boolean;
   /** True when any block text references {secret:NAME}. */
@@ -214,6 +232,8 @@ type DiscordNeeds = {
   setRole: boolean;
   embed: boolean;
   db: boolean;
+  /** A block attaches an uploaded media file (drives pathlib import in single-file mode). */
+  mediaFile: boolean;
 };
 
 function newDiscordNeeds(): DiscordNeeds {
@@ -232,6 +252,7 @@ function newDiscordNeeds(): DiscordNeeds {
     setRole: false,
     embed: false,
     db: false,
+    mediaFile: false,
   };
 }
 
@@ -239,6 +260,7 @@ function scanDiscordNeeds(blocks: Block[], n: DiscordNeeds): void {
   for (const b of blocks) {
     if (blockTexts(b).some(hasVarRef)) n.fmt = true;
     if (blockTexts(b).some(hasSecretRef)) n.secrets = true;
+    if (b.type === "message" && b.media?.source === "file") n.mediaFile = true;
     switch (b.type) {
       case "buttons":
         if (b.buttons.length > 0) n.buttons = true;
@@ -266,6 +288,10 @@ function scanDiscordNeeds(blocks: Block[], n: DiscordNeeds): void {
         break;
       case "delete_message":
         if (b.target === "bot_last") n.sent = true;
+        break;
+      case "edit_message":
+        n.sent = true;
+        if (b.media?.source === "file") n.mediaFile = true;
         break;
       case "admin_if":
         n.adminIf = true;
@@ -303,6 +329,7 @@ function mergeDiscordNeeds(a: DiscordNeeds, b: DiscordNeeds): DiscordNeeds {
     setRole: a.setRole || b.setRole,
     embed: a.embed || b.embed,
     db: a.db || b.db,
+    mediaFile: a.mediaFile || b.mediaFile,
   };
 }
 
@@ -316,8 +343,17 @@ function renderDiscordBlock(b: Block, level: number, ctx: Ctx, track: boolean): 
   const i = INDENT.repeat(level);
   const lead = track ? "sent_msg = " : "";
   switch (b.type) {
-    case "message":
-      return [`${i}${lead}await message.channel.send(${emitText(b.text)})`];
+    case "message": {
+      if (!b.media) return [`${i}${lead}await message.channel.send(${emitText(b.text)})`];
+      const link = b.media.source === "url" ? b.media.url : b.media.fileId;
+      const fileExpr = discordMediaFileExpr(b.media, ctx);
+      if (fileExpr) {
+        return [`${i}${lead}await message.channel.send(${emitText(b.text)}, file=${fileExpr})`];
+      }
+      return [
+        `${i}${lead}await message.channel.send(${emitText(b.text)}${link ? ` + "\\n" + ${pyStr(link)}` : ""})`,
+      ];
+    }
     case "buttons": {
       if (b.buttons.length === 0)
         return [`${i}${lead}await message.channel.send(${emitText(b.text)})`];
@@ -425,6 +461,20 @@ function renderDiscordBlock(b: Block, level: number, ctx: Ctx, track: boolean): 
         `${i}except discord.DiscordException:`,
         `${i}${INDENT}pass`,
       ];
+    case "edit_message": {
+      const fileExpr = b.media ? discordMediaFileExpr(b.media, ctx) : null;
+      const link = b.media?.source === "url" ? b.media.url : (b.media?.fileId ?? "");
+      const content =
+        link && !fileExpr ? `${emitText(b.text)} + "\\n" + ${pyStr(link)}` : emitText(b.text);
+      const editArgs = fileExpr ? `${content}, attachments=[${fileExpr}]` : content;
+      return [
+        `${i}try:`,
+        `${i}${INDENT}if sent_msg is not None:`,
+        `${i}${INDENT}${INDENT}await sent_msg.edit(content=${editArgs})`,
+        `${i}except discord.DiscordException:`,
+        `${i}${INDENT}pass`,
+      ];
+    }
     case "delete_message":
       return b.target === "user"
         ? [
@@ -767,7 +817,7 @@ export function generateDiscordFiles(
   botName: string,
   rawFlow: Flow,
   style: CodeStyle,
-  opts: { secretValues?: Record<string, string> } = {},
+  opts: { secretValues?: Record<string, string>; mediaPaths?: Map<string, string> } = {},
 ): GeneratedFiles {
   const flow: Flow = {
     ...rawFlow,
@@ -779,7 +829,7 @@ export function generateDiscordFiles(
   const idents = commandIdents(flow);
   const names = flow.commands.map((c) => c.name);
   const modules = style === "multi" ? idents.map((x) => `h_${x}`) : [];
-  const ctx: Ctx = { idents, modules, names };
+  const ctx: Ctx = { idents, modules, names, mediaPaths: opts.mediaPaths };
 
   const allNeeds = flow.commands
     .map((c) => {
@@ -800,6 +850,7 @@ export function generateDiscordFiles(
       needsDb,
       flowSecretRefs(flow),
       opts.secretValues !== undefined,
+      allNeeds.mediaFile,
     ),
   };
 

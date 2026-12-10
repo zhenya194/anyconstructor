@@ -1,4 +1,4 @@
-import type { Block, CommandBlock, Flow, InlineButton } from "../flow";
+import type { Block, CommandBlock, Flow, InlineButton, MediaAttachment } from "../flow";
 import { callbackPayload, flowSecretRefs, getCommandBlocks, hasSecretRef } from "../flow";
 import {
   API_DEFS,
@@ -14,6 +14,7 @@ import {
   docText,
   emitHttpText,
   emitText,
+  mediaRefPath,
   escapeIdent,
   gotoLines,
   hasVarRef,
@@ -65,6 +66,28 @@ function hasMenuBlock(flow: Flow): boolean {
   return flow.init.some((b) => b.type === "commands_menu");
 }
 
+/** Telegram send* method per media kind (aiogram Message.answer_*). */
+const TG_MEDIA_METHOD: Record<MediaAttachment["kind"], string> = {
+  photo: "answer_photo",
+  video: "answer_video",
+  animation: "answer_animation",
+  document: "answer_document",
+  audio: "answer_audio",
+  sticker: "answer_sticker",
+};
+
+/**
+ * Python expression for a media argument of a `message.answer_*` call:
+ * URL / file_id go verbatim; an uploaded file becomes an FSInputFile opened
+ * relative to the generated project root.
+ */
+function tgMediaExpr(media: MediaAttachment, ctx: Ctx): string {
+  if (media.source === "url") return pyStr(media.url);
+  if (media.source === "file_id") return pyStr(media.fileId);
+  const projectPath = ctx.mediaPaths?.get(media.file) ?? `media/${media.file}`;
+  return `FSInputFile(${pyStr(projectPath)})`;
+}
+
 /** Runtime capabilities used by a block list (drives imports and helpers). */
 type Needs = {
   inline: boolean;
@@ -81,6 +104,10 @@ type Needs = {
   sent: boolean;
   db: boolean;
   fsm: boolean;
+  /** A block attaches uploaded media (drives the FSInputFile import). */
+  mediaFile: boolean;
+  /** An edit_message with media is present (drives InputMedia* imports). */
+  editMedia: boolean;
 };
 
 function newNeeds(): Needs {
@@ -98,6 +125,8 @@ function newNeeds(): Needs {
     sent: false,
     db: false,
     fsm: false,
+    mediaFile: false,
+    editMedia: false,
   };
 }
 
@@ -107,6 +136,7 @@ function scanNeeds(blocks: Block[], n: Needs): void {
   for (const b of blocks) {
     if (blockTexts(b).some(hasVarRef)) n.fmt = true;
     if (blockTexts(b).some(hasSecretRef)) n.secrets = true;
+    if (b.type === "message" && b.media?.source === "file") n.mediaFile = true;
     switch (b.type) {
       case "buttons":
         if (b.buttons.length > 0) n.inline = true;
@@ -131,6 +161,11 @@ function scanNeeds(blocks: Block[], n: Needs): void {
         break;
       case "pin_message":
         n.sent = true;
+        break;
+      case "edit_message":
+        n.sent = true;
+        if (b.media?.source === "file") n.mediaFile = true;
+        if (b.media) n.editMedia = true;
         break;
       case "delete_message":
         if (b.target === "bot_last") n.sent = true;
@@ -173,6 +208,8 @@ function mergeNeeds(a: Needs, b: Needs): Needs {
     sent: a.sent || b.sent,
     db: a.db || b.db,
     fsm: a.fsm || b.fsm,
+    mediaFile: a.mediaFile || b.mediaFile,
+    editMedia: a.editMedia || b.editMedia,
   };
 }
 
@@ -188,6 +225,15 @@ function typeImports(
   if (n.replyKb) types.push("KeyboardButton", "ReplyKeyboardMarkup");
   if (n.removeKb) types.push("ReplyKeyboardRemove");
   if (n.reaction) types.push("ReactionTypeEmoji");
+  if (n.mediaFile) types.push("FSInputFile");
+  if (n.editMedia)
+    types.push(
+      "InputMediaAnimation",
+      "InputMediaAudio",
+      "InputMediaDocument",
+      "InputMediaPhoto",
+      "InputMediaVideo",
+    );
   if (opts.menu) types.push("BotCommand");
   return types.sort();
 }
@@ -271,8 +317,16 @@ function renderBlock(b: Block, level: number, ctx: Ctx, track: boolean): string[
   // When pin/delete needs the bot's last message, every send stores it in `sent_msg`.
   const lead = track ? "sent_msg = " : "";
   switch (b.type) {
-    case "message":
-      return [`${i}${lead}await message.answer(${emitText(b.text)})`];
+    case "message": {
+      if (!b.media) return [`${i}${lead}await message.answer(${emitText(b.text)})`];
+      const method = TG_MEDIA_METHOD[b.media.kind];
+      const caption = b.media.kind === "sticker" || b.text.length === 0 ? "" : emitText(b.text);
+      return [
+        caption.length > 0
+          ? `${i}${lead}await message.${method}(${tgMediaExpr(b.media, ctx)}, caption=${caption})`
+          : `${i}${lead}await message.${method}(${tgMediaExpr(b.media, ctx)})`,
+      ];
+    }
     case "buttons": {
       if (b.buttons.length === 0) return [`${i}${lead}await message.answer(${emitText(b.text)})`];
       const lines = [
@@ -354,6 +408,23 @@ function renderBlock(b: Block, level: number, ctx: Ctx, track: boolean): string[
       return b.target === "user"
         ? [`${i}await message.delete()`]
         : [`${i}if sent_msg is not None:`, `${i}${INDENT}await sent_msg.delete()`];
+    case "edit_message": {
+      if (!b.media) {
+        return [
+          `${i}if sent_msg is not None:`,
+          `${i}${INDENT}await sent_msg.edit_text(${emitText(b.text)})`,
+        ];
+      }
+      // Media edit: swap the attachment (caption = new text), keep the message.
+      const method = b.media.kind;
+      const mediaExpr = tgMediaExpr(b.media, ctx);
+      const inputMedia = `InputMedia${method.charAt(0).toUpperCase()}${method.slice(1)}`;
+      const captionArg = b.media.kind === "sticker" ? "" : `, caption=${emitText(b.text)}`;
+      return [
+        `${i}if sent_msg is not None:`,
+        `${i}${INDENT}await sent_msg.edit_media(media=${inputMedia}(${mediaExpr}${captionArg}))`,
+      ];
+    }
     case "http_request": {
       const args = [pyStr(b.method), emitHttpText(b.url)];
       if (b.body.length > 0) args.push(emitHttpText(b.body));
@@ -483,6 +554,7 @@ function readme(
   withDb: boolean,
   secretNames: string[],
   secretsIncluded: boolean,
+  withMedia = false,
 ): string {
   const lines = [
     "# Бот из AnyConstructor",
@@ -507,6 +579,9 @@ function readme(
   lines.push(`5. Запустите бота: \`python ${entry}\`.`);
   if (withDb) {
     lines.push("   Файл базы данных `bot.db` создастся рядом с кодом при первом запуске.");
+  }
+  if (withMedia) {
+    lines.push("   Загруженные медиа лежат в папке `media/` рядом с кодом.");
   }
   lines.push("");
   return lines.join("\n");
@@ -582,6 +657,7 @@ export function generateTelegramFiles(
   opts: {
     secretValues?: Record<string, string>;
     webhook?: { port: number; secret: string; path: string; url: string };
+    mediaPaths?: Map<string, string>;
   } = {},
 ): GeneratedFiles {
   const flow: Flow = {
@@ -594,7 +670,7 @@ export function generateTelegramFiles(
   const idents = commandIdents(flow);
   const names = flow.commands.map((c) => c.name);
   const modules = style === "multi" ? idents.map((x) => `h_${x}`) : [];
-  const ctx: Ctx = { idents, modules, names };
+  const ctx: Ctx = { idents, modules, names, mediaPaths: opts.mediaPaths };
 
   const allNeeds = flow.commands
     .map((c) => {
@@ -617,6 +693,7 @@ export function generateTelegramFiles(
       needsDb,
       secretNames,
       opts.secretValues !== undefined,
+      allNeeds.mediaFile,
     ),
   };
 
@@ -798,7 +875,9 @@ function stepsModuleFile(listeners: StepListener[], ctx: Ctx): string {
   const lines: string[] = [];
   if (n.delay) lines.push("import asyncio");
   lines.push("from aiogram import Router");
-  lines.push("from aiogram.types import Message");
+  lines.push(
+    `from aiogram.types import ${typeImports(n, { menu: false, callbacks: false }).join(", ")}`,
+  );
   lines.push("");
   const local: string[] = [];
   if (viaAdmin || n.adminIf) local.push("from config import is_admin");

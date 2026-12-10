@@ -23,7 +23,12 @@ export function generateBotFiles(
   flow: Flow,
   style: CodeStyle,
   platform: Platform = "telegram",
-  opts: { secretValues?: Record<string, string>; webhook?: WebhookCodegenOptions } = {},
+  opts: {
+    secretValues?: Record<string, string>;
+    webhook?: WebhookCodegenOptions;
+    /** Uploaded-media paths by asset id (`media/<id><ext>`), resolved by the caller. */
+    mediaPaths?: Map<string, string>;
+  } = {},
 ): GeneratedFiles {
   if (platform === "discord") {
     return generateDiscordFiles(botName, flow, style, opts);

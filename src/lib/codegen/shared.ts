@@ -157,7 +157,9 @@ export function adminDict(flow: Flow): string {
 export function blockTexts(b: Block): string[] {
   switch (b.type) {
     case "message":
-      return [b.text];
+      return [b.text, ...(b.media?.source === "url" ? [b.media.url] : [])];
+    case "edit_message":
+      return [b.text, ...(b.media?.source === "url" ? [b.media.url] : [])];
     case "buttons":
       return [b.text, ...b.buttons.map((x) => x.label), ...b.buttons.map((x) => x.value)];
     case "reply_keyboard":
@@ -195,7 +197,18 @@ export type Ctx = {
   idents: string[];
   modules: string[];
   names: string[];
+  /**
+   * Uploaded-media paths by asset id (project-relative, e.g. `media/<id>.jpg`).
+   * Codegen reads `media/<file>` verbatim — it never knows the real extension.
+   * Empty when the caller has no store access (tests, previews).
+   */
+  mediaPaths?: Map<string, string> | undefined;
 };
+
+/** ``media/<asset id>`` as generated code references it before ext resolution. */
+export function mediaRefPath(assetId: string): string {
+  return `media/${assetId}`;
+}
 
 /**
  * `uidExpr` (optional) is forwarded to the callee's run() when the target bot's

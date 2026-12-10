@@ -288,16 +288,22 @@ export const downloadBotCode = createServerFn({ method: "POST" })
       const refs = flowSecretRefs(flow);
       secretValues = db.getBotSecretValues(data.id, refs);
     }
-    const files = generateBotFiles(
-      bot.name,
-      flow,
-      data.style,
-      platform,
-      secretValues ? { secretValues } : {},
+    const mediaServer = await import("./media.server");
+    const { files: mediaFiles } = await mediaServer.mediaAssetsForFlow(data.id, flow);
+    const mediaPaths = new Map(
+      Object.keys(mediaFiles).map((p) => {
+        const file = p.slice(p.lastIndexOf("/") + 1);
+        const dot = file.lastIndexOf(".");
+        return [dot > 0 ? file.slice(0, dot) : file, p];
+      }),
     );
+    const files = generateBotFiles(bot.name, flow, data.style, platform, {
+      ...(secretValues ? { secretValues } : {}),
+      mediaPaths,
+    });
     return {
       filename: `${botSlug(bot.name)}-code.zip`,
-      content: zipFilesBase64(files),
+      content: zipFilesBase64({ ...files, ...mediaFiles }),
     };
   });
 

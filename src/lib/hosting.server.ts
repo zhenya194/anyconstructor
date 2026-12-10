@@ -520,7 +520,7 @@ async function clearPlatformWebhook(platform: Platform, token: string): Promise<
 }
 
 /** Writes the generated project and a .env containing the token plus referenced secrets. */
-function writeProject(opts: StartOptions): void {
+async function writeProject(opts: StartOptions): Promise<void> {
   const dir = botDir(opts.botId);
   mkdirSync(dir, { recursive: true });
   const webhook =
@@ -532,12 +532,27 @@ function writeProject(opts: StartOptions): void {
           url: `${appBaseUrlSafe()}${webhookPathOf(opts.botId, opts.webhookSecret)}`,
         }
       : undefined;
+  const mediaServer = await import("./media.server");
+  const { files: mediaFiles } = await mediaServer.mediaAssetsForFlow(opts.botId, opts.flow);
+  const mediaPaths = new Map(
+    Object.keys(mediaFiles).map((p) => {
+      const file = p.slice(p.lastIndexOf("/") + 1);
+      const dot = file.lastIndexOf(".");
+      return [dot > 0 ? file.slice(0, dot) : file, p];
+    }),
+  );
   const files = generateBotFiles(opts.botName, opts.flow, "single", opts.platform, {
     secretValues: opts.secretValues,
     ...(webhook ? { webhook } : {}),
+    mediaPaths,
   });
   for (const [name, content] of Object.entries(files)) {
     writeFileSync(path.join(dir, name), content, "utf8");
+  }
+  for (const [name, content] of Object.entries(mediaFiles)) {
+    const target = path.join(dir, name);
+    mkdirSync(path.dirname(target), { recursive: true });
+    writeFileSync(target, content);
   }
   const envLines = [`${opts.tokenName}=${envValue(opts.token)}`];
   envLines.push(...secretEnvLines(flowSecretRefs(opts.flow), opts.secretValues));
@@ -1022,7 +1037,7 @@ export async function startHosting(opts: StartOptions): Promise<void> {
     mode === "webhook" ? (opts.webhookSecret ?? randomUUID().replace(/-/g, "")) : null;
   const resolved: StartOptions = { ...opts, mode, webhookPort, webhookSecret };
 
-  writeProject(resolved);
+  await writeProject(resolved);
   if (!opts.resume) writeFileSync(logPathOf(opts.botId), "", "utf8");
 
   const now = new Date().toISOString();
