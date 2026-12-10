@@ -1321,4 +1321,154 @@ describe("bot editor page: pointer drag precision", () => {
     expect(flow.commands.find((c) => c.id === "c1")!.blocks.map((b) => b.id)).not.toContain("m1");
     expect(flow.layout["m1"]!.c).toBeCloseTo(1100 / 0.5 / CELL_W, 3);
   });
+
+  it("drags a block from its grip while its body stays editable", async () => {
+    const { container } = renderPage();
+    await screen.findAllByText("Alpha");
+    const { block, gridLeft, gridTop } = zoomedScenario(container);
+    const grip = block.querySelector<HTMLElement>("[data-drag-handle]");
+    expect(grip).not.toBeNull();
+
+    // The body of the message block is a textarea: a press there must edit, not drag.
+    const field = block.querySelector<HTMLElement>("textarea, input");
+    expect(field).not.toBeNull();
+    fireEvent.pointerDown(field!, {
+      button: 0,
+      pointerId: 9,
+      clientX: gridLeft + 10,
+      clientY: gridTop + 70,
+    });
+    fireEvent.pointerMove(window, {
+      pointerId: 9,
+      clientX: gridLeft + 80,
+      clientY: gridTop + 130,
+    });
+    expect(document.querySelector("[data-drag-ghost]")).toBeNull();
+    fireEvent.pointerUp(window, { pointerId: 9, clientX: gridLeft + 80, clientY: gridTop + 130 });
+
+    // The always-visible grip starts the drag even though the whole body is a form.
+    fireEvent.pointerDown(grip!, {
+      button: 0,
+      pointerId: 1,
+      clientX: gridLeft + 10,
+      clientY: gridTop + 10,
+    });
+    fireEvent.pointerMove(window, {
+      pointerId: 1,
+      clientX: gridLeft + 90,
+      clientY: gridTop + 60,
+    });
+    expect(document.querySelector("[data-drag-ghost]")).not.toBeNull();
+    fireEvent.pointerUp(window, { pointerId: 1, clientX: gridLeft + 90, clientY: gridTop + 60 });
+    expect(document.querySelector("[data-drag-ghost]")).toBeNull();
+  });
+
+  it("ignores a second pointer while a drag is in flight", async () => {
+    const { container } = renderPage();
+    await screen.findAllByText("Alpha");
+    const { block, gridLeft, gridTop } = zoomedScenario(container);
+
+    fireEvent.pointerDown(block, {
+      button: 0,
+      pointerId: 1,
+      clientX: gridLeft + 10,
+      clientY: gridTop + 10,
+    });
+    fireEvent.pointerMove(window, {
+      pointerId: 1,
+      clientX: gridLeft + 60,
+      clientY: gridTop + 40,
+    });
+    expect(document.querySelector("[data-drag-ghost]")).not.toBeNull();
+
+    // A second finger lifting must not end the first drag.
+    fireEvent.pointerUp(window, { pointerId: 2, clientX: gridLeft + 60, clientY: gridTop + 40 });
+    expect(document.querySelector("[data-drag-ghost]")).not.toBeNull();
+
+    fireEvent.pointerUp(window, { pointerId: 1, clientX: gridLeft + 60, clientY: gridTop + 40 });
+    expect(document.querySelector("[data-drag-ghost]")).toBeNull();
+  });
+
+  it("keeps tracking the drag when an inner element stops pointermove propagation", async () => {
+    const { container } = renderPage();
+    await screen.findAllByText("Alpha");
+    const { block, gridLeft, gridTop } = zoomedScenario(container);
+    const stop = (e: Event) => e.stopPropagation();
+    document.addEventListener("pointermove", stop, true);
+    try {
+      fireEvent.pointerDown(block, {
+        button: 0,
+        pointerId: 1,
+        clientX: gridLeft + 10,
+        clientY: gridTop + 10,
+      });
+      // Dispatched on the block, not on window: the capture-phase window listener must
+      // still see it before the stopping listener on document.
+      fireEvent.pointerMove(block, {
+        pointerId: 1,
+        clientX: gridLeft + 70,
+        clientY: gridTop + 50,
+      });
+      const ghost = document.querySelector<HTMLElement>("[data-drag-ghost]");
+      expect(ghost).not.toBeNull();
+      expect(ghost!.style.transform).toContain("translate");
+    } finally {
+      document.removeEventListener("pointermove", stop, true);
+      fireEvent.pointerUp(window, { pointerId: 1, clientX: gridLeft + 70, clientY: gridTop + 50 });
+    }
+  });
+
+  it("cancels a drag cleanly on pointercancel", async () => {
+    const { container } = renderPage();
+    await screen.findAllByText("Alpha");
+    const { block, gridLeft, gridTop } = zoomedScenario(container);
+
+    fireEvent.pointerDown(block, {
+      button: 0,
+      pointerId: 1,
+      clientX: gridLeft + 10,
+      clientY: gridTop + 10,
+    });
+    fireEvent.pointerMove(window, {
+      pointerId: 1,
+      clientX: gridLeft + 60,
+      clientY: gridTop + 40,
+    });
+    expect(document.querySelector("[data-drag-ghost]")).not.toBeNull();
+
+    fireEvent.pointerCancel(window, { pointerId: 1 });
+    expect(document.querySelector("[data-drag-ghost]")).toBeNull();
+    expect((block as HTMLElement).style.opacity).toBe("");
+
+    // A late pointerup after the cancel must not drop the block somewhere.
+    fireEvent.pointerUp(window, { pointerId: 1, clientX: 3000, clientY: 3000 });
+    expect(document.querySelector("[data-drag-ghost]")).toBeNull();
+  });
+
+  it("persists a connection whose strip was dropped on the target block body", async () => {
+    const { container } = renderPage();
+    await screen.findAllByText("Alpha");
+    const { rects, plane } = zoomedScenario(container);
+    const from = container.querySelector<HTMLElement>('[data-port="m1:out"]')!;
+    const target = container.querySelector<HTMLElement>('[data-block-id="h1"]')!;
+    rects.set(plane, 0, 0, 4000, 4000);
+    rects.set(from, 100, 100, 44, 44);
+    // The target ports stay far from the release point, so only the card fallback matches.
+    rects.set(target, 500, 500, 320, 380);
+    rects.set(container.querySelector('[data-port="h1:in"]'), 660, 500, 44, 44);
+    rects.set(container.querySelector('[data-port="h1:out"]'), 660, 880, 44, 44);
+
+    fireEvent.pointerDown(from, { button: 0, pointerId: 1, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(window, { pointerId: 1, clientX: 600, clientY: 600 });
+    fireEvent.pointerUp(window, { pointerId: 1, clientX: 600, clientY: 600 });
+
+    await waitFor(() => expect(screen.getByRole("button", { name: en.editor.save })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: en.editor.save }));
+    const flow = await lastSavedFlow();
+    expect(flow.connections).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ fromId: "m1", toId: "h1", fromPort: "out", toPort: "in" }),
+      ]),
+    );
+  });
 });
