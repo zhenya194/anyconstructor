@@ -9,6 +9,8 @@ import {
 import {
   Check,
   ChevronDown,
+  FileText,
+  Music,
   CornerDownRight,
   Link2,
   Pin,
@@ -160,6 +162,7 @@ export function EditorSandbox({
             onPressButton={(i) => void engine.pressInline(flowRef.current, item.id, i)}
             onVote={(i) => engine.votePoll(item.id, i)}
             onPickSelect={(i) => engine.pressSelect(item.id, i)}
+            botId={botId}
           />
         ))}
         {snap.typing && <TypingDots />}
@@ -271,11 +274,13 @@ function FeedRow({
   onPressButton,
   onVote,
   onPickSelect,
+  botId,
 }: {
   item: FeedItem;
   onPressButton: (index: number) => void;
   onVote: (index: number) => void;
   onPickSelect: (index: number) => void;
+  botId: string;
 }) {
   if (item.kind === "user") {
     return (
@@ -305,6 +310,7 @@ function FeedRow({
     "relative w-fit max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-tl-sm bg-bubble px-3 py-2";
   return (
     <div className="max-w-[85%] space-y-1">
+      {item.media && <MediaCard media={item.media} botId={botId} />}
       {item.text && (
         <p className={bubble}>
           {item.pinned && (
@@ -335,6 +341,72 @@ function FeedRow({
       )}
     </div>
   );
+}
+
+/**
+ * Renders a bot message's media inside the sandbox: a real `<img>`/`<video>`
+ * for URL and uploaded sources, a compact attachment chip otherwise
+ * (file_id cannot be previewed without the bot token).
+ */
+function MediaCard({
+  media,
+  botId,
+}: {
+  media: Extract<FeedItem, { kind: "bot" }>["media"];
+  botId: string;
+}) {
+  const { t } = useTranslation();
+  if (!media) return null;
+  const src =
+    media.source === "url"
+      ? safeExternalUrl(media.url)
+      : media.source === "file"
+        ? `/api/bots/${botId}/media/${media.file}`
+        : null;
+  const label = t.blocks.media.kinds[media.kind];
+  const chip = (
+    <p className="flex w-fit max-w-[85%] items-center gap-1.5 rounded-lg bg-secondary px-2 py-1.5 text-xs text-muted-foreground">
+      {media.kind === "audio" ? (
+        <Music className="h-3.5 w-3.5 shrink-0" />
+      ) : (
+        <FileText className="h-3.5 w-3.5 shrink-0" />
+      )}
+      <span className="truncate">
+        {label}
+        {media.name ? `: ${media.name}` : ""}
+      </span>
+    </p>
+  );
+  if (!src) return chip;
+  if (media.kind === "photo" || media.kind === "sticker" || media.kind === "animation") {
+    return (
+      <img
+        src={src}
+        alt={label}
+        className="max-h-48 w-auto max-w-[85%] rounded-xl object-contain"
+        loading="lazy"
+      />
+    );
+  }
+  if (media.kind === "video") {
+    return (
+      <video
+        src={src}
+        controls
+        preload="metadata"
+        className="max-h-56 w-full max-w-[85%] rounded-xl"
+      />
+    );
+  }
+  if (media.kind === "audio") {
+    return (
+      <div className="w-fit max-w-[85%] space-y-1">
+        {chip}
+        <audio src={src} controls preload="metadata" className="w-full" />
+      </div>
+    );
+  }
+  return chip;
 }
 
 /**

@@ -29,6 +29,15 @@ export type SimPoll = {
   voted: number | null;
 };
 export type SimEmbed = { title: string; description: string; color: string };
+/** Media shown inside a simulated bot message (URL / file_id / uploaded file). */
+export type SimMedia = {
+  kind: "photo" | "video" | "animation" | "document" | "audio" | "sticker";
+  source: "url" | "file_id" | "file";
+  url: string;
+  fileId: string;
+  file: string;
+  name: string;
+};
 export type SimSelect = {
   placeholder: string;
   variable: string;
@@ -42,6 +51,7 @@ export type FeedItem =
       id: string;
       kind: "bot";
       text: string;
+      media?: SimMedia | undefined;
       buttons?: SimButton[];
       poll?: SimPoll;
       embed?: SimEmbed;
@@ -606,7 +616,7 @@ export class FlowSimulator {
 
     switch (b.type) {
       case "message":
-        sendText(b.text);
+        sendText(b.text, b.media ? { media: { ...b.media } } : {});
         return;
 
       case "buttons": {
@@ -709,6 +719,20 @@ export class FlowSimulator {
         } else {
           this.note(this.msg.pinNothing, "warn");
         }
+        return;
+      }
+
+      case "edit_message": {
+        const last = this.lastBotItem();
+        if (!last) {
+          this.note(this.msg.editNothing, "warn");
+          return;
+        }
+        this.patchItem(last.id, (it) =>
+          it.kind === "bot"
+            ? { ...it, text: this.fmt(b.text), media: b.media ? { ...b.media } : undefined }
+            : it,
+        );
         return;
       }
 

@@ -12,6 +12,7 @@ import {
   Menu,
   MessageCircleQuestion,
   MessageSquareX,
+  ImagePlus,
   Pin,
   RotateCcw,
   Search,
@@ -57,7 +58,19 @@ export function PreviewBlock({
         </div>
       );
     case "message":
-      return <p className={bubble}>{b.text || empty}</p>;
+      return (
+        <div className="max-w-[85%] space-y-1">
+          <p className={bubble}>{b.text || empty}</p>
+          {b.media && (
+            <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
+              <ImagePlus className="h-3.5 w-3.5 shrink-0" /> {t.preview.mediaNote}:{" "}
+              {t.blocks.media.kinds[b.media.kind]}
+              {b.media.source === "url" && b.media.url ? ` · ${b.media.url}` : ""}
+              {b.media.source === "file" && b.media.name ? ` · ${b.media.name}` : ""}
+            </p>
+          )}
+        </div>
+      );
     case "admin_if":
       return (
         <div className="max-w-[85%] space-y-1.5 rounded-2xl rounded-tl-sm border border-orange-500/40 bg-orange-500/10 px-3 py-2">
@@ -243,6 +256,21 @@ export function PreviewBlock({
         <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
           <Pin className="h-3 w-3" /> {t.preview.pinNote}
         </p>
+      );
+    case "edit_message":
+      return (
+        <div className="max-w-[85%] space-y-1">
+          <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
+            <SquarePen className="h-3.5 w-3.5 shrink-0" /> {t.preview.editNote}
+          </p>
+          <p className={bubble}>{b.text || empty}</p>
+          {b.media && (
+            <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
+              <ImagePlus className="h-3.5 w-3.5 shrink-0" /> {t.preview.mediaNote}:{" "}
+              {t.blocks.media.kinds[b.media.kind]}
+            </p>
+          )}
+        </div>
       );
     case "delete_message":
       return (
