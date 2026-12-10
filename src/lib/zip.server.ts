@@ -25,8 +25,12 @@ function dosDateTime(d: Date): { time: number; date: number } {
   };
 }
 
-/** Packs `files` (path → UTF-8 text) into a ZIP archive and returns it base64-encoded. */
-export function zipFilesBase64(files: Record<string, string>): string {
+/**
+ * Packs `files` (path → UTF-8 text or raw bytes) into a ZIP archive and
+ * returns it base64-encoded. Binary entries (uploaded media) are deflated
+ * as-is, so a downloaded project carries its `media/…` files along.
+ */
+export function zipFilesBase64(files: Record<string, string | Uint8Array>): string {
   const enc = new TextEncoder();
   const { time, date } = dosDateTime(new Date());
   const locals: Buffer[] = [];
@@ -35,7 +39,7 @@ export function zipFilesBase64(files: Record<string, string>): string {
 
   for (const [name, content] of Object.entries(files)) {
     const nameBytes = enc.encode(name);
-    const raw = enc.encode(content);
+    const raw = typeof content === "string" ? enc.encode(content) : content;
     const packed = deflateRawSync(raw);
     const crc = crc32(raw);
 

@@ -413,6 +413,23 @@ const MIGRATIONS: string[] = [
   CREATE INDEX IF NOT EXISTS idx_email_changes_user
     ON email_changes(user_id, created_at);
   `,
+  `
+  -- Media files uploaded from the «Сообщение» block (photo/video/GIF/document/
+  -- audio/sticker). The bytes live in data/media/<bot_id>/<id><ext>; this table
+  -- keeps the metadata the flow references by asset id (media.file).
+  CREATE TABLE IF NOT EXISTS bot_media (
+    id TEXT PRIMARY KEY,
+    bot_id TEXT NOT NULL REFERENCES bots(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,
+    name TEXT NOT NULL DEFAULT '',
+    mime TEXT NOT NULL DEFAULT '',
+    size INTEGER NOT NULL DEFAULT 0,
+    ext TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_bot_media_bot ON bot_media(bot_id, created_at);
+  `,
 ];
 
 /**
@@ -2889,4 +2906,61 @@ export function readBotHostingLogTail(botId: string, maxChars: number): string {
 
 export function deleteBotHostingLogs(botId: string): void {
   db.prepare("DELETE FROM bot_hosting_logs WHERE bot_id = ?").run(botId);
+}
+
+// ---------------------------------------------------------------------------
+// Uploaded media files (bytes live in data/media/<bot_id>/, see media.server)
+// ---------------------------------------------------------------------------
+
+export type BotMediaRow = {
+  id: string;
+  bot_id: string;
+  kind: string;
+  name: string;
+  mime: string;
+  size: number;
+  ext: string;
+  created_at: string;
+};
+
+export type NewBotMedia = {
+  id: string;
+  botId: string;
+  kind: string;
+  name: string;
+  mime: string;
+  size: number;
+  ext: string;
+  createdAt: string;
+};
+
+export function insertBotMedia(media: NewBotMedia): void {
+  db.prepare(
+    `INSERT INTO bot_media (id, bot_id, kind, name, mime, size, ext, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    media.id,
+    media.botId,
+    media.kind,
+    media.name,
+    media.mime,
+    media.size,
+    media.ext,
+    media.createdAt,
+  );
+}
+
+export function getBotMediaRow(botId: string, id: string): BotMediaRow | undefined {
+  return db.prepare("SELECT * FROM bot_media WHERE bot_id = ? AND id = ?").get(botId, id) as
+    BotMediaRow | undefined;
+}
+
+export function listBotMediaRows(botId: string): BotMediaRow[] {
+  return db
+    .prepare("SELECT * FROM bot_media WHERE bot_id = ? ORDER BY created_at ASC, id ASC")
+    .all(botId) as BotMediaRow[];
+}
+
+export function deleteBotMediaRow(botId: string, id: string): void {
+  db.prepare("DELETE FROM bot_media WHERE bot_id = ? AND id = ?").run(botId, id);
 }
