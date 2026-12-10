@@ -358,6 +358,7 @@ describe("bots: code export", () => {
     expect(db.requireBotCapability).toHaveBeenCalledWith("u1", "b1", "secrets");
     expect(vi.mocked(generateBotFiles).mock.calls[0]![4]).toEqual({
       secretValues: { TOKEN: "secret" },
+      mediaPaths: new Map(),
     });
   });
 
