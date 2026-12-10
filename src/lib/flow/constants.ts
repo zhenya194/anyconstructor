@@ -76,14 +76,7 @@ export const MAX_DB_COLUMNS = 16;
 export const MAX_DB_PAIRS = 8;
 
 /** Chat kinds a media attachment can be sent as (see MediaKind). */
-export const MEDIA_KINDS = [
-  "photo",
-  "video",
-  "animation",
-  "document",
-  "audio",
-  "sticker",
-] as const;
+export const MEDIA_KINDS = ["photo", "video", "animation", "document", "audio", "sticker"] as const;
 
 /** How a media attachment is sourced (see MediaSourceKind). */
 export const MEDIA_SOURCE_KINDS = ["url", "file_id", "file"] as const;
