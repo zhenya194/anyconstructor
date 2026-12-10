@@ -53,6 +53,8 @@ export function newBlock(
       return { id, type };
     case "delete_message":
       return { id, type, target: "bot_last" };
+    case "edit_message":
+      return { id, type, text: "" };
     case "http_request":
       return { id, type, method: "GET", url: "", body: "", variable: "" };
     case "goto":

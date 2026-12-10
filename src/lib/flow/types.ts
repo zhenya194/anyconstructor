@@ -1,6 +1,34 @@
 /** Block/flow type definitions for the visual bot builder. */
 
-export type MessageBlock = { id: string; type: "message"; text: string };
+/**
+ * Kind of media a «Сообщение» block can attach: Telegram send* methods map 1:1
+ * (photo/video/animation/document/audio/sticker); on Discord every kind goes
+ * through `discord.File`.
+ */
+export type MediaKind = "photo" | "video" | "animation" | "document" | "audio" | "sticker";
+
+/** How the media source is identified: a public URL, a Telegram file_id, or a file uploaded to the builder (bot asset). */
+export type MediaSourceKind = "url" | "file_id" | "file";
+
+/**
+ * Media attached to a message/edit block. Only one of `url` / `fileId` / `file`
+ * is meaningful, picked by `source`; the others stay empty so old flows and
+ * hand-edited JSON keep a predictable shape.
+ */
+export type MediaAttachment = {
+  kind: MediaKind;
+  source: MediaSourceKind;
+  /** Public http(s) URL of the media (source "url"). */
+  url: string;
+  /** Telegram file_id (source "file_id"; ignored by the Discord generator). */
+  fileId: string;
+  /** Uploaded asset id from the bot media store (source "file"). */
+  file: string;
+  /** Original file name of the upload, shown in the editor as a hint. */
+  name: string;
+};
+
+export type MessageBlock = { id: string; type: "message"; text: string; media?: MediaAttachment };
 
 /** Bot platform: codegen, palette gating and command prefix depend on it. */
 export type Platform = "telegram" | "discord";
@@ -87,6 +115,17 @@ export type PinMessageBlock = { id: string; type: "pin_message" };
 export type MessageTarget = "bot_last" | "user";
 
 export type DeleteMessageBlock = { id: string; type: "delete_message"; target: MessageTarget };
+
+/**
+ * Replaces the text (and optionally the media) of the last message the bot sent
+ * earlier in the same handler run — the edit counterpart of pin/delete.
+ */
+export type EditMessageBlock = {
+  id: string;
+  type: "edit_message";
+  text: string;
+  media?: MediaAttachment;
+};
 
 /** Calls an external endpoint and optionally stores the response body in a variable. */
 export type HttpRequestBlock = {
@@ -211,6 +250,7 @@ export type Block =
   | SetVariableBlock
   | PinMessageBlock
   | DeleteMessageBlock
+  | EditMessageBlock
   | HttpRequestBlock
   | GotoBlock
   | AdminIfBlock

@@ -17,6 +17,9 @@ import type {
   InitBlockType,
   InlineButton,
   Layout,
+  MediaAttachment,
+  MediaKind,
+  MediaSourceKind,
   PlacedItem,
   Platform,
   TriggerKind,
@@ -33,6 +36,8 @@ import {
   MAX_USER_ID,
   MAX_VARIABLE_NAME,
   MAX_STEP_NAME,
+  MEDIA_KINDS,
+  MEDIA_SOURCE_KINDS,
   MIN_POLL_OPTIONS,
   MIN_SELECT_OPTIONS,
   REACTION_EMOJIS,
@@ -253,6 +258,43 @@ function clampText(s: string, max: number): string {
   return s.trim().slice(0, max);
 }
 
+const MAX_MEDIA_VALUE = 2048;
+const MAX_MEDIA_FILE_ID = 512;
+const MAX_MEDIA_NAME = 200;
+const ASSET_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+
+/**
+ * Normalizes a raw media attachment. Returns undefined when the value is not a
+ * usable attachment: an unknown kind/source, or an empty source value. Only one
+ * source value is kept (the one matching `source`); the others reset to "".
+ */
+export function normalizeMediaAttachment(raw: unknown): MediaAttachment | undefined {
+  if (typeof raw !== "object" || raw === null) return undefined;
+  const o = raw as Record<string, unknown>;
+  const kind = (MEDIA_KINDS as readonly string[]).includes(o["kind"] as string)
+    ? (o["kind"] as MediaKind)
+    : "photo";
+  const source = (MEDIA_SOURCE_KINDS as readonly string[]).includes(o["source"] as string)
+    ? (o["source"] as MediaSourceKind)
+    : "url";
+  const url = typeof o["url"] === "string" ? o["url"].trim().slice(0, MAX_MEDIA_VALUE) : "";
+  const fileId =
+    typeof o["fileId"] === "string" ? o["fileId"].trim().slice(0, MAX_MEDIA_FILE_ID) : "";
+  const file = typeof o["file"] === "string" ? o["file"].trim().slice(0, MAX_MEDIA_VALUE) : "";
+  const name = typeof o["name"] === "string" ? o["name"].trim().slice(0, MAX_MEDIA_NAME) : "";
+  const value = source === "url" ? url : source === "file_id" ? fileId : file;
+  if (value.length === 0) return undefined;
+  if (source === "file" && !ASSET_ID_RE.test(file)) return undefined;
+  return {
+    kind,
+    source,
+    url: source === "url" ? url : "",
+    fileId: source === "file_id" ? fileId : "",
+    file: source === "file" ? file : "",
+    name,
+  };
+}
+
 function toInlineButtons(raw: unknown, labels: NewBlockLabels): InlineButton[] {
   if (!Array.isArray(raw)) return [{ label: labels.button(1), kind: "callback", value: "" }];
   const out: InlineButton[] = [];
@@ -417,8 +459,15 @@ function normalizeBlock(
   if (depth > MAX_BLOCK_DEPTH) return null;
   const id = typeof raw["id"] === "string" ? raw["id"] : uid();
   switch (raw["type"]) {
-    case "message":
-      return { id, type: "message", text: typeof raw["text"] === "string" ? raw["text"] : "" };
+    case "message": {
+      const media = normalizeMediaAttachment(raw["media"]);
+      return {
+        id,
+        type: "message",
+        text: typeof raw["text"] === "string" ? raw["text"] : "",
+        ...(media ? { media } : {}),
+      };
+    }
     // Flows saved before typed buttons: "buttons" was a plain string[].
     case "buttons":
       return {
@@ -518,6 +567,15 @@ function normalizeBlock(
         type: "delete_message",
         target: raw["target"] === "user" ? ("user" as const) : ("bot_last" as const),
       };
+    case "edit_message": {
+      const media = normalizeMediaAttachment(raw["media"]);
+      return {
+        id,
+        type: "edit_message",
+        text: typeof raw["text"] === "string" ? raw["text"] : "",
+        ...(media ? { media } : {}),
+      };
+    }
     case "http_request":
       return {
         id,

@@ -74,3 +74,53 @@ export const MAX_DB_COLUMNS = 16;
 
 /** Cap for one insert/update values list or one conditions list of a DB block. */
 export const MAX_DB_PAIRS = 8;
+
+/** Chat kinds a media attachment can be sent as (see MediaKind). */
+export const MEDIA_KINDS = [
+  "photo",
+  "video",
+  "animation",
+  "document",
+  "audio",
+  "sticker",
+] as const;
+
+/** How a media attachment is sourced (see MediaSourceKind). */
+export const MEDIA_SOURCE_KINDS = ["url", "file_id", "file"] as const;
+
+/** Telegram Bot API: local-server uploads accept up to 2 GB; the builder caps uploads far below that. */
+export const MAX_MEDIA_UPLOAD_BYTES = 200 * 1024 * 1024;
+
+/**
+ * Per-kind upload caps enforced by the builder (the user's product limits):
+ * photos 1 MB, videos 200 MB; the remaining kinds share the Telegram friendly
+ * limits so a file the builder accepts also passes the Bot API.
+ */
+export const MEDIA_UPLOAD_LIMITS: Record<string, number> = {
+  photo: 1 * 1024 * 1024,
+  video: MAX_MEDIA_UPLOAD_BYTES,
+  animation: 16 * 1024 * 1024,
+  document: MAX_MEDIA_UPLOAD_BYTES,
+  audio: 20 * 1024 * 1024,
+  sticker: 512 * 1024,
+};
+
+/** MIME prefix expected for each media kind when a user uploads a file. */
+export const MEDIA_KIND_MIME_PREFIX: Record<string, string> = {
+  photo: "image/",
+  video: "video/",
+  animation: "video/",
+  document: "",
+  audio: "audio/",
+  sticker: "image/",
+};
+
+/** File extensions accepted per media kind (fallback when the browser reports a generic MIME type). */
+export const MEDIA_KIND_EXTENSIONS: Record<string, string[]> = {
+  photo: ["jpg", "jpeg", "png", "gif", "webp", "bmp", "tiff"],
+  video: ["mp4", "mov", "mkv", "webm", "avi"],
+  animation: ["gif", "mp4"],
+  document: [],
+  audio: ["mp3", "ogg", "oga", "wav", "flac", "m4a"],
+  sticker: ["png", "webp"],
+};
