@@ -16,11 +16,14 @@ import {
   type SetVariableBlock,
   type PinMessageBlock,
   type DeleteMessageBlock,
+  type EditMessageBlock,
+  type MediaAttachment,
   type HttpRequestBlock,
   type GotoBlock,
   type DelayBlock,
 } from "@/lib/flow";
 import { field, type BlockEditorProps } from "./common";
+import { MediaEditor } from "./message";
 
 export function ReactionEditor({ b, upd }: BlockEditorProps<ReactionBlock>) {
   const { t } = useTranslation();
@@ -145,6 +148,43 @@ export function DeleteMessageEditor({ b, upd }: BlockEditorProps<DeleteMessageBl
         </SelectContent>
       </Select>
       <p className="text-xs text-muted-foreground">{t.blocks.deleteMessage.hint}</p>
+    </div>
+  );
+}
+
+export function EditMessageEditor({ b, upd }: BlockEditorProps<EditMessageBlock>) {
+  const { t } = useTranslation();
+  const updMedia = (fn: (m: MediaAttachment) => void) =>
+    upd((x) => {
+      if (x.type === "edit_message") {
+        if (!x.media)
+          x.media = { kind: "photo", source: "url", url: "", fileId: "", file: "", name: "" };
+        fn(x.media);
+      }
+    });
+  return (
+    <div className="space-y-2">
+      <textarea
+        value={b.text}
+        rows={2}
+        placeholder={t.blocks.editMessage.textPlaceholder}
+        className={`${field} resize-y`}
+        onChange={(e) =>
+          upd((x) => {
+            if (x.type === "edit_message") x.text = e.target.value;
+          })
+        }
+      />
+      <MediaEditor
+        media={b.media}
+        updMedia={updMedia}
+        removeMedia={() =>
+          upd((x) => {
+            if (x.type === "edit_message") delete x.media;
+          })
+        }
+      />
+      <p className="text-xs text-muted-foreground">{t.blocks.editMessage.hint}</p>
     </div>
   );
 }

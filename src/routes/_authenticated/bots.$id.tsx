@@ -1968,6 +1968,7 @@ function Editor() {
     permissions?: BotPermissions;
   };
   const botView: EditorBot = {
+    id,
     name: botData.name ?? "",
     platform: botData.platform === "discord" ? "discord" : "telegram",
     role: botData.role ?? "owner",

@@ -17,6 +17,7 @@ import {
   SetVariableEditor,
   PinMessageEditor,
   DeleteMessageEditor,
+  EditMessageEditor,
   HttpRequestEditor,
   GotoEditor,
   DelayEditor,
@@ -70,6 +71,8 @@ export function BlockBody({ cid, b }: { cid: string | null; b: Block | InitBlock
       return <PinMessageEditor b={b} upd={upd} cid={cid} />;
     case "delete_message":
       return <DeleteMessageEditor b={b} upd={upd} cid={cid} />;
+    case "edit_message":
+      return <EditMessageEditor b={b} upd={upd} cid={cid} />;
     case "http_request":
       return <HttpRequestEditor b={b} upd={upd} cid={cid} />;
     case "goto":

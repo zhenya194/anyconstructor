@@ -21,6 +21,7 @@ import {
   ListPlus,
   Search,
   SquarePen,
+  PencilLine,
   Eraser,
   CornerDownRight,
   Clock,
@@ -139,6 +140,12 @@ export function getBlockMeta(
       type: "delete_message",
       label: t.editor.blockMeta.delete_message,
       icon: <MessageSquareX className="h-4 w-4" />,
+      group: "more",
+    },
+    {
+      type: "edit_message",
+      label: t.editor.blockMeta.edit_message,
+      icon: <PencilLine className="h-4 w-4" />,
       group: "more",
     },
     {

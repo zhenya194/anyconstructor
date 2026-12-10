@@ -10,6 +10,7 @@ import type { DropTarget } from "./constants";
 
 /** Bot fields the editor body needs (already unwrapped/validated). */
 export type EditorBot = {
+  id: string;
   name: string;
   platform: Platform;
   role: BotRole;

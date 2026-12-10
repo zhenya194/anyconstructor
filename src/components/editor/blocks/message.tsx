@@ -1,4 +1,6 @@
+import { useRef, useState } from "react";
 import { useTranslation } from "@/lib/i18n";
+import { useEditor } from "../EditorContext";
 import {
   Select,
   SelectContent,
@@ -10,6 +12,13 @@ import { Trash2, X } from "lucide-react";
 import {
   MAX_KB_ROW_BUTTONS,
   MAX_KB_ROWS,
+  MAX_MEDIA_UPLOAD_BYTES,
+  MEDIA_KINDS,
+  MEDIA_SOURCE_KINDS,
+  MEDIA_UPLOAD_LIMITS,
+  type MediaAttachment,
+  type MediaKind,
+  type MediaSourceKind,
   type MessageBlock,
   type ButtonsBlock,
   type ReplyKeyboardBlock,
@@ -18,21 +27,237 @@ import {
 } from "@/lib/flow";
 import { field, type BlockEditorProps } from "./common";
 import { IconBtn } from "../IconBtn";
+import { ImagePlus, Upload, X as CloseIcon } from "lucide-react";
+
+/** Human-readable cap for a media kind, e.g. «1 MB» / «200 MB» / «512 KB». */
+function mediaLimitLabel(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${Math.round(bytes / (1024 * 1024))} MB`;
+}
+
+type UploadedMedia = { id: string; name: string; size: number; mime: string };
+
+/**
+ * Media attachment control shared by the message and edit-message editors:
+ * kind + source (URL / Telegram file_id / uploaded file). The upload posts to
+ * the bot media endpoint; the client-side size check mirrors the server cap.
+ */
+export function MediaEditor({
+  media,
+  updMedia,
+  removeMedia,
+}: {
+  media: MediaAttachment | undefined;
+  updMedia: (fn: (m: MediaAttachment) => void) => void;
+  removeMedia: () => void;
+}) {
+  const { t } = useTranslation();
+  const { bot } = useEditor();
+  const fileRef = useRef<HTMLInputElement | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  if (!media) {
+    return (
+      <button
+        type="button"
+        onClick={() =>
+          updMedia((m) => {
+            m.kind = "photo";
+            m.source = "url";
+            m.url = "";
+            m.fileId = "";
+            m.file = "";
+            m.name = "";
+          })
+        }
+        className="flex items-center gap-1.5 rounded-lg border border-dashed px-3 py-1.5 text-sm text-primary"
+      >
+        <ImagePlus className="h-4 w-4" /> {t.blocks.media.attach}
+      </button>
+    );
+  }
+  const limit = MEDIA_UPLOAD_LIMITS[media.kind] ?? MAX_MEDIA_UPLOAD_BYTES;
+  const onFile = async (f: File | undefined) => {
+    if (!f) return;
+    setError("");
+    if (f.size === 0) {
+      setError(t.errors.mediaEmpty);
+      return;
+    }
+    if (f.size > limit) {
+      setError(t.errors.mediaTooLarge(f.size, limit));
+      return;
+    }
+    setBusy(true);
+    try {
+      const form = new FormData();
+      form.append("file", f);
+      form.append("kind", media.kind);
+      const res = await fetch(`/api/bots/${bot.id}/media`, { method: "POST", body: form });
+      const data = (await res.json().catch(() => null)) as
+        UploadedMedia | { error?: string } | null;
+      if (!res.ok || !data || !("id" in data)) {
+        const code = data && "error" in data ? data.error : undefined;
+        setError(code ? t.errors.mediaNotFound : t.errors.mediaEmpty);
+        return;
+      }
+      updMedia((m) => {
+        m.file = data.id;
+        m.name = data.name;
+      });
+    } catch {
+      setError(t.errors.mediaNotFound);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="space-y-2 rounded-lg border bg-card p-2">
+      <div className="flex items-center gap-1">
+        <ImagePlus className="h-4 w-4 shrink-0 text-muted-foreground" />
+        <span className="text-xs text-muted-foreground">{t.blocks.media.kind}</span>
+        <div className="ml-auto flex items-center gap-1">
+          <Select
+            value={media.kind}
+            onValueChange={(v) =>
+              updMedia((m) => {
+                m.kind = v as MediaKind;
+              })
+            }
+          >
+            <SelectTrigger className="w-32 text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {MEDIA_KINDS.map((k) => (
+                <SelectItem key={k} value={k}>
+                  {t.blocks.media.kinds[k]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <IconBtn label={t.blocks.media.remove} onClick={removeMedia}>
+            <CloseIcon className="h-3.5 w-3.5" />
+          </IconBtn>
+        </div>
+      </div>
+      <Select
+        value={media.source}
+        onValueChange={(v) =>
+          updMedia((m) => {
+            m.source = v as MediaSourceKind;
+          })
+        }
+      >
+        <SelectTrigger className="w-full text-xs">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {MEDIA_SOURCE_KINDS.map((s) => (
+            <SelectItem key={s} value={s}>
+              {s === "url"
+                ? t.blocks.media.sourceUrl
+                : s === "file_id"
+                  ? t.blocks.media.sourceFileId
+                  : t.blocks.media.sourceFile}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {media.source === "url" && (
+        <input
+          value={media.url}
+          placeholder={t.blocks.media.urlPlaceholder}
+          className={field}
+          onChange={(e) =>
+            updMedia((m) => {
+              m.url = e.target.value;
+            })
+          }
+        />
+      )}
+      {media.source === "file_id" && (
+        <input
+          value={media.fileId}
+          placeholder={t.blocks.media.fileIdPlaceholder}
+          className={field}
+          onChange={(e) =>
+            updMedia((m) => {
+              m.fileId = e.target.value;
+            })
+          }
+        />
+      )}
+      {media.source === "file" && (
+        <div className="space-y-1">
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => fileRef.current?.click()}
+              className="flex items-center gap-1.5 rounded-lg border border-dashed px-3 py-1.5 text-sm text-primary disabled:opacity-50"
+            >
+              <Upload className="h-4 w-4" />{" "}
+              {busy ? t.blocks.media.uploading : t.blocks.media.chooseFile}
+            </button>
+            {media.file && (
+              <span className="truncate text-xs text-muted-foreground">
+                {t.blocks.media.fileAttached}: {media.name || media.file}
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {t.blocks.media.limitHint(mediaLimitLabel(limit))}
+          </p>
+          <input
+            ref={fileRef}
+            type="file"
+            className="hidden"
+            onChange={(e) => {
+              void onFile(e.target.files?.[0]);
+              e.target.value = "";
+            }}
+          />
+        </div>
+      )}
+      {error && <p className="text-xs text-red-600 dark:text-red-400">{error}</p>}
+    </div>
+  );
+}
 
 export function MessageEditor({ b, upd }: BlockEditorProps<MessageBlock>) {
   const { t } = useTranslation();
-  return (
-    <textarea
-      value={b.text}
-      rows={2}
-      placeholder={t.blocks.message.textPlaceholder}
-      className={`${field} resize-y`}
-      onChange={(e) =>
-        upd((x) => {
-          if (x.type === "message") x.text = e.target.value;
-        })
+  const updMedia = (fn: (m: MediaAttachment) => void) =>
+    upd((x) => {
+      if (x.type === "message") {
+        if (!x.media)
+          x.media = { kind: "photo", source: "url", url: "", fileId: "", file: "", name: "" };
+        fn(x.media);
       }
-    />
+    });
+  return (
+    <div className="space-y-2">
+      <textarea
+        value={b.text}
+        rows={2}
+        placeholder={t.blocks.message.textPlaceholder}
+        className={`${field} resize-y`}
+        onChange={(e) =>
+          upd((x) => {
+            if (x.type === "message") x.text = e.target.value;
+          })
+        }
+      />
+      <MediaEditor
+        media={b.media}
+        updMedia={updMedia}
+        removeMedia={() =>
+          upd((x) => {
+            if (x.type === "message") delete x.media;
+          })
+        }
+      />
+    </div>
   );
 }
 
