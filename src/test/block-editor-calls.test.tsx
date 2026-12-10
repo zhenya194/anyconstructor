@@ -16,7 +16,7 @@ function context(overrides: Partial<EditorContextValue> = {}): EditorContextValu
   const noop = () => {};
   return {
     flow,
-    bot: { name: "bot", platform: "telegram", role: "owner" },
+    bot: { id: "bot1", name: "bot", platform: "telegram", role: "owner" },
     updateBlock: noop,
     updateInit: noop,
     addBlock: noop,

@@ -40,7 +40,7 @@ function Harness() {
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const value: EditorContextValue = {
     flow,
-    bot: { name: "bot", platform: "telegram", role: "owner" },
+    bot: { id: "bot1", name: "bot", platform: "telegram", role: "owner" },
     updateBlock: () => {},
     updateInit: () => {},
     addBlock: () => {},

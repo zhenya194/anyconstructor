@@ -334,7 +334,7 @@ describe("init block editors", () => {
     const noop = () => {};
     return {
       flow,
-      bot: { name: "bot", platform: "telegram", role: "owner" },
+      bot: { id: "bot1", name: "bot", platform: "telegram", role: "owner" },
       updateBlock: noop,
       updateInit,
       addBlock: noop,

@@ -51,7 +51,7 @@ function context(updateBlock = vi.fn(), updateInit = vi.fn()): EditorContextValu
   const noop = () => {};
   return {
     flow,
-    bot: { name: "bot", platform: "telegram", role: "owner" },
+    bot: { id: "bot1", name: "bot", platform: "telegram", role: "owner" },
     updateBlock,
     updateInit,
     addBlock: noop,

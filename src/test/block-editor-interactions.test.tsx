@@ -101,7 +101,7 @@ function Harness({ initial, init = false }: { initial: Block | InitBlock; init?:
 
   const context: EditorContextValue = {
     flow,
-    bot: { name: "bot", platform: "telegram", role: "owner" },
+    bot: { id: "bot1", name: "bot", platform: "telegram", role: "owner" },
     updateBlock,
     updateInit,
     addBlock: noop,
