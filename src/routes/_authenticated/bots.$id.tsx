@@ -1017,12 +1017,31 @@ function Editor() {
    */
   function startBlockDrag(e: ReactPointerEvent | PointerEvent, payload: string) {
     if (e.button !== 0) return;
+    // One gesture per pointer sequence: a second finger must not restart or hijack a drag.
+    if (dragCleanupRef.current) return;
+    // Keep the browser from starting a text selection or a native drag under the pointer:
+    // both can swallow the gesture before the ghost appears.
+    if (e.cancelable) e.preventDefault();
+    const pointerId = e.pointerId;
     const startX = e.clientX;
     const startY = e.clientY;
     const scale = view.scale;
     const sourceEl =
       (e.target as HTMLElement | null)?.closest<HTMLElement>("[data-drag-root]") ?? null;
     const startRect = sourceEl?.getBoundingClientRect() ?? null;
+    // Capture the pointer so every move/up is delivered to the card even when the cursor
+    // leaves the window or flies over an iframe/scrollable element mid-drag.
+    const previousTouchAction = sourceEl?.style.touchAction;
+    if (sourceEl) {
+      try {
+        sourceEl.setPointerCapture(pointerId);
+      } catch {
+        // Best-effort: the window listeners below still track the pointer.
+      }
+      // `touch-action` must be set before the gesture starts on touch screens; setting it
+      // here also keeps a long press from scrolling the canvas on the first move.
+      sourceEl.style.touchAction = "none";
+    }
     // Where the pointer grabbed the card: its corner, not the cursor, decides the drop cell.
     const grabX = startRect ? startX - startRect.left : 0;
     const grabY = startRect ? startY - startRect.top : 0;
@@ -1077,13 +1096,22 @@ function Editor() {
       if (!sourceEl) return;
       sourceEl.style.opacity = "";
       sourceEl.style.pointerEvents = "";
+      sourceEl.style.touchAction = previousTouchAction ?? "";
     };
 
     const cleanup = () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-      window.removeEventListener("pointercancel", cancel);
+      window.removeEventListener("pointermove", move, true);
+      window.removeEventListener("pointerup", up, true);
+      window.removeEventListener("pointercancel", cancel, true);
+      window.removeEventListener("blur", cancel);
       document.body.classList.remove("select-none");
+      if (sourceEl) {
+        try {
+          if (sourceEl.hasPointerCapture?.(pointerId)) sourceEl.releasePointerCapture(pointerId);
+        } catch {
+          // The element may already be gone; releasing is best-effort.
+        }
+      }
       // Also runs when the editor unmounts mid-drag: never leave a ghost behind.
       resetSource();
     };
@@ -1132,6 +1160,7 @@ function Editor() {
     };
 
     const move = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
       const dx = ev.clientX - startX;
       const dy = ev.clientY - startY;
       if (!started) {
@@ -1156,6 +1185,7 @@ function Editor() {
       }
     };
     const up = (ev: PointerEvent) => {
+      if (ev.pointerId !== pointerId) return;
       dragCleanupRef.current = null;
       cleanup();
       setDropTarget(null);
@@ -1187,9 +1217,11 @@ function Editor() {
       resetSource();
     };
     dragCleanupRef.current = cleanup;
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
-    window.addEventListener("pointercancel", cancel);
+    // Capture phase: a handler inside a card that stops propagation must not strand the drag.
+    window.addEventListener("pointermove", move, true);
+    window.addEventListener("pointerup", up, true);
+    window.addEventListener("pointercancel", cancel, true);
+    window.addEventListener("blur", cancel);
   }
 
   // If the editor unmounts mid-drag, drop the window listeners so they never leak.

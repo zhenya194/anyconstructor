@@ -3,12 +3,13 @@ import type {
   MouseEvent as ReactMouseEvent,
   PointerEvent as ReactPointerEvent,
 } from "react";
-import { Copy, Trash2 } from "lucide-react";
+import { Copy, GripVertical, Trash2 } from "lucide-react";
 import { CARD_PAD, isContainerBlock, type Block, type InitBlock } from "@/lib/flow";
 import { blockTone } from "./meta";
 import { IconBtn } from "./IconBtn";
 import { useEditor } from "./EditorContext";
 import { useTranslation } from "@/lib/i18n";
+import { PortHandle } from "./PortHandle";
 
 /** Elements that keep their native behaviour instead of starting a block drag. */
 const NON_DRAG_TARGET = 'input, textarea, select, button, a, [contenteditable="true"], [data-port]';
@@ -95,7 +96,14 @@ export function BlockCard({
     startBlockDrag(e.nativeEvent, dragPayload);
   };
   const headerRow = (
-    <div className="flex min-h-14 items-center gap-2 border-b px-3 py-2">
+    <div className="flex min-h-14 cursor-grab items-center gap-2 border-b px-3 py-2 active:cursor-grabbing">
+      <span
+        data-drag-handle
+        title="Перетащите / Drag to move"
+        className="-ml-1 flex h-7 w-5 shrink-0 touch-none items-center justify-center rounded text-muted-foreground/70 transition-colors hover:text-foreground"
+      >
+        <GripVertical className="h-4 w-4" />
+      </span>
       <span
         className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${
           blockTone(b) === "orange"
@@ -129,36 +137,20 @@ export function BlockCard({
       </IconBtn>
     </div>
   );
-  const portClass =
-    "absolute z-20 flex h-6 w-6 cursor-crosshair items-center justify-center rounded-full border-2 border-primary bg-background shadow-md transition-all hover:scale-125 hover:bg-primary/20 active:scale-95";
   const portNodes = (
     <>
-      <div
-        data-port={`${b.id}:in`}
-        data-port-type="in"
-        data-node-id={b.id}
-        title="Вход / Input (потяните, чтобы связать)"
-        onPointerDown={(e) => {
-          e.stopPropagation();
-          onPortPointerDown?.(e, b.id, "in");
-        }}
-        className={`${portClass} -top-3 left-1/2 -translate-x-1/2`}
-      >
-        <div className="h-2 w-2 rounded-full bg-primary" />
-      </div>
-      <div
-        data-port={`${b.id}:out`}
-        data-port-type="out"
-        data-node-id={b.id}
-        title="Выход / Output (потяните, чтобы связать)"
-        onPointerDown={(e) => {
-          e.stopPropagation();
-          onPortPointerDown?.(e, b.id, "out");
-        }}
-        className={`${portClass} -bottom-3 left-1/2 -translate-x-1/2`}
-      >
-        <div className="h-2 w-2 rounded-full bg-primary" />
-      </div>
+      <PortHandle
+        nodeId={b.id}
+        portType="in"
+        {...(onPortPointerDown ? { onPointerDown: onPortPointerDown } : {})}
+        className="-top-[22px] left-1/2"
+      />
+      <PortHandle
+        nodeId={b.id}
+        portType="out"
+        {...(onPortPointerDown ? { onPointerDown: onPortPointerDown } : {})}
+        className="-bottom-[22px] left-1/2"
+      />
     </>
   );
 
