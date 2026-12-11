@@ -121,6 +121,9 @@ describe("AiPanel", () => {
     await waitFor(() => expect(sendAiMessage).toHaveBeenCalled());
     expect(props.flushPendingChanges).toHaveBeenCalled();
     expect(await screen.findByText(en.ai.proposalTitle)).toBeInTheDocument();
+    // A pending proposal blocks another send until it is accepted or rejected.
+    fireEvent.submit(screen.getByPlaceholderText(en.ai.placeholder).closest("form")!);
+    expect(sendAiMessage).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByRole("button", { name: en.ai.accept }));
 
@@ -153,6 +156,37 @@ describe("AiPanel", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: en.ai.send }));
     await waitFor(() => expect(toast.info).toHaveBeenCalledWith(en.ai.skippedOps(3)));
+  });
+
+  it("ignores accept and reject while a save is already applying", async () => {
+    vi.mocked(listAiMessages).mockResolvedValue([
+      { id: "m1", role: "user", content: "Hello", created_at: "2026-01-02T10:00:00.000Z" },
+    ]);
+    vi.mocked(sendAiMessage).mockResolvedValue({
+      flow: changedFlow,
+      appliedOps: 1,
+      skippedOps: 0,
+    } as never);
+    renderPanel();
+    fireEvent.change(screen.getByPlaceholderText(en.ai.placeholder), {
+      target: { value: "Change" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: en.ai.send }));
+    await waitFor(() => expect(sendAiMessage).toHaveBeenCalled());
+    await screen.findByText(en.ai.proposalTitle);
+
+    let finish: (value: unknown) => void = () => {};
+    vi.mocked(saveBotFlow).mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }) as never,
+    );
+    fireEvent.click(screen.getByRole("button", { name: en.ai.accept }));
+    await waitFor(() => expect(saveBotFlow).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole("button", { name: en.ai.accept }));
+    fireEvent.click(screen.getByRole("button", { name: en.ai.reject }));
+    expect(saveBotFlow).toHaveBeenCalledTimes(1);
+    finish({ ok: true, updatedAt: "rev3" });
   });
 
   it("reports a failed AI request", async () => {
@@ -286,6 +320,26 @@ describe("SecretsPanel", () => {
 
     fireEvent.click(screen.getByRole("button", { name: en.editor.secrets.delete }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(2));
+  });
+
+  it("ignores an incomplete submit and clears editing after a delete", async () => {
+    vi.mocked(listBotSecrets).mockResolvedValue([
+      { id: "s1", name: "TOKEN", created_at: "2026-01-01", updated_at: "2026-01-02" },
+    ]);
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+
+    wrap(<SecretsPanel botId="b1" role="owner" permissions={OWNER_PERMISSIONS} />);
+    await screen.findByText("TOKEN");
+    const valueInput = screen.getByPlaceholderText(en.editor.secrets.valuePlaceholder);
+    fireEvent.submit(valueInput.closest("form")!);
+    expect(saveBotSecret).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getAllByRole("button", { name: en.editor.secrets.save })[0]!);
+    fireEvent.click(screen.getByRole("button", { name: en.editor.secrets.delete }));
+    await waitFor(() =>
+      expect(deleteBotSecret).toHaveBeenCalledWith({ data: { botId: "b1", name: "TOKEN" } }),
+    );
+    expect(screen.getByRole("button", { name: en.editor.secrets.add })).toBeInTheDocument();
   });
 
   it("shows the empty state", async () => {

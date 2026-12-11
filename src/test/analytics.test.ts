@@ -75,6 +75,8 @@ describe("parseAnalyticsLine", () => {
     expect(parseAnalyticsLine(`${ANALYTICS_MARKER} {broken`)).toBeNull();
     expect(parseAnalyticsLine(`${ANALYTICS_MARKER} {"kind":"typing"}`)).toBeNull();
     expect(parseAnalyticsLine(`${ANALYTICS_MARKER}`)).toBeNull();
+    expect(parseAnalyticsLine(`${ANALYTICS_MARKER} "text"`)).toBeNull();
+    expect(parseAnalyticsLine(`${ANALYTICS_MARKER} 42`)).toBeNull();
     expect(parseAnalyticsLine("just a normal bot log line")).toBeNull();
   });
 

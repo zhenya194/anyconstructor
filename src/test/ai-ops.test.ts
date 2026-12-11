@@ -165,4 +165,21 @@ describe("applyAiOperations", () => {
     expect(bad.applied).toBe(0);
     expect(bad.skipped).toBe(1);
   });
+
+  it("resolves an unknown commandId by its canonical name", () => {
+    const base = applyAiOperations(emptyFlow(), [
+      op({ op: "add_command", trigger: "command", name: "start" }),
+    ]).flow;
+    const byId = applyAiOperations(base, [
+      op({ op: "update_command", commandId: "/START", name: "help" }),
+    ]);
+    expect(byId.applied).toBe(1);
+    expect(byId.flow.commands[0]?.name).toBe("help");
+
+    const byName = applyAiOperations(base, [
+      op({ op: "update_command", name: "/START", description: "renamed" }),
+    ]);
+    expect(byName.applied).toBe(1);
+    expect(byName.flow.commands[0]?.description).toBe("renamed");
+  });
 });
