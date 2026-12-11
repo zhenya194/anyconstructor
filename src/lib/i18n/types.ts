@@ -346,6 +346,24 @@ export interface Translation {
     inviteNotFound: string;
     inviteWrongAccount: string;
   };
+  analytics: {
+    title: string;
+    subtitle: string;
+    refresh: string;
+    loading: string;
+    empty: string;
+    emptyHint: string;
+    hint: string;
+    messages: string;
+    users: string;
+    commands: string;
+    callbacks: string;
+    topTitle: string;
+    noTop: string;
+    periodTitle: string;
+    firstEvent: string;
+    lastEvent: string;
+  };
   journal: {
     title: string;
     subtitle: string;
