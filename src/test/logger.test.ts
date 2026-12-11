@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createLogger, logger, setErrorTracker, type LogEntry } from "@/lib/logger";
+import {
+  createLogger,
+  logger,
+  serializeLogValue,
+  setErrorTracker,
+  type LogEntry,
+} from "@/lib/logger";
 
 let output: Array<{ level: string; args: unknown[] }>;
 
@@ -159,5 +165,29 @@ describe("logger (browser)", () => {
   it("omits the fields argument when there is no context", () => {
     logger.info("Hello");
     expect(output[0]!.args).toEqual(["[info] Hello"]);
+  });
+
+  it("serializes null, functions and values deeper than the limit", () => {
+    const deep: Record<string, unknown> = {};
+    let cursor = deep;
+    for (let i = 0; i < 10; i += 1) {
+      const next: Record<string, unknown> = {};
+      cursor["next"] = next;
+      cursor = next;
+    }
+    function named() {
+      return 1;
+    }
+    logger.info("values", {
+      nothing: serializeLogValue(null),
+      missing: serializeLogValue(undefined),
+      fn: serializeLogValue(named),
+      deep: serializeLogValue(deep),
+    });
+    expect(output[0]!.args[1]).toMatchObject({
+      nothing: null,
+      fn: "[Function named]",
+    });
+    expect(JSON.stringify(output[0]!.args[1])).toContain("[MaxDepth]");
   });
 });

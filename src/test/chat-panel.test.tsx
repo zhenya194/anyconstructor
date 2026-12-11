@@ -198,6 +198,47 @@ describe("ChatPanel", () => {
     await waitFor(() => expect(listChatMessages).toHaveBeenCalled());
   });
 
+  it("ignores unrelated events, duplicate pushes and sends while pending", async () => {
+    let finish: (value: unknown) => void = () => {};
+    vi.mocked(sendChatMessage).mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }) as never,
+    );
+    renderPanel();
+    await screen.findByText("Hi team");
+
+    const handler = realtimeHandlers.at(-1)!;
+    handler({ type: "presence", peers: [] } satisfies RealtimeEvent);
+
+    const pushed = {
+      type: "chat" as const,
+      botId: "bot1",
+      message: {
+        id: "c3",
+        kind: "team" as const,
+        author_id: "u2",
+        author_name: "Bob",
+        author_email: "bob@example.com",
+        recipient_id: null,
+        body: "Only once",
+        created_at: "2026-01-02T11:00:00.000Z",
+      },
+    };
+    handler(pushed);
+    handler(pushed);
+    expect(await screen.findAllByText("Only once")).toHaveLength(1);
+
+    fireEvent.change(screen.getByPlaceholderText("Message…"), {
+      target: { value: "first" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(sendChatMessage).toHaveBeenCalledTimes(1));
+    fireEvent.submit(screen.getByPlaceholderText("Message…").closest("form")!);
+    expect(sendChatMessage).toHaveBeenCalledTimes(1);
+    finish(teamMessages[0]!);
+  });
+
   it("shows the empty state and skips queries when inactive", async () => {
     vi.mocked(listChatMessages).mockResolvedValue([]);
     renderPanel(false);
