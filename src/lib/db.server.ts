@@ -21,6 +21,12 @@ import {
 } from "@tanstack/react-start/server";
 
 import { summarizeFlowChange, type BotAuditAction, type BotAuditRecord } from "./audit";
+import type {
+  BotAnalyticsEventInput,
+  BotAnalyticsDaily,
+  BotAnalyticsKind,
+  BotAnalyticsSummary,
+} from "./analytics-events";
 import { nextRateDecision, type RateLimitRule, type RateState } from "./auth-rate";
 import { appError } from "./errors";
 import { decryptSecret, encryptSecret } from "./secrets-crypto.server";
@@ -429,6 +435,23 @@ const MIGRATIONS: string[] = [
   );
 
   CREATE INDEX IF NOT EXISTS idx_bot_media_bot ON bot_media(bot_id, created_at);
+  `,
+  `
+  -- Bot analytics (editor «Аналитика» panel): one row per event processed by
+  -- the hosted bot. The generated bot prints an __AC_ANALYTICS__ service line
+  -- (kind, user id, command name — never message text); hosting parses it out
+  -- of the output stream and records the event here.
+  CREATE TABLE IF NOT EXISTS bot_analytics_events (
+    id TEXT PRIMARY KEY,
+    bot_id TEXT NOT NULL REFERENCES bots(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK(kind IN ('message', 'command', 'callback')),
+    user_id TEXT,
+    command TEXT,
+    created_at TEXT NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_bot_analytics_events_bot
+    ON bot_analytics_events(bot_id, created_at);
   `,
 ];
 
@@ -2963,4 +2986,86 @@ export function listBotMediaRows(botId: string): BotMediaRow[] {
 
 export function deleteBotMediaRow(botId: string, id: string): void {
   db.prepare("DELETE FROM bot_media WHERE bot_id = ? AND id = ?").run(botId, id);
+}
+
+// ---------------------------------------------------------------------------
+// Bot analytics events (all-time counters for the editor panel)
+// ---------------------------------------------------------------------------
+
+/** Stores one parsed analytics event; `at` lets tests seed backdated rows. */
+export function recordBotAnalyticsEvent(
+  botId: string,
+  event: BotAnalyticsEventInput,
+  at: string = new Date().toISOString(),
+): void {
+  db.prepare(
+    `INSERT INTO bot_analytics_events (id, bot_id, kind, user_id, command, created_at)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+  ).run(randomUUID(), botId, event.kind, event.userId, event.command, at);
+}
+
+type AnalyticsDayRow = { day: string; count: number };
+
+/**
+ * All-time summary of one bot's analytics events, plus the last 14 UTC days
+ * (zero-filled) for the activity bars.
+ */
+export function getBotAnalyticsSummary(botId: string): BotAnalyticsSummary {
+  const totals = db
+    .prepare(
+      `SELECT COUNT(*) AS total,
+              COALESCE(SUM(kind = 'message'), 0) AS messages,
+              COALESCE(SUM(kind = 'command'), 0) AS commands,
+              COALESCE(SUM(kind = 'callback'), 0) AS callbacks,
+              COUNT(DISTINCT user_id) AS users,
+              MIN(created_at) AS first_at,
+              MAX(created_at) AS last_at
+       FROM bot_analytics_events WHERE bot_id = ?`,
+    )
+    .get(botId) as {
+    total: number;
+    messages: number;
+    commands: number;
+    callbacks: number;
+    users: number;
+    first_at: string | null;
+    last_at: string | null;
+  };
+  const topCommands = db
+    .prepare(
+      `SELECT kind, command, COUNT(*) AS count
+       FROM bot_analytics_events
+       WHERE bot_id = ? AND command IS NOT NULL AND command != ''
+       GROUP BY kind, command
+       ORDER BY count DESC, kind ASC, command ASC
+       LIMIT 5`,
+    )
+    .all(botId) as { kind: BotAnalyticsKind; command: string; count: number }[];
+  const since = new Date(Date.now() - 13 * 86_400_000).toISOString().slice(0, 10);
+  const dayRows = db
+    .prepare(
+      `SELECT substr(created_at, 1, 10) AS day, COUNT(*) AS count
+       FROM bot_analytics_events
+       WHERE bot_id = ? AND substr(created_at, 1, 10) >= ?
+       GROUP BY day
+       ORDER BY day ASC`,
+    )
+    .all(botId, since) as AnalyticsDayRow[];
+  const byDay = new Map(dayRows.map((row) => [row.day, row.count]));
+  const daily: BotAnalyticsDaily[] = [];
+  for (let offset = 13; offset >= 0; offset--) {
+    const date = new Date(Date.now() - offset * 86_400_000).toISOString().slice(0, 10);
+    daily.push({ date, count: byDay.get(date) ?? 0 });
+  }
+  return {
+    totalEvents: totals.total,
+    totalMessages: totals.messages,
+    totalUsers: totals.users,
+    totalCommands: totals.commands,
+    totalCallbacks: totals.callbacks,
+    topCommands,
+    daily,
+    firstEventAt: totals.first_at,
+    lastEventAt: totals.last_at,
+  };
 }
