@@ -347,7 +347,15 @@ export function pythonFile(doc: string, body: string): string {
   return `"""${doc}"""\n\n${body.trimEnd()}\n`;
 }
 
+/** Service line printed by generated bots; hosting turns it into an analytics event (no message text). */
+export const ANALYTICS_HELPER = `def track_analytics(kind: str, user_id=None, command=None) -> None:
+    try:
+        print("__AC_ANALYTICS__ " + json.dumps({"kind": kind, "user_id": user_id, "command": command}, ensure_ascii=False), flush=True)
+    except Exception:
+        pass`;
+
 export const STORAGE_BODY = `import asyncio
+import json
 import re
 
 USER_VARS: dict[int, dict[str, str]] = {}
@@ -369,7 +377,14 @@ async def wait_for_reply(user_id: int) -> str:
     if old is not None and not old.done():
         old.set_result("")
     PENDING_REPLIES[user_id] = fut
-    return await fut`;
+    return await fut
+
+
+def track_analytics(kind: str, user_id=None, command=None) -> None:
+    try:
+        print("__AC_ANALYTICS__ " + json.dumps({"kind": kind, "user_id": user_id, "command": command}, ensure_ascii=False), flush=True)
+    except Exception:
+        pass`;
 
 /** Imports for api.py / the multi-file layout. */
 const API_IMPORTS = `import os
