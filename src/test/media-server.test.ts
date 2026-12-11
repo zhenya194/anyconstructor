@@ -149,4 +149,116 @@ describe("media store", () => {
     media.removeBotMediaDir(bot.id);
     expect(existsSync(path.join(mediaDir, bot.id))).toBe(false);
   });
+
+  it("guards invalid asset ids and missing files", async () => {
+    expect(await media.getBotMedia(bot.id, "../escape")).toBeNull();
+    expect(await media.deleteBotMedia(bot.id, "bad id!")).toBe(false);
+    expect(media.readBotMediaBytes({ botId: bot.id, id: "nope", ext: "" })).toBeNull();
+    expect(media.botMediaFileSize({ botId: bot.id, id: "nope", ext: "" })).toBe(0);
+  });
+
+  it("derives the extension from the MIME type when the name has none", async () => {
+    const fromMime = await media.storeBotMedia(
+      bot.id,
+      "photo",
+      new Uint8Array([1]),
+      "image/png",
+      "snapshot",
+    );
+    expect(fromMime.ext).toBe(".png");
+
+    const unknown = await media.storeBotMedia(
+      bot.id,
+      "document",
+      new Uint8Array([1]),
+      "text/plain",
+      "README",
+    );
+    expect(unknown.ext).toBe("");
+  });
+
+  it("rejects an unknown type without an extension", async () => {
+    await expect(
+      media.storeBotMedia(
+        bot.id,
+        "photo",
+        new Uint8Array([1]),
+        "application/octet-stream",
+        "noext",
+      ),
+    ).rejects.toThrow(/appError:mediaTypeMismatch/);
+  });
+
+  it("finds file media inside nested admin and fsm blocks", async () => {
+    const record = await media.storeBotMedia(
+      bot.id,
+      "photo",
+      new Uint8Array([9, 9]),
+      "image/png",
+      "nested.png",
+    );
+    const flow = parseFlow({
+      commands: [
+        {
+          id: "c1",
+          trigger: "command",
+          name: "start",
+          blocks: [
+            {
+              id: "a1",
+              type: "admin_if",
+              permission: "stats",
+              blocks: [
+                {
+                  id: "m1",
+                  type: "message",
+                  text: "hi",
+                  media: {
+                    kind: "photo",
+                    source: "file",
+                    file: record.id,
+                    name: "nested.png",
+                  },
+                },
+              ],
+            },
+            {
+              id: "f1",
+              type: "fsm_if",
+              step: "waiting",
+              blocks: [
+                {
+                  id: "e1",
+                  type: "edit_message",
+                  text: "edited",
+                  media: {
+                    kind: "photo",
+                    source: "file",
+                    file: record.id,
+                    name: "nested.png",
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+      standaloneBlocks: [
+        {
+          id: "s1",
+          type: "message",
+          text: "loose",
+          media: {
+            kind: "photo",
+            source: "file",
+            file: record.id,
+            name: "nested.png",
+          },
+        },
+      ],
+    });
+    const assets = await media.mediaAssetsForFlow(bot.id, flow);
+    expect(Object.keys(assets.files)).toEqual([`media/${record.id}.png`]);
+    expect(assets.missing).toEqual([]);
+  });
 });
