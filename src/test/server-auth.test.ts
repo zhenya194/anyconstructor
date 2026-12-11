@@ -280,6 +280,9 @@ describe("sign in", () => {
     expect(await errorCodeOf(signIn, { email: "a@b.c", password: "x".repeat(129) })).toBe(
       "passwordTooLong",
     );
+    expect(
+      await errorCodeOf(signIn, { email: `${"a".repeat(250)}@x.com`, password: "secret" }),
+    ).toBe("invalidEmail");
   });
 
   it("burns a dummy hash for unknown accounts", async () => {
@@ -628,6 +631,32 @@ describe("email change", () => {
       "invalidVerificationCode",
     );
     expect(await errorCodeOf(confirmEmailChange, { challengeId: "short", code: "ABC123" })).toBe(
+      "verificationExpired",
+    );
+  });
+
+  it("rejects an email change whose account vanished after confirmation", async () => {
+    vi.mocked(db.confirmEmailChange).mockReturnValue({
+      ok: true,
+      userId: "u1",
+      oldEmail: "old@example.com",
+      newEmail: "new@example.com",
+    } as never);
+    vi.mocked(db.getUserById).mockReturnValue(null as never);
+    expect(await errorCodeOf(confirmEmailChange, { challengeId, code: "ABC123" })).toBe(
+      "invalidVerificationCode",
+    );
+  });
+
+  it("rejects a resend whose account vanished after refreshing", async () => {
+    vi.mocked(db.refreshEmailChangeCode).mockReturnValue({
+      userId: "u1",
+      newEmail: "new@example.com",
+      code: "XYZ789",
+      expiresAt: "",
+    } as never);
+    vi.mocked(db.getUserById).mockReturnValue(null as never);
+    expect(await errorCodeOf(resendEmailChangeCode, { challengeId })).toBe(
       "verificationExpired",
     );
   });

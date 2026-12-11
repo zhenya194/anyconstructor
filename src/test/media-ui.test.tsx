@@ -101,13 +101,22 @@ describe("media editor UI", () => {
 
   it("edits a message through the edit_message editor with media", () => {
     const block = { ...newBlock("edit_message"), text: "old" } as Block;
-    renderBlock(block);
+    const { rerender } = renderBlock(block);
     const textarea = screen.getByPlaceholderText("New message text");
     fireEvent.change(textarea, { target: { value: "new text" } });
     fireEvent.click(screen.getByRole("button", { name: /attach media/i }));
     if (block.type !== "edit_message") throw new Error("expected an edit_message block");
     expect(block.text).toBe("new text");
     expect(block.media).toMatchObject({ kind: "photo", source: "url" });
+    rerender(
+      <LocaleProvider initialLocale="en">
+        <EditorContext.Provider value={context(block)}>
+          <BlockBody cid="c1" b={block} />
+        </EditorContext.Provider>
+      </LocaleProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    expect(block.media).toBeUndefined();
   });
 
   it("offers the edit_message block in the palette metadata", async () => {
