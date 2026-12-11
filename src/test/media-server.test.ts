@@ -261,4 +261,13 @@ describe("media store", () => {
     expect(Object.keys(assets.files)).toEqual([`media/${record.id}.png`]);
     expect(assets.missing).toEqual([]);
   });
+
+  it("rejects uploads with an unexpected extension or no extension at all", () => {
+    expect(() =>
+      media.assertMediaUpload("photo", new Uint8Array([1]), "", "still.xyz"),
+    ).toThrow(/appError:mediaTypeMismatch/);
+    expect(() =>
+      media.assertMediaUpload("photo", new Uint8Array([1]), "", "no-extension"),
+    ).toThrow(/appError:mediaTypeMismatch/);
+  });
 });

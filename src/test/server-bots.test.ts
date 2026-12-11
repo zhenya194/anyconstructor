@@ -89,6 +89,10 @@ vi.mock("@/lib/codegen", () => ({
   generateBotFiles: vi.fn(() => ({ "index.js": "code" })),
 }));
 
+vi.mock("@/lib/media.server", () => ({
+  mediaAssetsForFlow: vi.fn(async () => ({ files: {}, missing: [] })),
+}));
+
 vi.mock("@/lib/zip.server", () => ({
   zipFilesBase64: vi.fn(() => "eml6"),
 }));
@@ -97,6 +101,7 @@ import * as db from "@/lib/db.server";
 import { broadcast, updateCursor } from "@/lib/realtime/bus.server";
 import { removeHosting } from "@/lib/hosting.server";
 import { generateBotFiles } from "@/lib/codegen";
+import * as mediaApi from "@/lib/media.server";
 import { parseFlow, type Flow } from "@/lib/flow";
 import {
   checkFlowSize,
@@ -346,6 +351,25 @@ describe("bots: code export", () => {
     expect(vi.mocked(generateBotFiles).mock.calls[0]![3]).toBe("telegram");
   });
 
+  it("maps media asset paths to their extensionless names", async () => {
+    vi.mocked(db.getBot).mockReturnValue(bot as never);
+    vi.mocked(mediaApi.mediaAssetsForFlow).mockResolvedValue({
+      files: {
+        "media/a/photo.png": new Uint8Array(),
+        "media/b/clip": new Uint8Array(),
+      },
+      missing: [],
+    });
+    await callServerFn(downloadBotCode, { id: "b1", flow: { commands: [] } });
+    expect(vi.mocked(generateBotFiles).mock.calls[0]![4]).toMatchObject({
+      mediaPaths: new Map([
+        ["photo", "media/a/photo.png"],
+        ["clip", "media/b/clip"],
+      ]),
+    });
+    vi.mocked(mediaApi.mediaAssetsForFlow).mockResolvedValue({ files: {}, missing: [] });
+  });
+
   it("embeds secret values only after checking the secrets capability", async () => {
     vi.mocked(db.getBot).mockReturnValue(bot as never);
     vi.mocked(db.getBotSecretValues).mockReturnValue({ TOKEN: "secret" } as never);
@@ -563,6 +587,15 @@ describe("bots: collaborators and invites", () => {
     } as never);
     vi.mocked(db.acceptInvite).mockReturnValue({ botId: "b1" } as never);
     await expect(callServerFn(acceptInvite, { token: "tok" })).resolves.toEqual({ botId: "b1" });
+  });
+
+  it("reports an invite that disappeared between lookup and acceptance", async () => {
+    vi.mocked(db.findInviteByToken).mockReturnValue({
+      ...invite,
+      email: "owner@example.com",
+    } as never);
+    vi.mocked(db.acceptInvite).mockReturnValue(null as never);
+    expect(await errorCodeOf(acceptInvite, { token: "tok" })).toBe("inviteGone");
   });
 
   it("returns the bot when the invite was already accepted", async () => {
