@@ -43,6 +43,7 @@ import {
   type HostingRuntimeState,
   type HostingStatus,
 } from "./hosting";
+import { splitAnalyticsLines } from "./analytics-events";
 import { createLogger } from "./logger";
 import { writeFileSecure } from "./secure-fs.server";
 
@@ -213,10 +214,20 @@ async function flushLogs(entry: ManagedBot, botId: string): Promise<void> {
     entry.logTimer = null;
   }
   if (entry.logPending.length === 0) return;
-  const lines = entry.logPending;
+  const rawLines = entry.logPending;
   entry.logPending = [];
+  // Generated bots print __AC_ANALYTICS__ service lines for the editor panel:
+  // persist them as analytics events and keep them out of the user-visible log.
+  const { visible: lines, events } = splitAnalyticsLines(rawLines);
   try {
     const db = await import("./db.server");
+    for (const event of events) {
+      try {
+        db.recordBotAnalyticsEvent(botId, event);
+      } catch (err) {
+        log.error("Failed to record bot analytics event", { err, botId, kind: event.kind });
+      }
+    }
     db.appendBotHostingLogs(botId, entry.runId, lines);
     // Pruning on every flush would be a DELETE every ~400 ms; the file/log
     // table only needs a bounded history, so do it periodically instead.
@@ -276,7 +287,11 @@ function writeLog(entry: ManagedBot, botId: string, chunk: string): void {
   if (entry.stream && entry.stream.bytesWritten >= getAppSettings().hosting.logRotateBytes) {
     void rotateLog(entry);
   }
-  entry.logTail = (entry.logTail + chunk).slice(-LOG_TAIL_CHARS);
+  const visibleChunk = chunk
+    .split(/\r?\n/)
+    .filter((line) => !line.trimStart().startsWith("__AC_ANALYTICS__"))
+    .join("\n");
+  entry.logTail = (entry.logTail + visibleChunk).slice(-LOG_TAIL_CHARS);
   entry.logPartial += chunk;
   if (entry.logPartial.length > 64_000) entry.logPartial = entry.logPartial.slice(-64_000);
   const parts = entry.logPartial.split(/\r?\n/);
@@ -1460,7 +1475,10 @@ export async function readHostingLog(botId: string): Promise<string> {
     const fromDb = db.readBotHostingLogTail(botId, LOG_TAIL_CHARS);
     if (fromDb || partial) {
       const combined = fromDb && partial ? `${fromDb}\n${partial}` : fromDb || partial;
-      return combined.slice(-LOG_TAIL_CHARS).trim();
+      return splitAnalyticsLines(combined.split("\n"))
+        .visible.join("\n")
+        .slice(-LOG_TAIL_CHARS)
+        .trim();
     }
   } catch (err) {
     log.error("Failed to read hosting logs", { err, botId });
@@ -1468,7 +1486,9 @@ export async function readHostingLog(botId: string): Promise<string> {
   try {
     const file = logPathOf(botId);
     if (!existsSync(file)) return "";
-    return readFileSync(file, "utf8").slice(-LOG_TAIL_CHARS).trim();
+    return splitAnalyticsLines(readFileSync(file, "utf8").slice(-LOG_TAIL_CHARS).split("\n"))
+      .visible.join("\n")
+      .trim();
   } catch {
     return "";
   }
