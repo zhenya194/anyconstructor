@@ -2,6 +2,7 @@ import type { Block, CommandBlock, Flow, MediaAttachment, MessageBlock } from ".
 import { flowSecretRefs, getCommandBlocks, hasSecretRef } from "../flow";
 import { nestedBlocks } from "../flow/grid";
 import {
+  ANALYTICS_HELPER,
   API_BODY,
   API_DEFS,
   DB_HELPERS_BODY,
@@ -113,6 +114,7 @@ const DISCORD_BUTTONS_BODY = `def make_buttons_view(buttons_data: list[tuple[str
             )
 
             async def _cb(interaction: discord.Interaction) -> None:
+                track_analytics("callback", interaction.user.id, (val or label)[:100])
                 await interaction.response.defer()
 
             btn.callback = _cb
@@ -135,6 +137,7 @@ const DISCORD_SELECT_BODY = `def make_select_view(options: list[str], variable: 
     )
 
     async def _cb(interaction: discord.Interaction) -> None:
+        track_analytics("callback", interaction.user.id, variable or None)
         if variable:
             values = (interaction.data or {}).get("values", [])
             if values:
@@ -183,6 +186,7 @@ class _SlashChannel:
         return await self._interaction.followup.send(content=content, **kwargs)`;
 
 const DISCORD_STORAGE_BODY = `import asyncio
+import json
 import re
 
 import discord
@@ -207,7 +211,14 @@ async def wait_for_reply(message: discord.Message) -> str:
     if old is not None and not old.done():
         old.set_result("")
     PENDING_REPLIES[uid] = fut
-    return await fut`;
+    return await fut
+
+
+def track_analytics(kind: str, user_id=None, command=None) -> None:
+    try:
+        print("__AC_ANALYTICS__ " + json.dumps({"kind": kind, "user_id": user_id, "command": command}, ensure_ascii=False), flush=True)
+    except Exception:
+        pass`;
 
 /**
  * Discord attachment expression for a media block: a URL or Telegram file_id
@@ -698,6 +709,7 @@ function singleFileDiscord(
   const lines: string[] = [];
   lines.push("import asyncio");
   if (scheduled.length > 0) lines.push("import datetime");
+  lines.push("import json");
   lines.push("import os");
   lines.push("import re");
   if (needsDb) lines.push("import sqlite3");
@@ -742,6 +754,9 @@ function singleFileDiscord(
   lines.push("");
   lines.push("def fmt(text: str, uvars: dict[str, str]) -> str:");
   lines.push(`${INDENT}return _VAR_RE.sub(lambda m: uvars.get(m.group(1), m.group(0)), text)`);
+  lines.push("");
+  lines.push("");
+  for (const l of ANALYTICS_HELPER.split("\n")) lines.push(l);
 
   if (allNeeds.buttons) {
     lines.push("");
@@ -819,6 +834,7 @@ function singleFileDiscord(
       `@bot.tree.command(name=${pyStr(cmd.name)}, description=${pyStr(slashDescription(cmd.description, cmd.name))})`,
     );
     lines.push(`async def slash_${ctx.idents[i]}(interaction: discord.Interaction) -> None:`);
+    lines.push(`${INDENT}track_analytics("command", interaction.user.id, ${pyStr(cmd.name)})`);
     lines.push(`${INDENT}await interaction.response.defer()`);
     lines.push(`${INDENT}_msg = SlashMessage(interaction)`);
     lines.push(`${INDENT}await run_${ctx.idents[i]}(_msg)`);
@@ -834,6 +850,7 @@ function singleFileDiscord(
   lines.push(`${INDENT}${INDENT}return`);
   lines.push("");
   lines.push(`${INDENT}uid = message.author.id`);
+  lines.push(`${INDENT}track_analytics("message", uid)`);
   lines.push(`${INDENT}fut = PENDING_REPLIES.pop(uid, None)`);
   lines.push(`${INDENT}if fut is not None and not fut.done():`);
   lines.push(`${INDENT}${INDENT}fut.set_result(message.content or "")`);
@@ -1035,7 +1052,7 @@ ${IS_ADMIN_DEF}`,
   const hLines: string[] = [
     "import discord",
     "from discord.ext import commands",
-    "from storage import PENDING_REPLIES",
+    "from storage import PENDING_REPLIES, track_analytics",
     ...(modNames.length > 0 ? [`from . import ${[...new Set(modNames)].sort().join(", ")}`] : []),
     "",
   ];
@@ -1049,6 +1066,7 @@ ${IS_ADMIN_DEF}`,
     hLines.push(
       `${INDENT}@bot.tree.command(name=${pyStr(cmd.name)}, description=${pyStr(slashDescription(cmd.description, cmd.name))})`,
       `${INDENT}async def slash_${idents[i]}(interaction: discord.Interaction) -> None:`,
+      `${INDENT}${INDENT}track_analytics("command", interaction.user.id, ${pyStr(cmd.name)})`,
       `${INDENT}${INDENT}await interaction.response.defer()`,
       `${INDENT}${INDENT}_msg = SlashMessage(interaction)`,
       `${INDENT}${INDENT}await ${modules[i]}.run(_msg)`,
@@ -1064,6 +1082,7 @@ ${IS_ADMIN_DEF}`,
     `${INDENT}${INDENT}${INDENT}return`,
     "",
     `${INDENT}${INDENT}uid = message.author.id`,
+    `${INDENT}${INDENT}track_analytics("message", uid)`,
     `${INDENT}${INDENT}fut = PENDING_REPLIES.pop(uid, None)`,
     `${INDENT}${INDENT}if fut is not None and not fut.done():`,
     `${INDENT}${INDENT}${INDENT}fut.set_result(message.content or "")`,

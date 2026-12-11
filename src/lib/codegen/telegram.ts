@@ -12,6 +12,7 @@ import {
   API_BODY,
   DB_HELPERS_BODY,
   INDENT,
+  ANALYTICS_HELPER,
   STORAGE_BODY,
   IS_ADMIN_DEF,
   SCHEDULE_HELPER_BODY,
@@ -743,7 +744,7 @@ def clear_user_step(user_id: int) -> None:
 const COMMON_BODY = `from aiogram import Router
 from aiogram.types import CallbackQuery, Message
 
-from storage import PENDING_REPLIES
+from storage import PENDING_REPLIES, track_analytics
 
 router = Router()
 
@@ -751,6 +752,7 @@ router = Router()
 @router.message(lambda m: m.from_user is not None and m.from_user.id in PENDING_REPLIES)
 async def capture_reply(message: Message) -> None:
     uid = message.from_user.id if message.from_user else 0
+    track_analytics("message", uid)
     fut = PENDING_REPLIES.pop(uid, None)
     if fut is not None and not fut.done():
         fut.set_result(message.text or message.caption or "")
@@ -758,6 +760,7 @@ async def capture_reply(message: Message) -> None:
 
 @router.callback_query()
 async def on_callback(callback: CallbackQuery) -> None:
+    track_analytics("callback", callback.from_user.id if callback.from_user else None)
     await callback.answer()`;
 
 export function generateTelegramFiles(
@@ -869,6 +872,8 @@ ${IS_ADMIN_DEF}`,
   const listeners = stepListenersOf(flow);
   const imports = [
     "from aiogram import Router",
+    "from aiogram.types import Message",
+    "from storage import track_analytics",
     `from . import ${[...modNames, ...(listeners.length > 0 ? ["steps"] : []), "common"].sort().join(", ")}`,
   ];
 
@@ -881,6 +886,13 @@ ${IS_ADMIN_DEF}`,
   initLines.push("router.include_router(common.router)");
   if (listeners.length > 0) initLines.push("router.include_router(steps.router)");
   for (const i of msgIdx) initLines.push(`router.include_router(${modules[i]}.router)`);
+  // Catch-all message counting goes last, after every specific handler above.
+  initLines.push(
+    "",
+    "@router.message()",
+    "async def track_message(message: Message) -> None:",
+    `${INDENT}track_analytics("message", message.from_user.id if message.from_user else None)`,
+  );
   files["handlers/__init__.py"] = pythonFile(
     "Обработчики бота.",
     [...imports, "", ...initLines].join("\n"),
@@ -935,7 +947,7 @@ function moduleFile(cmd: CommandBlock, ctx: Ctx): string {
       n.secrets ? "from api import fmt_secrets, http_request" : "from api import http_request",
     );
   if (n.db || n.broadcast) local.push("from db import db_exec, db_fetch_all, db_fetch_one");
-  const fromStorage = ["user_vars_of"];
+  const fromStorage = ["track_analytics", "user_vars_of"];
   if (n.ask) fromStorage.push("wait_for_reply");
   if (n.fmt) fromStorage.push("fmt");
   if (n.fsm) fromStorage.push("user_step_of", "set_user_step", "clear_user_step");
@@ -961,10 +973,12 @@ function moduleFile(cmd: CommandBlock, ctx: Ctx): string {
   if (isCmd) {
     lines.push(`@router.message(Command(${pyStr(cmd.name)}))`);
     lines.push("async def handle(message: Message) -> None:");
+    lines.push(`${INDENT}track_analytics("command", message.from_user.id if message.from_user else None, ${pyStr(cmd.name)})`);
     lines.push(`${INDENT}await run(message)`);
   } else if (isCb) {
     lines.push(`@router.callback_query(F.data == ${pyStr(callbackPayload(cmd.name))})`);
     lines.push("async def handle(callback: CallbackQuery) -> None:");
+    lines.push(`${INDENT}track_analytics("callback", callback.from_user.id if callback.from_user else None, ${pyStr(cmd.name)})`);
     lines.push(`${INDENT}message = callback.message`);
     lines.push(`${INDENT}if message is None:`);
     lines.push(`${INDENT}${INDENT}await callback.answer()`);
@@ -974,6 +988,7 @@ function moduleFile(cmd: CommandBlock, ctx: Ctx): string {
   } else {
     lines.push(`@router.message(F.text == ${pyStr(cmd.name)})`);
     lines.push("async def handle(message: Message) -> None:");
+    lines.push(`${INDENT}track_analytics("message", message.from_user.id if message.from_user else None, ${pyStr(cmd.name)})`);
     lines.push(`${INDENT}await run(message)`);
   }
 
@@ -1000,7 +1015,7 @@ function stepsModuleFile(listeners: StepListener[], ctx: Ctx): string {
       n.secrets ? "from api import fmt_secrets, http_request" : "from api import http_request",
     );
   if (n.db || n.broadcast) local.push("from db import db_exec, db_fetch_all, db_fetch_one");
-  const fromStorage = ["user_vars_of", "user_step_of", "set_user_step", "clear_user_step"];
+  const fromStorage = ["track_analytics", "user_vars_of", "user_step_of", "set_user_step", "clear_user_step"];
   if (n.ask) fromStorage.push("wait_for_reply");
   if (n.fmt) fromStorage.push("fmt");
   local.push(`from storage import ${fromStorage.join(", ")}`);
@@ -1012,6 +1027,7 @@ function stepsModuleFile(listeners: StepListener[], ctx: Ctx): string {
     lines.push("");
     lines.push(listenerDecorator(l.step));
     lines.push(`async def step${li}(message: Message) -> None:`);
+    lines.push(`${INDENT}track_analytics("message", message.from_user.id if message.from_user else None)`);
     lines.push(...renderListenerBody(l, ctx));
   });
 
@@ -1124,6 +1140,7 @@ function singleFile(
   const lines: string[] = [];
   lines.push("import asyncio");
   if (scheduled.length > 0) lines.push("import datetime");
+  lines.push("import json");
   lines.push("import os");
   lines.push("import re");
   if (needsDb) lines.push("import sqlite3");
@@ -1188,6 +1205,9 @@ function singleFile(
   lines.push("");
   lines.push("def fmt(text: str, uvars: dict[str, str]) -> str:");
   lines.push(`${INDENT}return _VAR_RE.sub(lambda m: uvars.get(m.group(1), m.group(0)), text)`);
+  lines.push("");
+  lines.push("");
+  for (const l of ANALYTICS_HELPER.split("\n")) lines.push(l);
   if (allNeeds.http) {
     lines.push("");
     lines.push("");
@@ -1245,10 +1265,12 @@ function singleFile(
     if (isCmd) {
       lines.push(`@router.message(Command(${pyStr(cmd.name)}))`);
       lines.push(`async def on_${ctx.idents[i]}(message: Message) -> None:`);
+      lines.push(`${INDENT}track_analytics("command", message.from_user.id if message.from_user else None, ${pyStr(cmd.name)})`);
       lines.push(`${INDENT}await run_${ctx.idents[i]}(message)`);
     } else if (isCb) {
       lines.push(`@router.callback_query(F.data == ${pyStr(callbackPayload(cmd.name))})`);
       lines.push(`async def on_${ctx.idents[i]}(callback: CallbackQuery) -> None:`);
+      lines.push(`${INDENT}track_analytics("callback", callback.from_user.id if callback.from_user else None, ${pyStr(cmd.name)})`);
       lines.push(`${INDENT}message = callback.message`);
       lines.push(`${INDENT}if message is None:`);
       lines.push(`${INDENT}${INDENT}await callback.answer()`);
@@ -1260,6 +1282,7 @@ function singleFile(
     } else {
       lines.push(`@router.message(F.text == ${pyStr(cmd.name)})`);
       lines.push(`async def on_${ctx.idents[i]}(message: Message) -> None:`);
+      lines.push(`${INDENT}track_analytics("message", message.from_user.id if message.from_user else None, ${pyStr(cmd.name)})`);
       lines.push(`${INDENT}await run_${ctx.idents[i]}(message)`);
     }
   };
@@ -1275,6 +1298,7 @@ function singleFile(
   );
   lines.push("async def capture_reply(message: Message) -> None:");
   lines.push(`${INDENT}uid = message.from_user.id if message.from_user else 0`);
+  lines.push(`${INDENT}track_analytics("message", uid)`);
   lines.push(`${INDENT}fut = PENDING_REPLIES.pop(uid, None)`);
   lines.push(`${INDENT}if fut is not None and not fut.done():`);
   lines.push(`${INDENT}${INDENT}fut.set_result(message.text or message.caption or "")`);
@@ -1282,6 +1306,7 @@ function singleFile(
   lines.push("");
   lines.push("@router.callback_query()");
   lines.push("async def on_callback(callback: CallbackQuery) -> None:");
+  lines.push(`${INDENT}track_analytics("callback", callback.from_user.id if callback.from_user else None)`);
   lines.push(`${INDENT}await callback.answer()`);
 
   // Step listeners run after the reply capture and before the exact-text message triggers.
@@ -1295,11 +1320,19 @@ function singleFile(
       lines.push("");
       lines.push(listenerDecorator(l.step));
       lines.push(`async def on_dialog_step${li}(message: Message) -> None:`);
+      lines.push(`${INDENT}track_analytics("message", message.from_user.id if message.from_user else None)`);
       lines.push(...renderListenerBody(l, ctx));
     });
   }
 
   for (const i of msgIdx) emitPair(i);
+
+  // Catch-all message counting goes last, after every specific handler above.
+  lines.push("");
+  lines.push("");
+  lines.push("@router.message()");
+  lines.push("async def track_message(message: Message) -> None:");
+  lines.push(`${INDENT}track_analytics("message", message.from_user.id if message.from_user else None)`);
 
   lines.push("");
   lines.push("");
