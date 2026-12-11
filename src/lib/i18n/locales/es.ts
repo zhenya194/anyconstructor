@@ -840,7 +840,8 @@ export const es: Translation = {
     refresh: "Actualizar",
     loading: "Cargando…",
     empty: "Aún no hay eventos",
-    emptyHint: "Inicia el bot mediante el alojamiento: los contadores aparecerán aquí. El sandbox no cuenta.",
+    emptyHint:
+      "Inicia el bot mediante el alojamiento: los contadores aparecerán aquí. El sandbox no cuenta.",
     hint: "Solo se cuentan los eventos del bot alojado; el sandbox queda excluido.",
     messages: "Mensajes",
     users: "Usuarios",

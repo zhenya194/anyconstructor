@@ -78,7 +78,15 @@ export function EditorSidebar({
 }) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<
-    "preview" | "sandbox" | "collab" | "secrets" | "journal" | "analytics" | "chat" | "ai" | "versions"
+    | "preview"
+    | "sandbox"
+    | "collab"
+    | "secrets"
+    | "journal"
+    | "analytics"
+    | "chat"
+    | "ai"
+    | "versions"
   >("preview");
 
   return (

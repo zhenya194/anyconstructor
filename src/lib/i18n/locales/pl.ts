@@ -840,7 +840,8 @@ export const pl: Translation = {
     refresh: "Odśwież",
     loading: "Ładowanie…",
     empty: "Brak zdarzeń",
-    emptyHint: "Uruchom bota przez hosting — tutaj pojawią się liczniki. Piaskownica nie jest liczona.",
+    emptyHint:
+      "Uruchom bota przez hosting — tutaj pojawią się liczniki. Piaskownica nie jest liczona.",
     hint: "Liczą się tylko zdarzenia hostowanego bota; piaskownica jest wyłączona.",
     messages: "Wiadomości",
     users: "Użytkownicy",

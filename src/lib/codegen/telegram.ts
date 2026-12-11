@@ -973,12 +973,16 @@ function moduleFile(cmd: CommandBlock, ctx: Ctx): string {
   if (isCmd) {
     lines.push(`@router.message(Command(${pyStr(cmd.name)}))`);
     lines.push("async def handle(message: Message) -> None:");
-    lines.push(`${INDENT}track_analytics("command", message.from_user.id if message.from_user else None, ${pyStr(cmd.name)})`);
+    lines.push(
+      `${INDENT}track_analytics("command", message.from_user.id if message.from_user else None, ${pyStr(cmd.name)})`,
+    );
     lines.push(`${INDENT}await run(message)`);
   } else if (isCb) {
     lines.push(`@router.callback_query(F.data == ${pyStr(callbackPayload(cmd.name))})`);
     lines.push("async def handle(callback: CallbackQuery) -> None:");
-    lines.push(`${INDENT}track_analytics("callback", callback.from_user.id if callback.from_user else None, ${pyStr(cmd.name)})`);
+    lines.push(
+      `${INDENT}track_analytics("callback", callback.from_user.id if callback.from_user else None, ${pyStr(cmd.name)})`,
+    );
     lines.push(`${INDENT}message = callback.message`);
     lines.push(`${INDENT}if message is None:`);
     lines.push(`${INDENT}${INDENT}await callback.answer()`);
@@ -988,7 +992,9 @@ function moduleFile(cmd: CommandBlock, ctx: Ctx): string {
   } else {
     lines.push(`@router.message(F.text == ${pyStr(cmd.name)})`);
     lines.push("async def handle(message: Message) -> None:");
-    lines.push(`${INDENT}track_analytics("message", message.from_user.id if message.from_user else None, ${pyStr(cmd.name)})`);
+    lines.push(
+      `${INDENT}track_analytics("message", message.from_user.id if message.from_user else None, ${pyStr(cmd.name)})`,
+    );
     lines.push(`${INDENT}await run(message)`);
   }
 
@@ -1015,7 +1021,13 @@ function stepsModuleFile(listeners: StepListener[], ctx: Ctx): string {
       n.secrets ? "from api import fmt_secrets, http_request" : "from api import http_request",
     );
   if (n.db || n.broadcast) local.push("from db import db_exec, db_fetch_all, db_fetch_one");
-  const fromStorage = ["track_analytics", "user_vars_of", "user_step_of", "set_user_step", "clear_user_step"];
+  const fromStorage = [
+    "track_analytics",
+    "user_vars_of",
+    "user_step_of",
+    "set_user_step",
+    "clear_user_step",
+  ];
   if (n.ask) fromStorage.push("wait_for_reply");
   if (n.fmt) fromStorage.push("fmt");
   local.push(`from storage import ${fromStorage.join(", ")}`);
@@ -1027,7 +1039,9 @@ function stepsModuleFile(listeners: StepListener[], ctx: Ctx): string {
     lines.push("");
     lines.push(listenerDecorator(l.step));
     lines.push(`async def step${li}(message: Message) -> None:`);
-    lines.push(`${INDENT}track_analytics("message", message.from_user.id if message.from_user else None)`);
+    lines.push(
+      `${INDENT}track_analytics("message", message.from_user.id if message.from_user else None)`,
+    );
     lines.push(...renderListenerBody(l, ctx));
   });
 
@@ -1265,12 +1279,16 @@ function singleFile(
     if (isCmd) {
       lines.push(`@router.message(Command(${pyStr(cmd.name)}))`);
       lines.push(`async def on_${ctx.idents[i]}(message: Message) -> None:`);
-      lines.push(`${INDENT}track_analytics("command", message.from_user.id if message.from_user else None, ${pyStr(cmd.name)})`);
+      lines.push(
+        `${INDENT}track_analytics("command", message.from_user.id if message.from_user else None, ${pyStr(cmd.name)})`,
+      );
       lines.push(`${INDENT}await run_${ctx.idents[i]}(message)`);
     } else if (isCb) {
       lines.push(`@router.callback_query(F.data == ${pyStr(callbackPayload(cmd.name))})`);
       lines.push(`async def on_${ctx.idents[i]}(callback: CallbackQuery) -> None:`);
-      lines.push(`${INDENT}track_analytics("callback", callback.from_user.id if callback.from_user else None, ${pyStr(cmd.name)})`);
+      lines.push(
+        `${INDENT}track_analytics("callback", callback.from_user.id if callback.from_user else None, ${pyStr(cmd.name)})`,
+      );
       lines.push(`${INDENT}message = callback.message`);
       lines.push(`${INDENT}if message is None:`);
       lines.push(`${INDENT}${INDENT}await callback.answer()`);
@@ -1282,7 +1300,9 @@ function singleFile(
     } else {
       lines.push(`@router.message(F.text == ${pyStr(cmd.name)})`);
       lines.push(`async def on_${ctx.idents[i]}(message: Message) -> None:`);
-      lines.push(`${INDENT}track_analytics("message", message.from_user.id if message.from_user else None, ${pyStr(cmd.name)})`);
+      lines.push(
+        `${INDENT}track_analytics("message", message.from_user.id if message.from_user else None, ${pyStr(cmd.name)})`,
+      );
       lines.push(`${INDENT}await run_${ctx.idents[i]}(message)`);
     }
   };
@@ -1306,7 +1326,9 @@ function singleFile(
   lines.push("");
   lines.push("@router.callback_query()");
   lines.push("async def on_callback(callback: CallbackQuery) -> None:");
-  lines.push(`${INDENT}track_analytics("callback", callback.from_user.id if callback.from_user else None)`);
+  lines.push(
+    `${INDENT}track_analytics("callback", callback.from_user.id if callback.from_user else None)`,
+  );
   lines.push(`${INDENT}await callback.answer()`);
 
   // Step listeners run after the reply capture and before the exact-text message triggers.
@@ -1320,7 +1342,9 @@ function singleFile(
       lines.push("");
       lines.push(listenerDecorator(l.step));
       lines.push(`async def on_dialog_step${li}(message: Message) -> None:`);
-      lines.push(`${INDENT}track_analytics("message", message.from_user.id if message.from_user else None)`);
+      lines.push(
+        `${INDENT}track_analytics("message", message.from_user.id if message.from_user else None)`,
+      );
       lines.push(...renderListenerBody(l, ctx));
     });
   }
@@ -1332,7 +1356,9 @@ function singleFile(
   lines.push("");
   lines.push("@router.message()");
   lines.push("async def track_message(message: Message) -> None:");
-  lines.push(`${INDENT}track_analytics("message", message.from_user.id if message.from_user else None)`);
+  lines.push(
+    `${INDENT}track_analytics("message", message.from_user.id if message.from_user else None)`,
+  );
 
   lines.push("");
   lines.push("");
