@@ -395,7 +395,9 @@ describe("generateBotFiles: single style", () => {
     expect(plain["handlers/h_start.py"]).not.toContain("fmt");
     expect(plain["storage.py"]).toContain("def fmt");
     const withVars = generateBotFiles("demo", flow([cmd("start", [msg("hi {name}")])]), "multi");
-    expect(withVars["handlers/h_start.py"]).toContain("from storage import track_analytics, user_vars_of, fmt");
+    expect(withVars["handlers/h_start.py"]).toContain(
+      "from storage import track_analytics, user_vars_of, fmt",
+    );
   });
 
   it("adds aiohttp to requirements only when an HTTP block exists", () => {

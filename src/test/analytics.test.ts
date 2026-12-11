@@ -53,18 +53,22 @@ afterAll(() => {
 
 describe("parseAnalyticsLine", () => {
   it("parses a message event with a numeric user id", () => {
-    expect(
-      parseAnalyticsLine(`${ANALYTICS_MARKER} {"kind":"message","user_id":42}`),
-    ).toEqual({ kind: "message", userId: "42", command: null });
+    expect(parseAnalyticsLine(`${ANALYTICS_MARKER} {"kind":"message","user_id":42}`)).toEqual({
+      kind: "message",
+      userId: "42",
+      command: null,
+    });
   });
 
   it("parses command and callback events with their names", () => {
     expect(
       parseAnalyticsLine(`${ANALYTICS_MARKER} {"kind":"command","user_id":"7","command":"start"}`),
     ).toEqual({ kind: "command", userId: "7", command: "start" });
-    expect(
-      parseAnalyticsLine(`${ANALYTICS_MARKER} {"kind":"callback","command":"menu"}`),
-    ).toEqual({ kind: "callback", userId: null, command: "menu" });
+    expect(parseAnalyticsLine(`${ANALYTICS_MARKER} {"kind":"callback","command":"menu"}`)).toEqual({
+      kind: "callback",
+      userId: null,
+      command: "menu",
+    });
   });
 
   it("drops malformed JSON, unknown kinds and non-marker lines", () => {
@@ -104,8 +108,16 @@ describe("bot analytics storage", () => {
     const threeDaysAgo = new Date(Date.now() - 3 * 86_400_000).toISOString();
     const today = now.slice(0, 10);
 
-    db.recordBotAnalyticsEvent(bot.id, { kind: "message", userId: "111", command: null }, threeDaysAgo);
-    db.recordBotAnalyticsEvent(bot.id, { kind: "command", userId: "111", command: "start" }, threeDaysAgo);
+    db.recordBotAnalyticsEvent(
+      bot.id,
+      { kind: "message", userId: "111", command: null },
+      threeDaysAgo,
+    );
+    db.recordBotAnalyticsEvent(
+      bot.id,
+      { kind: "command", userId: "111", command: "start" },
+      threeDaysAgo,
+    );
     db.recordBotAnalyticsEvent(bot.id, { kind: "message", userId: "222", command: null }, now);
     db.recordBotAnalyticsEvent(bot.id, { kind: "callback", userId: "222", command: "menu" }, now);
     db.recordBotAnalyticsEvent(bot.id, { kind: "command", userId: "333", command: "start" }, now);
@@ -124,9 +136,7 @@ describe("bot analytics storage", () => {
     ]);
     expect(summary.daily).toHaveLength(14);
     expect(summary.daily[13]).toEqual({ date: today, count: 3 });
-    const threeDaysAgoEntry = summary.daily.find(
-      (d) => d.date === threeDaysAgo.slice(0, 10),
-    );
+    const threeDaysAgoEntry = summary.daily.find((d) => d.date === threeDaysAgo.slice(0, 10));
     expect(threeDaysAgoEntry?.count).toBe(2);
     expect(summary.daily.filter((d) => d.count === 0)).toHaveLength(12);
 

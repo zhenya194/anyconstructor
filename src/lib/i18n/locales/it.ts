@@ -842,7 +842,8 @@ export const it: Translation = {
     refresh: "Aggiorna",
     loading: "Caricamento…",
     empty: "Ancora nessun evento",
-    emptyHint: "Avvia il bot tramite hosting: qui compariranno i conteggi. La sandbox non viene conteggiata.",
+    emptyHint:
+      "Avvia il bot tramite hosting: qui compariranno i conteggi. La sandbox non viene conteggiata.",
     hint: "Contano solo gli eventi del bot ospitato; la sandbox è esclusa.",
     messages: "Messaggi",
     users: "Utenti",

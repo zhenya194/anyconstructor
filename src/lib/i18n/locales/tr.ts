@@ -839,7 +839,8 @@ export const tr: Translation = {
     refresh: "Yenile",
     loading: "Yükleniyor…",
     empty: "Henüz olay yok",
-    emptyHint: "Botu barındırma üzerinden başlatın — sayaçlar burada görünecek. Korumalı alan sayılmaz.",
+    emptyHint:
+      "Botu barındırma üzerinden başlatın — sayaçlar burada görünecek. Korumalı alan sayılmaz.",
     hint: "Yalnızca barındırılan botun olayları sayılır; korumalı alan hariçtir.",
     messages: "Mesajlar",
     users: "Kullanıcılar",

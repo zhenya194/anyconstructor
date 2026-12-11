@@ -857,7 +857,8 @@ export const de: Translation = {
     refresh: "Aktualisieren",
     loading: "Wird geladen…",
     empty: "Noch keine Ereignisse",
-    emptyHint: "Starten Sie den Bot über das Hosting — die Zähler erscheinen hier. Die Sandbox wird nicht gezählt.",
+    emptyHint:
+      "Starten Sie den Bot über das Hosting — die Zähler erscheinen hier. Die Sandbox wird nicht gezählt.",
     hint: "Es zählen nur Ereignisse des gehosteten Bots; die Sandbox ist ausgeschlossen.",
     messages: "Nachrichten",
     users: "Benutzer",

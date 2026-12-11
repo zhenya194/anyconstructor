@@ -850,7 +850,8 @@ export const fr: Translation = {
     refresh: "Actualiser",
     loading: "Chargement…",
     empty: "Aucun événement pour l'instant",
-    emptyHint: "Lancez le bot via l'hébergement — les compteurs apparaîtront ici. Le bac à sable n'est pas compté.",
+    emptyHint:
+      "Lancez le bot via l'hébergement — les compteurs apparaîtront ici. Le bac à sable n'est pas compté.",
     hint: "Seuls les événements du bot hébergé sont comptés ; le bac à sable est exclu.",
     messages: "Messages",
     users: "Utilisateurs",

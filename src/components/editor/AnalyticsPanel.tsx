@@ -129,9 +129,7 @@ export function AnalyticsPanel({ botId, active }: { botId: string; active: boole
               {summary.firstEventAt && (
                 <div className="flex items-baseline justify-between gap-2">
                   <dt className="text-muted-foreground">{t.analytics.firstEvent}</dt>
-                  <dd className="font-medium">
-                    {formatDate(summary.firstEventAt, locale)}
-                  </dd>
+                  <dd className="font-medium">{formatDate(summary.firstEventAt, locale)}</dd>
                 </div>
               )}
               {summary.lastEventAt && (
@@ -142,9 +140,7 @@ export function AnalyticsPanel({ botId, active }: { botId: string; active: boole
               )}
             </dl>
 
-            <p className="text-[11px] leading-relaxed text-muted-foreground">
-              {t.analytics.hint}
-            </p>
+            <p className="text-[11px] leading-relaxed text-muted-foreground">{t.analytics.hint}</p>
           </div>
         )}
       </div>
@@ -152,15 +148,7 @@ export function AnalyticsPanel({ botId, active }: { botId: string; active: boole
   );
 }
 
-function Stat({
-  icon,
-  value,
-  label,
-}: {
-  icon: React.ReactNode;
-  value: number;
-  label: string;
-}) {
+function Stat({ icon, value, label }: { icon: React.ReactNode; value: number; label: string }) {
   return (
     <div className="rounded-lg border bg-secondary/30 px-3 py-2.5">
       <p className="flex items-center gap-1.5 text-base font-bold leading-none tabular-nums">
@@ -187,7 +175,11 @@ function DailyBars({
   const today = new Date().toISOString().slice(0, 10);
   const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
   return (
-    <div className="flex h-16 items-end gap-1" role="img" aria-label={days.map((d) => `${d.date}: ${d.count}`).join(", ")}>
+    <div
+      className="flex h-16 items-end gap-1"
+      role="img"
+      aria-label={days.map((d) => `${d.date}: ${d.count}`).join(", ")}
+    >
       {days.map((day) => {
         const height = day.count === 0 ? 2 : Math.max(8, Math.round((day.count / max) * 56));
         const label =
