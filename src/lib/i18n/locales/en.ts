@@ -331,6 +331,27 @@ export const en: Translation = {
         `Buttons dock below the input field (ReplyKeyboardMarkup), up to ${max} per row.`,
       removeKeyboardPlaceholder: "Message text (optional)",
       removeKeyboardHint: "Hides the docked keyboard (ReplyKeyboardRemove).",
+      recipientsLabel: "Recipients",
+      recipientsCurrent: "Current user",
+      recipientsAll: "All users from a DB table",
+      broadcastTablePlaceholder: "Table, e.g. users",
+      broadcastColumnPlaceholder: "ID column (empty = id)",
+      broadcastHint:
+        "Sends the message to every user in the specified database table; the column must store user ids.",
+      scheduleLabel: "Schedule",
+      scheduleNone: "No schedule",
+      scheduleDaily: "Every day",
+      scheduleWeekly: "Once a week",
+      scheduleInterval: "Every N minutes",
+      scheduleTimeLabel: "Time",
+      scheduleWeekdayLabel: "Weekday",
+      scheduleEveryMinutesLabel: "minutes",
+      scheduleDailyAt: (time) => `every day at ${time}`,
+      scheduleWeeklyAt: (weekday, time) => `every ${weekday} at ${time}`,
+      scheduleIntervalEvery: (minutes) => `every ${minutes} min`,
+      scheduleHint:
+        "With a schedule, a background task in the generated bot sends the message instead of a command handler.",
+      weekdays: ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"],
     },
     poll: {
       questionPlaceholder: "Poll question",
@@ -464,6 +485,7 @@ export const en: Translation = {
     roleIdMissing: "role ID",
     selectMenuCount: (count) => `Options: ${count}`,
     selectVariableNote: (name) => `Choice → “${name}”`,
+    broadcastNote: (table, column) => `broadcast: to all users from “${table}.${column}”`,
   },
   simulator: {
     initStart: "Initializing the bot…",
@@ -511,6 +533,15 @@ export const en: Translation = {
       variable ? `Picked “${label}” → “${variable}”` : `Picked “${label}”`,
     selectMenuTelegramOnly: "“Select menu” is only available on Discord — block skipped",
     selectMenuNoOptions: "“Select menu”: no options set — block skipped",
+    weekdays: ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"],
+    scheduleDaily: (time) => `every day at ${time}`,
+    scheduleWeekly: (weekday, time) => `every ${weekday} at ${time}`,
+    scheduleInterval: (minutes) => `every ${minutes} min`,
+    scheduledSkipped: (label) =>
+      `"Message" is scheduled (${label}): not sent in the simulator — a background task does it in the generated bot`,
+    broadcastNote: (n, table, column) =>
+      `Broadcast: shown once in the simulator; in the bot ${n} user(s) from “${table}.${column}” will receive it`,
+    broadcastNoRecipients: (table) => `Broadcast: table “${table}” has no users — message not sent`,
   },
   auth: {
     consentLead: "I agree to the",

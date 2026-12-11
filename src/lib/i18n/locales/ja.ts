@@ -330,6 +330,27 @@ export const ja: Translation = {
         `ボタンは入力欄の下に並びます（ReplyKeyboardMarkup）。1行に最大${max}個です。`,
       removeKeyboardPlaceholder: "メッセージ本文（任意）",
       removeKeyboardHint: "固定キーボードを非表示にします（ReplyKeyboardRemove）。",
+      recipientsLabel: "受信者",
+      recipientsCurrent: "現在のユーザー",
+      recipientsAll: "DBテーブルの全ユーザー",
+      broadcastTablePlaceholder: "テーブル（例：users）",
+      broadcastColumnPlaceholder: "ID列（空 = id）",
+      broadcastHint:
+        "指定したDBテーブルの各ユーザーにメッセージを送信します。列にはuser idが入っている必要があります。",
+      scheduleLabel: "スケジュール",
+      scheduleNone: "スケジュールなし",
+      scheduleDaily: "毎日",
+      scheduleWeekly: "週1回",
+      scheduleInterval: "N分ごと",
+      scheduleTimeLabel: "時刻",
+      scheduleWeekdayLabel: "曜日",
+      scheduleEveryMinutesLabel: "分",
+      scheduleDailyAt: (time) => `毎日 ${time}`,
+      scheduleWeeklyAt: (weekday, time) => `毎${weekday} ${time}`,
+      scheduleIntervalEvery: (minutes) => `${minutes}分ごと`,
+      scheduleHint:
+        "スケジュールがある場合、コマンドではなく生成ボットのバックグラウンドタスクがメッセージを送信します。",
+      weekdays: ["月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日", "日曜日"],
     },
     poll: {
       questionPlaceholder: "投票の質問",
@@ -460,6 +481,7 @@ export const ja: Translation = {
     roleIdMissing: "ロール ID",
     selectMenuCount: (count) => `選択肢：${count}`,
     selectVariableNote: (name) => `選択 →「${name}」`,
+    broadcastNote: (table, column) => `一斉送信：「${table}.${column}」の全ユーザーへ`,
   },
   simulator: {
     initStart: "ボットを初期化中…",
@@ -513,6 +535,16 @@ export const ja: Translation = {
       variable ? `「${label}」を選択 →「${variable}」` : `「${label}」を選択`,
     selectMenuTelegramOnly: "「セレクトメニュー」は Discord のみです。ブロックをスキップしました",
     selectMenuNoOptions: "「セレクトメニュー」：選択肢が未設定です。ブロックをスキップしました",
+    weekdays: ["月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日", "日曜日"],
+    scheduleDaily: (time) => `毎日 ${time}`,
+    scheduleWeekly: (weekday, time) => `毎${weekday} ${time}`,
+    scheduleInterval: (minutes) => `${minutes}分ごと`,
+    scheduledSkipped: (label) =>
+      `「メッセージ」はスケジュール済み（${label}）：シミュレータでは送信されません — 生成ボットではバックグラウンドタスクが送信します`,
+    broadcastNote: (n, table, column) =>
+      `一斉送信：シミュレータでは1回だけ表示されます。ボットでは「${table}.${column}」の${n}人のユーザーが受け取ります`,
+    broadcastNoRecipients: (table) =>
+      `一斉送信：「${table}」にユーザーがいません — メッセージは送信されませんでした`,
   },
   auth: {
     consentLead: "",

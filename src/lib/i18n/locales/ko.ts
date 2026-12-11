@@ -329,6 +329,26 @@ export const ko: Translation = {
         `버튼은 입력 필드 아래에 고정됩니다 (ReplyKeyboardMarkup), 행당 최대 ${max}개.`,
       removeKeyboardPlaceholder: "메시지 텍스트 (선택)",
       removeKeyboardHint: "고정된 키보드를 숨깁니다 (ReplyKeyboardRemove).",
+      recipientsLabel: "수신자",
+      recipientsCurrent: "현재 사용자",
+      recipientsAll: "DB 테이블의 모든 사용자",
+      broadcastTablePlaceholder: "테이블 (예: users)",
+      broadcastColumnPlaceholder: "ID 열 (비어 있음 = id)",
+      broadcastHint:
+        "지정한 DB 테이블의 각 사용자에게 메시지를 보냅니다. 열에는 user id가 있어야 합니다.",
+      scheduleLabel: "일정",
+      scheduleNone: "일정 없음",
+      scheduleDaily: "매일",
+      scheduleWeekly: "주 1회",
+      scheduleInterval: "N분마다",
+      scheduleTimeLabel: "시각",
+      scheduleWeekdayLabel: "요일",
+      scheduleEveryMinutesLabel: "분",
+      scheduleDailyAt: (time) => `매일 ${time}`,
+      scheduleWeeklyAt: (weekday, time) => `매주 ${weekday} ${time}`,
+      scheduleIntervalEvery: (minutes) => `${minutes}분마다`,
+      scheduleHint: "일정이 있으면 명령이 아니라 생성된 봇의 백그라운드 작업이 메시지를 보냅니다.",
+      weekdays: ["월요일", "화요일", "수요일", "목요일", "금요일", "토요일", "일요일"],
     },
     poll: {
       questionPlaceholder: "투표 질문",
@@ -458,6 +478,7 @@ export const ko: Translation = {
     roleIdMissing: "역할 ID",
     selectMenuCount: (count) => `옵션: ${count}`,
     selectVariableNote: (name) => `선택 → “${name}”`,
+    broadcastNote: (table, column) => `브로드캐스트: “${table}.${column}”의 모든 사용자에게`,
   },
   simulator: {
     initStart: "봇 초기화 중…",
@@ -505,6 +526,16 @@ export const ko: Translation = {
       variable ? `“${label}” 선택 → “${variable}”` : `“${label}” 선택`,
     selectMenuTelegramOnly: "“선택 메뉴”는 Discord에서만 사용할 수 있습니다 — 블록 건너뜀",
     selectMenuNoOptions: "“선택 메뉴”: 옵션이 설정되지 않음 — 블록 건너뜀",
+    weekdays: ["월요일", "화요일", "수요일", "목요일", "금요일", "토요일", "일요일"],
+    scheduleDaily: (time) => `매일 ${time}`,
+    scheduleWeekly: (weekday, time) => `매주 ${weekday} ${time}`,
+    scheduleInterval: (minutes) => `${minutes}분마다`,
+    scheduledSkipped: (label) =>
+      `“메시지” 예약됨 (${label}): 시뮬레이터에서는 전송되지 않음 — 생성된 봇에서는 백그라운드 작업이 전송합니다`,
+    broadcastNote: (n, table, column) =>
+      `브로드캐스트: 시뮬레이터에서는 한 번만 표시됨; 봇에서는 “${table}.${column}”의 사용자 ${n}명이 받습니다`,
+    broadcastNoRecipients: (table) =>
+      `브로드캐스트: 테이블 “${table}”에 사용자가 없음 — 메시지를 보내지 않았습니다`,
   },
   auth: {
     consentLead: "",

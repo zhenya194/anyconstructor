@@ -331,6 +331,27 @@ export const ru: Translation = {
         `Кнопки закрепляются под полем ввода (ReplyKeyboardMarkup), до ${max} в ряду.`,
       removeKeyboardPlaceholder: "Текст сообщения (необязательно)",
       removeKeyboardHint: "Скрывает закреплённую клавиатуру (ReplyKeyboardRemove).",
+      recipientsLabel: "Получатели",
+      recipientsCurrent: "Текущий пользователь",
+      recipientsAll: "Всем пользователям из таблицы БД",
+      broadcastTablePlaceholder: "Таблица, напр. users",
+      broadcastColumnPlaceholder: "Столбец с ID (пусто = id)",
+      broadcastHint:
+        "Отправит сообщение каждому пользователю из указанной таблицы базы данных; колонка должна хранить user id.",
+      scheduleLabel: "Расписание",
+      scheduleNone: "Без расписания",
+      scheduleDaily: "Каждый день",
+      scheduleWeekly: "Раз в неделю",
+      scheduleInterval: "Каждые N минут",
+      scheduleTimeLabel: "Время",
+      scheduleWeekdayLabel: "День недели",
+      scheduleEveryMinutesLabel: "минут",
+      scheduleDailyAt: (time) => `каждый день в ${time}`,
+      scheduleWeeklyAt: (weekday, time) => `каждый ${weekday} в ${time}`,
+      scheduleIntervalEvery: (minutes) => `каждые ${minutes} мин`,
+      scheduleHint:
+        "С расписанием сообщение отправляет фоновая задача сгенерированного бота, а не по команде.",
+      weekdays: ["понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье"],
     },
     poll: {
       questionPlaceholder: "Вопрос опроса",
@@ -461,6 +482,7 @@ export const ru: Translation = {
     roleIdMissing: "ID роли",
     selectMenuCount: (count) => `Вариантов: ${count}`,
     selectVariableNote: (name) => `Выбор → «${name}»`,
+    broadcastNote: (table, column) => `рассылка: всем пользователям из «${table}.${column}»`,
   },
   simulator: {
     initStart: "Инициализация бота…",
@@ -509,6 +531,16 @@ export const ru: Translation = {
       variable ? `Выбрано «${label}» → «${variable}»` : `Выбрано «${label}»`,
     selectMenuTelegramOnly: "«Выпадающий список» доступен только в Discord — блок пропущен",
     selectMenuNoOptions: "«Выпадающий список»: не указаны варианты — блок пропущен",
+    weekdays: ["понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье"],
+    scheduleDaily: (time) => `каждый день в ${time}`,
+    scheduleWeekly: (weekday, time) => `каждый ${weekday} в ${time}`,
+    scheduleInterval: (minutes) => `каждые ${minutes} мин`,
+    scheduledSkipped: (label) =>
+      `«Сообщение» по расписанию (${label}): в симуляторе не отправляется — в сгенерированном боте это делает фоновая задача`,
+    broadcastNote: (n, table, column) =>
+      `Рассылка: в симуляторе сообщение показано один раз; в боте получат ${n} польз. из «${table}.${column}»`,
+    broadcastNoRecipients: (table) =>
+      `Рассылка: в таблице «${table}» нет пользователей — сообщение не отправлено`,
   },
   auth: {
     consentLead: "Я соглашаюсь с",

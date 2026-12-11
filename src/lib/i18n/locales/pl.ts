@@ -338,6 +338,27 @@ export const pl: Translation = {
         `Przyciski dokują pod polem tekstowym (ReplyKeyboardMarkup), do ${max} w wierszu.`,
       removeKeyboardPlaceholder: "Tekst wiadomości (opcjonalnie)",
       removeKeyboardHint: "Ukrywa zadokowaną klawiaturę (ReplyKeyboardRemove).",
+      recipientsLabel: "Odbiorcy",
+      recipientsCurrent: "Bieżący użytkownik",
+      recipientsAll: "Wszyscy użytkownicy z tabeli BD",
+      broadcastTablePlaceholder: "Tabela, np. users",
+      broadcastColumnPlaceholder: "Kolumna ID (pusta = id)",
+      broadcastHint:
+        "Wysyła wiadomość do każdego użytkownika ze wskazanej tabeli BD; kolumna musi przechowywać user id.",
+      scheduleLabel: "Harmonogram",
+      scheduleNone: "Bez harmonogramu",
+      scheduleDaily: "Codziennie",
+      scheduleWeekly: "Raz w tygodniu",
+      scheduleInterval: "Co N minut",
+      scheduleTimeLabel: "Godzina",
+      scheduleWeekdayLabel: "Dzień tygodnia",
+      scheduleEveryMinutesLabel: "minut",
+      scheduleDailyAt: (time) => `codziennie o ${time}`,
+      scheduleWeeklyAt: (weekday, time) => `każdego: ${weekday} o ${time}`,
+      scheduleIntervalEvery: (minutes) => `co ${minutes} min`,
+      scheduleHint:
+        "Z harmonogramem wiadomość wysyła zadanie w tle wygenerowanego bota, a nie polecenie.",
+      weekdays: ["poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela"],
     },
     poll: {
       questionPlaceholder: "Pytanie ankiety",
@@ -470,6 +491,8 @@ export const pl: Translation = {
     roleIdMissing: "ID roli",
     selectMenuCount: (count) => `Opcje: ${count}`,
     selectVariableNote: (name) => `Wybór → „${name}”`,
+    broadcastNote: (table, column) =>
+      `broadcast: do wszystkich użytkowników z „${table}.${column}”`,
   },
   simulator: {
     initStart: "Inicjowanie bota…",
@@ -518,6 +541,16 @@ export const pl: Translation = {
       variable ? `Wybrano „${label}” → „${variable}”` : `Wybrano „${label}”`,
     selectMenuTelegramOnly: "„Menu wyboru” jest dostępne tylko na Discordzie — blok pominięto",
     selectMenuNoOptions: "„Menu wyboru”: nie ustawiono opcji — blok pominięto",
+    weekdays: ["poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela"],
+    scheduleDaily: (time) => `codziennie o ${time}`,
+    scheduleWeekly: (weekday, time) => `każdego: ${weekday} o ${time}`,
+    scheduleInterval: (minutes) => `co ${minutes} min`,
+    scheduledSkipped: (label) =>
+      `„Wiadomość” zaplanowana (${label}): nie wysyłana w symulatorze — w wygenerowanym bocie robi to zadanie w tle`,
+    broadcastNote: (n, table, column) =>
+      `Broadcast: w symulatorze pokazano raz; w bocie otrzyma go ${n} użytkowników z „${table}.${column}”`,
+    broadcastNoRecipients: (table) =>
+      `Broadcast: tabela „${table}” nie ma użytkowników — wiadomość niewysłana`,
   },
   auth: {
     consentLead: "Akceptuję",

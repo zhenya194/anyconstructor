@@ -334,6 +334,27 @@ export const tr: Translation = {
         `Düğmeler giriş alanının altına yerleşir (ReplyKeyboardMarkup), satır başına en fazla ${max}.`,
       removeKeyboardPlaceholder: "Mesaj metni (isteğe bağlı)",
       removeKeyboardHint: "Yerleşik klavyeyi gizler (ReplyKeyboardRemove).",
+      recipientsLabel: "Alıcılar",
+      recipientsCurrent: "Mevcut kullanıcı",
+      recipientsAll: "DB tablosundaki tüm kullanıcılar",
+      broadcastTablePlaceholder: "Tablo, örn. users",
+      broadcastColumnPlaceholder: "ID sütunu (boş = id)",
+      broadcastHint:
+        "Belirtilen DB tablosundaki her kullanıcıya mesajı gönderir; sütun user id içermelidir.",
+      scheduleLabel: "Zamanlama",
+      scheduleNone: "Zamanlama yok",
+      scheduleDaily: "Her gün",
+      scheduleWeekly: "Haftada bir",
+      scheduleInterval: "N dakikada bir",
+      scheduleTimeLabel: "Saat",
+      scheduleWeekdayLabel: "Haftanın günü",
+      scheduleEveryMinutesLabel: "dakika",
+      scheduleDailyAt: (time) => `her gün ${time}’de`,
+      scheduleWeeklyAt: (weekday, time) => `her ${weekday} ${time}’de`,
+      scheduleIntervalEvery: (minutes) => `${minutes} dakikada bir`,
+      scheduleHint:
+        "Zamanlama varsa mesajı bir komut değil, üretilen botun arka plan görevi gönderir.",
+      weekdays: ["pazartesi", "salı", "çarşamba", "perşembe", "cuma", "cumartesi", "pazar"],
     },
     poll: {
       questionPlaceholder: "Anket sorusu",
@@ -466,6 +487,8 @@ export const tr: Translation = {
     roleIdMissing: "rol kimliği",
     selectMenuCount: (count) => `Seçenekler: ${count}`,
     selectVariableNote: (name) => `Seçim → “${name}”`,
+    broadcastNote: (table, column) =>
+      `toplu gönderim: “${table}.${column}” tablosundaki tüm kullanıcılara`,
   },
   simulator: {
     initStart: "Bot başlatılıyor…",
@@ -514,6 +537,16 @@ export const tr: Translation = {
       variable ? `“${label}” seçildi → “${variable}”` : `“${label}” seçildi`,
     selectMenuTelegramOnly: "“Seçim menüsü” yalnızca Discord'da kullanılabilir — blok atlandı",
     selectMenuNoOptions: "“Seçim menüsü”: seçenek ayarlanmadı — blok atlandı",
+    weekdays: ["pazartesi", "salı", "çarşamba", "perşembe", "cuma", "cumartesi", "pazar"],
+    scheduleDaily: (time) => `her gün ${time}’de`,
+    scheduleWeekly: (weekday, time) => `her ${weekday} ${time}’de`,
+    scheduleInterval: (minutes) => `${minutes} dakikada bir`,
+    scheduledSkipped: (label) =>
+      `“Mesaj” zamanlandı (${label}): simülatörde gönderilmez — üretilen botta bunu arka plan görevi yapar`,
+    broadcastNote: (n, table, column) =>
+      `Toplu gönderim: simülatörde bir kez gösterildi; botta “${table}.${column}” tablosundaki ${n} kullanıcı alacak`,
+    broadcastNoRecipients: (table) =>
+      `Toplu gönderim: “${table}” tablosunda kullanıcı yok — mesaj gönderilmedi`,
   },
   auth: {
     consentLead: "Şunları kabul ediyorum:",

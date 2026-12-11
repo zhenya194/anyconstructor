@@ -330,6 +330,27 @@ export const be: Translation = {
         `Кнопкі размяшчаюцца пад полем уводу (ReplyKeyboardMarkup), да ${max} у радку.`,
       removeKeyboardPlaceholder: "Тэкст паведамлення (неабавязкова)",
       removeKeyboardHint: "Хавае замацаваную клавіятуру (ReplyKeyboardRemove).",
+      recipientsLabel: "Атрымальнікі",
+      recipientsCurrent: "Бягучы карыстальнік",
+      recipientsAll: "Усім карыстальнікам з табліцы БД",
+      broadcastTablePlaceholder: "Табліца, напр. users",
+      broadcastColumnPlaceholder: "Слупок з ID (пуста = id)",
+      broadcastHint:
+        "Адправіць паведамленне кожнаму карыстальніку з пазначанай табліцы БД; слупок павінен захоўваць user id.",
+      scheduleLabel: "Расклад",
+      scheduleNone: "Без раскладу",
+      scheduleDaily: "Кожны дзень",
+      scheduleWeekly: "Раз на тыдзень",
+      scheduleInterval: "Кожныя N хвілін",
+      scheduleTimeLabel: "Час",
+      scheduleWeekdayLabel: "Дзень тыдня",
+      scheduleEveryMinutesLabel: "хвілін",
+      scheduleDailyAt: (time) => `кожны дзень а ${time}`,
+      scheduleWeeklyAt: (weekday, time) => `кожны ${weekday} а ${time}`,
+      scheduleIntervalEvery: (minutes) => `кожныя ${minutes} хв`,
+      scheduleHint:
+        "З раскладам паведамленне адпраўляе фонавая задача згенераванага бота, а не па камандзе.",
+      weekdays: ["панядзелак", "аўторак", "серада", "чацвер", "пятніца", "субота", "нядзеля"],
     },
     poll: {
       questionPlaceholder: "Пытанне апытання",
@@ -459,6 +480,7 @@ export const be: Translation = {
     roleIdMissing: "ID ролі",
     selectMenuCount: (count) => `Варыянты: ${count}`,
     selectVariableNote: (name) => `Выбар → «${name}»`,
+    broadcastNote: (table, column) => `разсылка: ўсім карыстальнікам з «${table}.${column}»`,
   },
   simulator: {
     initStart: "Ініцыялізацыя бота…",
@@ -508,6 +530,16 @@ export const be: Translation = {
       variable ? `Выбрана «${label}» → «${variable}»` : `Выбрана «${label}»`,
     selectMenuTelegramOnly: "«Select menu» даступны толькі ў Discord — блок прапушчаны",
     selectMenuNoOptions: "«Select menu»: варыянты не пазначаны — блок прапушчаны",
+    weekdays: ["панядзелак", "аўторак", "серада", "чацвер", "пятніца", "субота", "нядзеля"],
+    scheduleDaily: (time) => `кожны дзень а ${time}`,
+    scheduleWeekly: (weekday, time) => `кожны ${weekday} а ${time}`,
+    scheduleInterval: (minutes) => `кожныя ${minutes} хв`,
+    scheduledSkipped: (label) =>
+      `«Паведамленне» па раскладзе (${label}): у сімулятары не адпраўляецца — у згенераваным боце гэта робіць фонавая задача`,
+    broadcastNote: (n, table, column) =>
+      `Разсылка: у сімулятары паведамленне паказана адзін раз; у боце атрымаюць ${n} карыстальнікаў з «${table}.${column}»`,
+    broadcastNoRecipients: (table) =>
+      `Разсылка: у табліцы «${table}» няма карыстальнікаў — паведамленне не адпраўлена`,
   },
   auth: {
     consentLead: "Я згаджаюся з",

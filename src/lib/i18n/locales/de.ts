@@ -350,6 +350,27 @@ export const de: Translation = {
         `Tasten docken unter dem Eingabefeld an (ReplyKeyboardMarkup), bis zu ${max} pro Zeile.`,
       removeKeyboardPlaceholder: "Nachrichtentext (optional)",
       removeKeyboardHint: "Blendet die angedockte Tastatur aus (ReplyKeyboardRemove).",
+      recipientsLabel: "Empfänger",
+      recipientsCurrent: "Aktueller Benutzer",
+      recipientsAll: "Alle Benutzer aus einer DB-Tabelle",
+      broadcastTablePlaceholder: "Tabelle, z. B. users",
+      broadcastColumnPlaceholder: "ID-Spalte (leer = id)",
+      broadcastHint:
+        "Sendet die Nachricht an jeden Benutzer in der angegebenen DB-Tabelle; die Spalte muss User-IDs speichern.",
+      scheduleLabel: "Zeitplan",
+      scheduleNone: "Kein Zeitplan",
+      scheduleDaily: "Jeden Tag",
+      scheduleWeekly: "Einmal pro Woche",
+      scheduleInterval: "Alle N Minuten",
+      scheduleTimeLabel: "Uhrzeit",
+      scheduleWeekdayLabel: "Wochentag",
+      scheduleEveryMinutesLabel: "Minuten",
+      scheduleDailyAt: (time) => `jeden Tag um ${time}`,
+      scheduleWeeklyAt: (weekday, time) => `jeden ${weekday} um ${time}`,
+      scheduleIntervalEvery: (minutes) => `alle ${minutes} Min.`,
+      scheduleHint:
+        "Mit Zeitplan sendet eine Hintergrundaufgabe des generierten Bots die Nachricht statt eines Befehlshandlers.",
+      weekdays: ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"],
     },
     poll: {
       questionPlaceholder: "Frage der Umfrage",
@@ -483,6 +504,7 @@ export const de: Translation = {
     roleIdMissing: "Rollen-ID",
     selectMenuCount: (count) => `Optionen: ${count}`,
     selectVariableNote: (name) => `Auswahl → „${name}“`,
+    broadcastNote: (table, column) => `Broadcast: an alle Benutzer aus „${table}.${column}“`,
   },
   simulator: {
     initStart: "Bot wird initialisiert…",
@@ -532,6 +554,16 @@ export const de: Translation = {
       variable ? `“${label}” gewählt → “${variable}”` : `“${label}” gewählt`,
     selectMenuTelegramOnly: "„Auswahlliste“ ist nur in Discord verfügbar — Block übersprungen",
     selectMenuNoOptions: "„Auswahlliste“: keine Optionen angegeben — Block übersprungen",
+    weekdays: ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"],
+    scheduleDaily: (time) => `jeden Tag um ${time}`,
+    scheduleWeekly: (weekday, time) => `jeden ${weekday} um ${time}`,
+    scheduleInterval: (minutes) => `alle ${minutes} Min.`,
+    scheduledSkipped: (label) =>
+      `„Nachricht“ ist geplant (${label}): wird im Simulator nicht gesendet — eine Hintergrundaufgabe erledigt das im generierten Bot`,
+    broadcastNote: (n, table, column) =>
+      `Broadcast: im Simulator einmal gezeigt; im Bot erhalten ihn ${n} Benutzer aus „${table}.${column}“`,
+    broadcastNoRecipients: (table) =>
+      `Broadcast: Tabelle „${table}“ hat keine Benutzer — Nachricht nicht gesendet`,
   },
   auth: {
     consentLead: "Ich stimme den",

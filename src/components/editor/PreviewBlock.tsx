@@ -1,5 +1,6 @@
 import {
   ChevronDown,
+  Clock,
   CornerDownRight,
   Database,
   Eraser,
@@ -57,7 +58,17 @@ export function PreviewBlock({
           ))}
         </div>
       );
-    case "message":
+    case "message": {
+      const scheduleText = !b.schedule
+        ? null
+        : b.schedule.kind === "daily"
+          ? t.blocks.message.scheduleDailyAt(b.schedule.time)
+          : b.schedule.kind === "weekly"
+            ? t.blocks.message.scheduleWeeklyAt(
+                t.blocks.message.weekdays[b.schedule.weekday] ?? "",
+                b.schedule.time,
+              )
+            : t.blocks.message.scheduleIntervalEvery(b.schedule.everyMinutes);
       return (
         <div className="max-w-[85%] space-y-1">
           <p className={bubble}>{b.text || empty}</p>
@@ -69,8 +80,19 @@ export function PreviewBlock({
               {b.media.source === "file" && b.media.name ? ` · ${b.media.name}` : ""}
             </p>
           )}
+          {b.recipients === "all" && (
+            <p className="text-[11px] text-muted-foreground">
+              {t.preview.broadcastNote(b.broadcastTable || "…", b.broadcastColumn || "id")}
+            </p>
+          )}
+          {scheduleText && (
+            <p className="flex items-center gap-1 text-[11px] text-muted-foreground">
+              <Clock className="h-3.5 w-3.5 shrink-0" /> {scheduleText}
+            </p>
+          )}
         </div>
       );
+    }
     case "admin_if":
       return (
         <div className="max-w-[85%] space-y-1.5 rounded-2xl rounded-tl-sm border border-orange-500/40 bg-orange-500/10 px-3 py-2">

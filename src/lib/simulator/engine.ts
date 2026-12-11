@@ -615,9 +615,36 @@ export class FlowSimulator {
     };
 
     switch (b.type) {
-      case "message":
+      case "message": {
+        if (b.schedule) {
+          const label =
+            b.schedule.kind === "daily"
+              ? this.msg.scheduleDaily(b.schedule.time)
+              : b.schedule.kind === "weekly"
+                ? this.msg.scheduleWeekly(
+                    this.msg.weekdays[b.schedule.weekday] ?? "",
+                    b.schedule.time,
+                  )
+                : this.msg.scheduleInterval(b.schedule.everyMinutes);
+          this.note(this.msg.scheduledSkipped(label), "info");
+          return;
+        }
+        const broadcastTable = (b.recipients === "all" ? b.broadcastTable : undefined)?.trim();
+        if (b.recipients === "all" && broadcastTable) {
+          const column = (b.broadcastColumn ?? "").trim() || "id";
+          const table = this.tables.get(broadcastTable);
+          const count = table?.rows.length ?? 0;
+          if (!table || count === 0) {
+            this.note(this.msg.broadcastNoRecipients(broadcastTable), "warn");
+            return;
+          }
+          sendText(b.text, b.media ? { media: { ...b.media } } : {});
+          this.note(this.msg.broadcastNote(count, broadcastTable, column), "info");
+          return;
+        }
         sendText(b.text, b.media ? { media: { ...b.media } } : {});
         return;
+      }
 
       case "buttons": {
         const buttons = b.buttons.map((x) => ({

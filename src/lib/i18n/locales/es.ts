@@ -335,6 +335,27 @@ export const es: Translation = {
         `Los botones se anclan bajo el campo de entrada (ReplyKeyboardMarkup), hasta ${max} por fila.`,
       removeKeyboardPlaceholder: "Texto del mensaje (opcional)",
       removeKeyboardHint: "Oculta el teclado anclado (ReplyKeyboardRemove).",
+      recipientsLabel: "Destinatarios",
+      recipientsCurrent: "Usuario actual",
+      recipientsAll: "Todos los usuarios de una tabla BD",
+      broadcastTablePlaceholder: "Tabla, ej. users",
+      broadcastColumnPlaceholder: "Columna ID (vacío = id)",
+      broadcastHint:
+        "Envía el mensaje a cada usuario de la tabla indicada; la columna debe guardar los user id.",
+      scheduleLabel: "Horario",
+      scheduleNone: "Sin horario",
+      scheduleDaily: "Todos los días",
+      scheduleWeekly: "Una vez por semana",
+      scheduleInterval: "Cada N minutos",
+      scheduleTimeLabel: "Hora",
+      scheduleWeekdayLabel: "Día de la semana",
+      scheduleEveryMinutesLabel: "minutos",
+      scheduleDailyAt: (time) => `todos los días a las ${time}`,
+      scheduleWeeklyAt: (weekday, time) => `cada ${weekday} a las ${time}`,
+      scheduleIntervalEvery: (minutes) => `cada ${minutes} min`,
+      scheduleHint:
+        "Con horario, una tarea en segundo plano del bot generado envía el mensaje en lugar de un comando.",
+      weekdays: ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"],
     },
     poll: {
       questionPlaceholder: "Pregunta de la encuesta",
@@ -469,6 +490,7 @@ export const es: Translation = {
     roleIdMissing: "ID de rol",
     selectMenuCount: (count) => `Opciones: ${count}`,
     selectVariableNote: (name) => `Elección → «${name}»`,
+    broadcastNote: (table, column) => `difusión: a todos los usuarios de «${table}.${column}»`,
   },
   simulator: {
     initStart: "Inicializando el bot…",
@@ -517,6 +539,16 @@ export const es: Translation = {
       variable ? `Elegido «${label}» → «${variable}»` : `Elegido «${label}»`,
     selectMenuTelegramOnly: "«Menú desplegable» solo está disponible en Discord — bloque omitido",
     selectMenuNoOptions: "«Menú desplegable»: faltan las opciones — bloque omitido",
+    weekdays: ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"],
+    scheduleDaily: (time) => `todos los días a las ${time}`,
+    scheduleWeekly: (weekday, time) => `cada ${weekday} a las ${time}`,
+    scheduleInterval: (minutes) => `cada ${minutes} min`,
+    scheduledSkipped: (label) =>
+      `«Mensaje» programado (${label}): no se envía en el simulador — una tarea en segundo plano lo hace en el bot generado`,
+    broadcastNote: (n, table, column) =>
+      `Difusión: en el simulador se muestra una vez; en el bot lo recibirán ${n} usuarios de «${table}.${column}»`,
+    broadcastNoRecipients: (table) =>
+      `Difusión: la tabla «${table}» no tiene usuarios — mensaje no enviado`,
   },
   auth: {
     consentLead: "Acepto los",

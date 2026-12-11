@@ -338,6 +338,35 @@ export const pt: Translation = {
         `Os botões ficam abaixo do campo de entrada (ReplyKeyboardMarkup), até ${max} por linha.`,
       removeKeyboardPlaceholder: "Texto da mensagem (opcional)",
       removeKeyboardHint: "Oculta o teclado fixo (ReplyKeyboardRemove).",
+      recipientsLabel: "Destinatários",
+      recipientsCurrent: "Utilizador atual",
+      recipientsAll: "Todos os utilizadores de uma tabela BD",
+      broadcastTablePlaceholder: "Tabela, ex. users",
+      broadcastColumnPlaceholder: "Coluna ID (vazia = id)",
+      broadcastHint:
+        "Envia a mensagem a cada utilizador da tabela indicada; a coluna deve guardar os user id.",
+      scheduleLabel: "Agendamento",
+      scheduleNone: "Sem agendamento",
+      scheduleDaily: "Todos os dias",
+      scheduleWeekly: "Uma vez por semana",
+      scheduleInterval: "A cada N minutos",
+      scheduleTimeLabel: "Hora",
+      scheduleWeekdayLabel: "Dia da semana",
+      scheduleEveryMinutesLabel: "minutos",
+      scheduleDailyAt: (time) => `todos os dias às ${time}`,
+      scheduleWeeklyAt: (weekday, time) => `toda ${weekday} às ${time}`,
+      scheduleIntervalEvery: (minutes) => `a cada ${minutes} min`,
+      scheduleHint:
+        "Com agendamento, uma tarefa em segundo plano do bot gerado envia a mensagem em vez de um comando.",
+      weekdays: [
+        "segunda-feira",
+        "terça-feira",
+        "quarta-feira",
+        "quinta-feira",
+        "sexta-feira",
+        "sábado",
+        "domingo",
+      ],
     },
     poll: {
       questionPlaceholder: "Pergunta da enquete",
@@ -472,6 +501,7 @@ export const pt: Translation = {
     roleIdMissing: "ID do cargo",
     selectMenuCount: (count) => `Opções: ${count}`,
     selectVariableNote: (name) => `Escolha → “${name}”`,
+    broadcastNote: (table, column) => `difusão: para todos os utilizadores de “${table}.${column}”`,
   },
   simulator: {
     initStart: "Inicializando o bot…",
@@ -520,6 +550,24 @@ export const pt: Translation = {
       variable ? `Escolhido “${label}” → “${variable}”` : `Escolhido “${label}”`,
     selectMenuTelegramOnly: "“Menu de seleção” só está disponível no Discord — bloco ignorado",
     selectMenuNoOptions: "“Menu de seleção”: nenhuma opção definida — bloco ignorado",
+    weekdays: [
+      "segunda-feira",
+      "terça-feira",
+      "quarta-feira",
+      "quinta-feira",
+      "sexta-feira",
+      "sábado",
+      "domingo",
+    ],
+    scheduleDaily: (time) => `todos os dias às ${time}`,
+    scheduleWeekly: (weekday, time) => `toda ${weekday} às ${time}`,
+    scheduleInterval: (minutes) => `a cada ${minutes} min`,
+    scheduledSkipped: (label) =>
+      `“Mensagem” agendada (${label}): não enviada no simulador — uma tarefa em segundo plano faz isso no bot gerado`,
+    broadcastNote: (n, table, column) =>
+      `Difusão: mostrada uma vez no simulador; no bot, ${n} utilizador(es) de “${table}.${column}” receberão`,
+    broadcastNoRecipients: (table) =>
+      `Difusão: a tabela “${table}” não tem utilizadores — mensagem não enviada`,
   },
   auth: {
     consentLead: "Aceito os",

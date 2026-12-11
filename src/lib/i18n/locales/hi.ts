@@ -334,6 +334,27 @@ export const hi: Translation = {
         `बटन इनपुट फ़ील्ड के नीचे जुड़ते हैं (ReplyKeyboardMarkup), प्रति पंक्ति अधिकतम ${max}।`,
       removeKeyboardPlaceholder: "संदेश टेक्स्ट (वैकल्पिक)",
       removeKeyboardHint: "जुड़ा हुआ कीबोर्ड छिपाता है (ReplyKeyboardRemove)।",
+      recipientsLabel: "प्राप्तकर्ता",
+      recipientsCurrent: "वर्तमान उपयोगकर्ता",
+      recipientsAll: "DB तालिका के सभी उपयोगकर्ता",
+      broadcastTablePlaceholder: "तालिका, जैसे users",
+      broadcastColumnPlaceholder: "ID कॉलम (खाली = id)",
+      broadcastHint:
+        "निर्दिष्ट DB तालिका के हर उपयोगकर्ता को संदेश भेजता है; कॉलम में user id होने चाहिए।",
+      scheduleLabel: "समय-सारणी",
+      scheduleNone: "कोई समय-सारणी नहीं",
+      scheduleDaily: "हर दिन",
+      scheduleWeekly: "सप्ताह में एक बार",
+      scheduleInterval: "हर N मिनट",
+      scheduleTimeLabel: "समय",
+      scheduleWeekdayLabel: "सप्ताह का दिन",
+      scheduleEveryMinutesLabel: "मिनट",
+      scheduleDailyAt: (time) => `हर दिन ${time} पर`,
+      scheduleWeeklyAt: (weekday, time) => `हर ${weekday} को ${time} पर`,
+      scheduleIntervalEvery: (minutes) => `हर ${minutes} मिनट`,
+      scheduleHint:
+        "समय-सारणी होने पर जनरेट किए गए बॉट का बैकग्राउंड टास्क संदेश भेजता है, कमांड नहीं।",
+      weekdays: ["सोमवार", "मंगलवार", "बुधवार", "गुरुवार", "शुक्रवार", "शनिवार", "रविवार"],
     },
     poll: {
       questionPlaceholder: "मतदान प्रश्न",
@@ -465,6 +486,7 @@ export const hi: Translation = {
     roleIdMissing: "भूमिका आईडी",
     selectMenuCount: (count) => `विकल्प: ${count}`,
     selectVariableNote: (name) => `चयन → “${name}”`,
+    broadcastNote: (table, column) => `ब्रॉडकास्ट: “${table}.${column}” के सभी उपयोगकर्ताओं को`,
   },
   simulator: {
     initStart: "बॉट प्रारंभ हो रहा है…",
@@ -512,6 +534,16 @@ export const hi: Translation = {
       variable ? `“${label}” चुना → “${variable}”` : `“${label}” चुना`,
     selectMenuTelegramOnly: "“चयन मेनू” केवल Discord पर उपलब्ध है — ब्लॉक छोड़ा गया",
     selectMenuNoOptions: "“चयन मेनू”: कोई विकल्प सेट नहीं — ब्लॉक छोड़ा गया",
+    weekdays: ["सोमवार", "मंगलवार", "बुधवार", "गुरुवार", "शुक्रवार", "शनिवार", "रविवार"],
+    scheduleDaily: (time) => `हर दिन ${time} पर`,
+    scheduleWeekly: (weekday, time) => `हर ${weekday} को ${time} पर`,
+    scheduleInterval: (minutes) => `हर ${minutes} मिनट`,
+    scheduledSkipped: (label) =>
+      `“संदेश” शेड्यूल है (${label}): सिम्युलेटर में नहीं भेजा जाता — जनरेट किए बॉट में बैकग्राउंड टास्क यह करता है`,
+    broadcastNote: (n, table, column) =>
+      `ब्रॉडकास्ट: सिम्युलेटर में एक बार दिखाया गया; बॉट में “${table}.${column}” के ${n} उपयोगकर्ताओं को मिलेगा`,
+    broadcastNoRecipients: (table) =>
+      `ब्रॉडकास्ट: तालिका “${table}” में कोई उपयोगकर्ता नहीं — संदेश नहीं भेजा गया`,
   },
   auth: {
     consentLead: "मैं",

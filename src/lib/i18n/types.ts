@@ -674,6 +674,26 @@ export interface Translation {
       replyHint: (max: number) => string;
       removeKeyboardPlaceholder: string;
       removeKeyboardHint: string;
+      recipientsLabel: string;
+      recipientsCurrent: string;
+      recipientsAll: string;
+      broadcastTablePlaceholder: string;
+      broadcastColumnPlaceholder: string;
+      broadcastHint: string;
+      scheduleLabel: string;
+      scheduleNone: string;
+      scheduleDaily: string;
+      scheduleWeekly: string;
+      scheduleInterval: string;
+      scheduleTimeLabel: string;
+      scheduleWeekdayLabel: string;
+      scheduleEveryMinutesLabel: string;
+      scheduleDailyAt: (time: string) => string;
+      scheduleWeeklyAt: (weekday: string, time: string) => string;
+      scheduleIntervalEvery: (minutes: number) => string;
+      scheduleHint: string;
+      /** Weekday names, Monday first (index 0 = Monday, matching the schedule rule). */
+      weekdays: string[];
     };
     poll: {
       questionPlaceholder: string;
@@ -799,6 +819,7 @@ export interface Translation {
     roleIdMissing: string;
     selectMenuCount: (count: number) => string;
     selectVariableNote: (name: string) => string;
+    broadcastNote: (table: string, column: string) => string;
   };
   /** Notes emitted by the in-browser sandbox simulator (journal and feed). */
   simulator: {
@@ -845,6 +866,14 @@ export interface Translation {
     selectPicked: (label: string, variable?: string) => string;
     selectMenuTelegramOnly: string;
     selectMenuNoOptions: string;
+    /** Weekday names, Monday first (index 0 = Monday). */
+    weekdays: string[];
+    scheduleDaily: (time: string) => string;
+    scheduleWeekly: (weekday: string, time: string) => string;
+    scheduleInterval: (minutes: number) => string;
+    scheduledSkipped: (label: string) => string;
+    broadcastNote: (n: number, table: string, column: string) => string;
+    broadcastNoRecipients: (table: string) => string;
   };
   editor: {
     backToBots: string;

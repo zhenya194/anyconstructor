@@ -335,6 +335,27 @@ export const uk: Translation = {
         `Кнопки закріплюються під полем введення (ReplyKeyboardMarkup), до ${max} у ряді.`,
       removeKeyboardPlaceholder: "Текст повідомлення (необов'язково)",
       removeKeyboardHint: "Ховає закріплену клавіатуру (ReplyKeyboardRemove).",
+      recipientsLabel: "Одержувачі",
+      recipientsCurrent: "Поточний користувач",
+      recipientsAll: "Усім користувачам із таблиці БД",
+      broadcastTablePlaceholder: "Таблиця, напр. users",
+      broadcastColumnPlaceholder: "Стовпець з ID (порожньо = id)",
+      broadcastHint:
+        "Надішле повідомлення кожному користувачеві із зазначеної таблиці БД; стовпець має зберігати user id.",
+      scheduleLabel: "Розклад",
+      scheduleNone: "Без розкладу",
+      scheduleDaily: "Щодня",
+      scheduleWeekly: "Раз на тиждень",
+      scheduleInterval: "Кожні N хвилин",
+      scheduleTimeLabel: "Час",
+      scheduleWeekdayLabel: "День тижня",
+      scheduleEveryMinutesLabel: "хвилин",
+      scheduleDailyAt: (time) => `щодня о ${time}`,
+      scheduleWeeklyAt: (weekday, time) => `кожного ${weekday} о ${time}`,
+      scheduleIntervalEvery: (minutes) => `кожні ${minutes} хв`,
+      scheduleHint:
+        "Із розкладом повідомлення надсилає фонове завдання згенерованого бота, а не за командою.",
+      weekdays: ["понеділок", "вівторок", "середа", "четвер", "п’ятниця", "субота", "неділя"],
     },
     poll: {
       questionPlaceholder: "Питання опитування",
@@ -467,6 +488,7 @@ export const uk: Translation = {
     roleIdMissing: "ID ролі",
     selectMenuCount: (count) => `Варіантів: ${count}`,
     selectVariableNote: (name) => `Вибір → «${name}»`,
+    broadcastNote: (table, column) => `розсилка: усім користувачам із «${table}.${column}»`,
   },
   simulator: {
     initStart: "Ініціалізація бота…",
@@ -515,6 +537,16 @@ export const uk: Translation = {
       variable ? `Вибрано «${label}» → «${variable}»` : `Вибрано «${label}»`,
     selectMenuTelegramOnly: "«Випадний список» доступний лише в Discord — блок пропущено",
     selectMenuNoOptions: "«Випадний список»: не вказано варіанти — блок пропущено",
+    weekdays: ["понеділок", "вівторок", "середа", "четвер", "п’ятниця", "субота", "неділя"],
+    scheduleDaily: (time) => `щодня о ${time}`,
+    scheduleWeekly: (weekday, time) => `кожного ${weekday} о ${time}`,
+    scheduleInterval: (minutes) => `кожні ${minutes} хв`,
+    scheduledSkipped: (label) =>
+      `«Повідомлення» за розкладом (${label}): у симуляторі не надсилається — у згенерованому боті це робить фонове завдання`,
+    broadcastNote: (n, table, column) =>
+      `Розсилка: у симуляторі повідомлення показано один раз; у боті отримають ${n} користувачів із «${table}.${column}»`,
+    broadcastNoRecipients: (table) =>
+      `Розсилка: у таблиці «${table}» немає користувачів — повідомлення не надіслано`,
   },
   auth: {
     consentLead: "Я погоджуюся з",

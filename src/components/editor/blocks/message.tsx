@@ -16,6 +16,9 @@ import {
   MEDIA_KINDS,
   MEDIA_SOURCE_KINDS,
   MEDIA_UPLOAD_LIMITS,
+  normalizeBroadcastColumn,
+  normalizeDbName,
+  normalizeMessageSchedule,
   type MediaAttachment,
   type MediaKind,
   type MediaSourceKind,
@@ -27,7 +30,7 @@ import {
 } from "@/lib/flow";
 import { field, type BlockEditorProps } from "./common";
 import { IconBtn } from "../IconBtn";
-import { ImagePlus, Upload, X as CloseIcon } from "lucide-react";
+import { Clock, ImagePlus, Upload, X as CloseIcon } from "lucide-react";
 
 /** Human-readable cap for a media kind, e.g. «1 MB» / «200 MB» / «512 KB». */
 function mediaLimitLabel(bytes: number): string {
@@ -257,6 +260,191 @@ export function MessageEditor({ b, upd }: BlockEditorProps<MessageBlock>) {
           })
         }
       />
+      <div className="space-y-2 rounded-lg border bg-card p-2">
+        <div className="flex items-center gap-1.5">
+          <span className="text-xs text-muted-foreground">{t.blocks.message.recipientsLabel}</span>
+          <div className="ml-auto">
+            <Select
+              value={b.recipients === "all" ? "all" : "current"}
+              onValueChange={(v) =>
+                upd((x) => {
+                  if (x.type !== "message") return;
+                  if (v === "all") {
+                    x.recipients = "all";
+                    x.broadcastTable = x.broadcastTable ?? "";
+                    x.broadcastColumn = x.broadcastColumn ?? "";
+                  } else {
+                    delete x.recipients;
+                    delete x.broadcastTable;
+                    delete x.broadcastColumn;
+                  }
+                })
+              }
+            >
+              <SelectTrigger className="w-56 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="current">{t.blocks.message.recipientsCurrent}</SelectItem>
+                <SelectItem value="all">{t.blocks.message.recipientsAll}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+        {b.recipients === "all" && (
+          <>
+            <div className="flex gap-2">
+              <input
+                value={b.broadcastTable ?? ""}
+                placeholder={t.blocks.message.broadcastTablePlaceholder}
+                className={`${field} text-xs`}
+                onChange={(e) =>
+                  upd((x) => {
+                    if (x.type === "message") x.broadcastTable = normalizeDbName(e.target.value);
+                  })
+                }
+              />
+              <input
+                value={b.broadcastColumn ?? ""}
+                placeholder={t.blocks.message.broadcastColumnPlaceholder}
+                className={`${field} text-xs`}
+                onChange={(e) =>
+                  upd((x) => {
+                    if (x.type === "message")
+                      x.broadcastColumn = normalizeBroadcastColumn(e.target.value);
+                  })
+                }
+              />
+            </div>
+            <p className="text-xs text-muted-foreground">{t.blocks.message.broadcastHint}</p>
+          </>
+        )}
+      </div>
+      <div className="space-y-2 rounded-lg border bg-card p-2">
+        <div className="flex items-center gap-1">
+          <Clock className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <span className="text-xs text-muted-foreground">{t.blocks.message.scheduleLabel}</span>
+          <div className="ml-auto">
+            <Select
+              value={b.schedule?.kind ?? "none"}
+              onValueChange={(v) =>
+                upd((x) => {
+                  if (x.type !== "message") return;
+                  if (v === "none") {
+                    delete x.schedule;
+                    return;
+                  }
+                  const prev = x.schedule;
+                  if (v === "daily")
+                    x.schedule = normalizeMessageSchedule({
+                      kind: "daily",
+                      time: prev && prev.kind !== "interval" ? prev.time : "09:00",
+                    }) ?? { kind: "daily", time: "09:00" };
+                  else if (v === "weekly")
+                    x.schedule = normalizeMessageSchedule({
+                      kind: "weekly",
+                      weekday: prev && prev.kind === "weekly" ? prev.weekday : 0,
+                      time: prev && prev.kind !== "interval" ? prev.time : "09:00",
+                    }) ?? { kind: "weekly", weekday: 0, time: "09:00" };
+                  else
+                    x.schedule = normalizeMessageSchedule({
+                      kind: "interval",
+                      everyMinutes: prev && prev.kind === "interval" ? prev.everyMinutes : 60,
+                    }) ?? { kind: "interval", everyMinutes: 60 };
+                })
+              }
+            >
+              <SelectTrigger className="w-44 text-xs">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">{t.blocks.message.scheduleNone}</SelectItem>
+                <SelectItem value="daily">{t.blocks.message.scheduleDaily}</SelectItem>
+                <SelectItem value="weekly">{t.blocks.message.scheduleWeekly}</SelectItem>
+                <SelectItem value="interval">{t.blocks.message.scheduleInterval}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+        {b.schedule && b.schedule.kind !== "interval" && (
+          <div className="flex flex-wrap items-center gap-2">
+            {b.schedule.kind === "weekly" && (
+              <>
+                <span className="text-xs text-muted-foreground">
+                  {t.blocks.message.scheduleWeekdayLabel}
+                </span>
+                <Select
+                  value={String(b.schedule.weekday)}
+                  onValueChange={(v) =>
+                    upd((x) => {
+                      if (x.type === "message" && x.schedule?.kind === "weekly")
+                        x.schedule = {
+                          kind: "weekly",
+                          weekday: Number(v),
+                          time: x.schedule.time,
+                        };
+                    })
+                  }
+                >
+                  <SelectTrigger className="w-40 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {t.blocks.message.weekdays.map((name, i) => (
+                      <SelectItem key={i} value={String(i)}>
+                        {name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </>
+            )}
+            <span className="text-xs text-muted-foreground">
+              {t.blocks.message.scheduleTimeLabel}
+            </span>
+            <input
+              type="time"
+              value={b.schedule.time}
+              className="rounded-lg border bg-background px-2 py-1.5 text-xs outline-none focus:border-primary"
+              onChange={(e) =>
+                upd((x) => {
+                  if (x.type !== "message" || !x.schedule || x.schedule.kind === "interval") return;
+                  const next =
+                    normalizeMessageSchedule({ ...x.schedule, time: e.target.value }) ?? x.schedule;
+                  x.schedule = next;
+                })
+              }
+            />
+          </div>
+        )}
+        {b.schedule?.kind === "interval" && (
+          <div className="flex items-center gap-2">
+            <input
+              type="number"
+              min={1}
+              max={10080}
+              value={b.schedule.everyMinutes}
+              className="w-24 rounded-lg border bg-background px-2 py-1.5 text-xs outline-none focus:border-primary"
+              onChange={(e) =>
+                upd((x) => {
+                  if (x.type !== "message" || x.schedule?.kind !== "interval") return;
+                  x.schedule =
+                    normalizeMessageSchedule({
+                      kind: "interval",
+                      everyMinutes: Number(e.target.value),
+                    }) ?? x.schedule;
+                })
+              }
+            />
+            <span className="text-xs text-muted-foreground">
+              {t.blocks.message.scheduleEveryMinutesLabel}
+            </span>
+          </div>
+        )}
+        {b.schedule && (
+          <p className="text-xs text-muted-foreground">{t.blocks.message.scheduleHint}</p>
+        )}
+      </div>
     </div>
   );
 }
