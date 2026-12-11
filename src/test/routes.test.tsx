@@ -795,6 +795,12 @@ describe("route heads and guards", () => {
     vi.mocked(auth.getSessionUser).mockRejectedValueOnce(new Error("offline"));
     const result = await (IndexRoute.options.beforeLoad as () => Promise<{ user: unknown }>)();
     expect(result.user).toBeNull();
+
+    for (const route of [MarketplaceRoute, TemplateRoute]) {
+      vi.mocked(auth.getSessionUser).mockRejectedValueOnce(new Error("offline"));
+      const loaded = await (route.options.beforeLoad as () => Promise<{ user: unknown }>)();
+      expect(loaded.user).toBeNull();
+    }
   });
 });
 
@@ -814,6 +820,25 @@ describe("reset password edge cases", () => {
     fireEvent.click(screen.getByRole("button", { name: en.auth.resetSubmit }));
     expect(toast.error).toHaveBeenCalledWith(en.auth.resetMismatch);
     expect(auth.resetPassword).not.toHaveBeenCalled();
+  });
+
+  it("ignores a second submit while the reset request is in flight", async () => {
+    routerState.params = { token: "tok" };
+    vi.mocked(auth.checkPasswordReset).mockResolvedValue({ valid: true });
+    vi.mocked(auth.resetPassword).mockReturnValue(new Promise(() => {}) as never);
+    renderPage(ResetPasswordRoute.options.component);
+
+    await screen.findByText(en.auth.resetTitle);
+    const password = screen.getByLabelText(en.auth.resetPasswordLabel);
+    fireEvent.change(password, { target: { value: "same" } });
+    fireEvent.change(screen.getByLabelText(en.auth.resetRepeatLabel), {
+      target: { value: "same" },
+    });
+    const form = password.closest("form")!;
+    fireEvent.submit(form);
+    await waitFor(() => expect(auth.resetPassword).toHaveBeenCalledTimes(1));
+    fireEvent.submit(form);
+    expect(auth.resetPassword).toHaveBeenCalledTimes(1);
   });
 
   it("marks the link invalid when reset fails or the probe throws", async () => {
