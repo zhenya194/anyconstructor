@@ -395,7 +395,7 @@ describe("generateBotFiles: single style", () => {
     expect(plain["handlers/h_start.py"]).not.toContain("fmt");
     expect(plain["storage.py"]).toContain("def fmt");
     const withVars = generateBotFiles("demo", flow([cmd("start", [msg("hi {name}")])]), "multi");
-    expect(withVars["handlers/h_start.py"]).toContain("from storage import user_vars_of, fmt");
+    expect(withVars["handlers/h_start.py"]).toContain("from storage import track_analytics, user_vars_of, fmt");
   });
 
   it("adds aiohttp to requirements only when an HTTP block exists", () => {
@@ -663,7 +663,7 @@ describe("generateBotFiles: FSM dialog steps", () => {
     expect(init.indexOf("steps.router")).toBeLessThan(init.indexOf("h_msg0.router"));
     expect(files["storage.py"]).toContain("USER_STEPS");
     expect(files["handlers/h_start.py"]).toContain(
-      "from storage import user_vars_of, user_step_of, set_user_step, clear_user_step",
+      "from storage import track_analytics, user_vars_of, user_step_of, set_user_step, clear_user_step",
     );
   });
 
@@ -1043,6 +1043,59 @@ describe("Telegram Stars codegen removal", () => {
       expect(source).not.toContain("refund_star_payment");
       expect(source).not.toContain("LabeledPrice");
     }
+  });
+});
+
+describe("generateBotFiles: analytics events", () => {
+  const richFlow = flow([
+    cmd("start", [msg("hi")]),
+    cmd("Привет", [msg("и тебе")], "message"),
+    cmd("menu", [msg("меню")], "callback"),
+  ]);
+
+  it("emits marker events without message text in Telegram single style", () => {
+    const py = generateBotFiles("demo", richFlow, "single")["bot.py"]!;
+    expect(py).toContain("__AC_ANALYTICS__");
+    expect(py).toContain('track_analytics("command"');
+    expect(py).toContain('track_analytics("callback"');
+    expect(py).toContain('track_analytics("message"');
+    // Catch-all message counting is the last handler before include_router.
+    const catchAll = py.indexOf("async def track_message");
+    const include = py.indexOf("dp.include_router(router)");
+    expect(catchAll).toBeGreaterThan(-1);
+    expect(catchAll).toBeLessThan(include);
+  });
+
+  it("emits marker events in Telegram multi style (modules, common, steps router order)", () => {
+    const files = generateBotFiles("demo", richFlow, "multi");
+    const source = Object.values(files).join("\n");
+    expect(source).toContain("__AC_ANALYTICS__");
+    expect(source).toContain('track_analytics("command"');
+    expect(source).toContain('track_analytics("callback"');
+    expect(source).toContain('track_analytics("message"');
+    const init = files["handlers/__init__.py"]!;
+    expect(init.indexOf("async def track_message")).toBeGreaterThan(
+      init.indexOf("router.include_router(common.router)"),
+    );
+  });
+
+  it("emits marker events for Discord slash and messages in both styles", () => {
+    for (const style of ["single", "multi"] as const) {
+      const files = generateBotFiles("demo", richFlow, style, "discord");
+      const source = Object.values(files).join("\n");
+      expect(source).toContain("__AC_ANALYTICS__");
+      expect(source).toContain('track_analytics("command", interaction.user.id');
+      expect(source).toContain('track_analytics("message", uid)');
+    }
+  });
+
+  it("never puts message text into the analytics payload", () => {
+    const secret = "VERY-SECRET-TEXT";
+    const files = generateBotFiles("demo", flow([cmd("start", [msg(secret)])]), "single");
+    const py = files["bot.py"]!;
+    const markerLines = py.split("\n").filter((l) => l.includes("__AC_ANALYTICS__"));
+    expect(markerLines.length).toBeGreaterThan(0);
+    for (const line of markerLines) expect(line).not.toContain(secret);
   });
 });
 
