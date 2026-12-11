@@ -365,6 +365,48 @@ describe("bot editor page: palette and selection", () => {
   });
 });
 
+describe("bot editor page: selection edge cases", () => {
+  it("ignores shortcuts on form fields and with Alt, and no-ops on empty selections", async () => {
+    const { container } = renderPage();
+    await screen.findAllByText("Alpha");
+
+    const field = container.querySelector("textarea")!;
+    fireEvent.keyDown(field, { key: "c", ctrlKey: true });
+    fireEvent.keyDown(document.body, { key: "c", ctrlKey: true, altKey: true });
+
+    fireEvent.keyDown(document.body, { key: "c", ctrlKey: true });
+    fireEvent.keyDown(document.body, { key: "Delete" });
+    fireEvent.keyDown(document.body, { key: "d", ctrlKey: true });
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(container.querySelector('[data-block-id="m1"]')).not.toBeNull();
+  });
+
+  it("copies loose blocks without a command, selects init blocks and refuses the paste", async () => {
+    const looseFlow = parseFlow({
+      init: [{ id: "i1", type: "admin", admins: [{ userId: "42", permissions: ["stats"] }] }],
+      standaloneBlocks: [{ id: "s1", type: "message", text: "Loose" }],
+      commands: [],
+      layout: { i1: { c: 0, r: 0 }, s1: { c: 2, r: 0 } },
+    });
+    vi.mocked(botsApi.getBot).mockResolvedValue(makeBot({ flow: looseFlow }) as never);
+    const { container } = renderPage();
+    await screen.findAllByText("Alpha");
+
+    fireEvent.click(container.querySelector('[data-block-id="s1"]')!);
+    expect(await screen.findByText(en.editor.selectedCount(1))).toBeInTheDocument();
+
+    fireEvent.keyDown(document.body, { key: "c", ctrlKey: true });
+    expect(toast.success).toHaveBeenCalledWith(en.editor.blocksCopied(1));
+
+    fireEvent.keyDown(document.body, { key: "v", ctrlKey: true });
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(en.editor.addFirstCommand));
+
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    fireEvent.keyDown(document.body, { key: "a", ctrlKey: true });
+    expect(await screen.findByText(en.editor.selectedCount(1))).toBeInTheDocument();
+  });
+});
+
 describe("bot editor page: drag and drop", () => {
   it("drops new and moved payloads on the plane, command and init grids", async () => {
     const { container } = renderPage();
