@@ -72,6 +72,10 @@ import * as hostingApi from "@/lib/hosting";
 import * as templatesApi from "@/lib/user-templates";
 import { Route } from "@/routes/_authenticated/bots.$id";
 
+// The full editor mounts every sidebar panel; under coverage a single test can
+// need more than the 5s default on slower machines.
+vi.setConfig({ testTimeout: 20_000 });
+
 const flow = parseFlow({
   commands: [
     {
