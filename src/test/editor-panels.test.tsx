@@ -755,4 +755,58 @@ describe("AnalyticsPanel", () => {
     expect(screen.getByText("menu")).toBeInTheDocument();
     expect(screen.getByTitle(/2026-01-01/)).toBeInTheDocument();
   });
+
+  it("shows the empty state when the analytics query fails", async () => {
+    vi.mocked(getBotAnalytics).mockRejectedValue(new Error("appError:forbidden") as never);
+    wrap(<AnalyticsPanel botId="b1" active />);
+    expect(await screen.findByText("No events yet")).toBeInTheDocument();
+  });
+
+  it("labels today and yesterday bars and falls back for blank command names", async () => {
+    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+    vi.mocked(getBotAnalytics).mockResolvedValue({
+      totalEvents: 4,
+      totalMessages: 1,
+      totalCommands: 2,
+      totalCallbacks: 1,
+      totalUsers: 2,
+      topCommands: [{ kind: "command", command: "", count: 2 }],
+      daily: [
+        { date: yesterday, count: 1 },
+        { date: new Date().toISOString().slice(0, 10), count: 3 },
+      ],
+      firstEventAt: "not-a-date",
+      lastEventAt: null,
+    } as never);
+    wrap(<AnalyticsPanel botId="b1" active />);
+
+    expect(await screen.findByText("Yesterday")).toBeInTheDocument();
+    expect(screen.getByText("Today")).toBeInTheDocument();
+    expect(screen.getByText("—")).toBeInTheDocument();
+    expect(screen.getByText("not-a-date")).toBeInTheDocument();
+  });
+
+  it("refetches from the refresh button and when the tab becomes active", async () => {
+    vi.mocked(getBotAnalytics).mockResolvedValue(emptySummary as never);
+    const { rerender } = wrap(<AnalyticsPanel botId="b1" active={false} />);
+    await screen.findByText("No events yet");
+    const afterMount = vi.mocked(getBotAnalytics).mock.calls.length;
+
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    await waitFor(() =>
+      expect(vi.mocked(getBotAnalytics).mock.calls.length).toBeGreaterThan(afterMount),
+    );
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    rerender(
+      <QueryClientProvider client={qc}>
+        <LocaleProvider initialLocale="en">
+          <AnalyticsPanel botId="b1" active />
+        </LocaleProvider>
+      </QueryClientProvider>,
+    );
+    await waitFor(() =>
+      expect(vi.mocked(getBotAnalytics).mock.calls.length).toBeGreaterThan(afterMount + 1),
+    );
+  });
 });
