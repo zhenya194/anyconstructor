@@ -1,4 +1,11 @@
-import type { Block, CommandBlock, Flow, InlineButton, MediaAttachment } from "../flow";
+import type {
+  Block,
+  CommandBlock,
+  Flow,
+  InlineButton,
+  MediaAttachment,
+  MessageBlock,
+} from "../flow";
 import { callbackPayload, flowSecretRefs, getCommandBlocks, hasSecretRef } from "../flow";
 import {
   API_DEFS,
@@ -7,9 +14,12 @@ import {
   INDENT,
   STORAGE_BODY,
   IS_ADMIN_DEF,
+  SCHEDULE_HELPER_BODY,
   adminDict,
   adminGuard,
   blockTexts,
+  broadcastSql,
+  hasBroadcast,
   commandIdents,
   docText,
   emitHttpText,
@@ -22,6 +32,9 @@ import {
   pyStr,
   pyTuple,
   pythonFile,
+  scheduleArgs,
+  scheduleLabel,
+  scheduledBlocks,
   secretEnvLines,
   suite,
   whereSql,
@@ -108,6 +121,8 @@ type Needs = {
   mediaFile: boolean;
   /** An edit_message with media is present (drives InputMedia* imports). */
   editMedia: boolean;
+  /** A broadcast or scheduled message block is present (drives the scheduler + db helpers). */
+  broadcast: boolean;
 };
 
 function newNeeds(): Needs {
@@ -127,6 +142,7 @@ function newNeeds(): Needs {
     fsm: false,
     mediaFile: false,
     editMedia: false,
+    broadcast: false,
   };
 }
 
@@ -137,6 +153,7 @@ function scanNeeds(blocks: Block[], n: Needs): void {
     if (blockTexts(b).some(hasVarRef)) n.fmt = true;
     if (blockTexts(b).some(hasSecretRef)) n.secrets = true;
     if (b.type === "message" && b.media?.source === "file") n.mediaFile = true;
+    if (b.type === "message" && (b.recipients === "all" || b.schedule)) n.broadcast = true;
     switch (b.type) {
       case "buttons":
         if (b.buttons.length > 0) n.inline = true;
@@ -210,6 +227,7 @@ function mergeNeeds(a: Needs, b: Needs): Needs {
     fsm: a.fsm || b.fsm,
     mediaFile: a.mediaFile || b.mediaFile,
     editMedia: a.editMedia || b.editMedia,
+    broadcast: a.broadcast || b.broadcast,
   };
 }
 
@@ -312,12 +330,104 @@ function renderBlocks(blocks: Block[], level: number, ctx: Ctx, track: boolean):
   return out;
 }
 
+/** aiogram Bot send* method per media kind (answer_* are Message methods, send_* are Bot methods). */
+const TG_SEND_METHOD: Record<MediaAttachment["kind"], string> = {
+  photo: "send_photo",
+  video: "send_video",
+  animation: "send_animation",
+  document: "send_document",
+  audio: "send_audio",
+  sticker: "send_sticker",
+};
+
+/**
+ * Lines sending a message block to one recipient via a Bot object
+ * (`message.bot` inside a handler, the `bot` argument in a scheduled job).
+ */
+function tgSendToLines(
+  b: MessageBlock,
+  level: number,
+  ctx: Ctx,
+  botExpr: string,
+  targetExpr: string,
+  varsExpr = "uvars",
+): string[] {
+  const i = INDENT.repeat(level);
+  if (!b.media)
+    return [`${i}await ${botExpr}.send_message(${targetExpr}, ${emitText(b.text, varsExpr)})`];
+  const method = TG_SEND_METHOD[b.media.kind];
+  const caption =
+    b.media.kind === "sticker" || b.text.length === 0 ? "" : emitText(b.text, varsExpr);
+  return [
+    caption.length > 0
+      ? `${i}await ${botExpr}.${method}(${targetExpr}, ${tgMediaExpr(b.media, ctx)}, caption=${caption})`
+      : `${i}await ${botExpr}.${method}(${targetExpr}, ${tgMediaExpr(b.media, ctx)})`,
+  ];
+}
+
+/** Body lines of one scheduled job (level 2: inside `while True`, after the sleep). */
+function tgScheduledBody(b: MessageBlock, ctx: Ctx): string[] {
+  const i2 = INDENT.repeat(2);
+  const sql = broadcastSql(b);
+  if (!sql)
+    return [`${i2}pass  # укажите получателей «всем пользователям» и таблицу в блоке «Сообщение»`];
+  return [
+    `${i2}_targets = db_fetch_all(${pyStr(sql)})`,
+    `${i2}for _tgt in _targets:`,
+    `${i2}${INDENT}try:`,
+    ...tgSendToLines(b, 4, ctx, "bot", "_tgt[0]"),
+    `${i2}${INDENT}except Exception:`,
+    `${i2}${INDENT}${INDENT}pass`,
+  ];
+}
+
+/** Emits one background job per scheduled message block (no-op when there are none). */
+function tgScheduledDefs(flow: Flow, ctx: Ctx): string[] {
+  const out: string[] = [];
+  scheduledBlocks(flow).forEach((b, idx) => {
+    const schedule = b.schedule!;
+    out.push(`# Расписание: ${scheduleLabel(schedule)}`);
+    out.push(`async def _scheduled_${idx}(bot) -> None:`);
+    out.push(`${INDENT}while True:`);
+    out.push(
+      `${INDENT}${INDENT}await asyncio.sleep(_seconds_until_next_run(${scheduleArgs(schedule)}))`,
+    );
+    out.push(...tgScheduledBody(b, ctx));
+    out.push("");
+    out.push("");
+  });
+  return out;
+}
+
+function tgScheduledStarts(flow: Flow, indent: string): string[] {
+  return scheduledBlocks(flow).map(
+    (_, idx) => `${indent}asyncio.create_task(_scheduled_${idx}(bot))`,
+  );
+}
+
 function renderBlock(b: Block, level: number, ctx: Ctx, track: boolean): string[] {
   const i = INDENT.repeat(level);
   // When pin/delete needs the bot's last message, every send stores it in `sent_msg`.
   const lead = track ? "sent_msg = " : "";
   switch (b.type) {
     case "message": {
+      const sql = broadcastSql(b);
+      if (b.schedule) {
+        return [
+          `${i}# по расписанию (${scheduleLabel(b.schedule)}): рассылку выполняет фоновая задача _scheduled_*`,
+        ];
+      }
+      if (sql) {
+        return [
+          `${i}# рассылка: всем пользователям из таблицы «${b.broadcastTable ?? ""}»`,
+          `${i}_targets = db_fetch_all(${pyStr(sql)})`,
+          `${i}for _tgt in _targets:`,
+          `${i}${INDENT}try:`,
+          ...tgSendToLines(b, level + 2, ctx, "message.bot", "_tgt[0]"),
+          `${i}${INDENT}except Exception:`,
+          `${i}${INDENT}${INDENT}pass`,
+        ];
+      }
       if (!b.media) return [`${i}${lead}await message.answer(${emitText(b.text)})`];
       const method = TG_MEDIA_METHOD[b.media.kind];
       const caption = b.media.kind === "sticker" || b.text.length === 0 ? "" : emitText(b.text);
@@ -339,7 +449,7 @@ function renderBlock(b: Block, level: number, ctx: Ctx, track: boolean): string[
         const btns = row.map((btn) => {
           // url values go through fmt() so {variable} refs work; callback_data stays a
           // plain literal because the generated dispatcher answers every callback and
-          // Telegram's 64-byte callback_data limit is enforced by callbackData() above.
+          // Telegram's 64-byte callback_data limit is enforced by callbackData().
           const kw =
             btn.kind === "url"
               ? `url=${emitText(btn.value)}`
@@ -379,12 +489,12 @@ function renderBlock(b: Block, level: number, ctx: Ctx, track: boolean): string[
       ];
     case "poll":
       return [
-        `${i}${lead}await message.answer_poll(${emitText(b.question)}, [${b.options.map(emitText).join(", ")}])`,
+        `${i}${lead}await message.answer_poll(${emitText(b.question)}, [${b.options.map((o) => emitText(o)).join(", ")}])`,
       ];
     case "quiz": {
       const args = [
         emitText(b.question),
-        `[${b.options.map(emitText).join(", ")}]`,
+        `[${b.options.map((o) => emitText(o)).join(", ")}]`,
         'type="quiz"',
         `correct_option_ids=[${b.correct}]`,
       ];
@@ -681,7 +791,7 @@ export function generateTelegramFiles(
     .reduce(mergeNeeds, newNeeds());
 
   const hasDbInit = flow.init.some((b) => b.type === "db_init");
-  const needsDb = allNeeds.db || hasDbInit;
+  const needsDb = allNeeds.db || hasDbInit || hasBroadcast(flow);
 
   const secretNames = flowSecretRefs(flow);
   const defs = { webhook: opts.webhook };
@@ -784,12 +894,16 @@ ${IS_ADMIN_DEF}`,
 
   files["main.py"] = pythonFile(
     "Точка входа: запуск бота.",
-    mainBody(flow, {
-      menu: hasMenuBlock(flow),
-      fromConfig: true,
-      dbInit: hasDbInit,
-      webhook: opts.webhook,
-    }),
+    mainBody(
+      flow,
+      {
+        menu: hasMenuBlock(flow),
+        fromConfig: true,
+        dbInit: hasDbInit,
+        webhook: opts.webhook,
+      },
+      ctx,
+    ),
   );
   return files;
 }
@@ -820,7 +934,7 @@ function moduleFile(cmd: CommandBlock, ctx: Ctx): string {
     local.push(
       n.secrets ? "from api import fmt_secrets, http_request" : "from api import http_request",
     );
-  if (n.db) local.push("from db import db_exec, db_fetch_one");
+  if (n.db || n.broadcast) local.push("from db import db_exec, db_fetch_all, db_fetch_one");
   const fromStorage = ["user_vars_of"];
   if (n.ask) fromStorage.push("wait_for_reply");
   if (n.fmt) fromStorage.push("fmt");
@@ -885,7 +999,7 @@ function stepsModuleFile(listeners: StepListener[], ctx: Ctx): string {
     local.push(
       n.secrets ? "from api import fmt_secrets, http_request" : "from api import http_request",
     );
-  if (n.db) local.push("from db import db_exec, db_fetch_one");
+  if (n.db || n.broadcast) local.push("from db import db_exec, db_fetch_all, db_fetch_one");
   const fromStorage = ["user_vars_of", "user_step_of", "set_user_step", "clear_user_step"];
   if (n.ask) fromStorage.push("wait_for_reply");
   if (n.fmt) fromStorage.push("fmt");
@@ -907,10 +1021,13 @@ function stepsModuleFile(listeners: StepListener[], ctx: Ctx): string {
 function mainBody(
   flow: Flow,
   opts: { menu: boolean; fromConfig: boolean; dbInit: boolean; webhook?: WebhookDef | undefined },
+  ctx: Ctx = { idents: [], modules: [], names: [] },
 ): string {
   const webhook = !!opts.webhook;
+  const scheduled = scheduledBlocks(flow);
   const lines: string[] = [];
   lines.push("import asyncio");
+  if (scheduled.length > 0) lines.push("import datetime");
   lines.push("");
   if (webhook) lines.push("from aiohttp import web");
   lines.push("from aiogram import Bot, Dispatcher");
@@ -927,15 +1044,23 @@ function mainBody(
     );
   }
   if (opts.dbInit) lines.push("from db import init_db");
+  if (scheduled.length > 0) lines.push("from db import db_fetch_all");
   lines.push("from handlers import router");
   lines.push("");
   lines.push("dp = Dispatcher()");
   lines.push("dp.include_router(router)");
   lines.push("");
   lines.push("");
+  if (scheduled.length > 0) {
+    for (const l of SCHEDULE_HELPER_BODY.split("\n")) lines.push(l);
+    lines.push("");
+    lines.push("");
+    lines.push(...tgScheduledDefs(flow, ctx));
+  }
   lines.push("async def main() -> None:");
   lines.push(`${INDENT}bot = Bot(BOT_TOKEN)`);
   if (opts.dbInit) lines.push(`${INDENT}init_db()`);
+  lines.push(...tgScheduledStarts(flow, INDENT));
   if (opts.menu) lines.push(...menuSetup(menuCommands(flow)));
   if (webhook) {
     lines.push(`${INDENT}if WEBHOOK_MODE:`);
@@ -985,7 +1110,8 @@ function singleFile(
     .map((_c, i) => i)
     .filter((i) => flow.commands[i]!.trigger === "callback");
   const hasDbInit = flow.init.some((b) => b.type === "db_init");
-  const needsDb = allNeeds.db || hasDbInit;
+  const needsDb = allNeeds.db || hasDbInit || hasBroadcast(flow);
+  const scheduled = scheduledBlocks(flow);
 
   const types = typeImports(allNeeds, {
     menu: hasMenuBlock(flow),
@@ -997,6 +1123,7 @@ function singleFile(
 
   const lines: string[] = [];
   lines.push("import asyncio");
+  if (scheduled.length > 0) lines.push("import datetime");
   lines.push("import os");
   lines.push("import re");
   if (needsDb) lines.push("import sqlite3");
@@ -1076,6 +1203,16 @@ function singleFile(
       lines.push("");
       lines.push(...initDbDef(flow));
     }
+  }
+  if (scheduled.length > 0) {
+    lines.push("");
+    lines.push("");
+    for (const l of SCHEDULE_HELPER_BODY.split("\n")) lines.push(l);
+    lines.push("");
+    lines.push("");
+    lines.push(...tgScheduledDefs(flow, ctx));
+    lines.pop();
+    lines.pop();
   }
   lines.push("");
   lines.push("");
@@ -1172,6 +1309,7 @@ function singleFile(
   lines.push("async def main() -> None:");
   lines.push(`${INDENT}bot = Bot(BOT_TOKEN)`);
   if (hasDbInit) lines.push(`${INDENT}init_db()`);
+  lines.push(...tgScheduledStarts(flow, INDENT));
   if (hasMenuBlock(flow)) lines.push(...menuSetup(menuCommands(flow)));
   if (webhook) {
     lines.push(`${INDENT}if WEBHOOK_MODE:`);

@@ -1,4 +1,4 @@
-import type { Block, CommandBlock, Flow, MediaAttachment } from "../flow";
+import type { Block, CommandBlock, Flow, MediaAttachment, MessageBlock } from "../flow";
 import { flowSecretRefs, getCommandBlocks, hasSecretRef } from "../flow";
 import { nestedBlocks } from "../flow/grid";
 import {
@@ -7,6 +7,12 @@ import {
   DB_HELPERS_BODY,
   INDENT,
   IS_ADMIN_DEF,
+  SCHEDULE_HELPER_BODY,
+  broadcastSql,
+  hasBroadcast,
+  scheduleArgs,
+  scheduleLabel,
+  scheduledBlocks,
   adminDict,
   adminGuard,
   blockTexts,
@@ -234,6 +240,8 @@ type DiscordNeeds = {
   db: boolean;
   /** A block attaches an uploaded media file (drives pathlib import in single-file mode). */
   mediaFile: boolean;
+  /** A broadcast or scheduled message block is present (drives DM + scheduler). */
+  broadcast: boolean;
 };
 
 function newDiscordNeeds(): DiscordNeeds {
@@ -253,6 +261,7 @@ function newDiscordNeeds(): DiscordNeeds {
     embed: false,
     db: false,
     mediaFile: false,
+    broadcast: false,
   };
 }
 
@@ -261,6 +270,7 @@ function scanDiscordNeeds(blocks: Block[], n: DiscordNeeds): void {
     if (blockTexts(b).some(hasVarRef)) n.fmt = true;
     if (blockTexts(b).some(hasSecretRef)) n.secrets = true;
     if (b.type === "message" && b.media?.source === "file") n.mediaFile = true;
+    if (b.type === "message" && (b.recipients === "all" || b.schedule)) n.broadcast = true;
     switch (b.type) {
       case "buttons":
         if (b.buttons.length > 0) n.buttons = true;
@@ -330,7 +340,70 @@ function mergeDiscordNeeds(a: DiscordNeeds, b: DiscordNeeds): DiscordNeeds {
     embed: a.embed || b.embed,
     db: a.db || b.db,
     mediaFile: a.mediaFile || b.mediaFile,
+    broadcast: a.broadcast || b.broadcast,
   };
+}
+
+/** Lines sending a message block into a user's DM (Discord has no bot.send_message). */
+function discordDmLines(b: MessageBlock, level: number, ctx: Ctx, userExpr: string): string[] {
+  const i = INDENT.repeat(level);
+  if (!b.media) return [`${i}await ${userExpr}.send(${emitText(b.text)})`];
+  const link = b.media.source === "url" ? b.media.url : b.media.fileId;
+  const fileExpr = discordMediaFileExpr(b.media, ctx);
+  if (fileExpr) {
+    return [`${i}await ${userExpr}.send(${emitText(b.text)}, file=${fileExpr})`];
+  }
+  return [
+    `${i}await ${userExpr}.send(${emitText(b.text)}${link ? ` + "\\n" + ${pyStr(link)}` : ""})`,
+  ];
+}
+
+/** Body lines of one scheduled job (level 2: inside `while True`, after the sleep). */
+function discordScheduledBody(b: MessageBlock, ctx: Ctx): string[] {
+  const i2 = INDENT.repeat(2);
+  const sql = broadcastSql(b);
+  if (!sql)
+    return [`${i2}pass  # укажите получателей «всем пользователям» и таблицу в блоке «Сообщение»`];
+  return [
+    `${i2}_targets = db_fetch_all(${pyStr(sql)})`,
+    `${i2}for _tgt in _targets:`,
+    `${i2}${INDENT}try:`,
+    `${i2}${INDENT}${INDENT}_user = await bot.fetch_user(int(_tgt[0]))`,
+    ...discordDmLines(b, 4, ctx, "_user"),
+    `${i2}${INDENT}except Exception:`,
+    `${i2}${INDENT}${INDENT}pass`,
+  ];
+}
+
+/** Emits one background job per scheduled message block (no-op when there are none). */
+function discordScheduledDefs(flow: Flow, ctx: Ctx): string[] {
+  const out: string[] = [];
+  scheduledBlocks(flow).forEach((b, idx) => {
+    const schedule = b.schedule!;
+    out.push(`# Расписание: ${scheduleLabel(schedule)}`);
+    out.push(`async def _scheduled_${idx}(bot) -> None:`);
+    out.push(`${INDENT}while True:`);
+    out.push(
+      `${INDENT}${INDENT}await asyncio.sleep(_seconds_until_next_run(${scheduleArgs(schedule)}))`,
+    );
+    out.push(...discordScheduledBody(b, ctx));
+    out.push("");
+    out.push("");
+  });
+  return out;
+}
+
+/** Guarded task starts for on_ready (it fires again on reconnects, so start once). */
+function discordScheduledStarts(flow: Flow, indent: string): string[] {
+  if (scheduledBlocks(flow).length === 0) return [];
+  return [
+    `${indent}global _SCHEDULED_STARTED`,
+    `${indent}if not _SCHEDULED_STARTED:`,
+    `${indent}${INDENT}_SCHEDULED_STARTED = True`,
+    ...scheduledBlocks(flow).map(
+      (_, idx) => `${indent}${INDENT}asyncio.create_task(_scheduled_${idx}(bot))`,
+    ),
+  ];
 }
 
 function renderDiscordBlocks(blocks: Block[], level: number, ctx: Ctx, track: boolean): string[] {
@@ -344,6 +417,24 @@ function renderDiscordBlock(b: Block, level: number, ctx: Ctx, track: boolean): 
   const lead = track ? "sent_msg = " : "";
   switch (b.type) {
     case "message": {
+      if (b.schedule) {
+        return [
+          `${i}# по расписанию (${scheduleLabel(b.schedule)}): рассылку выполняет фоновая задача _scheduled_*`,
+        ];
+      }
+      const sql = broadcastSql(b);
+      if (sql) {
+        return [
+          `${i}# рассылка: всем пользователям из таблицы «${b.broadcastTable ?? ""}»`,
+          `${i}_targets = db_fetch_all(${pyStr(sql)})`,
+          `${i}for _tgt in _targets:`,
+          `${i}${INDENT}try:`,
+          `${i}${INDENT}${INDENT}_user = await bot.fetch_user(int(_tgt[0]))`,
+          ...discordDmLines(b, level + 2, ctx, "_user"),
+          `${i}${INDENT}except Exception:`,
+          `${i}${INDENT}${INDENT}pass`,
+        ];
+      }
       if (!b.media) return [`${i}${lead}await message.channel.send(${emitText(b.text)})`];
       const link = b.media.source === "url" ? b.media.url : b.media.fileId;
       const fileExpr = discordMediaFileExpr(b.media, ctx);
@@ -373,7 +464,7 @@ function renderDiscordBlock(b: Block, level: number, ctx: Ctx, track: boolean): 
       ];
     }
     case "select_menu": {
-      const opts = b.options.map(emitText);
+      const opts = b.options.map((o) => emitText(o));
       if (opts.length === 0) return [`${i}pass  # добавьте варианты списка`];
       const placeholder = b.placeholder.trim().length > 0 ? emitText(b.placeholder) : '""';
       return [
@@ -595,7 +686,8 @@ function singleFileDiscord(
   cbLabels: string[],
 ): string {
   const hasDbInit = flow.init.some((b) => b.type === "db_init");
-  const needsDb = allNeeds.db || hasDbInit;
+  const needsDb = allNeeds.db || hasDbInit || hasBroadcast(flow);
+  const scheduled = scheduledBlocks(flow);
   const cmdIdx = flow.commands
     .map((_c, i) => i)
     .filter((i) => flow.commands[i]!.trigger === "command");
@@ -605,6 +697,7 @@ function singleFileDiscord(
 
   const lines: string[] = [];
   lines.push("import asyncio");
+  if (scheduled.length > 0) lines.push("import datetime");
   lines.push("import os");
   lines.push("import re");
   if (needsDb) lines.push("import sqlite3");
@@ -680,6 +773,17 @@ function singleFileDiscord(
     }
   }
 
+  if (scheduled.length > 0) {
+    lines.push("");
+    lines.push("");
+    for (const l of SCHEDULE_HELPER_BODY.split("\n")) lines.push(l);
+    lines.push("");
+    lines.push("");
+    lines.push(...discordScheduledDefs(flow, ctx));
+    lines.pop();
+    lines.pop();
+  }
+
   const hasSlash = cmdIdx.length > 0;
 
   if (hasSlash) {
@@ -691,6 +795,7 @@ function singleFileDiscord(
   lines.push("");
   lines.push("");
   if (hasSlash) lines.push("_TREE_SYNCED = False");
+  if (scheduled.length > 0) lines.push("_SCHEDULED_STARTED = False");
   lines.push("intents = discord.Intents.default()");
   lines.push("intents.message_content = True");
   lines.push('bot = commands.Bot(command_prefix="!", intents=intents, help_command=None)');
@@ -760,6 +865,7 @@ function singleFileDiscord(
     );
     lines.push(`${INDENT}${INDENT}_TREE_SYNCED = True`);
   }
+  lines.push(...discordScheduledStarts(flow, INDENT));
   lines.push(`${INDENT}print(f"Бот {bot.user} успешно запущен!")`);
   if (cbLabels.length > 0) lines.push(callbackWarningPrint(cbLabels, INDENT));
 
@@ -797,7 +903,7 @@ function discordModuleFile(cmd: CommandBlock, ctx: Ctx): string {
     local.push(
       n.secrets ? "from api import fmt_secrets, http_request" : "from api import http_request",
     );
-  if (n.db) local.push("from db import db_exec, db_fetch_one");
+  if (n.db || n.broadcast) local.push("from db import db_exec, db_fetch_all, db_fetch_one");
   const fromStorage = ["user_vars_of"];
   if (n.ask) fromStorage.push("wait_for_reply");
   if (n.fmt) fromStorage.push("fmt");
@@ -806,6 +912,10 @@ function discordModuleFile(cmd: CommandBlock, ctx: Ctx): string {
   local.push(`from storage import ${fromStorage.sort().join(", ")}`);
   lines.push(...local.sort());
   lines.push("");
+  if (n.broadcast) {
+    lines.push("bot = None  # ссылку на бота ставит setup_handlers, нужна для рассылки в DM");
+    lines.push("");
+  }
   lines.push("");
   lines.push("async def run(message: discord.Message) -> None:");
   lines.push(...renderDiscordRunnerBody(cmd.blocks, 1, ctx));
@@ -840,7 +950,8 @@ export function generateDiscordFiles(
     .reduce(mergeDiscordNeeds, newDiscordNeeds());
 
   const hasDbInit = flow.init.some((b) => b.type === "db_init");
-  const needsDb = allNeeds.db || hasDbInit;
+  const needsDb = allNeeds.db || hasDbInit || hasBroadcast(flow);
+  const scheduled = scheduledBlocks(flow);
 
   const files: GeneratedFiles = {
     ".env": envFile(flow, opts.secretValues),
@@ -930,6 +1041,9 @@ ${IS_ADMIN_DEF}`,
   ];
   if (hasSlash) hLines.push(...DISCORD_SLASH_BODY.split("\n"), "");
   hLines.push("", "def setup_handlers(bot: commands.Bot) -> None:");
+  if (hasBroadcast(flow)) {
+    for (const mod of [...new Set(modNames)]) hLines.push(`${INDENT}${mod}.bot = bot`);
+  }
   for (const i of cmdIdx) {
     const cmd = flow.commands[i]!;
     hLines.push(
@@ -967,19 +1081,26 @@ ${IS_ADMIN_DEF}`,
   files["handlers/__init__.py"] = pythonFile("Обработчики бота.", hLines.join("\n"));
 
   const mainLines = [
+    "import asyncio",
+    ...(scheduled.length > 0 ? ["import datetime"] : []),
     "import discord",
     "from discord.ext import commands",
     "",
     "import config",
     "from handlers import setup_handlers",
     ...(hasDbInit ? ["from db import init_db"] : []),
+    ...(scheduled.length > 0 ? ["from db import db_fetch_all"] : []),
     "",
     ...(hasSlash ? ["_TREE_SYNCED = False", ""] : []),
+    ...(scheduled.length > 0 ? ["_SCHEDULED_STARTED = False", ""] : []),
     "intents = discord.Intents.default()",
     "intents.message_content = True",
     'bot = commands.Bot(command_prefix="!", intents=intents, help_command=None)',
     "",
     "",
+    ...(scheduled.length > 0
+      ? [...SCHEDULE_HELPER_BODY.split("\n"), "", "", ...discordScheduledDefs(flow, ctx)]
+      : []),
     "@bot.event",
     "async def on_ready() -> None:",
     ...(hasSlash
@@ -994,6 +1115,7 @@ ${IS_ADMIN_DEF}`,
           `${INDENT}${INDENT}_TREE_SYNCED = True`,
         ]
       : []),
+    ...discordScheduledStarts(flow, INDENT),
     `${INDENT}print(f"Бот {bot.user} успешно запущен!")`,
     ...(cbLabels.length > 0 ? [callbackWarningPrint(cbLabels, INDENT)] : []),
     "",

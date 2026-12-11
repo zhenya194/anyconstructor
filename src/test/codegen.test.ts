@@ -805,7 +805,7 @@ describe("generateBotFiles: multi style", () => {
     expect(files["db.py"]).toContain(
       'db_exec("CREATE TABLE IF NOT EXISTS \\"users\\" (\\"id\\" INTEGER PRIMARY KEY AUTOINCREMENT, \\"name\\" TEXT)")',
     );
-    expect(files["handlers/h_start.py"]).toContain("from db import db_exec, db_fetch_one");
+    expect(files["handlers/h_start.py"]).toContain("from db import db_exec, db_fetch_all, db_fetch_one");
     expect(files["main.py"]).toContain("from db import init_db");
     expect(files["main.py"]).toContain("    init_db()");
     // A SELECT without a named column reads the row's first column.

@@ -179,7 +179,7 @@ describe("telegram codegen: remaining branches", () => {
     expect(files["handlers/__init__.py"]).toContain("include_router");
     expect(files["handlers/steps.py"]).toContain("from config import is_admin");
     expect(files["handlers/steps.py"]).toContain("import asyncio");
-    expect(files["handlers/steps.py"]).toContain("from db import db_exec, db_fetch_one");
+    expect(files["handlers/steps.py"]).toContain("from db import db_exec, db_fetch_all, db_fetch_one");
     expect(files["handlers/steps.py"]).toContain("wait_for_reply");
     expect(files["handlers/steps.py"]).toContain("fmt");
     expect(files["handlers/h_start.py"]).toContain("from config import is_admin");
@@ -275,7 +275,7 @@ describe("discord codegen: remaining branches", () => {
     const handlers = files["handlers/h_start.py"]!;
     expect(handlers).toContain("import asyncio");
     expect(handlers).toContain("from config import is_admin");
-    expect(handlers).toContain("from db import db_exec, db_fetch_one");
+    expect(handlers).toContain("from db import db_exec, db_fetch_all, db_fetch_one");
     expect(handlers).toContain("wait_for_reply");
     expect(handlers).toContain("make_buttons_view");
     expect(files["api.py"]).toBeDefined();

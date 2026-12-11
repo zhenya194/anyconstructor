@@ -1,4 +1,11 @@
-import { hasSecretRef, type Block, type Flow } from "../flow";
+import {
+  hasSecretRef,
+  type Block,
+  type Flow,
+  type MessageBlock,
+  type MessageSchedule,
+} from "../flow";
+import { nestedBlocks } from "../flow/grid";
 
 /** Code layout style: one bot.py, or a small package of modules. */
 export type CodeStyle = "single" | "multi";
@@ -24,9 +31,110 @@ export function hasVarRef(s: string): boolean {
 }
 
 /** Python expression for user-facing text: a plain literal, or fmt() when it references variables. */
-export function emitText(s: string): string {
-  return hasVarRef(s) ? `fmt(${pyText(s)}, uvars)` : pyText(s);
+export function emitText(s: string, varsExpr = "uvars"): string {
+  return hasVarRef(s) ? `fmt(${pyText(s)}, ${varsExpr})` : pyText(s);
 }
+
+/**
+ * Broadcast target of a message block: the table/column holding recipient ids,
+ * or null when the block goes to the current user (or names no table).
+ */
+export function broadcastTarget(b: Block): { table: string; column: string } | null {
+  if (b.type !== "message" || b.recipients !== "all") return null;
+  const table = (b.broadcastTable ?? "").trim();
+  if (table.length === 0) return null;
+  const column = (b.broadcastColumn ?? "").trim() || "id";
+  return { table, column };
+}
+
+/** SQL selecting every recipient id of a broadcast target. */
+export function broadcastSql(b: Block): string | null {
+  const target = broadcastTarget(b);
+  if (!target) return null;
+  return `SELECT ${escapeIdent(target.column)} FROM ${escapeIdent(target.table)}`;
+}
+
+/** True when any message block in the flow broadcasts to a DB table. */
+export function hasBroadcast(flow: Flow): boolean {
+  let found = false;
+  const walk = (blocks: Block[]): void => {
+    for (const b of blocks) {
+      if (broadcastTarget(b)) found = true;
+      const nested = nestedBlocks(b);
+      if (nested) walk(nested);
+    }
+  };
+  for (const c of flow.commands) walk(c.blocks);
+  return found;
+}
+
+/** Every message block carrying a schedule, in flow order (nested included). */
+export function scheduledBlocks(flow: Flow): MessageBlock[] {
+  const out: MessageBlock[] = [];
+  const walk = (blocks: Block[]): void => {
+    for (const b of blocks) {
+      if (b.type === "message" && b.schedule) out.push(b);
+      const nested = nestedBlocks(b);
+      if (nested) walk(nested);
+    }
+  };
+  for (const c of flow.commands) walk(c.blocks);
+  return out;
+}
+
+const WEEKDAYS_RU = [
+  "понедельник",
+  "вторник",
+  "среда",
+  "четверг",
+  "пятница",
+  "суббота",
+  "воскресенье",
+];
+
+/** Short Russian description of a schedule rule, for generated-code comments. */
+export function scheduleLabel(schedule: MessageSchedule): string {
+  switch (schedule.kind) {
+    case "daily":
+      return `каждый день в ${schedule.time}`;
+    case "weekly":
+      return `каждый ${WEEKDAYS_RU[schedule.weekday] ?? "понедельник"} в ${schedule.time}`;
+    case "interval":
+      return `каждые ${schedule.everyMinutes} мин`;
+  }
+}
+
+/** Python arguments of _seconds_until_next_run(...) for a schedule rule. */
+export function scheduleArgs(schedule: MessageSchedule): string {
+  switch (schedule.kind) {
+    case "daily":
+      return `${pyStr("daily")}, ${pyStr(schedule.time)}, 0, 0`;
+    case "weekly":
+      return `${pyStr("weekly")}, ${pyStr(schedule.time)}, ${schedule.weekday}, 0`;
+    case "interval":
+      return `${pyStr("interval")}, "09:00", 0, ${schedule.everyMinutes}`;
+  }
+}
+
+/**
+ * Runtime helper (needs `import datetime`) computing seconds until the next run
+ * of a daily/weekly rule in local time; interval rules tick by their period.
+ * Weekday follows the Python convention, Monday = 0.
+ */
+export const SCHEDULE_HELPER_BODY = `def _seconds_until_next_run(kind: str, time_str: str, weekday: int, every_minutes: int) -> int:
+    if kind == "interval":
+        return max(60, every_minutes * 60)
+    now = datetime.datetime.now()
+    target = now.replace(hour=int(time_str[:2]), minute=int(time_str[3:5]), second=0, microsecond=0)
+    if kind == "daily":
+        if target <= now:
+            target += datetime.timedelta(days=1)
+    else:
+        add = (weekday - now.weekday()) % 7
+        if add == 0 and target <= now:
+            add = 7
+        target += datetime.timedelta(days=add)
+    return max(1, int((target - now).total_seconds()))`;
 
 /**
  * Python expression for http_request args: resolves `{var}` like emitText, plus
@@ -318,6 +426,15 @@ def db_fetch_one(sql: str, params: tuple = ()) -> sqlite3.Row | None:
     conn.row_factory = sqlite3.Row
     try:
         return conn.execute(sql, params).fetchone()
+    finally:
+        conn.close()
+
+
+def db_fetch_all(sql: str, params: tuple = ()) -> list[sqlite3.Row]:
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    try:
+        return conn.execute(sql, params).fetchall()
     finally:
         conn.close()`;
 
