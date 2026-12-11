@@ -20,6 +20,7 @@ import type {
   MediaAttachment,
   MediaKind,
   MediaSourceKind,
+  MessageSchedule,
   PlacedItem,
   Platform,
   TriggerKind,
@@ -436,6 +437,68 @@ function toMenuEntries(raw: unknown): string[] {
   return out;
 }
 
+/** Normalizes a broadcast column: a SQLite identifier, capped (empty stays empty). */
+export function normalizeBroadcastColumn(name: string): string {
+  return normalizeDbName(name).slice(0, MAX_VARIABLE_NAME);
+}
+
+const SCHEDULE_KINDS: ReadonlySet<string> = new Set(["daily", "weekly", "interval"]);
+const TIME_RE = /^(\d{2}):(\d{2})$/;
+
+const clampInt = (n: number, lo: number, hi: number) =>
+  Math.min(hi, Math.max(lo, Math.round(Number.isFinite(n) ? n : lo)));
+
+/**
+ * Normalizes a message-block schedule. Returns undefined for anything unusable:
+ * an unknown kind, a missing/invalid "HH:MM" time. Values are clamped to sane
+ * ranges (weekday 0–6 with 0 = Monday; interval 1–10080 minutes = a week).
+ */
+export function normalizeMessageSchedule(raw: unknown): MessageSchedule | undefined {
+  if (typeof raw !== "object" || raw === null) return undefined;
+  const o = raw as Record<string, unknown>;
+  if (typeof o["kind"] !== "string" || !SCHEDULE_KINDS.has(o["kind"])) return undefined;
+  const timeRaw = typeof o["time"] === "string" ? o["time"] : "";
+  const m = TIME_RE.exec(timeRaw);
+  const time =
+    m && Number(m[1]) <= 23 && Number(m[2]) <= 59
+      ? timeRaw
+      : o["kind"] === "interval"
+        ? ""
+        : "09:00";
+  if (o["kind"] === "interval") {
+    return { kind: "interval", everyMinutes: clampInt(Number(o["everyMinutes"]), 1, 10080) };
+  }
+  if (o["kind"] === "weekly") {
+    return { kind: "weekly", weekday: clampInt(Number(o["weekday"]), 0, 6), time };
+  }
+  return { kind: "daily", time };
+}
+
+/**
+ * Seconds until the next run of a daily/weekly schedule at/after `from` (local time).
+ * Weekday uses the Python convention (Monday = 0); JS Date.getDay() is Sunday = 0,
+ * so it is converted here. Returns null for interval schedules (they tick by period).
+ */
+export function secondsUntilSchedule(
+  schedule: MessageSchedule,
+  from: Date = new Date(),
+): number | null {
+  if (schedule.kind === "interval") return null;
+  const m = TIME_RE.exec(schedule.time);
+  if (!m) return null;
+  const target = new Date(from);
+  target.setHours(Number(m[1]), Number(m[2]), 0, 0);
+  if (schedule.kind === "daily") {
+    if (target.getTime() <= from.getTime()) target.setDate(target.getDate() + 1);
+  } else {
+    const pyWeekday = (from.getDay() + 6) % 7; // Monday = 0
+    let add = (schedule.weekday - pyWeekday + 7) % 7;
+    if (add === 0 && target.getTime() <= from.getTime()) add = 7;
+    target.setDate(target.getDate() + add);
+  }
+  return Math.max(1, Math.round((target.getTime() - from.getTime()) / 1000));
+}
+
 /**
  * Container nesting cap. Input flows come from the client, so an extremely deep
  * chain of fsm_if/admin_if blocks must be rejected instead of overflowing the
@@ -461,11 +524,25 @@ function normalizeBlock(
   switch (raw["type"]) {
     case "message": {
       const media = normalizeMediaAttachment(raw["media"]);
+      const recipients = raw["recipients"] === "all" ? ("all" as const) : undefined;
+      const schedule = normalizeMessageSchedule(raw["schedule"]);
       return {
         id,
         type: "message",
         text: typeof raw["text"] === "string" ? raw["text"] : "",
         ...(media ? { media } : {}),
+        ...(recipients ? { recipients } : {}),
+        ...(recipients
+          ? {
+              broadcastTable: normalizeDbName(
+                typeof raw["broadcastTable"] === "string" ? raw["broadcastTable"] : "",
+              ),
+              broadcastColumn: normalizeBroadcastColumn(
+                typeof raw["broadcastColumn"] === "string" ? raw["broadcastColumn"] : "",
+              ),
+            }
+          : {}),
+        ...(schedule ? { schedule } : {}),
       };
     }
     // Flows saved before typed buttons: "buttons" was a plain string[].

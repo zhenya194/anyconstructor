@@ -28,7 +28,29 @@ export type MediaAttachment = {
   name: string;
 };
 
-export type MessageBlock = { id: string; type: "message"; text: string; media?: MediaAttachment };
+/** Who a «Сообщение» block sends to: the triggering user, or every id in a DB table column. */
+export type MessageRecipients = "current" | "all";
+
+/** Repeat rule of a «Сообщение» block. Times are local bot time ("HH:MM"). */
+export type MessageSchedule =
+  | { kind: "daily"; time: string }
+  | { kind: "weekly"; weekday: number; time: string }
+  | { kind: "interval"; everyMinutes: number };
+
+export type MessageBlock = {
+  id: string;
+  type: "message";
+  text: string;
+  media?: MediaAttachment;
+  /** "all" = broadcast to every user id from `broadcastTable`.`broadcastColumn` (old flows: "current"). */
+  recipients?: MessageRecipients;
+  /** DB table with recipient ids (recipients "all" only). */
+  broadcastTable?: string;
+  /** Column holding user ids; empty/absent = "id". */
+  broadcastColumn?: string;
+  /** Optional repeat rule: the block also runs by itself, without a trigger. */
+  schedule?: MessageSchedule;
+};
 
 /** Bot platform: codegen, palette gating and command prefix depend on it. */
 export type Platform = "telegram" | "discord";
