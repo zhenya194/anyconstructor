@@ -65,6 +65,127 @@ function renderSandbox() {
   );
 }
 
+describe("EditorSandbox media", () => {
+  const mediaFlow = parseFlow({
+    commands: [
+      {
+        id: "c1",
+        trigger: "command",
+        name: "start",
+        description: "",
+        blocks: [
+          {
+            id: "p1",
+            type: "message",
+            text: "Photo",
+            media: {
+              kind: "photo",
+              source: "url",
+              url: "https://x.test/cat.jpg",
+              fileId: "",
+              file: "",
+              name: "",
+            },
+          },
+          {
+            id: "v1",
+            type: "message",
+            text: "Video",
+            media: {
+              kind: "video",
+              source: "url",
+              url: "https://x.test/clip.mp4",
+              fileId: "",
+              file: "",
+              name: "",
+            },
+          },
+          {
+            id: "a1",
+            type: "message",
+            text: "Audio",
+            media: {
+              kind: "audio",
+              source: "url",
+              url: "https://x.test/song.mp3",
+              fileId: "",
+              file: "",
+              name: "song.mp3",
+            },
+          },
+          {
+            id: "d1",
+            type: "message",
+            text: "Doc",
+            media: {
+              kind: "document",
+              source: "url",
+              url: "https://x.test/doc.pdf",
+              fileId: "",
+              file: "",
+              name: "doc.pdf",
+            },
+          },
+          {
+            id: "s1",
+            type: "message",
+            text: "Sticker",
+            media: {
+              kind: "sticker",
+              source: "file_id",
+              url: "",
+              fileId: "AgAC",
+              file: "",
+              name: "",
+            },
+          },
+          {
+            id: "f1",
+            type: "message",
+            text: "Uploaded",
+            media: {
+              kind: "photo",
+              source: "file",
+              url: "",
+              fileId: "",
+              file: "asset1",
+              name: "pic.png",
+            },
+          },
+        ],
+      },
+    ],
+    layout: {
+      c1: { c: 0, r: 0 },
+      p1: { c: 0, r: 0 },
+      v1: { c: 0, r: 1 },
+      a1: { c: 0, r: 2 },
+      d1: { c: 0, r: 3 },
+      s1: { c: 0, r: 4 },
+      f1: { c: 0, r: 5 },
+    },
+  });
+
+  it("renders url, uploaded and unpinned media in the simulator feed", async () => {
+    const { container } = render(
+      <LocaleProvider initialLocale="en">
+        <EditorSandbox flow={mediaFlow} platform="telegram" botId="bot1" />
+      </LocaleProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "/start" }));
+
+    await waitFor(() => expect(container.querySelector("img")).not.toBeNull());
+    const img = container.querySelector("img")!;
+    expect(img.getAttribute("src")).toBe("https://x.test/cat.jpg");
+    expect(container.querySelector("video")?.getAttribute("src")).toBe("https://x.test/clip.mp4");
+    expect(container.querySelector("audio")?.getAttribute("src")).toBe("https://x.test/song.mp3");
+    expect(screen.getByText(/Audio: song\.mp3/)).toBeInTheDocument();
+    expect(screen.getByText(/Document: doc\.pdf/)).toBeInTheDocument();
+    expect(screen.getAllByText("Sticker")).toHaveLength(2);
+    expect(container.querySelector('img[src="/api/bots/bot1/media/asset1"]')).not.toBeNull();
+  });
+});
+
 describe("EditorSandbox", () => {
   it("renders the tester picker, command chips and send form", () => {
     const { container } = renderSandbox();
