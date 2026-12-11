@@ -132,4 +132,11 @@ describe("getCommandBlocks: connection ordering", () => {
     const command = cmd("c", "start", [msg("b")]);
     expect(getCommandBlocks(command, flow([command])).map((x) => x.id)).toEqual(["b"]);
   });
+
+  it("takes a command that only exists on the remote side", () => {
+    const remote = cmd("r", "help");
+    const result = mergeFlows(flow([]), flow([]), flow([remote]));
+    expect(result.flow.commands.map((c) => c.id)).toEqual(["r"]);
+    expect(result.conflicts).toBe(0);
+  });
 });

@@ -187,6 +187,29 @@ describe("VersionsPanel", () => {
     expect(screen.queryByText(/Standalone text/)).not.toBeInTheDocument();
   });
 
+  it("summarizes a quiz block by its question in the preview", async () => {
+    vi.mocked(getBotVersion).mockResolvedValue({
+      ...versionRow,
+      flow: {
+        ...sampleFlow,
+        commands: [
+          {
+            id: "q1",
+            trigger: "command",
+            name: "quiz",
+            description: "",
+            blocks: [
+              { id: "z1", type: "quiz", question: "What is love?", options: ["a", "b"], correct: 0 },
+            ],
+          },
+        ],
+      },
+    } as never);
+    renderVersions();
+    fireEvent.click((await screen.findByText("First version")).closest("button")!);
+    expect(await screen.findByText(/What is love\?/)).toBeInTheDocument();
+  });
+
   it("reports a snapshot that cannot be loaded", async () => {
     vi.mocked(getBotVersion).mockResolvedValue(null as never);
     renderVersions();
@@ -347,6 +370,18 @@ describe("CollaboratorsPanel", () => {
       },
     });
     expect(toast.success).toHaveBeenCalled();
+  });
+
+  it("ignores a second invite while the first one is in flight", async () => {
+    vi.mocked(addCollaborator).mockReturnValue(new Promise(() => {}) as never);
+    renderCollaborators();
+    const email = screen.getByPlaceholderText("collaborator email");
+    fireEvent.change(email, { target: { value: "new@example.com" } });
+    const form = email.closest("form")!;
+    fireEvent.submit(form);
+    await waitFor(() => expect(addCollaborator).toHaveBeenCalledTimes(1));
+    fireEvent.submit(form);
+    expect(addCollaborator).toHaveBeenCalledTimes(1);
   });
 
   it("hides invite permissions from viewers but restores the draft for editors", async () => {
@@ -611,6 +646,21 @@ describe("VersionsPanel extras", () => {
     fireEvent.click(screen.getByRole("button", { name: "Restore" }));
     fireEvent.click(await screen.findByRole("button", { name: /^Restore$/ }));
     expect(onRestoreVersion).toHaveBeenCalled();
+  });
+
+  it("ignores a second restore request while the first is loading", async () => {
+    let finish: (value: unknown) => void = () => {};
+    vi.mocked(getBotVersion).mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }) as never,
+    );
+    renderVersions();
+    const restore = await screen.findByRole("button", { name: "Restore" });
+    fireEvent.click(restore);
+    fireEvent.click(restore);
+    expect(getBotVersion).toHaveBeenCalledTimes(1);
+    finish({ ...versionRow, flow: sampleFlow });
   });
 
   it("reports restore loading errors", async () => {

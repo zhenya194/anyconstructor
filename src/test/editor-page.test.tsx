@@ -1514,3 +1514,152 @@ describe("bot editor page: pointer drag precision", () => {
     );
   });
 });
+
+describe("bot editor page: defensive guards", () => {
+  it("no-ops undo, redo and a toggled-off selection", async () => {
+    const { container } = renderPage();
+    await screen.findAllByText("Alpha");
+
+    fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
+    fireEvent.keyDown(document.body, { key: "z", ctrlKey: true, shiftKey: true });
+
+    const m1 = container.querySelector('[data-block-id="m1"]')!;
+    fireEvent.click(m1);
+    expect(screen.getByText(en.editor.selectedCount(1))).toBeInTheDocument();
+    fireEvent.click(m1, { ctrlKey: true });
+    expect(screen.queryByText(en.editor.selectedCount(1))).not.toBeInTheDocument();
+
+    // Pasting a copied block after the anchor was cleared falls back to a center cell.
+    fireEvent.click(m1);
+    fireEvent.keyDown(document.body, { key: "c", ctrlKey: true });
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    fireEvent.keyDown(document.body, { key: "v", ctrlKey: true });
+    expect(screen.getByRole("button", { name: en.editor.save })).toBeEnabled();
+  });
+
+  it("ignores stale drag payloads and invalid drop targets", async () => {
+    const { container } = renderPage();
+    await screen.findAllByText("Alpha");
+
+    const plane = container.querySelector('[data-drop-kind="plane"]')!;
+    const cmdGrid = container.querySelector(
+      '[data-drop-kind="cmd"][data-parent=""]',
+    ) as HTMLElement;
+    const initGrid = container.querySelector('[data-drop-kind="init"]') as HTMLElement;
+
+    dropOn(plane, "move:c1:missing", 10, 10);
+    dropOn(plane, "movestandalone:missing", 10, 10);
+    dropOn(plane, "movecard:missing", 10, 10);
+    dropOn(cmdGrid, "movestandalone:missing", 10, 10);
+    dropOn(initGrid, "moveinit:missing", 10, 10);
+    dropOn(cmdGrid, "movecard:c1", 10, 10);
+    dropOn(cmdGrid, "moveinitcard", 10, 10);
+    // A Discord-only block dropped into a Telegram bot is rejected by the gate.
+    dropOn(plane, "new:embed", 10, 10);
+
+    expect(screen.getByRole("button", { name: en.editor.save })).toBeEnabled();
+  });
+
+  it("rejects unsupported init blocks on a Discord bot", async () => {
+    vi.mocked(botsApi.getBot).mockResolvedValue(makeBot({ platform: "discord" }) as never);
+    const { container } = renderPage();
+    await screen.findAllByText("Alpha");
+
+    const initGrid = container.querySelector('[data-drop-kind="init"]') as HTMLElement;
+    dropOn(initGrid, "new:commands_menu", 10, 10);
+    expect(screen.getByRole("button", { name: en.editor.saved })).toBeDisabled();
+  });
+
+  it("ignores non-left presses and small or foreign pointer moves", async () => {
+    const { container } = renderPage();
+    await screen.findAllByText("Alpha");
+
+    const block = container.querySelector('[data-block-id="m1"]') as HTMLElement;
+    fireEvent.pointerDown(block, { button: 2, pointerId: 1, clientX: 5, clientY: 5 });
+    fireEvent.pointerDown(block, { button: 0, pointerId: 1, clientX: 5, clientY: 5 });
+    // A move below the drag threshold keeps the real card in place.
+    fireEvent.pointerMove(window, { pointerId: 1, clientX: 6, clientY: 6 });
+    // A different pointer cannot steer an active gesture.
+    fireEvent.pointerMove(window, { pointerId: 7, clientX: 90, clientY: 90 });
+    fireEvent.pointerMove(window, { pointerId: 1, clientX: 80, clientY: 80 });
+    // A second finger cannot start a competing drag.
+    fireEvent.pointerDown(block, { button: 0, pointerId: 2, clientX: 5, clientY: 5 });
+    fireEvent.pointerUp(window, { pointerId: 1, clientX: 80, clientY: 80 });
+
+    // Dragging a nested container over its own child grid is not a drop on that grid.
+    const containerBlock = container.querySelector('[data-block-id="a1"]') as HTMLElement;
+    fireEvent.pointerDown(containerBlock, { button: 0, pointerId: 3, clientX: 5, clientY: 5 });
+    fireEvent.pointerMove(window, { pointerId: 3, clientX: 60, clientY: 60 });
+    fireEvent.pointerUp(window, { pointerId: 3, clientX: 60, clientY: 60 });
+
+    // An init block released far from the init card stays in the card.
+    const initBlock = container.querySelector('[data-block-id="i1"]') as HTMLElement;
+    fireEvent.pointerDown(initBlock, { button: 0, pointerId: 4, clientX: 5, clientY: 5 });
+    fireEvent.pointerMove(window, { pointerId: 4, clientX: 3000, clientY: 3000 });
+    fireEvent.pointerUp(window, { pointerId: 4, clientX: 3000, clientY: 3000 });
+
+    expect(screen.getByRole("button", { name: en.editor.save })).toBeEnabled();
+  });
+
+  it("reports unreadable imports and validation failures in save and template actions", async () => {
+    const { container } = renderPage();
+    await screen.findAllByText("Alpha");
+
+    const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
+    const unreadable = {
+      size: 10,
+      text: async () => {
+        throw new Error("cannot read");
+      },
+    } as unknown as File;
+    fireEvent.change(fileInput, { target: { files: [unreadable] } });
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+
+    // Open the template dialog first, then break the flow while it is open.
+    const flowMenu = screen.getByRole("button", { name: en.editor.flowMenu });
+    fireEvent.pointerDown(flowMenu, { button: 0, pointerType: "mouse" });
+    fireEvent.click(flowMenu);
+    fireEvent.click(await screen.findByText(en.editor.saveAsTemplate));
+    const dialog = await screen.findByRole("dialog");
+
+    fireEvent.change(screen.getByDisplayValue("start"), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: en.editor.save }));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(en.editor.flowErrors.commandNeedsName),
+    );
+
+    fireEvent.click(within(dialog).getByRole("button", { name: en.editor.saveTemplate }));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(en.editor.flowErrors.commandNeedsName),
+    );
+    expect(templatesApi.saveBotAsTemplate).not.toHaveBeenCalled();
+  });
+
+  it("ignores a second save while the first is in flight and rejects duplicate names", async () => {
+    let finish: (value: unknown) => void = () => {};
+    vi.mocked(botsApi.saveBotFlow).mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }) as never,
+    );
+    renderPage();
+    await screen.findAllByText("Alpha");
+
+    fireEvent.click(within(palette()).getByRole("button", { name: en.editor.blockMeta.message }));
+    const save = screen.getByRole("button", { name: en.editor.save });
+    fireEvent.click(save);
+    fireEvent.click(save);
+    expect(botsApi.saveBotFlow).toHaveBeenCalledTimes(1);
+    finish({ updatedAt: "2026-01-04T00:00:00.000Z" });
+    await waitFor(() => expect(screen.getByRole("button", { name: en.editor.saved })).toBeDisabled());
+
+    // Two commands with the same name block downloads with a duplicate-name error.
+    fireEvent.change(screen.getByDisplayValue("start"), { target: { value: "later" } });
+    fireEvent.click(screen.getByRole("button", { name: en.editor.downloadCode }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: en.editor.downloadCode }));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(en.editor.flowErrors.duplicateNames),
+    );
+  });
+});
