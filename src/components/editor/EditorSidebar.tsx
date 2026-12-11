@@ -1,5 +1,6 @@
 import { useState, type PointerEvent as ReactPointerEvent } from "react";
 import {
+  BarChart3,
   Eye,
   FlaskConical,
   History,
@@ -19,6 +20,7 @@ import { EditorSandbox } from "./EditorSandbox";
 import { CollaboratorsPanel } from "./CollaboratorsPanel";
 import { SecretsPanel } from "./SecretsPanel";
 import { JournalPanel } from "./JournalPanel";
+import { AnalyticsPanel } from "./AnalyticsPanel";
 import { ChatPanel } from "@/components/ChatPanel";
 import { AiPanel } from "./AiPanel";
 import { VersionsPanel, type VersionHostTarget } from "./VersionsPanel";
@@ -30,6 +32,7 @@ import { VersionsPanel, type VersionHostTarget } from "./VersionsPanel";
  * - «Соавторы» — the bot's co-authors: list, pending invites, invite form;
  * - «Секреты» — the bot's API keys/tokens (encrypted on the server);
  * - «Журнал» — audit trail plus sandbox execution log and statistics;
+ * - «Аналитика» — simple all-time counters for the hosted bot;
  * - «Чат» — team channel, private notes and direct messages;
  * - «ИИ» — the AI assistant: answers questions and edits the project for you;
  * - «Версии» — saved flow snapshots with block previews and per-version hosting.
@@ -75,7 +78,7 @@ export function EditorSidebar({
 }) {
   const { t } = useTranslation();
   const [tab, setTab] = useState<
-    "preview" | "sandbox" | "collab" | "secrets" | "journal" | "chat" | "ai" | "versions"
+    "preview" | "sandbox" | "collab" | "secrets" | "journal" | "analytics" | "chat" | "ai" | "versions"
   >("preview");
 
   return (
@@ -104,6 +107,7 @@ export function EditorSidebar({
               { id: "collab", label: t.collab.title, icon: Users },
               { id: "secrets", label: t.editor.secrets.title, icon: KeyRound },
               { id: "journal", label: t.journal.title, icon: ScrollText },
+              { id: "analytics", label: t.analytics.title, icon: BarChart3 },
               { id: "chat", label: t.chat.title, icon: MessageCircle },
               { id: "ai", label: t.ai.title, icon: Sparkles },
               { id: "versions", label: t.editor.versions.title, icon: History },
@@ -144,6 +148,9 @@ export function EditorSidebar({
       </div>
       <div className={cn("flex min-h-0 flex-1 flex-col", tab !== "journal" && "hidden")}>
         <JournalPanel botId={botId} active={tab === "journal"} />
+      </div>
+      <div className={cn("flex min-h-0 flex-1 flex-col", tab !== "analytics" && "hidden")}>
+        <AnalyticsPanel botId={botId} active={tab === "analytics"} />
       </div>
       <div className={cn("flex min-h-0 flex-1 flex-col", tab !== "chat" && "hidden")}>
         <ChatPanel botId={botId} active={tab === "chat"} />
