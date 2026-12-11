@@ -21,6 +21,10 @@ vi.mock("@/lib/bots", () => ({
   updateCollaborator: vi.fn(),
 }));
 
+vi.mock("@/lib/analytics", () => ({
+  getBotAnalytics: vi.fn(),
+}));
+
 import { toast } from "sonner";
 import { createBotVersion, getBotVersion, listBotVersions } from "@/lib/versions";
 import {
@@ -36,6 +40,8 @@ import { parseFlow, type Flow } from "@/lib/flow";
 import { VersionsPanel } from "@/components/editor/VersionsPanel";
 import { CollaboratorsPanel } from "@/components/editor/CollaboratorsPanel";
 import { OWNER_PERMISSIONS, NO_PERMISSIONS } from "@/lib/roles";
+import { getBotAnalytics } from "@/lib/analytics";
+import { AnalyticsPanel } from "@/components/editor/AnalyticsPanel";
 
 function wrap(ui: React.ReactNode) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -700,5 +706,53 @@ describe("VersionsPanel extras", () => {
     expect(await screen.findByText(/Only description/)).toBeInTheDocument();
     expect(screen.getAllByText(/users/).length).toBeGreaterThan(0);
     expect(screen.getByText(/POST https:\/\/x\.test/)).toBeInTheDocument();
+  });
+});
+
+describe("AnalyticsPanel", () => {
+  const emptySummary = {
+    totalEvents: 0,
+    totalMessages: 0,
+    totalCommands: 0,
+    totalCallbacks: 0,
+    totalUsers: 0,
+    topCommands: [],
+    daily: [],
+    firstEventAt: null,
+    lastEventAt: null,
+  };
+
+  it("shows the empty state with the sandbox hint when there are no events", async () => {
+    vi.mocked(getBotAnalytics).mockResolvedValue(emptySummary as never);
+    wrap(<AnalyticsPanel botId="b1" active />);
+    expect(await screen.findByText("No events yet")).toBeInTheDocument();
+    expect(screen.getByText(/sandbox is not counted/i)).toBeInTheDocument();
+  });
+
+  it("renders all-time counters, top commands and daily bars", async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    vi.mocked(getBotAnalytics).mockResolvedValue({
+      totalEvents: 42,
+      totalMessages: 30,
+      totalCommands: 8,
+      totalCallbacks: 4,
+      totalUsers: 7,
+      topCommands: [
+        { kind: "command", command: "start", count: 8 },
+        { kind: "callback", command: "menu", count: 4 },
+      ],
+      daily: [
+        { date: "2026-01-01", count: 3 },
+        { date: today, count: 5 },
+      ],
+      firstEventAt: "2026-01-01T10:00:00.000Z",
+      lastEventAt: "2026-01-02T11:00:00.000Z",
+    } as never);
+    wrap(<AnalyticsPanel botId="b1" active />);
+    expect(await screen.findByText("30")).toBeInTheDocument();
+    expect(screen.getByText("7")).toBeInTheDocument();
+    expect(screen.getByText("start")).toBeInTheDocument();
+    expect(screen.getByText("menu")).toBeInTheDocument();
+    expect(screen.getByTitle(/2026-01-01/)).toBeInTheDocument();
   });
 });
