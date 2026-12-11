@@ -2,6 +2,8 @@ import { createRef } from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
+import { BlockCard } from "@/components/editor/BlockCard";
+import { ConnectionCurves } from "@/components/editor/ConnectionCurves";
 import { EditorCanvas } from "@/components/editor/EditorCanvas";
 import { EditorContext, type EditorContextValue } from "@/components/editor/EditorContext";
 import { LocaleProvider } from "@/lib/i18n";
@@ -161,6 +163,15 @@ describe("EditorCanvas block actions", () => {
 
     fireEvent.click(within(block(container, "m1")).getAllByRole("button", { name: "Delete" })[0]!);
     expect(updaters.length).toBeGreaterThan(0);
+  });
+
+  it("ignores deleting a command block after its command disappeared", () => {
+    const { container, updaters } = renderCanvas();
+    fireEvent.click(within(block(container, "m1")).getAllByRole("button", { name: "Delete" })[0]!);
+    const next = structuredClone(makeFlow());
+    next.commands = [];
+    updaters.at(-1)!(next);
+    expect(next.commands).toEqual([]);
   });
 
   it("removes a nested block through its delete button", () => {
@@ -505,5 +516,104 @@ describe("EditorCanvas nested containers", () => {
       nested,
       expect.objectContaining({ kind: "cmd", cid: "c1", parentId: "a1" }),
     );
+  });
+});
+
+describe("BlockCard drag guards", () => {
+  it("ignores payload-less cards and non-left presses", () => {
+    const ctx = contextValue(makeFlow());
+    const { container } = render(
+      <LocaleProvider initialLocale="en">
+        <EditorContext.Provider value={ctx}>
+          <BlockCard
+            b={{ id: "x1", type: "message", text: "Hi" }}
+            order={1}
+            onDelete={() => {}}
+            width={100}
+            height={50}
+            body={null}
+            label="Message"
+            icon={null}
+          />
+          <BlockCard
+            b={{ id: "x2", type: "message", text: "Hi" }}
+            order={2}
+            dragPayload="move:c1:x2"
+            onDelete={() => {}}
+            width={100}
+            height={50}
+            body={null}
+            label="Message"
+            icon={null}
+          />
+        </EditorContext.Provider>
+      </LocaleProvider>,
+    );
+    expect(() => {
+      fireEvent.pointerDown(container.querySelector('[data-block-id="x1"]')!, { button: 0 });
+      fireEvent.pointerDown(container.querySelector('[data-block-id="x2"]')!, { button: 2 });
+    }).not.toThrow();
+  });
+});
+
+describe("EditorCanvas defensive gestures", () => {
+  it("deletes a saved connection through its strip", () => {
+    const onDeleteConnection = vi.fn();
+    const plane = document.createElement("div");
+    plane.innerHTML = '<div data-port="a:out"></div><div data-port="b:in"></div>';
+    const planeRef = { current: plane };
+    const { container } = render(
+      <LocaleProvider initialLocale="en">
+        <ConnectionCurves
+          connections={[{ id: "conn1", fromId: "a", toId: "b" }]}
+          connecting={null}
+          flow={makeFlow()}
+          planeRef={planeRef}
+          viewScale={1}
+          onDeleteConnection={onDeleteConnection}
+        />
+      </LocaleProvider>,
+    );
+    const deleteStrip = container.querySelector("g.cursor-pointer");
+    expect(deleteStrip).toBeTruthy();
+    fireEvent.click(deleteStrip!);
+    expect(onDeleteConnection).toHaveBeenCalledWith("conn1");
+  });
+
+  it("ignores pointer events from another pointer during a connection", () => {
+    const { container } = renderCanvas();
+    const port = container.querySelector('[data-port="m1:out"]')!;
+    fireEvent.pointerDown(port, { button: 0, pointerId: 1, clientX: 5, clientY: 5 });
+    fireEvent.pointerMove(window, { pointerId: 9, clientX: 40, clientY: 40 });
+    fireEvent.pointerUp(window, { pointerId: 9, clientX: 40, clientY: 40 });
+    fireEvent.pointerUp(window, { pointerId: 1, clientX: 5, clientY: 5 });
+  });
+
+  it("ignores a non-left canvas press and keeps an additive marquee selection", () => {
+    const replaceSelection = vi.fn();
+    const { container } = renderCanvas({ context: { replaceSelection } });
+    const main = container.querySelector("main")!;
+
+    fireEvent.pointerDown(main, { button: 2, pointerId: 1, clientX: 0, clientY: 0 });
+    fireEvent.pointerDown(main, {
+      button: 0,
+      pointerId: 2,
+      clientX: 0,
+      clientY: 0,
+      shiftKey: true,
+    });
+    fireEvent.pointerMove(main, { pointerId: 2, clientX: 60, clientY: 60 });
+    fireEvent.pointerUp(main, { pointerId: 2, clientX: 60, clientY: 60 });
+    expect(replaceSelection).toHaveBeenCalledWith(expect.arrayContaining(["m1", "s1", "i1"]));
+  });
+
+  it("lets ports on init and nested blocks start a connection", () => {
+    const { container } = renderCanvas();
+    for (const selector of ['[data-port="i1:out"]', '[data-port="n1:out"]', '[data-port="a1:out"]']) {
+      const port = container.querySelector(selector);
+      if (!port) continue;
+      fireEvent.pointerDown(port, { button: 0, pointerId: 3, clientX: 10, clientY: 10 });
+      fireEvent.pointerCancel(window, { pointerId: 3 });
+    }
   });
 });

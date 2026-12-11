@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { generateBotFiles } from "@/lib/codegen";
+import { broadcastTarget, mediaRefPath } from "@/lib/codegen/shared";
 import type { Block, CommandBlock, Flow } from "@/lib/flow";
 
 const cmd = (name: string, blocks: Block[]): CommandBlock => ({
@@ -348,5 +349,78 @@ describe("Telegram codegen edge branches", () => {
     ]);
     expect(py.match(/блок доступен только в Discord/g)!.length).toBe(3);
     expect(py.match(/pass {2}#/g)!.length).toBeGreaterThanOrEqual(4);
+  });
+});
+
+describe("broadcast and media edge branches", () => {
+  const media = (source: "url" | "file_id" | "file", kind = "photo") => ({
+    kind,
+    source,
+    url: source === "url" ? "https://example.com/a.png" : "",
+    fileId: source === "file_id" ? "tg-file" : "",
+    file: source === "file" ? "asset-1" : "",
+    name: "a.png",
+  });
+
+  it("treats a broadcast without a table as a normal message", () => {
+    expect(
+      broadcastTarget(
+        b({ id: "m", type: "message", text: "hi", recipients: "all", broadcastTable: "  " }),
+      ),
+    ).toBeNull();
+    expect(mediaRefPath("asset-9")).toBe("media/asset-9");
+  });
+
+  it("sends a Discord broadcast with an uploaded file or a link fallback", () => {
+    const withFile = discord([
+      b({
+        id: "m",
+        type: "message",
+        text: "hi",
+        recipients: "all",
+        broadcastTable: "users",
+        media: media("file"),
+      }),
+    ]);
+    expect(withFile).toContain('await _user.send("hi", file=discord.File(');
+
+    const withLink = discord([
+      b({
+        id: "m",
+        type: "message",
+        text: "hi",
+        recipients: "all",
+        broadcastTable: "users",
+        media: media("url"),
+      }),
+    ]);
+    expect(withLink).toContain('await _user.send("hi" + "\\n" + "https://example.com/a.png")');
+  });
+
+  it("explains a Discord scheduled job without recipients", () => {
+    const py = discord([
+      b({
+        id: "m",
+        type: "message",
+        text: "hi",
+        schedule: { kind: "daily", time: "09:00" },
+      }),
+    ]);
+    expect(py).toContain("pass  #");
+  });
+
+  it("sends Telegram broadcasts with media captions", () => {
+    const py = telegram([
+      b({
+        id: "m",
+        type: "message",
+        text: "hi",
+        recipients: "all",
+        broadcastTable: "users",
+        media: media("file_id", "sticker"),
+      }),
+    ]);
+    expect(py).toContain("send_sticker(");
+    expect(py).toContain("_tgt[0]");
   });
 });
