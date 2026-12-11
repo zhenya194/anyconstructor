@@ -135,6 +135,18 @@ describe("startBackupScheduler", () => {
     stop();
   });
 
+  it("skips a tick that starts while the previous backup is still running", () => {
+    vi.useFakeTimers();
+    const run = vi.fn(() => {
+      // Re-enter the timer while the callback is still marked as running.
+      vi.advanceTimersByTime(1000);
+    });
+    const stop = startBackupScheduler({ intervalMs: 1000, run });
+    vi.advanceTimersByTime(1000);
+    expect(run).toHaveBeenCalledTimes(1);
+    stop();
+  });
+
   it("is disabled for a zero or negative interval", () => {
     const log = vi.spyOn(console, "log").mockImplementation(() => {});
     const run = vi.fn();

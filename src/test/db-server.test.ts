@@ -1,6 +1,8 @@
+import { createHash } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { nextRateDecision } from "@/lib/auth-rate";
 import { PASSWORD_RESET_TTL_MS } from "@/lib/password-reset";
@@ -850,5 +852,256 @@ describe("AI history, hosting state, settings and logs", () => {
     expect(db.getAppSetting("hosting.mode")).toBe("polling");
     db.saveAppSetting("hosting.mode", "webhook", "2026-01-02T00:00:00.000Z");
     expect(db.getAppSetting("hosting.mode")).toBe("webhook");
+  });
+});
+
+describe("resilience guards and transaction rollbacks", () => {
+  const rawDb = () => new DatabaseSync(path.join(dir, "app.db"));
+  const challengeHash = (challengeId: string) =>
+    createHash("sha256").update(challengeId).digest("hex");
+
+  function withTrigger(createSql: string, dropSql: string, run: () => void) {
+    const raw = rawDb();
+    raw.exec(createSql);
+    try {
+      run();
+    } finally {
+      raw.exec(dropSql);
+      raw.close();
+    }
+  }
+
+  it("probes the database and survives corrupt stored payloads", () => {
+    expect(() => db.pingDatabase()).not.toThrow();
+
+    const owner = makeUser("Corrupt Rows");
+    const bot = makeBot(owner.id);
+    const raw = rawDb();
+    try {
+      raw
+        .prepare(
+          "INSERT INTO bot_versions (id, bot_id, name, flow, created_by, created_at) VALUES (?, ?, ?, ?, NULL, ?)",
+        )
+        .run("bad-version", bot.id, "Broken", "{not-json", new Date().toISOString());
+      expect(db.getBotVersion(bot.id, "bad-version")?.flow).toBeNull();
+
+      raw
+        .prepare(
+          "INSERT INTO bot_audit_log (id, bot_id, actor_id, action, subject, meta, created_at) VALUES (?, ?, NULL, ?, NULL, ?, ?)",
+        )
+        .run("bad-audit", bot.id, "flow_updated", "{not-json", new Date().toISOString());
+      expect(db.listBotAudit(bot.id).find((row) => row.id === "bad-audit")?.meta).toBeNull();
+
+      const template = db.createUserTemplate(
+        owner.id,
+        "Corrupt Template",
+        "telegram",
+        makeFlow("tpl"),
+        "private",
+      );
+      raw
+        .prepare("UPDATE bot_templates SET features = '', flow = ? WHERE id = ?")
+        .run("{not-json", template.id);
+      const saved = db.listUserTemplates(owner.id).find((row) => row.id === template.id);
+      expect(saved).toMatchObject({ features: [], commandCount: 0 });
+
+      raw
+        .prepare("UPDATE bot_templates SET features = ? WHERE id = ?")
+        .run("{not-json", template.id);
+      expect(
+        db.listUserTemplates(owner.id).find((row) => row.id === template.id)?.features,
+      ).toEqual([]);
+    } finally {
+      raw.close();
+    }
+  });
+
+  it("rejects email challenges with corrupt expiry, owner or attempt rows", () => {
+    const user = makeUser();
+    const raw = rawDb();
+    raw.exec("PRAGMA foreign_keys = OFF");
+    const insertCode = raw.prepare(
+      `INSERT INTO email_codes
+         (id, user_id, challenge_hash, code_hash, purpose, attempts, expires_at, created_at)
+       VALUES (?, ?, ?, ?, 'login', ?, ?, ?)`,
+    );
+    const insertChange = raw.prepare(
+      `INSERT INTO email_changes
+         (id, user_id, challenge_hash, code_hash, new_email, attempts, expires_at, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+    try {
+      const badExpiry = "bad-expiry-challenge";
+      insertCode.run(
+        "bad-code-expiry",
+        user.id,
+        challengeHash(badExpiry),
+        db.hashPassword("123456"),
+        0,
+        "not-a-date",
+        new Date().toISOString(),
+      );
+      expect(db.verifyEmailCode(badExpiry, "123456")).toBeNull();
+
+      const badChangeExpiry = "bad-change-expiry-challenge";
+      insertChange.run(
+        "bad-change-expiry",
+        user.id,
+        challengeHash(badChangeExpiry),
+        db.hashPassword("123456"),
+        uniqueEmail("corrupt-target"),
+        0,
+        "not-a-date",
+        new Date().toISOString(),
+      );
+      expect(db.confirmEmailChange(badChangeExpiry, "123456")).toEqual({
+        ok: false,
+        reason: "invalid",
+      });
+
+      const burnt = "burnt-challenge";
+      insertChange.run(
+        "burnt-change",
+        user.id,
+        challengeHash(burnt),
+        db.hashPassword("123456"),
+        uniqueEmail("burnt-target-2"),
+        99,
+        new Date(Date.now() + 60_000).toISOString(),
+        new Date().toISOString(),
+      );
+      expect(db.confirmEmailChange(burnt, "123456")).toEqual({
+        ok: false,
+        reason: "invalid",
+      });
+
+      const orphanCode = "orphan-challenge";
+      insertChange.run(
+        "orphan-change",
+        "missing-user",
+        challengeHash(orphanCode),
+        db.hashPassword("123456"),
+        uniqueEmail("orphan-target"),
+        0,
+        new Date(Date.now() + 60_000).toISOString(),
+        new Date().toISOString(),
+      );
+      expect(db.confirmEmailChange(orphanCode, "123456")).toEqual({
+        ok: false,
+        reason: "invalid",
+      });
+    } finally {
+      raw.close();
+    }
+  });
+
+  it("refreshes stale sessions, sorts several bots and falls back to legacy invite expiry", () => {
+    const user = makeUser("Session Touch");
+    const token = db.createSession(user.id);
+    const raw = rawDb();
+    try {
+      raw.prepare("UPDATE sessions SET last_seen = NULL WHERE user_id = ?").run(user.id);
+      expect(db.sessionUserFromToken(token)?.id).toBe(user.id);
+      expect(db.sessionUserFromToken(null)).toBeNull();
+
+      makeBot(user.id, "Older Bot");
+      makeBot(user.id, "Newer Bot");
+      expect(db.listBots(user.id)).toHaveLength(2);
+
+      const owner = makeUser("Legacy Inviter");
+      const bot = makeBot(owner.id);
+      raw
+        .prepare(
+          `INSERT INTO bot_invites
+             (id, token, bot_id, email, invited_by, created_at, expires_at,
+              role, can_host, can_secrets, can_invite)
+           VALUES (?, ?, ?, ?, ?, ?, NULL, 'editor', 0, 0, 0)`,
+        )
+        .run(
+          "legacy-invite",
+          "legacy-token",
+          bot.id,
+          uniqueEmail("legacy"),
+          owner.id,
+          new Date().toISOString(),
+        );
+      expect(db.findInviteByToken("legacy-token")).toMatchObject({ token: "legacy-token" });
+      expect(db.isInviteExpiredByToken("legacy-token")).toBe(false);
+      expect(db.acceptInvite("missing-token", owner.id)).toBeNull();
+    } finally {
+      raw.close();
+    }
+  });
+
+  it("rolls back password reset, email change, invite and log transactions on failure", () => {
+    const user = makeUser();
+    db.createSession(user.id);
+    const reset = db.createPasswordReset(user.id);
+    withTrigger(
+      "CREATE TRIGGER fail_session_delete BEFORE DELETE ON sessions BEGIN SELECT RAISE(ABORT, 'boom'); END;",
+      "DROP TRIGGER fail_session_delete;",
+      () => {
+        expect(() => db.consumePasswordReset(reset.token, "new-password")).toThrow(/boom/);
+      },
+    );
+    // The failed transaction left the reset token usable.
+    expect(db.consumePasswordReset(reset.token, "new-password")).toBe(user.id);
+
+    const change = db.createEmailChange(user.id, uniqueEmail("rollback"));
+    withTrigger(
+      "CREATE TRIGGER fail_user_update BEFORE UPDATE ON users BEGIN SELECT RAISE(ABORT, 'boom'); END;",
+      "DROP TRIGGER fail_user_update;",
+      () => {
+        expect(() => db.confirmEmailChange(change.challengeId, change.code)).toThrow(/boom/);
+      },
+    );
+
+    const owner = makeUser("Rollback Owner");
+    const invited = makeUser("Rollback Invited");
+    const bot = makeBot(owner.id);
+    const invite = db.createInvite(bot.id, invited.email, owner.id, {
+      role: "editor",
+      permissions: { host: false, secrets: false, invite: false },
+      ttlDays: 7,
+    });
+    withTrigger(
+      "CREATE TRIGGER fail_collaborator_insert BEFORE INSERT ON bot_collaborators BEGIN SELECT RAISE(ABORT, 'boom'); END;",
+      "DROP TRIGGER fail_collaborator_insert;",
+      () => {
+        expect(() => db.acceptInvite(invite.token, invited.id)).toThrow(/boom/);
+      },
+    );
+
+    const inviteRow = rawDb();
+    const pendingId = (
+      inviteRow.prepare("SELECT id FROM bot_invites WHERE token = ?").get(invite.token) as {
+        id: string;
+      }
+    ).id;
+    inviteRow.close();
+    withTrigger(
+      "CREATE TRIGGER fail_invite_delete BEFORE DELETE ON bot_invites BEGIN SELECT RAISE(ABORT, 'boom'); END;",
+      "DROP TRIGGER fail_invite_delete;",
+      () => {
+        expect(() => db.cancelInvite(bot.id, pendingId)).toThrow(/boom/);
+      },
+    );
+
+    withTrigger(
+      "CREATE TRIGGER fail_log_insert BEFORE INSERT ON bot_hosting_logs BEGIN SELECT RAISE(ABORT, 'boom'); END;",
+      "DROP TRIGGER fail_log_insert;",
+      () => {
+        expect(() => db.appendBotHostingLogs(bot.id, "run", ["line"])).toThrow(/boom/);
+      },
+    );
+  });
+
+  it("re-seeds an existing administrator on import", async () => {
+    vi.resetModules();
+    const reimported = await import("@/lib/db.server");
+    expect(reimported.findUserByEmail("root@example.test")?.id).toBeTruthy();
+    expect(reimported.getUserById(db.findUserByEmail("root@example.test")!.id)?.is_admin).toBe(
+      true,
+    );
   });
 });
