@@ -262,9 +262,23 @@ describe("dashboard roles and states", () => {
       target: { value: "zzz" },
     });
     expect(await screen.findByText(en.dashboard.noResults)).toBeInTheDocument();
-    const clearButtons = screen.getAllByText(en.dashboard.clearFilters);
-    fireEvent.click(clearButtons[clearButtons.length - 1]!);
+    const emptyState = screen.getByText(en.dashboard.noResults).closest("div")!;
+    fireEvent.click(within(emptyState).getByRole("button", { name: en.dashboard.clearFilters }));
     expect(await screen.findByText("Alpha")).toBeInTheDocument();
+  });
+
+  it("ignores a second create while the first bot is still being created", async () => {
+    vi.mocked(bots.listBots).mockResolvedValue([] as never);
+    vi.mocked(bots.createBot).mockReturnValue(new Promise(() => {}) as never);
+    renderPage(DashboardRoute.options.component);
+
+    const nameInput = screen.getByPlaceholderText(en.dashboard.botNamePlaceholder);
+    fireEvent.change(nameInput, { target: { value: "Alpha" } });
+    const form = nameInput.closest("form")!;
+    fireEvent.submit(form);
+    await waitFor(() => expect(bots.createBot).toHaveBeenCalledTimes(1));
+    fireEvent.submit(form);
+    expect(bots.createBot).toHaveBeenCalledTimes(1);
   });
 
   it("cancels a rename with Escape and ignores blank names", async () => {
@@ -419,6 +433,54 @@ describe("account email change errors", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: en.account.confirmEmailChange }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(3));
+  });
+
+  it("ignores a new email request while another account write is saving", async () => {
+    vi.mocked(auth.updateDisplayName).mockReturnValue(new Promise(() => {}) as never);
+    renderPage(AccountRoute.options.component);
+
+    fireEvent.change(screen.getByPlaceholderText(en.account.namePlaceholder), {
+      target: { value: "Grace" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: en.account.saveName }));
+    await waitFor(() => expect(auth.updateDisplayName).toHaveBeenCalled());
+
+    const emailInput = screen.getByPlaceholderText(en.account.newEmailPlaceholder);
+    const emailForm = emailInput.closest("form")!;
+    fireEvent.change(emailInput, { target: { value: "new@example.com" } });
+    fireEvent.change(
+      within(emailForm).getByPlaceholderText(en.account.currentPasswordPlaceholder),
+      { target: { value: "secret" } },
+    );
+    fireEvent.submit(emailForm);
+    expect(auth.requestEmailChange).not.toHaveBeenCalled();
+  });
+
+  it("ignores a confirmation while another account write is saving", async () => {
+    vi.mocked(auth.requestEmailChange).mockResolvedValue({
+      challengeId: "c1",
+      email: "new@example.com",
+      devCode: null,
+    } as never);
+    vi.mocked(auth.updateLocale).mockReturnValue(new Promise(() => {}) as never);
+    renderPage(AccountRoute.options.component);
+
+    const emailInput = screen.getByPlaceholderText(en.account.newEmailPlaceholder);
+    const emailForm = emailInput.closest("form")!;
+    fireEvent.change(emailInput, { target: { value: "new@example.com" } });
+    fireEvent.change(
+      within(emailForm).getByPlaceholderText(en.account.currentPasswordPlaceholder),
+      { target: { value: "secret" } },
+    );
+    fireEvent.click(within(emailForm).getByRole("button", { name: en.account.sendCode }));
+    await screen.findByLabelText(en.account.emailCodeLabel);
+
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "de" } });
+    fireEvent.click(screen.getByRole("button", { name: en.account.saveLanguage }));
+    await waitFor(() => expect(auth.updateLocale).toHaveBeenCalled());
+
+    fireEvent.submit(emailForm);
+    expect(auth.confirmEmailChange).not.toHaveBeenCalled();
   });
 });
 
