@@ -1,0 +1,175 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("sonner", () => ({
+  toast: { success: vi.fn(), error: vi.fn() },
+}));
+
+vi.mock("@/lib/bot-data", () => ({
+  BOT_DB_PAGE_SIZE: 50,
+  listBotDbTables: vi.fn(),
+  getBotDbRows: vi.fn(),
+  getBotDbUsers: vi.fn(),
+  saveBotDbCell: vi.fn(),
+  addBotDbRow: vi.fn(),
+  deleteBotDbRow: vi.fn(),
+}));
+
+import {
+  addBotDbRow,
+  deleteBotDbRow,
+  getBotDbRows,
+  getBotDbUsers,
+  listBotDbTables,
+  saveBotDbCell,
+} from "@/lib/bot-data";
+import { LocaleProvider } from "@/lib/i18n";
+import { parseFlow } from "@/lib/flow";
+import { BotDataPanel } from "@/components/editor/BotDataPanel";
+
+const columns = [
+  { name: "id", type: "integer", primaryKey: true },
+  { name: "name", type: "text", primaryKey: false },
+];
+
+const flow = parseFlow({
+  init: [
+    {
+      id: "i1",
+      type: "db_init",
+      tables: [{ name: "users", columns: [{ name: "name", type: "text" }] }],
+    },
+  ],
+});
+
+const tables = {
+  exists: true,
+  tables: [{ name: "users", columns, rowCount: 1 }],
+};
+
+const page = {
+  exists: true,
+  table: "users",
+  columns,
+  rows: [{ rowId: 1, values: { id: 1, name: "Ann" } }],
+  total: 1,
+  limit: 50,
+  offset: 0,
+};
+
+const users = {
+  users: [{ table: "users", columns, rows: [{ rowId: 1, values: { id: 1, name: "Ann" } }] }],
+};
+
+function wrap(ui: React.ReactNode) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={qc}>
+      <LocaleProvider initialLocale="en">{ui}</LocaleProvider>
+    </QueryClientProvider>,
+  );
+}
+
+function renderPanel(role: "owner" | "viewer" = "owner") {
+  return wrap(<BotDataPanel botId="b1" flow={flow} role={role} active />);
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(listBotDbTables).mockResolvedValue(tables as never);
+  vi.mocked(getBotDbRows).mockResolvedValue(page as never);
+  vi.mocked(getBotDbUsers).mockResolvedValue(users as never);
+  vi.mocked(saveBotDbCell).mockResolvedValue({ ok: true } as never);
+  vi.mocked(addBotDbRow).mockResolvedValue({ ok: true } as never);
+  vi.mocked(deleteBotDbRow).mockResolvedValue({ ok: true } as never);
+});
+
+describe("BotDataPanel", () => {
+  it("lists the tables and shows their rows", async () => {
+    renderPanel();
+    expect(await screen.findByText("Ann")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /users/ })).toBeInTheDocument();
+    expect(screen.getByText("1–1 of 1")).toBeInTheDocument();
+    expect(vi.mocked(listBotDbTables).mock.calls[0]![0]).toEqual({ data: { botId: "b1" } });
+  });
+
+  it("edits a cell inline and saves the new value", async () => {
+    renderPanel();
+    fireEvent.click(await screen.findByText("Ann"));
+    const input = screen.getByLabelText("name") as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "Anna" } });
+    fireEvent.blur(input);
+    await waitFor(() =>
+      expect(vi.mocked(saveBotDbCell)).toHaveBeenCalledWith({
+        data: { botId: "b1", table: "users", rowId: 1, column: "name", value: "Anna" },
+      }),
+    );
+  });
+
+  it("does not save an unchanged cell", async () => {
+    renderPanel();
+    fireEvent.click(await screen.findByText("Ann"));
+    const input = screen.getByLabelText("name");
+    fireEvent.blur(input);
+    await waitFor(() => expect(screen.queryByLabelText("name")).not.toBeInTheDocument());
+    expect(saveBotDbCell).not.toHaveBeenCalled();
+  });
+
+  it("deletes a row after confirmation", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    renderPanel();
+    fireEvent.click(await screen.findByRole("button", { name: "Delete row" }));
+    await waitFor(() =>
+      expect(vi.mocked(deleteBotDbRow)).toHaveBeenCalledWith({
+        data: { botId: "b1", table: "users", rowId: 1 },
+      }),
+    );
+    confirm.mockRestore();
+  });
+
+  it("adds a row with the filled values", async () => {
+    renderPanel();
+    fireEvent.click(await screen.findByRole("button", { name: "Add row" }));
+    fireEvent.change(screen.getByLabelText("new-name"), { target: { value: "Zed" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    await waitFor(() =>
+      expect(vi.mocked(addBotDbRow)).toHaveBeenCalledWith({
+        data: { botId: "b1", table: "users", values: { name: "Zed" } },
+      }),
+    );
+  });
+
+  it("shows the users view", async () => {
+    renderPanel();
+    fireEvent.click(await screen.findByRole("button", { name: /Users/ }));
+    await waitFor(() => expect(getBotDbUsers).toHaveBeenCalled());
+    expect(await screen.findByText("Ann")).toBeInTheDocument();
+  });
+
+  it("keeps viewers read-only", async () => {
+    renderPanel("viewer");
+    expect(await screen.findByText("Ann")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add row" })).not.toBeInTheDocument();
+    expect(screen.getByText("Viewers cannot edit the data")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Ann"));
+    expect(screen.queryByLabelText("name")).not.toBeInTheDocument();
+  });
+
+  it("shows the declared tables when the bot database does not exist yet", async () => {
+    vi.mocked(listBotDbTables).mockResolvedValue({ exists: false, tables: [] } as never);
+    vi.mocked(getBotDbRows).mockResolvedValue({
+      exists: false,
+      table: "users",
+      columns: [],
+      rows: [],
+      total: 0,
+      limit: 50,
+      offset: 0,
+    } as never);
+    renderPanel();
+    expect(await screen.findByText("The bot database does not exist yet")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /users/ })).toBeInTheDocument();
+    expect(screen.getByText("No rows in this table")).toBeInTheDocument();
+  });
+});
