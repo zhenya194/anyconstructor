@@ -1,6 +1,7 @@
 import "./lib/error-capture";
 
 import { consumeCapturedError, runWithErrorCapture } from "./lib/error-capture";
+import { MAX_MEDIA_UPLOAD_BYTES } from "./lib/flow/constants";
 import { renderErrorPage } from "./lib/error-page";
 import { createLogger } from "./lib/logger";
 
@@ -250,6 +251,13 @@ async function handleMediaRequest(request: Request): Promise<Response | null> {
   try {
     if (request.method === "POST" && !assetId) {
       db.requireBotCapability(user.id, botId, "edit");
+      // `formData()` buffers the whole multipart body in memory, so an oversized
+      // upload must be refused from its declared length before parsing. The
+      // small allowance covers the multipart envelope around the file.
+      const declared = Number(request.headers.get("content-length") ?? "");
+      if (Number.isFinite(declared) && declared > MAX_MEDIA_UPLOAD_BYTES + 1024 * 1024) {
+        return mediaErrorResponse(413, JSON.stringify({ error: "appError:mediaTooLarge" }));
+      }
       const form = await request.formData();
       const file = form.get("file");
       const kindRaw = form.get("kind");
@@ -276,13 +284,20 @@ async function handleMediaRequest(request: Request): Promise<Response | null> {
       if (!record || !bytes) {
         return mediaErrorResponse(404, JSON.stringify({ error: "appError:mediaNotFound" }));
       }
+      // The bytes and MIME type come from the uploader, so the response is
+      // sandboxed: an uploaded SVG/HTML rendered inline must not run script in
+      // the app origin. Only media kinds render inline; everything else is a
+      // download. The global CSP is stricter than the app's, never looser.
+      const inlineSafe = media.isInlineMediaMime(record.mime);
       return new Response(bytes as BodyInit, {
         status: 200,
         headers: {
           "content-type": record.mime || "application/octet-stream",
           "content-length": String(bytes.length),
           "cache-control": "private, max-age=3600",
-          "content-disposition": `inline; filename="${record.id}${record.ext}"`,
+          "content-security-policy": "default-src 'none'; sandbox",
+          "x-content-type-options": "nosniff",
+          "content-disposition": `${inlineSafe ? "inline" : "attachment"}; filename="${record.id}${record.ext}"`,
         },
       });
     }

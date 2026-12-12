@@ -177,6 +177,29 @@ describe("media store", () => {
     expect(unknown.ext).toBe("");
   });
 
+  it("only renders passive image/video/audio types inline", () => {
+    expect(media.isInlineMediaMime("image/png")).toBe(true);
+    expect(media.isInlineMediaMime("video/mp4; codecs=h264")).toBe(true);
+    expect(media.isInlineMediaMime("audio/mpeg")).toBe(true);
+    // Active content is downloaded: SVG can script, HTML is not media at all.
+    expect(media.isInlineMediaMime("image/svg+xml")).toBe(false);
+    expect(media.isInlineMediaMime("text/html")).toBe(false);
+    expect(media.isInlineMediaMime("application/pdf")).toBe(false);
+  });
+
+  it("rejects an unknown media kind instead of skipping its caps", async () => {
+    await expect(
+      media.storeBotMedia(
+        bot.id,
+        // Falls outside MEDIA_KINDS: a cast is what the raw upload endpoint does.
+        "hologram" as never,
+        new Uint8Array([1]),
+        "image/png",
+        "x.png",
+      ),
+    ).rejects.toThrow(/appError:mediaTypeMismatch/);
+  });
+
   it("rejects an unknown type without an extension", async () => {
     await expect(
       media.storeBotMedia(
@@ -263,11 +286,11 @@ describe("media store", () => {
   });
 
   it("rejects uploads with an unexpected extension or no extension at all", () => {
-    expect(() =>
-      media.assertMediaUpload("photo", new Uint8Array([1]), "", "still.xyz"),
-    ).toThrow(/appError:mediaTypeMismatch/);
-    expect(() =>
-      media.assertMediaUpload("photo", new Uint8Array([1]), "", "no-extension"),
-    ).toThrow(/appError:mediaTypeMismatch/);
+    expect(() => media.assertMediaUpload("photo", new Uint8Array([1]), "", "still.xyz")).toThrow(
+      /appError:mediaTypeMismatch/,
+    );
+    expect(() => media.assertMediaUpload("photo", new Uint8Array([1]), "", "no-extension")).toThrow(
+      /appError:mediaTypeMismatch/,
+    );
   });
 });

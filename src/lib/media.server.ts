@@ -50,6 +50,16 @@ const MEDIA_ROOT = process.env["ANYCONSTRUCTOR_MEDIA_PATH"]
 
 const ASSET_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 
+/**
+ * True when an uploaded file may be served with `Content-Disposition: inline`.
+ * Uploads carry a client-supplied MIME type, so anything active (HTML, SVG that
+ * can run script) is downloaded instead of rendered in the app origin.
+ */
+export function isInlineMediaMime(mime: string): boolean {
+  const clean = mime.toLowerCase().split(";")[0]!.trim();
+  return /^(image|video|audio)\//.test(clean) && clean !== "image/svg+xml";
+}
+
 /** Project-relative path a generated bot loads an uploaded file from. */
 export function mediaProjectPath(record: Pick<BotMediaRecord, "id" | "ext">): string {
   return `media/${record.id}${record.ext}`;
@@ -94,6 +104,9 @@ export function assertMediaUpload(
   mime: string,
   name: string,
 ): void {
+  // The kind arrives from the request: an unknown value would silently skip the
+  // per-kind caps and MIME checks below, so it is rejected instead.
+  if (!(MEDIA_KINDS as readonly string[]).includes(kind)) throw appError("mediaTypeMismatch");
   if (bytes.length === 0) throw appError("mediaEmpty");
   const limit = MEDIA_UPLOAD_LIMITS[kind] ?? MAX_MEDIA_UPLOAD_BYTES;
   if (bytes.length > limit) throw appError("mediaTooLarge", bytes.length, limit);
