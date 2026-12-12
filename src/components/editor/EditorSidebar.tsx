@@ -1,6 +1,7 @@
 import { useState, type PointerEvent as ReactPointerEvent } from "react";
 import {
   BarChart3,
+  Database,
   Eye,
   FlaskConical,
   History,
@@ -11,6 +12,7 @@ import {
   Users,
 } from "lucide-react";
 import { useTranslation } from "@/lib/i18n";
+import { botDataCopy } from "@/lib/i18n/bot-data-copy";
 import { cn } from "@/lib/utils";
 import type { Flow, Platform } from "@/lib/flow";
 import type { HostingState } from "@/lib/hosting";
@@ -24,11 +26,13 @@ import { AnalyticsPanel } from "./AnalyticsPanel";
 import { ChatPanel } from "@/components/ChatPanel";
 import { AiPanel } from "./AiPanel";
 import { VersionsPanel, type VersionHostTarget } from "./VersionsPanel";
+import { BotDataPanel } from "./BotDataPanel";
 
 /**
  * Right sidebar with eight tabs:
  * - «Предпросмотр» — static per-block rendering of the selected command;
  * - «Песочница» — a real in-browser run of the flow (the bot itself never starts);
+ * - «Данные» — tables and users of the running bot (the SQLite file it creates);
  * - «Соавторы» — the bot's co-authors: list, pending invites, invite form;
  * - «Секреты» — the bot's API keys/tokens (encrypted on the server);
  * - «Журнал» — audit trail plus sandbox execution log and statistics;
@@ -76,10 +80,12 @@ export function EditorSidebar({
   /** Replaces the editor flow with a saved snapshot (one undo step, not saved yet). */
   onRestoreVersion: (flow: Flow) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
+  const botData = botDataCopy(locale);
   const [tab, setTab] = useState<
     | "preview"
     | "sandbox"
+    | "data"
     | "collab"
     | "secrets"
     | "journal"
@@ -112,6 +118,7 @@ export function EditorSidebar({
             [
               { id: "preview", label: t.editor.preview, icon: Eye },
               { id: "sandbox", label: t.editor.sandbox.title, icon: FlaskConical },
+              { id: "data", label: botData.title, icon: Database },
               { id: "collab", label: t.collab.title, icon: Users },
               { id: "secrets", label: t.editor.secrets.title, icon: KeyRound },
               { id: "journal", label: t.journal.title, icon: ScrollText },
@@ -147,6 +154,9 @@ export function EditorSidebar({
       </div>
       <div className={cn("flex min-h-0 flex-1 flex-col", tab !== "sandbox" && "hidden")}>
         <EditorSandbox flow={flow} platform={platform} botId={botId} />
+      </div>
+      <div className={cn("flex min-h-0 flex-1 flex-col", tab !== "data" && "hidden")}>
+        <BotDataPanel botId={botId} flow={flow} role={role} active={tab === "data"} />
       </div>
       <div className={cn("flex min-h-0 flex-1 flex-col", tab !== "collab" && "hidden")}>
         <CollaboratorsPanel botId={botId} role={role} permissions={permissions} />
