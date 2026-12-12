@@ -14,5 +14,4 @@ describe("SlidingTabs", () => {
       render(<SlidingTabs items={items} value={"missing" as never} onChange={() => {}} />),
     ).not.toThrow();
   });
-
 });

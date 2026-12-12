@@ -199,7 +199,13 @@ describe("VersionsPanel", () => {
             name: "quiz",
             description: "",
             blocks: [
-              { id: "z1", type: "quiz", question: "What is love?", options: ["a", "b"], correct: 0 },
+              {
+                id: "z1",
+                type: "quiz",
+                question: "What is love?",
+                options: ["a", "b"],
+                correct: 0,
+              },
             ],
           },
         ],

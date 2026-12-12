@@ -656,9 +656,7 @@ describe("email change", () => {
       expiresAt: "",
     } as never);
     vi.mocked(db.getUserById).mockReturnValue(null as never);
-    expect(await errorCodeOf(resendEmailChangeCode, { challengeId })).toBe(
-      "verificationExpired",
-    );
+    expect(await errorCodeOf(resendEmailChangeCode, { challengeId })).toBe("verificationExpired");
   });
 
   it("resends the code to the new address", async () => {

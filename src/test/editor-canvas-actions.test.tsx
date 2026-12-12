@@ -609,7 +609,11 @@ describe("EditorCanvas defensive gestures", () => {
 
   it("lets ports on init and nested blocks start a connection", () => {
     const { container } = renderCanvas();
-    for (const selector of ['[data-port="i1:out"]', '[data-port="n1:out"]', '[data-port="a1:out"]']) {
+    for (const selector of [
+      '[data-port="i1:out"]',
+      '[data-port="n1:out"]',
+      '[data-port="a1:out"]',
+    ]) {
       const port = container.querySelector(selector);
       if (!port) continue;
       fireEvent.pointerDown(port, { button: 0, pointerId: 3, clientX: 10, clientY: 10 });

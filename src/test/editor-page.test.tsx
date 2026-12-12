@@ -1651,7 +1651,9 @@ describe("bot editor page: defensive guards", () => {
     fireEvent.click(save);
     expect(botsApi.saveBotFlow).toHaveBeenCalledTimes(1);
     finish({ updatedAt: "2026-01-04T00:00:00.000Z" });
-    await waitFor(() => expect(screen.getByRole("button", { name: en.editor.saved })).toBeDisabled());
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: en.editor.saved })).toBeDisabled(),
+    );
 
     // Two commands with the same name block downloads with a duplicate-name error.
     fireEvent.change(screen.getByDisplayValue("start"), { target: { value: "later" } });
