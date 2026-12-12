@@ -353,7 +353,9 @@ describe("simulator DB and HTTP edges", () => {
     ]);
     const engine = fresh(flow);
     await engine.sendText(flow, "/db");
-    expect(engine.getSnapshot().vars["found"]).toBe("Ada");
+    // A blank column means `SELECT *` → its first column, the implicit id (the
+    // generated bot reads the same value, not the first declared column).
+    expect(engine.getSnapshot().vars["found"]).toBe("1");
     expect(engine.getSnapshot().vars["none"]).toBe("");
     expect(notes(engine).length).toBeGreaterThanOrEqual(5);
   });

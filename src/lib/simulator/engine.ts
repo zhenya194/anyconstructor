@@ -126,6 +126,8 @@ function uid(): string {
 type SimTable = {
   columns: { name: string; type: "text" | "integer" | "real" }[];
   autoId: boolean;
+  /** Next AUTOINCREMENT value; SQLite never reuses ids of deleted rows. */
+  nextId: number;
   rows: Record<string, string | number>[];
 };
 
@@ -295,6 +297,7 @@ export class FlowSimulator {
             this.tables.set(name, {
               columns: cols.map((c) => ({ name: c.name.trim(), type: c.type })),
               autoId: !cols.some((c) => c.name.trim() === "id"),
+              nextId: 1,
               rows: [],
             });
             created.push(name);
@@ -918,8 +921,9 @@ export class FlowSimulator {
           return;
         }
         const row: Record<string, string | number> = {};
-        if (table.autoId) row["id"] = table.rows.length + 1;
-        for (const v of vals) row[v.column.trim()] = this.coerce(this.fmt(v.value));
+        if (table.autoId) row["id"] = table.nextId++;
+        for (const v of vals)
+          row[v.column.trim()] = this.coerce(table, v.column.trim(), this.fmt(v.value));
         table.rows.push(row);
         return;
       }
@@ -931,8 +935,11 @@ export class FlowSimulator {
           if (b.variable.trim()) this.setVar(b.variable.trim(), "");
           return;
         }
-        const row = table.rows.find((r) => this.matchRow(r, b.conditions));
-        const col = b.column.trim() || table.columns[0]?.name || "id";
+        const row = table.rows.find((r) => this.matchRow(table, r, b.conditions));
+        // Without an explicit column the generated SQL is `SELECT *` and reads its
+        // first column: the implicit `id` when the table has one, else the first
+        // declared column.
+        const col = b.column.trim() || (table.autoId ? "id" : (table.columns[0]?.name ?? "id"));
         const value = row ? String(row[col] ?? "") : "";
         if (b.variable.trim()) this.setVar(b.variable.trim(), value);
         return;
@@ -950,8 +957,9 @@ export class FlowSimulator {
           return;
         }
         for (const row of table.rows) {
-          if (!this.matchRow(row, b.conditions)) continue;
-          for (const v of sets) row[v.column.trim()] = this.coerce(this.fmt(v.value));
+          if (!this.matchRow(table, row, b.conditions)) continue;
+          for (const v of sets)
+            row[v.column.trim()] = this.coerce(table, v.column.trim(), this.fmt(v.value));
         }
         return;
       }
@@ -962,7 +970,7 @@ export class FlowSimulator {
           this.note(this.msg.dbTableMissing(b.table || "…"), "error");
           return;
         }
-        table.rows = table.rows.filter((r) => !this.matchRow(r, b.conditions));
+        table.rows = table.rows.filter((r) => !this.matchRow(table, r, b.conditions));
         return;
       }
 
@@ -996,17 +1004,46 @@ export class FlowSimulator {
     }
   }
 
-  private coerce(value: string): string | number {
-    const n = Number(value);
-    return value.trim() !== "" && !Number.isNaN(n) ? n : value;
+  /** Declared SQLite type of a column; the implicit AUTOINCREMENT id is integer. */
+  private columnType(table: SimTable, column: string): "text" | "integer" | "real" | null {
+    const declared = table.columns.find((c) => c.name === column)?.type;
+    if (declared) return declared;
+    return table.autoId && column === "id" ? "integer" : null;
   }
 
+  /**
+   * Applies SQLite column affinity to an inserted/updated value. TEXT columns keep
+   * strings verbatim ("0123" stays "0123"); numeric columns store numbers, like
+   * the generated bot's typed CREATE TABLE does.
+   */
+  private coerce(table: SimTable, column: string, value: string): string | number {
+    const type = this.columnType(table, column);
+    if ((type === "integer" || type === "real") && value.trim() !== "") {
+      const n = Number(value);
+      if (Number.isFinite(n)) return n;
+    }
+    return value;
+  }
+
+  /** SQLite comparison: affinity applies to the parameter too, so "0123" matches 123. */
   private matchRow(
+    table: SimTable,
     row: Record<string, string | number>,
     conditions: { column: string; value: string }[],
   ): boolean {
     return conditions
       .filter((c) => c.column.trim().length > 0)
-      .every((c) => String(row[c.column.trim()] ?? "") === this.fmt(c.value));
+      .every((c) => {
+        const column = c.column.trim();
+        const expected = this.fmt(c.value);
+        const actual = row[column] ?? "";
+        const type = this.columnType(table, column);
+        if ((type === "integer" || type === "real") && expected.trim() !== "") {
+          const a = Number(actual);
+          const b = Number(expected);
+          if (Number.isFinite(a) && Number.isFinite(b)) return a === b;
+        }
+        return String(actual) === expected;
+      });
   }
 }

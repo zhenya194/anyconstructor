@@ -391,6 +391,94 @@ describe("simulator database blocks", () => {
     expect(engine.getSnapshot().vars["updated"]).toBe("new");
     expect(engine.getSnapshot().vars["deleted"]).toBe("");
   });
+
+  it("applies SQLite column affinity instead of coercing every value", async () => {
+    const flow = makeFlow(
+      [
+        cmd("run", "command", [
+          {
+            id: bid(),
+            type: "db_insert",
+            table: "items",
+            values: [{ column: "code", value: "0123" }],
+          },
+          {
+            id: bid(),
+            type: "db_insert",
+            table: "items",
+            values: [{ column: "score", value: "07" }],
+          },
+          {
+            id: bid(),
+            type: "db_get",
+            table: "items",
+            column: "code",
+            conditions: [{ column: "code", value: "0123" }],
+            variable: "code",
+          },
+          {
+            id: bid(),
+            type: "db_get",
+            table: "items",
+            column: "score",
+            // The generated SQL compares the text parameter under INTEGER
+            // affinity, so "07" matches the stored 7.
+            conditions: [{ column: "score", value: "07" }],
+            variable: "score",
+          },
+        ]),
+      ],
+      [
+        {
+          id: bid(),
+          type: "db_init",
+          tables: [
+            {
+              name: "items",
+              columns: [
+                { name: "code", type: "text" },
+                { name: "score", type: "integer" },
+              ],
+            },
+          ],
+        },
+      ],
+    );
+    const engine = freshEngine(flow);
+    await engine.sendText(flow, "/run");
+    expect(engine.getSnapshot().vars["code"]).toBe("0123");
+    expect(engine.getSnapshot().vars["score"]).toBe("7");
+  });
+
+  it("reads the implicit id column by default and never reuses ids", async () => {
+    const flow = dbFlow([
+      {
+        id: bid(),
+        type: "db_insert",
+        table: "items",
+        values: [{ column: "name", value: "first" }],
+      },
+      { id: bid(), type: "db_delete", table: "items", conditions: [{ column: "id", value: "1" }] },
+      {
+        id: bid(),
+        type: "db_insert",
+        table: "items",
+        values: [{ column: "name", value: "second" }],
+      },
+      {
+        id: bid(),
+        type: "db_get",
+        table: "items",
+        column: "",
+        conditions: [{ column: "name", value: "second" }],
+        variable: "id",
+      },
+    ]);
+    const engine = freshEngine(flow);
+    await engine.sendText(flow, "/run");
+    // AUTOINCREMENT keeps counting after a delete, and `SELECT *` reads id first.
+    expect(engine.getSnapshot().vars["id"]).toBe("2");
+  });
 });
 
 describe("simulator platform-specific blocks", () => {
