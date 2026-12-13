@@ -86,7 +86,7 @@ beforeEach(() => {
   vi.mocked(db.requireBotAccess).mockReturnValue({
     bot,
     role: "owner",
-    permissions: { host: true, secrets: true, invite: true },
+    permissions: { host: true, secrets: true, invite: true, data: true, publish: true },
   } as never);
   vi.mocked(db.requireBotCapability).mockReturnValue({ bot, role: "owner" } as never);
   vi.mocked(db.listBotHostingAlerts).mockReturnValue([] as never);
@@ -134,7 +134,7 @@ describe("getBotHosting", () => {
     vi.mocked(db.requireBotAccess).mockReturnValue({
       bot,
       role: "editor",
-      permissions: { host: false, secrets: false, invite: false },
+      permissions: { host: false, secrets: false, invite: false, data: false, publish: false },
     } as never);
     const state = await callServerFn<Record<string, unknown>>(getBotHosting, { botId: "b1" });
     expect(state["logTail"]).toBe("");
