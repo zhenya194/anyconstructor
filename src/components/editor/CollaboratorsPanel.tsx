@@ -42,7 +42,7 @@ type Props = {
   permissions: BotPermissions;
 };
 
-const PERMISSION_KEYS = ["host", "secrets", "invite"] as const;
+const PERMISSION_KEYS = ["host", "secrets", "invite", "data", "publish"] as const;
 
 /**
  * «Соавторы» sidebar pane: collaborator list with an inline role switch and a
@@ -201,6 +201,8 @@ export function CollaboratorsPanel({ botId, role, permissions }: Props) {
     host: t.collab.permissionHost,
     secrets: t.collab.permissionSecrets,
     invite: t.collab.permissionInvite,
+    data: t.collab.permissionData,
+    publish: t.collab.permissionPublish,
   };
 
   return (

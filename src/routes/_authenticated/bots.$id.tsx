@@ -2011,6 +2011,8 @@ function Editor() {
   const canEdit = botView.role !== "viewer";
   const canHost = isOwner || permissions.host;
   const canManageSecrets = isOwner || permissions.secrets;
+  // The `publish` grant controls submitting a template to the marketplace.
+  const canPublish = isOwner || permissions.publish;
   const flowSecretCount = flowSecretRefs(flow).length;
   const hostingState = hosting.data as HostingState | undefined;
   const hostingActive = hostingState?.status === "running" || hostingState?.status === "starting";
@@ -2412,7 +2414,9 @@ function Editor() {
                 {(
                   [
                     { id: "private", label: t.editor.templatePrivate },
-                    { id: "public", label: t.editor.templatePublic },
+                    ...(canPublish
+                      ? [{ id: "public" as const, label: t.editor.templatePublic }]
+                      : []),
                   ] as const
                 ).map((option) => (
                   <button

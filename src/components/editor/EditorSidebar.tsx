@@ -82,6 +82,9 @@ export function EditorSidebar({
 }) {
   const { t, locale } = useTranslation();
   const botData = botDataCopy(locale);
+  // Without the `data` grant a co-author must not even see the tab; the server
+  // functions check the same capability, so hiding it is not the only guard.
+  const canReadData = role === "owner" || permissions.data;
   const [tab, setTab] = useState<
     | "preview"
     | "sandbox"
@@ -118,7 +121,9 @@ export function EditorSidebar({
             [
               { id: "preview", label: t.editor.preview, icon: Eye },
               { id: "sandbox", label: t.editor.sandbox.title, icon: FlaskConical },
-              { id: "data", label: botData.title, icon: Database },
+              ...(canReadData
+                ? [{ id: "data" as const, label: botData.title, icon: Database }]
+                : []),
               { id: "collab", label: t.collab.title, icon: Users },
               { id: "secrets", label: t.editor.secrets.title, icon: KeyRound },
               { id: "journal", label: t.journal.title, icon: ScrollText },
