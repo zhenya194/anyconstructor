@@ -3,8 +3,9 @@
  *
  * The running Python bot keeps its tables in `data/hosting/bots/<botId>/bot.db`
  * (created by the codegen from the «Database» init block). The editor can list
- * the tables, read rows and edit them from here. Reads need any access to the
- * bot; writes need the `edit` capability, so viewers stay read-only.
+ * the tables, read rows and edit them from here. Reads need the `data`
+ * capability; writes need both `edit` and `data`, so viewers and editors
+ * without the grant stay away from the bot's tables.
  *
  * The file is opened per call, so the bot process and the editor never share a
  * connection.
@@ -133,7 +134,7 @@ export const listBotDbTables = createServerFn({ method: "POST" })
     const db = await import("./db.server");
     const user = db.currentSessionUser();
     if (!user) throw appError("unauthorized");
-    db.requireBotAccess(user.id, data.botId);
+    db.requireBotCapability(user.id, data.botId, "data");
     const store = await import("./bot-data.server");
     return store.listBotDbTables(data.botId);
   });
@@ -150,7 +151,7 @@ export const getBotDbRows = createServerFn({ method: "POST" })
     const db = await import("./db.server");
     const user = db.currentSessionUser();
     if (!user) throw appError("unauthorized");
-    db.requireBotAccess(user.id, data.botId);
+    db.requireBotCapability(user.id, data.botId, "data");
     const store = await import("./bot-data.server");
     return store.readBotDbRows(data.botId, data.table, {
       limit: data.limit,
@@ -164,7 +165,7 @@ export const getBotDbUsers = createServerFn({ method: "POST" })
     const db = await import("./db.server");
     const user = db.currentSessionUser();
     if (!user) throw appError("unauthorized");
-    db.requireBotAccess(user.id, data.botId);
+    db.requireBotCapability(user.id, data.botId, "data");
     const store = await import("./bot-data.server");
     return store.readBotDbUsers(data.botId);
   });
@@ -176,6 +177,7 @@ export const saveBotDbCell = createServerFn({ method: "POST" })
     const user = db.currentSessionUser();
     if (!user) throw appError("unauthorized");
     db.requireBotCapability(user.id, data.botId, "edit");
+    db.requireBotCapability(user.id, data.botId, "data");
     const store = await import("./bot-data.server");
     return store.updateBotDbCell(data.botId, data.table, data.rowId, data.column, data.value);
   });
@@ -187,6 +189,7 @@ export const addBotDbRow = createServerFn({ method: "POST" })
     const user = db.currentSessionUser();
     if (!user) throw appError("unauthorized");
     db.requireBotCapability(user.id, data.botId, "edit");
+    db.requireBotCapability(user.id, data.botId, "data");
     const store = await import("./bot-data.server");
     return store.insertBotDbRow(data.botId, data.table, data.values);
   });
@@ -198,12 +201,13 @@ export const deleteBotDbRow = createServerFn({ method: "POST" })
     const user = db.currentSessionUser();
     if (!user) throw appError("unauthorized");
     db.requireBotCapability(user.id, data.botId, "edit");
+    db.requireBotCapability(user.id, data.botId, "data");
     const store = await import("./bot-data.server");
     return store.deleteBotDbRow(data.botId, data.table, data.rowId);
   });
 
 /**
- * Exports a whole table as CSV. Reading is enough, so viewers may export too.
+ * Exports a whole table as CSV. The `data` grant covers reading and export.
  * A missing table or a bot that never ran returns `ok: false` instead of throwing.
  */
 export const exportBotDbCsv = createServerFn({ method: "POST" })
@@ -212,7 +216,7 @@ export const exportBotDbCsv = createServerFn({ method: "POST" })
     const db = await import("./db.server");
     const user = db.currentSessionUser();
     if (!user) throw appError("unauthorized");
-    db.requireBotAccess(user.id, data.botId);
+    db.requireBotCapability(user.id, data.botId, "data");
     const store = await import("./bot-data.server");
     return store.exportBotDbCsv(data.botId, data.table);
   });

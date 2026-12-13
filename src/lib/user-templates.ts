@@ -86,6 +86,9 @@ export const saveBotAsTemplate = createServerFn({ method: "POST" })
     const user = db.currentSessionUser();
     if (!user) throw appError("unauthorized");
     const { bot } = db.requireBotAccess(user.id, data.botId);
+    // Saving a private copy is open to any co-author; only the `publish` grant
+    // lets a non-owner submit the flow to the public marketplace.
+    if (data.visibility === "public") db.requireBotCapability(user.id, data.botId, "publish");
     if (db.countUserTemplates(user.id) >= MAX_SAVED_TEMPLATES) {
       throw appError("templateLimitReached", MAX_SAVED_TEMPLATES);
     }
