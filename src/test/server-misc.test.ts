@@ -328,27 +328,44 @@ describe("roles and permissions", () => {
       host: true,
       secrets: false,
       invite: false,
+      data: false,
+      publish: false,
+    });
+    expect(parsePermissions({ data: true, publish: true })).toEqual({
+      host: false,
+      secrets: false,
+      invite: false,
+      data: true,
+      publish: true,
     });
     expect(parsePermissions(null)).toEqual(NO_PERMISSIONS);
   });
 
   it("grants viewers no permissions and editors their own", () => {
     expect(invitePermissions("viewer", OWNER_PERMISSIONS)).toEqual(NO_PERMISSIONS);
-    expect(invitePermissions("editor", { host: true, secrets: false, invite: true })).toEqual({
-      host: true,
-      secrets: false,
-      invite: true,
-    });
+    expect(
+      invitePermissions("editor", {
+        host: true,
+        secrets: false,
+        invite: true,
+        data: true,
+        publish: false,
+      }),
+    ).toEqual({ host: true, secrets: false, invite: true, data: true, publish: false });
   });
 
   it("computes effective permissions per role", () => {
     expect(effectivePermissions("owner")).toEqual(OWNER_PERMISSIONS);
     expect(effectivePermissions("viewer", OWNER_PERMISSIONS)).toEqual(NO_PERMISSIONS);
-    expect(effectivePermissions("editor", { host: true, secrets: false, invite: false })).toEqual({
-      host: true,
-      secrets: false,
-      invite: false,
-    });
+    expect(
+      effectivePermissions("editor", {
+        host: true,
+        secrets: false,
+        invite: false,
+        data: true,
+        publish: false,
+      }),
+    ).toEqual({ host: true, secrets: false, invite: false, data: true, publish: false });
     expect(effectivePermissions("editor", null)).toEqual(NO_PERMISSIONS);
   });
 
@@ -362,14 +379,22 @@ describe("roles and permissions", () => {
   it("limits granted permissions to what the inviter holds", () => {
     expect(
       limitPermissions(
-        { host: true, secrets: true, invite: true },
-        { host: true, secrets: false, invite: false },
+        { host: true, secrets: true, invite: true, data: true, publish: true },
+        { host: true, secrets: false, invite: false, data: false, publish: false },
       ),
-    ).toEqual({ host: true, secrets: false, invite: false });
+    ).toEqual({ host: true, secrets: false, invite: false, data: false, publish: false });
   });
 
   it("detects whether any permission is granted", () => {
     expect(hasAnyPermission(NO_PERMISSIONS)).toBe(false);
-    expect(hasAnyPermission({ host: false, secrets: true, invite: false })).toBe(true);
+    expect(
+      hasAnyPermission({ host: false, secrets: true, invite: false, data: false, publish: false }),
+    ).toBe(true);
+    expect(
+      hasAnyPermission({ host: false, secrets: false, invite: false, data: true, publish: false }),
+    ).toBe(true);
+    expect(
+      hasAnyPermission({ host: false, secrets: false, invite: false, data: false, publish: true }),
+    ).toBe(true);
   });
 });

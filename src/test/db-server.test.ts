@@ -453,13 +453,25 @@ describe("bots, versions and the audit trail", () => {
     const outsider = makeUser("Outsider");
     const bot = makeBot(owner.id);
 
-    db.addCollaborator(bot.id, editor.id, "editor", { host: true, secrets: false, invite: false });
-    db.addCollaborator(bot.id, viewer.id, "viewer", { host: true, secrets: true, invite: true });
+    db.addCollaborator(bot.id, editor.id, "editor", {
+      host: true,
+      secrets: false,
+      invite: false,
+      data: false,
+      publish: false,
+    });
+    db.addCollaborator(bot.id, viewer.id, "viewer", {
+      host: true,
+      secrets: true,
+      invite: true,
+      data: true,
+      publish: true,
+    });
     expect(db.isCollaborator(bot.id, editor.id)).toBe(true);
     expect(db.isCollaborator(bot.id, outsider.id)).toBe(false);
     expect(db.getCollaboratorSettings(bot.id, editor.id)).toEqual({
       role: "editor",
-      permissions: { host: true, secrets: false, invite: false },
+      permissions: { host: true, secrets: false, invite: false, data: false, publish: false },
     });
     expect(db.getCollaboratorSettings(bot.id, outsider.id)).toBeNull();
 
@@ -495,6 +507,8 @@ describe("bots, versions and the audit trail", () => {
         host: false,
         secrets: false,
         invite: false,
+        data: false,
+        publish: false,
       }),
     ).toBe(true);
     expect(db.isCollaborator(bot.id, editor.id)).toBe(true);
@@ -503,6 +517,8 @@ describe("bots, versions and the audit trail", () => {
         host: false,
         secrets: false,
         invite: false,
+        data: false,
+        publish: false,
       }),
     ).toBe(false);
     db.removeCollaborator(bot.id, editor.id);
@@ -510,6 +526,44 @@ describe("bots, versions and the audit trail", () => {
 
     db.removeCollaborator(bot.id, outsider.id);
     expect(db.deleteBot(owner.id, bot.id)).toBeUndefined();
+  });
+
+  it("gates bot data reads and template publishing with their own grants", () => {
+    const owner = makeUser("Grant Owner");
+    const editor = makeUser("Grant Editor");
+    const bot = makeBot(owner.id);
+    db.addCollaborator(bot.id, editor.id, "editor", {
+      host: false,
+      secrets: false,
+      invite: false,
+      data: false,
+      publish: true,
+    });
+
+    // Publishing is granted, reading the bot database is not.
+    expect(db.requireBotCapability(editor.id, bot.id, "publish").role).toBe("editor");
+    expect(() => db.requireBotCapability(editor.id, bot.id, "data")).toThrow(
+      /appError:permissionDenied/,
+    );
+
+    db.updateCollaboratorSettings(bot.id, editor.id, "editor", {
+      host: false,
+      secrets: false,
+      invite: false,
+      data: true,
+      publish: false,
+    });
+    expect(db.getCollaboratorSettings(bot.id, editor.id)?.permissions).toEqual({
+      host: false,
+      secrets: false,
+      invite: false,
+      data: true,
+      publish: false,
+    });
+    expect(db.requireBotCapability(editor.id, bot.id, "data").role).toBe("editor");
+    expect(() => db.requireBotCapability(editor.id, bot.id, "publish")).toThrow(
+      /appError:permissionDenied/,
+    );
   });
 
   it("stores named flow versions with author names", () => {
@@ -619,7 +673,7 @@ describe("collaborator invites", () => {
     const bot = makeBot(owner.id);
     const options = {
       role: "editor" as const,
-      permissions: { host: true, secrets: false, invite: false },
+      permissions: { host: true, secrets: false, invite: false, data: true, publish: true },
       ttlDays: 7,
     };
     const { token } = db.createInvite(bot.id, invited.email, owner.id, options);
@@ -640,6 +694,11 @@ describe("collaborator invites", () => {
     const mail = db.createMail(invited.id, "Invite", "Join", "invite", JSON.stringify({ token }));
     expect(db.acceptInvite(token, invited.id)).toEqual({ botId: bot.id });
     expect(db.isCollaborator(bot.id, invited.id)).toBe(true);
+    // The new data/publish grants survive the invite round trip.
+    expect(db.getCollaboratorSettings(bot.id, invited.id)?.permissions).toMatchObject({
+      data: true,
+      publish: true,
+    });
     expect(db.findInviteByToken(token)?.accepted).toBe(true);
     expect(db.acceptInvite(token, invited.id)).toEqual({ botId: bot.id });
     expect(db.listMails(invited.id).find((row) => row.id === mail.id)?.read).toBe(true);
@@ -667,7 +726,7 @@ describe("collaborator invites", () => {
     const bot = makeBot(owner.id);
     const { token } = db.createInvite(bot.id, invited.email, owner.id, {
       role: "viewer",
-      permissions: { host: true, secrets: true, invite: true },
+      permissions: { host: true, secrets: true, invite: true, data: true, publish: true },
       ttlDays: -1,
     });
     expect(db.isInviteExpiredByToken(token)).toBe(true);
@@ -1067,7 +1126,7 @@ describe("resilience guards and transaction rollbacks", () => {
     const bot = makeBot(owner.id);
     const invite = db.createInvite(bot.id, invited.email, owner.id, {
       role: "editor",
-      permissions: { host: false, secrets: false, invite: false },
+      permissions: { host: false, secrets: false, invite: false, data: false, publish: false },
       ttlDays: 7,
     });
     withTrigger(

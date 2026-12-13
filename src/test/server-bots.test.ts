@@ -163,7 +163,7 @@ beforeEach(() => {
   vi.mocked(db.requireBotCapability).mockReturnValue({
     bot,
     role: "owner",
-    permissions: { host: true, secrets: true, invite: true },
+    permissions: { host: true, secrets: true, invite: true, data: true, publish: true },
   } as never);
 });
 
@@ -449,7 +449,7 @@ describe("bots: collaborators and invites", () => {
         botId: "b1",
         email: "New@Example.com",
         role: "editor",
-        permissions: { host: true, secrets: false, invite: false },
+        permissions: { host: true, secrets: false, invite: false, data: false, publish: false },
         ttlDays: 30,
       }),
     ).resolves.toEqual({ ok: true });
@@ -504,11 +504,11 @@ describe("bots: collaborators and invites", () => {
       botId: "b1",
       email: "friend@example.com",
       role: "viewer",
-      permissions: { host: true, secrets: true, invite: true },
+      permissions: { host: true, secrets: true, invite: true, data: true, publish: true },
     });
     expect(vi.mocked(db.createInvite).mock.calls[0]![3]).toMatchObject({
       role: "viewer",
-      permissions: { host: false, secrets: false, invite: false },
+      permissions: { host: false, secrets: false, invite: false, data: false, publish: false },
     });
   });
 
@@ -516,7 +516,7 @@ describe("bots: collaborators and invites", () => {
     vi.mocked(db.requireBotCapability).mockReturnValue({
       bot,
       role: "editor",
-      permissions: { host: true, secrets: false, invite: true },
+      permissions: { host: true, secrets: false, invite: true, data: false, publish: false },
     } as never);
     vi.mocked(db.findUserByEmail).mockReturnValue(undefined as never);
     vi.mocked(db.isCollaborator).mockReturnValue(false as never);
@@ -526,10 +526,10 @@ describe("bots: collaborators and invites", () => {
       botId: "b1",
       email: "friend@example.com",
       role: "editor",
-      permissions: { host: true, secrets: true, invite: true },
+      permissions: { host: true, secrets: true, invite: true, data: true, publish: true },
     });
     expect(vi.mocked(db.createInvite).mock.calls[0]![3]).toMatchObject({
-      permissions: { host: true, secrets: false, invite: true },
+      permissions: { host: true, secrets: false, invite: true, data: false, publish: false },
     });
   });
 
@@ -540,7 +540,7 @@ describe("bots: collaborators and invites", () => {
         botId: "b1",
         userId: "u2",
         role: "viewer",
-        permissions: { host: true, secrets: false, invite: false },
+        permissions: { host: true, secrets: false, invite: false, data: false, publish: false },
       }),
     ).resolves.toEqual({ ok: true });
     // Grants survive a switch to viewer so switching back to editor restores them.
@@ -548,6 +548,8 @@ describe("bots: collaborators and invites", () => {
       host: true,
       secrets: false,
       invite: false,
+      data: false,
+      publish: false,
     });
 
     vi.mocked(db.updateCollaboratorSettings).mockReturnValue(false as never);
@@ -697,6 +699,44 @@ describe("user templates", () => {
     expect(args[1]).toBe("My template");
     expect(args[2]).toBe("telegram");
     expect(args[4]).toBe("private");
+  });
+
+  it("requires the publish grant to submit a public template", async () => {
+    vi.mocked(db.countUserTemplates).mockReturnValue(0 as never);
+    vi.mocked(db.createUserTemplate).mockReturnValue({ id: "t2" } as never);
+    await callServerFn(saveBotAsTemplate, {
+      botId: "b1",
+      name: "Public",
+      flow: { commands: [] },
+      visibility: "public",
+    });
+    expect(db.requireBotCapability).toHaveBeenCalledWith("u1", "b1", "publish");
+
+    vi.mocked(db.requireBotCapability).mockImplementation(() => {
+      throw new Error("appError:permissionDenied");
+    });
+    expect(
+      await errorCodeOf(saveBotAsTemplate, {
+        botId: "b1",
+        name: "Public",
+        flow: { commands: [] },
+        visibility: "public",
+      }),
+    ).toBe("permissionDenied");
+    // A rejected publish must not store a template.
+    expect(vi.mocked(db.createUserTemplate).mock.calls).toHaveLength(1);
+  });
+
+  it("does not check the publish grant for a private template", async () => {
+    vi.mocked(db.countUserTemplates).mockReturnValue(0 as never);
+    vi.mocked(db.createUserTemplate).mockReturnValue({ id: "t3" } as never);
+    await callServerFn(saveBotAsTemplate, {
+      botId: "b1",
+      name: "Private",
+      flow: { commands: [] },
+      visibility: "private",
+    });
+    expect(db.requireBotCapability).not.toHaveBeenCalled();
   });
 
   it("enforces the saved-template limit", async () => {

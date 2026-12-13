@@ -297,7 +297,7 @@ describe("CollaboratorsPanel", () => {
     display_name: "Friend",
     created_at: "2026-01-01T00:00:00.000Z",
     role: "editor" as const,
-    permissions: { host: true, secrets: false, invite: false },
+    permissions: { host: true, secrets: false, invite: false, data: false, publish: false },
   };
 
   const invite = {
@@ -348,7 +348,7 @@ describe("CollaboratorsPanel", () => {
         botId: "b1",
         userId: "u2",
         role: "viewer",
-        permissions: { host: true, secrets: false, invite: false },
+        permissions: { host: true, secrets: false, invite: false, data: false, publish: false },
       },
     });
   });
@@ -404,6 +404,22 @@ describe("CollaboratorsPanel", () => {
     expect(screen.getAllByRole("checkbox")[0]).toBeChecked();
   });
 
+  it("offers the data and publish grants in the invite form", async () => {
+    renderCollaborators();
+    const dataGrant = screen.getByRole("checkbox", { name: /Bot data/ });
+    expect(screen.getByRole("checkbox", { name: /Publish templates/ })).toBeInTheDocument();
+    fireEvent.click(dataGrant);
+    expect(dataGrant).toBeChecked();
+    fireEvent.change(screen.getByPlaceholderText("collaborator email"), {
+      target: { value: "reader@example.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Invite/ }));
+    await waitFor(() => expect(addCollaborator).toHaveBeenCalled());
+    expect(vi.mocked(addCollaborator).mock.calls[0]![0]).toMatchObject({
+      data: { permissions: { data: true, publish: false } },
+    });
+  });
+
   it("invites a viewer without permissions even if the editor draft had some", async () => {
     renderCollaborators();
     fireEvent.click(screen.getByRole("checkbox", { name: /Invites/ }));
@@ -416,7 +432,7 @@ describe("CollaboratorsPanel", () => {
     expect(vi.mocked(addCollaborator).mock.calls[0]![0]).toMatchObject({
       data: {
         role: "viewer",
-        permissions: { host: false, secrets: false, invite: false },
+        permissions: { host: false, secrets: false, invite: false, data: false, publish: false },
       },
     });
   });
@@ -454,7 +470,7 @@ describe("CollaboratorsPanel management actions", () => {
     display_name: "Friend",
     created_at: "2026-01-01T00:00:00.000Z",
     role: "editor" as const,
-    permissions: { host: true, secrets: false, invite: false },
+    permissions: { host: true, secrets: false, invite: false, data: false, publish: false },
   };
   const viewer = {
     ...editor,
@@ -504,7 +520,7 @@ describe("CollaboratorsPanel management actions", () => {
         botId: "b1",
         userId: "u2",
         role: "editor",
-        permissions: { host: true, secrets: true, invite: false },
+        permissions: { host: true, secrets: true, invite: false, data: false, publish: false },
       },
     });
     expect(screen.queryByRole("button", { name: /Save/ })).not.toBeInTheDocument();

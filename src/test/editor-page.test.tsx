@@ -653,6 +653,37 @@ describe("bot editor page: header actions", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: en.editor.cancel }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
+
+  it("hides the public template option from an editor without the publish grant", async () => {
+    vi.mocked(botsApi.getBot).mockResolvedValue(
+      makeBot({
+        role: "editor",
+        permissions: {
+          host: false,
+          secrets: false,
+          invite: false,
+          data: false,
+          publish: false,
+        },
+      }) as never,
+    );
+    renderPage();
+    await screen.findAllByText("Alpha");
+
+    const trigger = screen.getByRole("button", { name: en.editor.flowMenu });
+    fireEvent.pointerDown(trigger, { button: 0, pointerType: "mouse" });
+    fireEvent.click(trigger);
+    await screen.findByRole("menu");
+    fireEvent.click(await screen.findByText(en.editor.saveAsTemplate));
+
+    const dialog = await screen.findByRole("dialog");
+    expect(
+      within(dialog).getByRole("button", { name: en.editor.templatePrivate }),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).queryByRole("button", { name: en.editor.templatePublic }),
+    ).not.toBeInTheDocument();
+  });
 });
 
 describe("bot editor page: hosting", () => {

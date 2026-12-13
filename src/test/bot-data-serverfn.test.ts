@@ -72,7 +72,7 @@ describe("listBotDbTables", () => {
       exists: true,
       tables: [],
     });
-    expect(db.requireBotAccess).toHaveBeenCalledWith("u1", "b1");
+    expect(db.requireBotCapability).toHaveBeenCalledWith("u1", "b1", "data");
   });
 
   it("rejects a missing session and a malformed bot id", async () => {
@@ -106,7 +106,7 @@ describe("getBotDbRows", () => {
 describe("getBotDbUsers", () => {
   it("reads the user groups", async () => {
     await expect(callServerFn(getBotDbUsers, { botId: "b1" })).resolves.toEqual({ users: [] });
-    expect(db.requireBotAccess).toHaveBeenCalledWith("u1", "b1");
+    expect(db.requireBotCapability).toHaveBeenCalledWith("u1", "b1", "data");
   });
 });
 
@@ -115,6 +115,7 @@ describe("saveBotDbCell", () => {
     const input = { botId: "b1", table: "users", rowId: 3, column: "name", value: "Ann" };
     await expect(callServerFn(saveBotDbCell, input)).resolves.toEqual({ ok: true });
     expect(db.requireBotCapability).toHaveBeenCalledWith("u1", "b1", "edit");
+    expect(db.requireBotCapability).toHaveBeenCalledWith("u1", "b1", "data");
     expect(store.updateBotDbCell).toHaveBeenCalledWith("b1", "users", 3, "name", "Ann");
   });
 
@@ -196,7 +197,7 @@ describe("exportBotDbCsv", () => {
       csv: "x",
       rowCount: 0,
     });
-    expect(db.requireBotAccess).toHaveBeenCalledWith("u1", "b1");
+    expect(db.requireBotCapability).toHaveBeenCalledWith("u1", "b1", "data");
     expect(store.exportBotDbCsv).toHaveBeenCalledWith("b1", "users");
   });
 

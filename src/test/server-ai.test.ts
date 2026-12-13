@@ -65,7 +65,7 @@ beforeEach(() => {
   vi.mocked(db.requireBotCapability).mockReturnValue({
     bot,
     role: "owner",
-    permissions: { host: true, secrets: true, invite: true },
+    permissions: { host: true, secrets: true, invite: true, data: true, publish: true },
   } as never);
   vi.mocked(db.listAiMessages).mockReturnValue([] as never);
   vi.mocked(db.addAiMessage).mockReturnValue(undefined as never);
@@ -105,7 +105,7 @@ describe("AI assistant server functions", () => {
     vi.mocked(db.requireBotCapability).mockReturnValue({
       bot,
       role: "viewer",
-      permissions: { host: false, secrets: false, invite: false },
+      permissions: { host: false, secrets: false, invite: false, data: false, publish: false },
     } as never);
 
     await callServerFn(sendAiMessage, { botId: "b1", message: "hello" });
