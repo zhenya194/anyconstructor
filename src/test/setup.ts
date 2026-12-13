@@ -5,6 +5,12 @@ Object.defineProperty(window, "scrollTo", {
   value: () => {},
 });
 
+// jsdom does not implement scrollIntoView; the command palette calls it.
+Object.defineProperty(Element.prototype, "scrollIntoView", {
+  writable: true,
+  value: () => {},
+});
+
 // jsdom does not implement pointer capture; the editor relies on it during drag gestures.
 Object.defineProperty(Element.prototype, "setPointerCapture", {
   writable: true,
