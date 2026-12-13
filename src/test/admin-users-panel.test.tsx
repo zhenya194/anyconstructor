@@ -18,7 +18,12 @@ import { getAdminUser, listAdminUsers, setUserBan, setUserBotQuota } from "@/lib
 import { AdminUsersPanel } from "@/components/AdminUsersPanel";
 import { LocaleProvider } from "@/lib/i18n";
 import { userAdminCopy } from "@/lib/i18n/user-admin-copy";
-import { DEFAULT_BOT_QUOTA, type AdminUser, type AdminUserDetail } from "@/lib/user-admin";
+import {
+  DEFAULT_BOT_QUOTA,
+  DEFAULT_HOSTED_BOT_QUOTA,
+  type AdminUser,
+  type AdminUserDetail,
+} from "@/lib/user-admin";
 
 const en = userAdminCopy("en");
 const ru = userAdminCopy("ru");
@@ -71,7 +76,14 @@ function detail(overrides: Partial<AdminUserDetail> = {}): AdminUserDetail {
 }
 
 function list(users: AdminUser[], total = users.length) {
-  return { users, total, page: 0, pageSize: 25 };
+  return {
+    users,
+    total,
+    page: 0,
+    pageSize: 25,
+    defaultBotQuota: DEFAULT_BOT_QUOTA,
+    maxHostedBots: DEFAULT_HOSTED_BOT_QUOTA,
+  };
 }
 
 function wrap(ui: React.ReactNode, locale: "en" | "ru" = "en") {

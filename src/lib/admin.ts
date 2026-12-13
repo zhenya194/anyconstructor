@@ -190,11 +190,14 @@ export const listAdminUsers = createServerFn({ method: "POST" })
       ADMIN_USERS_PAGE_SIZE,
       data.page * ADMIN_USERS_PAGE_SIZE,
     );
+    const { defaultBotQuota, maxHostedBotsPerUser } = await import("./user-limits.server");
     return {
       users: users.map(toAdminUser),
       total,
       page: data.page,
       pageSize: ADMIN_USERS_PAGE_SIZE,
+      defaultBotQuota: defaultBotQuota(),
+      maxHostedBots: maxHostedBotsPerUser(),
     };
   });
 

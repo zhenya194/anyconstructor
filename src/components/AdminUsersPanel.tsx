@@ -10,7 +10,12 @@ import {
   type AdminUser,
   type AdminUserDetail,
 } from "@/lib/admin";
-import { ADMIN_USERS_PAGE_SIZE, DEFAULT_BOT_QUOTA, MAX_BOT_QUOTA } from "@/lib/user-admin";
+import {
+  ADMIN_USERS_PAGE_SIZE,
+  DEFAULT_BOT_QUOTA,
+  DEFAULT_HOSTED_BOT_QUOTA,
+  MAX_BOT_QUOTA,
+} from "@/lib/user-admin";
 import { localizeServerError, useTranslation } from "@/lib/i18n";
 import type { UserAdminCopy } from "@/lib/i18n/user-admin-copy";
 
@@ -48,10 +53,14 @@ function UserDetail({
   userId,
   currentUserId,
   copy,
+  defaultBotQuota,
+  maxHostedBots,
 }: {
   userId: string;
   currentUserId: string;
   copy: UserAdminCopy;
+  defaultBotQuota: number;
+  maxHostedBots: number;
 }) {
   const { locale, t } = useTranslation();
   const qc = useQueryClient();
@@ -112,7 +121,7 @@ function UserDetail({
     return <p className="mt-4 text-sm text-muted-foreground">{copy.noMatches}</p>;
   }
 
-  const effectiveQuota = user.botQuota ?? DEFAULT_BOT_QUOTA;
+  const effectiveQuota = user.botQuota ?? defaultBotQuota;
   const isSelf = user.id === currentUserId;
 
   return (
@@ -138,6 +147,7 @@ function UserDetail({
         <span>{copy.ownedBots(user.ownedBots)}</span>
         <span>{copy.sharedBots(user.sharedBots)}</span>
         <span>{copy.templates(user.templates)}</span>
+        <span>{copy.hostedLimit(maxHostedBots)}</span>
       </div>
 
       <div className="mt-4 overflow-x-auto">
@@ -172,7 +182,7 @@ function UserDetail({
       <div className="mt-5 grid gap-4 border-t pt-4 lg:grid-cols-2">
         <section>
           <h4 className="font-semibold">{copy.quotaTitle}</h4>
-          <p className="mt-1 text-sm text-muted-foreground">{copy.quotaHint(DEFAULT_BOT_QUOTA)}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{copy.quotaHint(defaultBotQuota)}</p>
           <div className="mt-2 flex flex-wrap items-end gap-2">
             <label className="block text-sm">
               <span className="text-muted-foreground">{copy.quotaLabel}</span>
@@ -182,7 +192,7 @@ function UserDetail({
                 max={MAX_BOT_QUOTA}
                 value={quota}
                 onChange={(e) => setQuota(e.target.value)}
-                placeholder={copy.quotaPlaceholder(DEFAULT_BOT_QUOTA)}
+                placeholder={copy.quotaPlaceholder(defaultBotQuota)}
                 className="mt-1 w-40 rounded-lg border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
               />
             </label>
@@ -195,9 +205,7 @@ function UserDetail({
               {copy.saveQuota}
             </button>
           </div>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {copy.quotaDefault(DEFAULT_BOT_QUOTA)}
-          </p>
+          <p className="mt-1 text-xs text-muted-foreground">{copy.quotaDefault(defaultBotQuota)}</p>
         </section>
 
         <section>
@@ -354,7 +362,9 @@ export function AdminUsersPanel({
                   </td>
                   <td className="py-2 pr-3">{user.ownedBots}</td>
                   <td className="py-2 pr-3">{user.hostedBots}</td>
-                  <td className="py-2 pr-3">{user.botQuota ?? DEFAULT_BOT_QUOTA}</td>
+                  <td className="py-2 pr-3">
+                    {user.botQuota ?? data?.defaultBotQuota ?? DEFAULT_BOT_QUOTA}
+                  </td>
                   <td className="py-2 pr-3">
                     <UserStatus user={user} copy={copy} />
                   </td>
@@ -380,6 +390,8 @@ export function AdminUsersPanel({
           userId={selectedId}
           currentUserId={currentUserId}
           copy={copy}
+          defaultBotQuota={data?.defaultBotQuota ?? DEFAULT_BOT_QUOTA}
+          maxHostedBots={data?.maxHostedBots ?? DEFAULT_HOSTED_BOT_QUOTA}
         />
       )}
 

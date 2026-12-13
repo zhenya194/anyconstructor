@@ -46,6 +46,8 @@ export type UserAdminCopy = {
   saveQuota: string;
   quotaSaved: string;
   quotaNow: (quota: number) => string;
+  /** Hosted-bot allowance from .env; zero means unlimited. */
+  hostedLimit: (limit: number) => string;
   banTitle: string;
   banHint: string;
   banReasonPlaceholder: string;
@@ -102,6 +104,7 @@ const EN: UserAdminCopy = {
   saveQuota: "Save quota",
   quotaSaved: "Bot quota saved",
   quotaNow: (quota) => `Current limit: ${quota}`,
+  hostedLimit: (limit) => (limit === 0 ? "Hosting: unlimited" : `Hosting: up to ${limit} at once`),
   banTitle: "Block account",
   banHint:
     "Blocking signs the user out everywhere and stops their hosted bots. They cannot sign in until unblocked.",
@@ -159,6 +162,8 @@ const RU: UserAdminCopy = {
   saveQuota: "Сохранить квоту",
   quotaSaved: "Квота ботов сохранена",
   quotaNow: (quota) => `Текущий лимит: ${quota}`,
+  hostedLimit: (limit) =>
+    limit === 0 ? "Хостинг: без ограничений" : `Хостинг: не более ${limit} одновременно`,
   banTitle: "Блокировка аккаунта",
   banHint:
     "Блокировка завершает все сессии и останавливает ботов на хостинге. Вход будет недоступен до разблокировки.",
