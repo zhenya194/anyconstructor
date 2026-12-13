@@ -22,7 +22,7 @@ npm run dev
 npm run typecheck     # TypeScript
 npm run lint          # ESLint
 npm test              # Vitest
-npm run test:coverage # Vitest with a coverage report in coverage/
+npm run test:coverage # Vitest with coverage; fails below 99% per file (every metric)
 ```
 
 ## Docker
