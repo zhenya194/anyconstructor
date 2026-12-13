@@ -35,6 +35,14 @@ export type BotDbUsersResult = {
   users: { table: string; columns: BotDbColumn[]; rows: BotDbRow[] }[];
 };
 
+/** A whole table as RFC 4180 CSV with a UTF-8 BOM so spreadsheet apps read it right. */
+export type BotDbCsvResult = {
+  ok: boolean;
+  filename: string;
+  csv: string;
+  rowCount: number;
+};
+
 /** Mutations report `ok: false` instead of throwing when the table is gone or the bot is not hosted yet. */
 export type BotDbWriteResult = { ok: boolean };
 
@@ -192,4 +200,19 @@ export const deleteBotDbRow = createServerFn({ method: "POST" })
     db.requireBotCapability(user.id, data.botId, "edit");
     const store = await import("./bot-data.server");
     return store.deleteBotDbRow(data.botId, data.table, data.rowId);
+  });
+
+/**
+ * Exports a whole table as CSV. Reading is enough, so viewers may export too.
+ * A missing table or a bot that never ran returns `ok: false` instead of throwing.
+ */
+export const exportBotDbCsv = createServerFn({ method: "POST" })
+  .validator(parseTableInput)
+  .handler(async ({ data }): Promise<BotDbCsvResult> => {
+    const db = await import("./db.server");
+    const user = db.currentSessionUser();
+    if (!user) throw appError("unauthorized");
+    db.requireBotAccess(user.id, data.botId);
+    const store = await import("./bot-data.server");
+    return store.exportBotDbCsv(data.botId, data.table);
   });

@@ -18,6 +18,7 @@ import { DatabaseSync } from "node:sqlite";
 
 import type {
   BotDbColumn,
+  BotDbCsvResult,
   BotDbRow,
   BotDbRowsResult,
   BotDbTablesResult,
@@ -34,6 +35,9 @@ export const BOT_DB_FILE = "bot.db";
 const MAX_TABLES = 100;
 const MAX_PAGE_SIZE = 200;
 const MAX_USER_ROWS = 50;
+const MAX_EXPORT_ROWS = 100_000;
+/** Spreadsheet apps only detect UTF-8 in CSV when the file starts with this. */
+const UTF8_BOM = "\uFEFF";
 
 /** SQLite file of one hosted bot. The bot id is generated server-side. */
 export function botDbPath(botId: string): string {
@@ -219,6 +223,57 @@ export function insertBotDbRow(
       .prepare(`INSERT INTO ${quoteIdent(table)} (${columns}) VALUES (${placeholders})`)
       .run(...pairs.map(([, value]) => value));
     return { ok: Number(result.changes) > 0 };
+  } finally {
+    db.close();
+  }
+}
+
+/**
+ * One CSV field. Text that a spreadsheet would run as a formula gets a leading
+ * apostrophe; quotes, commas and line breaks are escaped per RFC 4180.
+ */
+export function csvCell(value: string | number | null): string {
+  if (value === null) return "";
+  let text = String(value);
+  if (typeof value === "string" && /^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+  if (/[",\r\n]/.test(text)) text = `"${text.replace(/"/g, '""')}"`;
+  return text;
+}
+
+/** Header line plus one line per row, CRLF-separated. */
+export function toCsv(columns: BotDbColumn[], rows: BotDbRow[]): string {
+  const lines = [columns.map((column) => csvCell(column.name)).join(",")];
+  for (const row of rows) {
+    lines.push(columns.map((column) => csvCell(row.values[column.name] ?? null)).join(","));
+  }
+  return lines.join("\r\n");
+}
+
+/** Keeps the download name safe on every OS; letters and digits survive. */
+function csvFilename(table: string): string {
+  const safe = table.replace(/[^\p{L}\p{N}_-]+/gu, "_").replace(/^_+|_+$/g, "");
+  return `${safe || "table"}.csv`;
+}
+
+/** The whole table, oldest row first, so a spreadsheet reads it like the bot wrote it. */
+export function exportBotDbCsv(botId: string, table: string): BotDbCsvResult {
+  const failed: BotDbCsvResult = { ok: false, filename: "", csv: "", rowCount: 0 };
+  if (!botDbExists(botId)) return failed;
+  const db = openDb(botDbPath(botId), true);
+  try {
+    if (!tableNames(db).includes(table)) return failed;
+    const columns = columnsOf(db, table);
+    const rows = toRows(
+      db
+        .prepare(`SELECT rowid AS __rid, * FROM ${quoteIdent(table)} ORDER BY rowid ASC LIMIT ?`)
+        .all(MAX_EXPORT_ROWS) as Record<string, unknown>[],
+    );
+    return {
+      ok: true,
+      filename: csvFilename(table),
+      csv: UTF8_BOM + toCsv(columns, rows),
+      rowCount: rows.length,
+    };
   } finally {
     db.close();
   }
