@@ -5,10 +5,20 @@
  */
 import { appError } from "./errors";
 
-/** Bot allowance for an account without an explicit override. */
-export const DEFAULT_BOT_QUOTA = 10;
+/**
+ * Bot allowance for an account without an explicit override. The deployment can
+ * change it with MAX_BOTS_PER_USER in `.env` (see user-limits.server.ts).
+ */
+export const DEFAULT_BOT_QUOTA = 20;
 /** Hard ceiling for an administrator-set bot allowance. */
 export const MAX_BOT_QUOTA = 1_000;
+/**
+ * Hosted-bot allowance for an account. MAX_HOSTED_BOTS_PER_USER in `.env`
+ * overrides it; 0 means no limit.
+ */
+export const DEFAULT_HOSTED_BOT_QUOTA = 1;
+/** Hard ceiling for the environment-configured hosted-bot allowance. */
+export const MAX_HOSTED_BOT_QUOTA = 100;
 /** Users shown per page in the admin directory. */
 export const ADMIN_USERS_PAGE_SIZE = 25;
 
@@ -47,17 +57,36 @@ export type AdminUserList = {
   total: number;
   page: number;
   pageSize: number;
+  /** Effective default allowance from `.env`, shown in the panel hints. */
+  defaultBotQuota: number;
+  /** Effective hosted-bot allowance from `.env`; 0 means unlimited. */
+  maxHostedBots: number;
 };
 
 /** The allowance that actually applies to an account. */
-export function effectiveBotQuota(quota: number | null | undefined): number {
-  return typeof quota === "number" && Number.isFinite(quota) ? quota : DEFAULT_BOT_QUOTA;
+export function effectiveBotQuota(
+  quota: number | null | undefined,
+  fallback: number = DEFAULT_BOT_QUOTA,
+): number {
+  return typeof quota === "number" && Number.isFinite(quota) ? quota : fallback;
 }
 
 /** Throws a localized error once the account owns `limit` bots. */
-export function assertBotQuota(ownedBots: number, quota: number | null | undefined): void {
-  const limit = effectiveBotQuota(quota);
+export function assertBotQuota(
+  ownedBots: number,
+  quota: number | null | undefined,
+  fallback: number = DEFAULT_BOT_QUOTA,
+): void {
+  const limit = effectiveBotQuota(quota, fallback);
   if (ownedBots >= limit) throw appError("botQuotaExceeded", limit);
+}
+
+/** Throws a localized error when the account already hosts `limit` bots. */
+export function assertHostedBotQuota(
+  hostedBots: number,
+  limit: number = DEFAULT_HOSTED_BOT_QUOTA,
+): void {
+  if (limit > 0 && hostedBots >= limit) throw appError("hostingLimitExceeded", limit);
 }
 
 /** Trims a user-search query and keeps it to a sane length. */

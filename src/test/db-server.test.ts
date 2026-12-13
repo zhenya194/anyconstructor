@@ -218,6 +218,12 @@ describe("users, passwords and administrator directory", () => {
       expect.objectContaining({ id: bot.id, hosting_status: "running", desired_running: 1 }),
     ]);
 
+    // Hosted-bot allowance counts bots the account asked to keep running.
+    expect(db.countUserHostedBots(user.id)).toBe(1);
+    expect(db.countUserHostedBots(user.id, bot.id)).toBe(0);
+    db.saveBotHosting(hostingFor(bot, { desired_running: 0 }));
+    expect(db.countUserHostedBots(user.id)).toBe(0);
+
     // Administrators can never be blocked.
     expect(db.setUserBanned(admin!.id, true, "nope")).toBe(false);
     expect(db.setUserBanned(user.id, true, "spam")).toBe(true);

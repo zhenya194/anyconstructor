@@ -44,6 +44,7 @@ import {
 } from "./roles";
 import type { TemplateStatus, TemplateVisibility } from "./templates";
 import { assertBotQuota, userSearchPattern } from "./user-admin";
+import { defaultBotQuota } from "./user-limits.server";
 import type { HostingStatus } from "./hosting";
 import { parseFlow } from "./flow";
 import { isResetTokenActive, PASSWORD_RESET_TTL_MS } from "./password-reset";
@@ -845,7 +846,22 @@ export function enforceBotQuota(userId: string): void {
     )
     .get(userId) as { bot_quota: number | null; owned_bots: number } | undefined;
   if (!row) throw appError("accountNotFound");
-  assertBotQuota(row.owned_bots, row.bot_quota);
+  assertBotQuota(row.owned_bots, row.bot_quota, defaultBotQuota());
+}
+
+/**
+ * Bots this account currently asks to keep running, ignoring `excludeBotId`.
+ * A crashed bot still counts: it is scheduled to come back and holds a slot.
+ */
+export function countUserHostedBots(userId: string, excludeBotId?: string): number {
+  const row = db
+    .prepare(
+      `SELECT COUNT(*) AS hosted
+       FROM bot_hostings
+       WHERE user_id = ? AND desired_running = 1 AND bot_id <> ?`,
+    )
+    .get(userId, excludeBotId ?? "") as { hosted: number } | undefined;
+  return row?.hosted ?? 0;
 }
 
 // ---------------------------------------------------------------------------
