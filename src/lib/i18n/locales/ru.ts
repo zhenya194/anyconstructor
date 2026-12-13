@@ -182,6 +182,7 @@ export const ru: Translation = {
     accountBanned: "Аккаунт заблокирован администратором",
     cannotBanAdmin: "Нельзя заблокировать аккаунт администратора",
     botQuotaExceeded: (max) => `Достигнут лимит ботов: ${max}`,
+    hostingLimitExceeded: (max) => `Достигнут лимит ботов на хостинге: ${max}`,
     invalidBotQuota: "Некорректная квота ботов",
     collaboratorNotFound: "Соавтор не найден",
     rateLimited: (seconds) =>

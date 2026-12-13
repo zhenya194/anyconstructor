@@ -186,6 +186,7 @@ export const pt: Translation = {
     accountBanned: "Esta conta foi bloqueada por um administrador",
     cannotBanAdmin: "As contas de administrador não podem ser bloqueadas",
     botQuotaExceeded: (max) => `Limite de bots atingido: ${max}`,
+    hostingLimitExceeded: (max) => `Limite de bots hospedados atingido: ${max}`,
     invalidBotQuota: "Cota de bots inválida",
     collaboratorNotFound: "Coautor não encontrado",
     rateLimited: (seconds) =>

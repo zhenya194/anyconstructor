@@ -180,6 +180,7 @@ export const ja: Translation = {
     accountBanned: "このアカウントは管理者によってブロックされています",
     cannotBanAdmin: "管理者アカウントはブロックできません",
     botQuotaExceeded: (max) => `ボット数の上限に達しました: ${max}`,
+    hostingLimitExceeded: (max) => `ホスティング数の上限に達しました: ${max}`,
     invalidBotQuota: "ボットの上限値が無効です",
     collaboratorNotFound: "共同編集者が見つかりません",
     rateLimited: (seconds) =>

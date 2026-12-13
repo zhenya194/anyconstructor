@@ -186,6 +186,7 @@ export const uk: Translation = {
     accountBanned: "Акаунт заблоковано адміністратором",
     cannotBanAdmin: "Не можна заблокувати акаунт адміністратора",
     botQuotaExceeded: (max) => `Досягнуто ліміту ботів: ${max}`,
+    hostingLimitExceeded: (max) => `Досягнуто ліміту ботів на хостингу: ${max}`,
     invalidBotQuota: "Некоректна квота ботів",
     collaboratorNotFound: "Співавтора не знайдено",
     rateLimited: (seconds) =>

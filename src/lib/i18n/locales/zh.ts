@@ -178,6 +178,7 @@ export const zh: Translation = {
     accountBanned: "该账户已被管理员封禁",
     cannotBanAdmin: "无法封禁管理员账户",
     botQuotaExceeded: (max) => `机器人数量已达上限：${max}`,
+    hostingLimitExceeded: (max) => `托管机器人数量已达上限：${max}`,
     invalidBotQuota: "机器人配额无效",
     collaboratorNotFound: "未找到协作者",
     rateLimited: (seconds) =>

@@ -183,6 +183,7 @@ export const tr: Translation = {
     accountBanned: "Bu hesap bir yönetici tarafından engellendi",
     cannotBanAdmin: "Yönetici hesapları engellenemez",
     botQuotaExceeded: (max) => `Bot sınırına ulaşıldı: ${max}`,
+    hostingLimitExceeded: (max) => `Barındırma sınırına ulaşıldı: ${max}`,
     invalidBotQuota: "Geçersiz bot kotası",
     collaboratorNotFound: "Ortak yazar bulunamadı",
     rateLimited: (seconds) =>

@@ -181,6 +181,7 @@ export const ko: Translation = {
     accountBanned: "이 계정은 관리자에 의해 차단되었습니다",
     cannotBanAdmin: "관리자 계정은 차단할 수 없습니다",
     botQuotaExceeded: (max) => `봇 한도에 도달했습니다: ${max}`,
+    hostingLimitExceeded: (max) => `호스팅 한도에 도달했습니다: ${max}`,
     invalidBotQuota: "잘못된 봇 할당량입니다",
     collaboratorNotFound: "공동 작업자를 찾을 수 없습니다",
     rateLimited: (seconds) =>

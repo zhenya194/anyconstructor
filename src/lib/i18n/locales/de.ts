@@ -197,6 +197,7 @@ export const de: Translation = {
     accountBanned: "Dieses Konto wurde von einem Administrator gesperrt",
     cannotBanAdmin: "Administratorkonten können nicht gesperrt werden",
     botQuotaExceeded: (max) => `Bot-Limit erreicht: ${max}`,
+    hostingLimitExceeded: (max) => `Hosting-Limit erreicht: ${max}`,
     invalidBotQuota: "Ungültiges Bot-Kontingent",
     collaboratorNotFound: "Mitautor nicht gefunden",
     rateLimited: (seconds) =>

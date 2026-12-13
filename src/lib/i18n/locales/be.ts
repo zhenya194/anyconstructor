@@ -179,6 +179,7 @@ export const be: Translation = {
     accountBanned: "Акаўнт заблакаваны адміністратарам",
     cannotBanAdmin: "Нельга заблакаваць акаўнт адміністратара",
     botQuotaExceeded: (max) => `Дасягнуты ліміт ботаў: ${max}`,
+    hostingLimitExceeded: (max) => `Дасягнуты ліміт ботаў на хосцінгу: ${max}`,
     invalidBotQuota: "Некарэктная квота ботаў",
     collaboratorNotFound: "Суаўтара не знойдзена",
     rateLimited: (seconds) =>

@@ -529,6 +529,8 @@ export interface Translation {
     cannotBanAdmin: string;
     /** The account's bot allowance is used up; receives the allowance. */
     botQuotaExceeded: (max: number) => string;
+    /** The account already hosts its allowed number of bots; receives the limit. */
+    hostingLimitExceeded: (max: number) => string;
     /** The submitted bot quota is not a valid number. */
     invalidBotQuota: string;
     collaboratorNotFound: string;
