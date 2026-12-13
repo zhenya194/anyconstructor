@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("sonner", () => ({
@@ -14,16 +15,21 @@ vi.mock("@/lib/bot-data", () => ({
   saveBotDbCell: vi.fn(),
   addBotDbRow: vi.fn(),
   deleteBotDbRow: vi.fn(),
+  exportBotDbCsv: vi.fn(),
 }));
+
+vi.mock("@/lib/download", () => ({ downloadBlob: vi.fn() }));
 
 import {
   addBotDbRow,
   deleteBotDbRow,
+  exportBotDbCsv,
   getBotDbRows,
   getBotDbUsers,
   listBotDbTables,
   saveBotDbCell,
 } from "@/lib/bot-data";
+import { downloadBlob } from "@/lib/download";
 import { LocaleProvider } from "@/lib/i18n";
 import { parseFlow } from "@/lib/flow";
 import { BotDataPanel } from "@/components/editor/BotDataPanel";
@@ -83,6 +89,12 @@ beforeEach(() => {
   vi.mocked(saveBotDbCell).mockResolvedValue({ ok: true } as never);
   vi.mocked(addBotDbRow).mockResolvedValue({ ok: true } as never);
   vi.mocked(deleteBotDbRow).mockResolvedValue({ ok: true } as never);
+  vi.mocked(exportBotDbCsv).mockResolvedValue({
+    ok: true,
+    filename: "users.csv",
+    csv: "\uFEFFid,name\r\n1,Ann",
+    rowCount: 1,
+  } as never);
 });
 
 describe("BotDataPanel", () => {
@@ -138,6 +150,41 @@ describe("BotDataPanel", () => {
         data: { botId: "b1", table: "users", values: { name: "Zed" } },
       }),
     );
+  });
+
+  it("downloads the whole table as CSV", async () => {
+    renderPanel();
+    fireEvent.click(await screen.findByRole("button", { name: "Download CSV" }));
+    await waitFor(() =>
+      expect(vi.mocked(exportBotDbCsv)).toHaveBeenCalledWith({
+        data: { botId: "b1", table: "users" },
+      }),
+    );
+    await waitFor(() => expect(vi.mocked(downloadBlob)).toHaveBeenCalledOnce());
+    const [blob, filename] = vi.mocked(downloadBlob).mock.calls[0]!;
+    expect(filename).toBe("users.csv");
+    // Blob.text() drops the BOM, so check the bytes to prove Excel will see UTF-8.
+    const bytes = new Uint8Array(await (blob as Blob).arrayBuffer());
+    expect(Array.from(bytes.slice(0, 3))).toEqual([0xef, 0xbb, 0xbf]);
+    expect(await (blob as Blob).text()).toBe("id,name\r\n1,Ann");
+    expect(toast.success).toHaveBeenCalledWith("Exported 1 row");
+  });
+
+  it("reports an empty export instead of downloading an empty file", async () => {
+    vi.mocked(exportBotDbCsv).mockResolvedValue({
+      ok: false,
+      filename: "",
+      csv: "",
+      rowCount: 0,
+    } as never);
+    renderPanel();
+    fireEvent.click(await screen.findByRole("button", { name: "Download CSV" }));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "Nothing to export: this table is empty or does not exist",
+      ),
+    );
+    expect(downloadBlob).not.toHaveBeenCalled();
   });
 
   it("shows the users view", async () => {

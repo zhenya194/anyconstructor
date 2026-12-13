@@ -132,3 +132,67 @@ describe("bot database file", () => {
     expect(store.isUserTable("messages")).toBe(false);
   });
 });
+
+describe("CSV export", () => {
+  const CSV_BOT = "bot-csv";
+  const CSV_FILE = path.join(ROOT, "bots", CSV_BOT, "bot.db");
+  let csvDb: DatabaseSync;
+
+  beforeAll(() => {
+    mkdirSync(path.dirname(CSV_FILE), { recursive: true });
+    csvDb = new DatabaseSync(CSV_FILE);
+    csvDb.exec(`
+      CREATE TABLE orders (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, note TEXT, amount INTEGER);
+      CREATE TABLE "order items" (id INTEGER PRIMARY KEY AUTOINCREMENT, qty INTEGER);
+    `);
+    const insert = csvDb.prepare("INSERT INTO orders (name, note, amount) VALUES (?, ?, ?)");
+    insert.run("Ann", 'likes, commas and "quotes"', 10);
+    insert.run("Bob", "line\nbreak", -5);
+    insert.run("=cmd()", null, 0);
+  });
+
+  afterAll(() => csvDb.close());
+
+  it("exports every row in insertion order with a header and a UTF-8 BOM", () => {
+    const result = store.exportBotDbCsv(CSV_BOT, "orders");
+    expect(result.ok).toBe(true);
+    expect(result.filename).toBe("orders.csv");
+    expect(result.rowCount).toBe(3);
+    expect(result.csv.startsWith("\uFEFF")).toBe(true);
+    const lines = result.csv.slice(1).split("\r\n");
+    expect(lines[0]).toBe("id,name,note,amount");
+    expect(lines[1]).toBe('1,Ann,"likes, commas and ""quotes""",10');
+    expect(lines[2]).toBe('2,Bob,"line\nbreak",-5');
+    // Text that looks like a formula is neutralised; a real negative number stays a number.
+    expect(lines[3]).toBe("3,'=cmd(),,0");
+  });
+
+  it("builds a safe filename for unusual table names", () => {
+    const result = store.exportBotDbCsv(CSV_BOT, "order items");
+    expect(result.ok).toBe(true);
+    expect(result.filename).toBe("order_items.csv");
+    expect(result.csv.slice(1)).toBe("id,qty");
+  });
+
+  it("escapes a single cell", () => {
+    expect(store.csvCell("=1+1")).toBe("'=1+1");
+    expect(store.csvCell(-3)).toBe("-3");
+    expect(store.csvCell(null)).toBe("");
+    expect(store.csvCell('a,"b"')).toBe('"a,""b"""');
+  });
+
+  it("reports a missing table or database as a failed export", () => {
+    expect(store.exportBotDbCsv(CSV_BOT, "missing")).toEqual({
+      ok: false,
+      filename: "",
+      csv: "",
+      rowCount: 0,
+    });
+    expect(store.exportBotDbCsv(EMPTY_BOT, "orders")).toEqual({
+      ok: false,
+      filename: "",
+      csv: "",
+      rowCount: 0,
+    });
+  });
+});

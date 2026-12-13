@@ -37,12 +37,20 @@ const store = vi.hoisted(() => ({
   updateBotDbCell: vi.fn(),
   insertBotDbRow: vi.fn(),
   deleteBotDbRow: vi.fn(),
+  exportBotDbCsv: vi.fn(),
 }));
 
 vi.mock("@/lib/bot-data.server", () => store);
 
-const { addBotDbRow, deleteBotDbRow, getBotDbRows, getBotDbUsers, listBotDbTables, saveBotDbCell } =
-  await import("../lib/bot-data");
+const {
+  addBotDbRow,
+  deleteBotDbRow,
+  exportBotDbCsv,
+  getBotDbRows,
+  getBotDbUsers,
+  listBotDbTables,
+  saveBotDbCell,
+} = await import("../lib/bot-data");
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -55,6 +63,7 @@ beforeEach(() => {
   store.updateBotDbCell.mockReturnValue({ ok: true });
   store.insertBotDbRow.mockReturnValue({ ok: true });
   store.deleteBotDbRow.mockReturnValue({ ok: true });
+  store.exportBotDbCsv.mockReturnValue({ ok: true, filename: "users.csv", csv: "x", rowCount: 0 });
 });
 
 describe("listBotDbTables", () => {
@@ -176,5 +185,26 @@ describe("deleteBotDbRow", () => {
       ok: true,
     });
     expect(store.deleteBotDbRow).toHaveBeenCalledWith("b1", "users", 5);
+  });
+});
+
+describe("exportBotDbCsv", () => {
+  it("exports a table for anyone who can read the bot", async () => {
+    await expect(callServerFn(exportBotDbCsv, { botId: "b1", table: "users" })).resolves.toEqual({
+      ok: true,
+      filename: "users.csv",
+      csv: "x",
+      rowCount: 0,
+    });
+    expect(db.requireBotAccess).toHaveBeenCalledWith("u1", "b1");
+    expect(store.exportBotDbCsv).toHaveBeenCalledWith("b1", "users");
+  });
+
+  it("rejects a missing session and a bad table name", async () => {
+    db.currentSessionUser.mockReturnValue(null);
+    expect(await errorCodeOf(exportBotDbCsv, { botId: "b1", table: "users" })).toBe("unauthorized");
+    db.currentSessionUser.mockReturnValue({ id: "u1" });
+    expect(await errorCodeOf(exportBotDbCsv, { botId: "b1", table: "  " })).toBe("invalidBotId");
+    expect(store.exportBotDbCsv).not.toHaveBeenCalled();
   });
 });
