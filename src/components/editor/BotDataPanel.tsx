@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Database,
+  Download,
   Plus,
   RefreshCw,
   Trash2,
@@ -16,6 +17,7 @@ import {
   addBotDbRow,
   BOT_DB_PAGE_SIZE,
   deleteBotDbRow,
+  exportBotDbCsv,
   getBotDbRows,
   getBotDbUsers,
   listBotDbTables,
@@ -23,6 +25,7 @@ import {
   type BotDbColumn,
   type BotDbRow,
 } from "@/lib/bot-data";
+import { downloadBlob } from "@/lib/download";
 import { localizeServerError, useTranslation } from "@/lib/i18n";
 import { botDataCopy } from "@/lib/i18n/bot-data-copy";
 import type { Flow } from "@/lib/flow";
@@ -166,6 +169,19 @@ export function BotDataPanel({ botId, flow, role, active }: Props) {
     onSuccess: (result) => {
       if (!result.ok) toast.error(c.saveFailed);
       refetchAll.current();
+    },
+    onError: (err) => toast.error(localizeServerError(err, t)),
+  });
+
+  const exportTable = useMutation({
+    mutationFn: () => exportBotDbCsv({ data: { botId, table: table as string } }),
+    onSuccess: (result) => {
+      if (!result.ok) {
+        toast.error(c.exportEmpty);
+        return;
+      }
+      downloadBlob(new Blob([result.csv], { type: "text/csv;charset=utf-8" }), result.filename);
+      toast.success(c.exported(result.rowCount));
     },
     onError: (err) => toast.error(localizeServerError(err, t)),
   });
@@ -456,6 +472,20 @@ export function BotDataPanel({ botId, flow, role, active }: Props) {
           <div className="flex items-center justify-between gap-2 border-t px-3 py-2 text-[11px] text-muted-foreground">
             <span>{total === 0 ? c.rowCount(0) : c.page(pageFrom, pageTo, total)}</span>
             <div className="flex items-center gap-2">
+              {table !== null && (
+                <button
+                  type="button"
+                  onClick={() => exportTable.mutate()}
+                  disabled={exportTable.isPending}
+                  title={c.exportCsv}
+                  className="flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold text-foreground hover:bg-secondary disabled:opacity-40"
+                >
+                  <Download
+                    className={cn("h-3.5 w-3.5", exportTable.isPending && "animate-pulse")}
+                  />
+                  {c.exportCsv}
+                </button>
+              )}
               {canEdit && exists && table !== null && (
                 <button
                   type="button"

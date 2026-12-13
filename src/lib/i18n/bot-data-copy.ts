@@ -18,6 +18,9 @@ export type BotDataCopy = {
   emptyRows: string;
   rowCount: (count: number) => string;
   addRow: string;
+  exportCsv: string;
+  exported: (count: number) => string;
+  exportEmpty: string;
   add: string;
   cancel: string;
   deleteRow: string;
@@ -49,6 +52,9 @@ const EN: BotDataCopy = {
   emptyRows: "No rows in this table",
   rowCount: (count) => (count === 1 ? "1 row" : `${count} rows`),
   addRow: "Add row",
+  exportCsv: "Download CSV",
+  exported: (count) => (count === 1 ? "Exported 1 row" : `Exported ${count} rows`),
+  exportEmpty: "Nothing to export: this table is empty or does not exist",
   add: "Add",
   cancel: "Cancel",
   deleteRow: "Delete row",
@@ -80,6 +86,9 @@ const RU: BotDataCopy = {
   emptyRows: "В этой таблице нет строк",
   rowCount: (count) => `${count} стр.`,
   addRow: "Добавить строку",
+  exportCsv: "Скачать CSV",
+  exported: (count) => `Строк выгружено: ${count}`,
+  exportEmpty: "Нечего выгружать: таблица пуста или её нет",
   add: "Добавить",
   cancel: "Отмена",
   deleteRow: "Удалить строку",
