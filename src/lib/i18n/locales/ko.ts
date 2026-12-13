@@ -796,6 +796,8 @@ export const ko: Translation = {
     permissionHost: "호스팅",
     permissionSecrets: "비밀",
     permissionInvite: "초대",
+    permissionData: "봇 데이터",
+    permissionPublish: "템플릿 게시",
     inviteLifetime: "초대 유효 기간",
     days: (days) => `${days} 일`,
     expires: "만료",

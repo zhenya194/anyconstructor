@@ -781,6 +781,8 @@ export const zh: Translation = {
     permissionHost: "托管",
     permissionSecrets: "密钥",
     permissionInvite: "邀请",
+    permissionData: "机器人数据",
+    permissionPublish: "发布模板",
     inviteLifetime: "邀请有效期",
     days: (days) => `${days} 天`,
     expires: "到期",

@@ -803,6 +803,8 @@ export const be: Translation = {
     permissionHost: "Хостынг",
     permissionSecrets: "Сакрэты",
     permissionInvite: "Запрашэнні",
+    permissionData: "Даныя бота",
+    permissionPublish: "Публікацыя шаблонаў",
     inviteLifetime: "Тэрмін дзеяння",
     days: (days) => `${days} дз.`,
     expires: "Сканчаецца",

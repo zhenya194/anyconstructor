@@ -814,6 +814,8 @@ export const tr: Translation = {
     permissionHost: "Barındırma",
     permissionSecrets: "Gizli anahtarlar",
     permissionInvite: "Davetler",
+    permissionData: "Bot verileri",
+    permissionPublish: "Şablon yayınla",
     inviteLifetime: "Davet süresi",
     days: (days) => `${days} gün`,
     expires: "Sona erer",

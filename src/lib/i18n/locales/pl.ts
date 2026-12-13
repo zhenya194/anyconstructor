@@ -815,6 +815,8 @@ export const pl: Translation = {
     permissionHost: "Hosting",
     permissionSecrets: "Sekrety",
     permissionInvite: "Zaproszenia",
+    permissionData: "Dane bota",
+    permissionPublish: "Publikowanie szablonów",
     inviteLifetime: "Czas zaproszenia",
     days: (days) => `${days} dni`,
     expires: "Wygasa",

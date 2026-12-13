@@ -807,6 +807,8 @@ export const hi: Translation = {
     permissionHost: "होस्टिंग",
     permissionSecrets: "सीक्रेट",
     permissionInvite: "आमंत्रण",
+    permissionData: "बॉट डेटा",
+    permissionPublish: "टेम्पलेट प्रकाशित करें",
     inviteLifetime: "आमंत्रण अवधि",
     days: (days) => `${days} दिन`,
     expires: "समाप्त होता है",
