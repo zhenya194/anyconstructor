@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { callServerFn, errorCodeOf } from "./helpers/server-fn";
 
@@ -33,6 +33,7 @@ vi.mock("@/lib/db.server", () => ({
   enforceRateLimit: vi.fn(),
   getBotVersion: vi.fn(),
   updateBotFlow: vi.fn(),
+  countUserHostedBots: vi.fn(() => 0),
 }));
 
 vi.mock("@/lib/hosting.server", () => ({
@@ -93,6 +94,11 @@ beforeEach(() => {
   vi.mocked(db.getBotSecretValues).mockReturnValue({} as never);
   vi.mocked(manager.readHostingState).mockResolvedValue(runtime as never);
   vi.mocked(manager.readHostingLog).mockResolvedValue("log tail" as never);
+  vi.mocked(db.countUserHostedBots).mockReturnValue(0);
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 describe("getBotHosting", () => {
@@ -175,6 +181,31 @@ describe("startBotHosting", () => {
     expect(manager.startHosting).toHaveBeenCalledWith(
       expect.objectContaining({ token: "987654321:zyxwvutsrq", mode: "polling" }),
     );
+  });
+
+  it("enforces the hosted-bot limit from the environment", async () => {
+    vi.stubEnv("MAX_HOSTED_BOTS_PER_USER", "1");
+    vi.mocked(db.countUserHostedBots).mockReturnValue(1);
+    expect(
+      await errorCodeOf(startBotHosting, {
+        botId: "b1",
+        flow: { commands: [] },
+        token: "123456789:abcdefghijk",
+      }),
+    ).toBe("hostingLimitExceeded");
+    expect(db.countUserHostedBots).toHaveBeenCalledWith("u1", "b1");
+    expect(manager.startHosting).not.toHaveBeenCalled();
+  });
+
+  it("lets an account restart its own running bot", async () => {
+    vi.stubEnv("MAX_HOSTED_BOTS_PER_USER", "1");
+    vi.mocked(db.countUserHostedBots).mockReturnValue(0);
+    await callServerFn(startBotHosting, {
+      botId: "b1",
+      flow: { commands: [] },
+      token: "123456789:abcdefghijk",
+    });
+    expect(manager.startHosting).toHaveBeenCalled();
   });
 
   it("requires a token", async () => {

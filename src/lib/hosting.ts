@@ -8,6 +8,7 @@ import { appError } from "./errors";
 import { checkFlowSize } from "./bots";
 import { parseFlow, flowSecretRefs, type Flow } from "./flow";
 import { HOSTING_START_LIMIT } from "./auth-rate";
+import { assertHostedBotQuota } from "./user-admin";
 
 export type HostingStatus = "stopped" | "starting" | "running" | "error";
 
@@ -235,6 +236,11 @@ export const startBotHosting = createServerFn({ method: "POST" })
 
     const manager = await import("./hosting.server");
     db.enforceRateLimit(`hosting-start:${user.id}`, HOSTING_START_LIMIT);
+
+    // Deployment-wide hosted-bot allowance from .env. The bot being (re)started
+    // does not take a slot, so restarting a running bot always works.
+    const { maxHostedBotsPerUser } = await import("./user-limits.server");
+    assertHostedBotQuota(db.countUserHostedBots(user.id, bot.id), maxHostedBotsPerUser());
 
     // A saved version runs exactly as it was snapshotted; the current flow comes
     // from the editor (even if autosave lagged) and replaces the saved draft.
