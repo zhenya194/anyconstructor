@@ -810,6 +810,8 @@ export const uk: Translation = {
     permissionHost: "Хостинг",
     permissionSecrets: "Секрети",
     permissionInvite: "Запрошення",
+    permissionData: "Дані бота",
+    permissionPublish: "Публікація шаблонів",
     inviteLifetime: "Термін дії",
     days: (days) => `${days} дн.`,
     expires: "Спливає",

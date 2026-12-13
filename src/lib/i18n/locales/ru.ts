@@ -801,6 +801,8 @@ export const ru: Translation = {
     permissionHost: "Хостинг",
     permissionSecrets: "Секреты",
     permissionInvite: "Приглашения",
+    permissionData: "Данные бота",
+    permissionPublish: "Публикация шаблонов",
     inviteLifetime: "Срок жизни",
     days: (days) => `${days} дн.`,
     expires: "Истекает",

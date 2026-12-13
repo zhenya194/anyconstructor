@@ -328,6 +328,8 @@ export interface Translation {
     permissionHost: string;
     permissionSecrets: string;
     permissionInvite: string;
+    permissionData: string;
+    permissionPublish: string;
     inviteLifetime: string;
     days: (days: number) => string;
     expires: string;

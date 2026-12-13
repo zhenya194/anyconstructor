@@ -834,6 +834,8 @@ export const pt: Translation = {
     permissionHost: "Hospedagem",
     permissionSecrets: "Segredos",
     permissionInvite: "Convites",
+    permissionData: "Dados do bot",
+    permissionPublish: "Publicar modelos",
     inviteLifetime: "Duração do convite",
     days: (days) => `${days} d.`,
     expires: "Expira",

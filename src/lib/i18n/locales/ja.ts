@@ -810,6 +810,8 @@ export const ja: Translation = {
     permissionHost: "ホスティング",
     permissionSecrets: "シークレット",
     permissionInvite: "招待",
+    permissionData: "ボットデータ",
+    permissionPublish: "テンプレート公開",
     inviteLifetime: "招待の有効期間",
     days: (days) => `${days} 日`,
     expires: "有効期限",
