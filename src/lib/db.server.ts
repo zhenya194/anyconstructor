@@ -454,6 +454,15 @@ const MIGRATIONS: string[] = [
   CREATE INDEX IF NOT EXISTS idx_bot_analytics_events_bot
     ON bot_analytics_events(bot_id, created_at);
   `,
+  `
+  -- Two more granular grants: reading the bot database and publishing a
+  -- template to the marketplace. Existing collaborators keep no access.
+  ALTER TABLE bot_collaborators ADD COLUMN can_data INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE bot_collaborators ADD COLUMN can_publish INTEGER NOT NULL DEFAULT 0;
+
+  ALTER TABLE bot_invites ADD COLUMN can_data INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE bot_invites ADD COLUMN can_publish INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 /**
@@ -1375,7 +1384,7 @@ export function listBots(userId: string): BotSummary[] {
   const shared = db
     .prepare(
       `SELECT b.id, b.user_id, b.name, b.platform, b.username, b.is_active, b.created_at, b.updated_at,
-              c.role, c.can_host, c.can_secrets, c.can_invite
+              c.role, c.can_host, c.can_secrets, c.can_invite, c.can_data, c.can_publish
        FROM bots b
        JOIN bot_collaborators c ON c.bot_id = b.id
        WHERE c.user_id = ?
@@ -1946,6 +1955,8 @@ type CollaboratorSettingsRow = {
   can_host: number;
   can_secrets: number;
   can_invite: number;
+  can_data: number;
+  can_publish: number;
 };
 
 function rowRole(row: { role: string }): CollaboratorRole {
@@ -1957,6 +1968,8 @@ function rowPermissions(row: CollaboratorSettingsRow): BotPermissions {
     host: row.can_host === 1,
     secrets: row.can_secrets === 1,
     invite: row.can_invite === 1,
+    data: row.can_data === 1,
+    publish: row.can_publish === 1,
   };
 }
 
@@ -1973,7 +1986,7 @@ export function getCollaboratorSettings(
 ): CollaboratorSettings | null {
   const row = db
     .prepare(
-      `SELECT role, can_host, can_secrets, can_invite
+      `SELECT role, can_host, can_secrets, can_invite, can_data, can_publish
        FROM bot_collaborators WHERE bot_id = ? AND user_id = ?`,
     )
     .get(botId, userId) as CollaboratorSettingsRow | undefined;
@@ -1990,13 +2003,15 @@ export function addCollaborator(
   const grants = invitePermissions(role, permissions);
   db.prepare(
     `INSERT INTO bot_collaborators
-       (id, bot_id, user_id, created_at, role, can_host, can_secrets, can_invite)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       (id, bot_id, user_id, created_at, role, can_host, can_secrets, can_invite, can_data, can_publish)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(bot_id, user_id) DO UPDATE SET
        role = excluded.role,
        can_host = excluded.can_host,
        can_secrets = excluded.can_secrets,
-       can_invite = excluded.can_invite`,
+       can_invite = excluded.can_invite,
+       can_data = excluded.can_data,
+       can_publish = excluded.can_publish`,
   ).run(
     randomUUID(),
     botId,
@@ -2006,6 +2021,8 @@ export function addCollaborator(
     grants.host ? 1 : 0,
     grants.secrets ? 1 : 0,
     grants.invite ? 1 : 0,
+    grants.data ? 1 : 0,
+    grants.publish ? 1 : 0,
   );
 }
 
@@ -2025,7 +2042,8 @@ export function updateCollaboratorSettings(
   const result = db
     .prepare(
       `UPDATE bot_collaborators
-       SET role = ?, can_host = ?, can_secrets = ?, can_invite = ?
+       SET role = ?, can_host = ?, can_secrets = ?, can_invite = ?,
+           can_data = ?, can_publish = ?
        WHERE bot_id = ? AND user_id = ?`,
     )
     .run(
@@ -2033,6 +2051,8 @@ export function updateCollaboratorSettings(
       permissions.host ? 1 : 0,
       permissions.secrets ? 1 : 0,
       permissions.invite ? 1 : 0,
+      permissions.data ? 1 : 0,
+      permissions.publish ? 1 : 0,
       botId,
       userId,
     );
@@ -2066,7 +2086,7 @@ export function listCollaborators(botId: string): Collaborator[] {
   const rows = db
     .prepare(
       `SELECT u.id, u.email, u.display_name, c.created_at,
-              c.role, c.can_host, c.can_secrets, c.can_invite
+              c.role, c.can_host, c.can_secrets, c.can_invite, c.can_data, c.can_publish
        FROM bot_collaborators c
        JOIN users u ON u.id = c.user_id
        WHERE c.bot_id = ?
@@ -2098,7 +2118,7 @@ export function listPendingInvites(botId: string): PendingInvite[] {
   const rows = db
     .prepare(
       `SELECT i.id, i.email, u.display_name, i.created_at, i.expires_at,
-              i.role, i.can_host, i.can_secrets, i.can_invite
+              i.role, i.can_host, i.can_secrets, i.can_invite, i.can_data, i.can_publish
        FROM bot_invites i
        LEFT JOIN users u ON u.email = i.email
        WHERE i.bot_id = ? AND i.accepted_at IS NULL
@@ -2231,6 +2251,8 @@ type InviteRow = {
   can_host: number;
   can_secrets: number;
   can_invite: number;
+  can_data: number;
+  can_publish: number;
 };
 
 function toInvitePreview(row: InviteRow): InvitePreview {
@@ -2250,7 +2272,7 @@ function toInvitePreview(row: InviteRow): InvitePreview {
 
 const INVITE_SELECT = `
   SELECT i.token, i.bot_id, i.email, i.accepted_at, i.created_at, i.expires_at,
-         i.role, i.can_host, i.can_secrets, i.can_invite,
+         i.role, i.can_host, i.can_secrets, i.can_invite, i.can_data, i.can_publish,
          b.name AS botName,
          COALESCE(NULLIF(u.display_name, ''), u.email) AS inviterName
   FROM bot_invites i
@@ -2270,8 +2292,8 @@ export function createInvite(
   db.prepare(
     `INSERT INTO bot_invites
        (id, token, bot_id, email, invited_by, created_at, expires_at,
-        role, can_host, can_secrets, can_invite)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        role, can_host, can_secrets, can_invite, can_data, can_publish)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     randomUUID(),
     token,
@@ -2284,6 +2306,8 @@ export function createInvite(
     options.permissions.host ? 1 : 0,
     options.permissions.secrets ? 1 : 0,
     options.permissions.invite ? 1 : 0,
+    options.permissions.data ? 1 : 0,
+    options.permissions.publish ? 1 : 0,
   );
   logBotAudit(botId, invitedBy, "collaborator_invited", email);
   return { token };
