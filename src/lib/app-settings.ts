@@ -10,6 +10,9 @@
  * This module is pure: parsing and defaults are shared with the admin UI and
  * tests. `app-settings.server.ts` adds the SQLite persistence.
  */
+import { DEFAULT_AI_SETTINGS, normalizeAiSettings, type AiSettings } from "./ai-providers";
+
+export type { AiProvider, AiSettings } from "./ai-providers";
 
 export type HostingSettings = {
   /** RSS ceiling for an aiogram bot, in MiB. */
@@ -42,9 +45,12 @@ export type AppSettings = {
   hosting: HostingSettings;
   /** Python interpreter for the shared bot virtualenv; empty = auto-detect. */
   pythonPath: string;
+  /** AI provider and model for the in-editor assistant. Keys stay in .env. */
+  ai: AiSettings;
 };
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
+  ai: DEFAULT_AI_SETTINGS,
   hosting: {
     telegramMemoryMb: 192,
     discordMemoryMb: 384,
@@ -169,5 +175,6 @@ export function normalizeAppSettings(value: unknown): AppSettings {
       webhookEnabled: bool(hosting["webhookEnabled"], d.webhookEnabled),
     },
     pythonPath: pythonPath.slice(0, 512),
+    ai: normalizeAiSettings(raw["ai"]),
   };
 }
