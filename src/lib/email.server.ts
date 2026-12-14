@@ -55,8 +55,9 @@ function getTransport(): Transporter {
   const user = process.env["SMTP_USER"]?.trim();
   const pass = process.env["SMTP_PASS"];
   const port = Number(process.env["SMTP_PORT"]) || 587;
+  // sendEmail only reaches this branch when SMTP_HOST and MAIL_FROM are set.
   transport = createTransport({
-    host: process.env["SMTP_HOST"]?.trim() ?? "",
+    host: process.env["SMTP_HOST"]!.trim(),
     port,
     secure: process.env["SMTP_SECURE"] === "1" || port === 465,
     ...(user ? { auth: { user, pass: pass ?? "" } } : {}),
