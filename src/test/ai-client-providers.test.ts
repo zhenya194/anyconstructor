@@ -37,7 +37,6 @@ describe("AI client providers", () => {
     delete process.env["ANTHROPIC_API_KEY"];
     delete process.env["OPENAI_API_KEY"];
     delete process.env["OPENROUTER_API_KEY"];
-    delete process.env["OPENROUTER_MODEL"];
     vi.stubGlobal("fetch", vi.fn());
   });
 
@@ -49,7 +48,6 @@ describe("AI client providers", () => {
     delete process.env["ANTHROPIC_API_KEY"];
     delete process.env["OPENAI_API_KEY"];
     delete process.env["OPENROUTER_API_KEY"];
-    delete process.env["OPENROUTER_MODEL"];
   });
 
   it("calls the Anthropic API with a forced tool when Claude is selected", async () => {

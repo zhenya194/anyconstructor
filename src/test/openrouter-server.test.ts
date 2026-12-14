@@ -28,7 +28,6 @@ const validAnswer = JSON.stringify({ reply: "hello", operations: [] });
 describe("openrouter client", () => {
   beforeEach(() => {
     delete process.env["OPENROUTER_API_KEY"];
-    delete process.env["OPENROUTER_MODEL"];
     vi.stubGlobal("fetch", vi.fn());
   });
 
@@ -37,7 +36,6 @@ describe("openrouter client", () => {
     for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
     vi.unstubAllGlobals();
     delete process.env["OPENROUTER_API_KEY"];
-    delete process.env["OPENROUTER_MODEL"];
   });
 
   it("sends the schema request and parses a fenced answer", async () => {
@@ -59,15 +57,8 @@ describe("openrouter client", () => {
     expect(body.provider).toEqual({ require_parameters: true });
   });
 
-  it("uses the model and key from the .env file when the env is empty", async () => {
-    useEnvFile(
-      [
-        "# comment",
-        "OPENROUTER_API_KEY='file-key'",
-        'OPENROUTER_MODEL="file/model"',
-        "OTHER=1",
-      ].join("\n"),
-    );
+  it("uses the key from the .env file when the env is empty", async () => {
+    useEnvFile(["# comment", "OPENROUTER_API_KEY='file-key'", "OTHER=1"].join("\n"));
     const fetchMock = vi.mocked(fetch);
     fetchMock.mockResolvedValueOnce(completion(validAnswer));
 
@@ -75,11 +66,25 @@ describe("openrouter client", () => {
 
     const [, init] = fetchMock.mock.calls[0]!;
     expect((init as RequestInit).headers).toMatchObject({ Authorization: "Bearer file-key" });
-    expect(JSON.parse(String((init as RequestInit).body)).model).toBe("file/model");
+    // The model comes only from the admin settings, never from the env file.
+    expect(JSON.parse(String((init as RequestInit).body)).model).toBe(DEFAULT_AI_MODEL);
+  });
+
+  it("ignores a model set in the environment or .env file", async () => {
+    useEnvFile(["OPENROUTER_API_KEY=plain-key", "OPENROUTER_MODEL=env/model"].join("\n"));
+    process.env["OPENROUTER_MODEL"] = "env/model";
+    const fetchMock = vi.mocked(fetch);
+    fetchMock.mockResolvedValueOnce(completion(validAnswer));
+
+    await generateAiResponse([{ role: "user", content: "hi" }]);
+
+    const [, init] = fetchMock.mock.calls[0]!;
+    expect(JSON.parse(String((init as RequestInit).body)).model).toBe(DEFAULT_AI_MODEL);
+    delete process.env["OPENROUTER_MODEL"];
   });
 
   it("reads unquoted values, skips empty ones and reads text parts", async () => {
-    useEnvFile(["OPENROUTER_API_KEY=plain-key", "OPENROUTER_MODEL="].join("\n"));
+    useEnvFile(["OPENROUTER_API_KEY=plain-key"].join("\n"));
     const fetchMock = vi.mocked(fetch);
     fetchMock.mockResolvedValueOnce(
       completion([{ text: validAnswer.slice(0, 10) }, validAnswer.slice(10)]),
@@ -93,21 +98,19 @@ describe("openrouter client", () => {
     expect(JSON.parse(String((init as RequestInit).body)).model).toBe(DEFAULT_AI_MODEL);
   });
 
-  it("treats an empty key or model in .env as missing", async () => {
-    useEnvFile(["OPENROUTER_API_KEY=", "OPENROUTER_MODEL=   "].join("\n"));
+  it("treats an empty key in .env as missing", async () => {
+    useEnvFile(["OPENROUTER_API_KEY="].join("\n"));
     await expect(generateAiResponse([{ role: "user", content: "hi" }])).rejects.toThrow(
       /aiNotConfigured/,
     );
 
     process.env["OPENROUTER_API_KEY"] = "key-123";
-    process.env["OPENROUTER_MODEL"] = "   ";
     const fetchMock = vi.mocked(fetch);
     fetchMock.mockResolvedValueOnce(completion(validAnswer));
     await generateAiResponse([{ role: "user", content: "hi" }]);
     expect(JSON.parse(String((fetchMock.mock.calls[0]![1] as RequestInit).body)).model).toBe(
       DEFAULT_AI_MODEL,
     );
-    delete process.env["OPENROUTER_MODEL"];
   });
 
   it("fails without a key when there is no readable .env", async () => {

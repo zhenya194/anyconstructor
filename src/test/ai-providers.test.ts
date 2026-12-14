@@ -69,15 +69,13 @@ describe("AI settings", () => {
     expect(normalizeAiSettings({ model: "x".repeat(400) }).model).toHaveLength(160);
   });
 
-  it("resolves the model: explicit, then the OpenRouter env override, then the default", () => {
-    expect(resolveAiModel({ provider: "claude", model: "custom" }, "ignored")).toBe("custom");
-    expect(resolveAiModel({ provider: "openrouter", model: "" }, "env/model")).toBe("env/model");
-    expect(resolveAiModel({ provider: "openrouter", model: "" }, "  ")).toBe(
+  it("resolves the model: explicit admin-panel choice, then the provider default", () => {
+    expect(resolveAiModel({ provider: "claude", model: "custom" })).toBe("custom");
+    expect(resolveAiModel({ provider: "claude", model: "  " })).toBe(AI_DEFAULT_MODELS.claude);
+    expect(resolveAiModel({ provider: "openrouter", model: "" })).toBe(
       AI_DEFAULT_MODELS.openrouter,
     );
-    expect(resolveAiModel({ provider: "openai", model: "" }, "env/model")).toBe(
-      AI_DEFAULT_MODELS.openai,
-    );
+    expect(resolveAiModel({ provider: "openai", model: "" })).toBe(AI_DEFAULT_MODELS.openai);
   });
 
   it("is part of the persisted application settings", () => {
