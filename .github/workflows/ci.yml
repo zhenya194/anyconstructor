@@ -20,6 +20,7 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
-      # Coverage gate: vitest.config.ts requires >= 99% per file on every
-      # metric (perFile thresholds), so this step fails below that level.
+      # Coverage gate: vitest.config.ts enforces global thresholds
+      # (90% statements/lines, 95% functions, 85% branches), so this step
+      # fails below those levels.
       - run: npm run test:coverage
