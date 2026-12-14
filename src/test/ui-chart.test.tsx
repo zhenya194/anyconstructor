@@ -95,7 +95,12 @@ describe("chart tooltip", () => {
     renderTooltip({ label: "March", nameKey: "dataKey" });
     expect(screen.getByText("March")).toBeInTheDocument();
     expect(screen.getByText("Desktop")).toBeInTheDocument();
-    expect(screen.getByText(/1\s200/)).toBeInTheDocument();
+    // The tooltip formats values with toLocaleString(), so the grouping
+    // separator depends on the runtime locale ("1,200" in en-US, "1 200" in
+    // ru-RU, ...). Build the expected string the same way and apply the same
+    // whitespace normalisation Testing Library uses before comparing.
+    const formatted = (1200).toLocaleString().replace(/\s+/g, " ");
+    expect(screen.getByText(formatted)).toBeInTheDocument();
   });
 
   it("renders a custom icon and hides the indicator", () => {
