@@ -77,8 +77,19 @@ function wrap(ui: React.ReactNode) {
   );
 }
 
-function renderPanel(role: "owner" | "viewer" = "owner") {
-  return wrap(<BotDataPanel botId="b1" flow={flow} role={role} active />);
+function renderPanel(
+  role: "owner" | "viewer" = "owner",
+  onSchemaChange: (change: unknown) => boolean = () => true,
+) {
+  return wrap(
+    <BotDataPanel
+      botId="b1"
+      flow={flow}
+      role={role}
+      active
+      onSchemaChange={onSchemaChange as never}
+    />,
+  );
 }
 
 beforeEach(() => {
@@ -201,6 +212,80 @@ describe("BotDataPanel", () => {
     expect(screen.getByText("Viewers cannot edit the data")).toBeInTheDocument();
     fireEvent.click(screen.getByText("Ann"));
     expect(screen.queryByLabelText("name")).not.toBeInTheDocument();
+  });
+
+  it("creates a table from the panel and sends it to the flow", async () => {
+    const onSchemaChange = vi.fn(() => true);
+    renderPanel("owner", onSchemaChange);
+    fireEvent.click(await screen.findByRole("button", { name: "New table" }));
+    fireEvent.change(screen.getByLabelText("Table name"), { target: { value: "scores" } });
+    fireEvent.change(screen.getByLabelText("Column 1"), { target: { value: "points" } });
+    fireEvent.change(screen.getByLabelText("Column 1 type"), { target: { value: "integer" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save table" }));
+    expect(onSchemaChange).toHaveBeenCalledWith({
+      kind: "create",
+      table: { name: "scores", columns: [{ name: "points", type: "integer" }] },
+    });
+    expect(toast.success).toHaveBeenCalledWith("Table «scores» added");
+  });
+
+  it("shows a validation error instead of an unnamed table", async () => {
+    const onSchemaChange = vi.fn(() => true);
+    renderPanel("owner", onSchemaChange);
+    fireEvent.click(await screen.findByRole("button", { name: "New table" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save table" }));
+    expect(onSchemaChange).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith("Give the table a name and at least one named column");
+  });
+
+  it("edits the selected table schema", async () => {
+    const onSchemaChange = vi.fn(() => true);
+    renderPanel("owner", onSchemaChange);
+    fireEvent.click(await screen.findByRole("button", { name: "Edit table" }));
+    const name = screen.getByLabelText("Table name") as HTMLInputElement;
+    expect(name.value).toBe("users");
+    fireEvent.change(name, { target: { value: "members" } });
+    fireEvent.click(screen.getByRole("button", { name: /Add column/ }));
+    fireEvent.change(screen.getByLabelText("Column 2"), { target: { value: "score" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save table" }));
+    expect(onSchemaChange).toHaveBeenCalledWith({
+      kind: "replace",
+      from: "users",
+      table: {
+        name: "members",
+        columns: [
+          { name: "name", type: "text" },
+          { name: "score", type: "text" },
+        ],
+      },
+    });
+  });
+
+  it("deletes a table after confirmation", async () => {
+    const onSchemaChange = vi.fn(() => true);
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    renderPanel("owner", onSchemaChange);
+    fireEvent.click(await screen.findByRole("button", { name: "Delete table" }));
+    expect(onSchemaChange).toHaveBeenCalledWith({ kind: "delete", name: "users" });
+    expect(confirm).toHaveBeenCalled();
+    confirm.mockRestore();
+  });
+
+  it("reports a refused schema change", async () => {
+    renderPanel("owner", () => false);
+    fireEvent.click(await screen.findByRole("button", { name: "New table" }));
+    fireEvent.change(screen.getByLabelText("Table name"), { target: { value: "users" } });
+    fireEvent.change(screen.getByLabelText("Column 1"), { target: { value: "name" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save table" }));
+    expect(toast.error).toHaveBeenCalledWith("Could not change the table");
+  });
+
+  it("hides the table management from viewers", async () => {
+    renderPanel("viewer");
+    expect(await screen.findByText("Ann")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "New table" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit table" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete table" })).not.toBeInTheDocument();
   });
 
   it("shows the declared tables when the bot database does not exist yet", async () => {
