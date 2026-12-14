@@ -27,10 +27,10 @@ describe("router factory", () => {
       defaultPreloadStaleTime: 0,
     });
 
-    const context = hoisted.options?.context as { queryClient: unknown };
+    const context = hoisted.options?.["context"] as { queryClient: unknown };
     expect(context.queryClient).toBeDefined();
-    expect((first.options.context as { queryClient: unknown }).queryClient).not.toBe(
-      (second.options.context as { queryClient: unknown }).queryClient,
+    expect((first.options["context"] as { queryClient: unknown }).queryClient).not.toBe(
+      (second.options["context"] as { queryClient: unknown }).queryClient,
     );
   });
 });

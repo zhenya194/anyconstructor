@@ -150,7 +150,7 @@ describe("scroll area", () => {
 describe("resizable panels", () => {
   it("renders two panels and a handle with a grip", () => {
     const { container } = render(
-      <ResizablePanelGroup direction="horizontal">
+      <ResizablePanelGroup orientation="horizontal">
         <ResizablePanel defaultSize={50}>
           <div>Left panel</div>
         </ResizablePanel>
@@ -387,7 +387,11 @@ describe("useIsMobile", () => {
     const { result, unmount } = renderHook(() => useIsMobile());
     expect(result.current).toBe(true);
 
-    Object.defineProperty(window, "innerWidth", { writable: true, configurable: true, value: 1200 });
+    Object.defineProperty(window, "innerWidth", {
+      writable: true,
+      configurable: true,
+      value: 1200,
+    });
     act(() => listeners.forEach((cb) => cb()));
     expect(result.current).toBe(false);
 

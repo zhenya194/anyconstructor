@@ -24,9 +24,8 @@ vi.mock("embla-carousel-react", async () => {
 });
 
 // Import after the mock so the component picks up the fake hook.
-const { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } = await import(
-  "@/components/ui/carousel"
-);
+const { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious } =
+  await import("@/components/ui/carousel");
 
 function makeApi(overrides: Partial<FakeApi> = {}): FakeApi & {
   scrollPrev: ReturnType<typeof vi.fn>;
@@ -38,7 +37,7 @@ function makeApi(overrides: Partial<FakeApi> = {}): FakeApi & {
     canScrollNext: () => false,
     scrollPrev: vi.fn(),
     scrollNext: vi.fn(),
-    on: (name, cb) => {
+    on: (name: string, cb: (api: FakeApi) => void) => {
       hoisted.handlers[name] = cb;
     },
     off: vi.fn(),
@@ -68,8 +67,8 @@ describe("carousel", () => {
     renderCarousel({ setApi, opts: { loop: true }, plugins: [] });
 
     expect(setApi).toHaveBeenCalledWith(api);
-    expect(hoisted.handlers.reInit).toBeDefined();
-    expect(hoisted.handlers.select).toBeDefined();
+    expect(hoisted.handlers["reInit"]).toBeDefined();
+    expect(hoisted.handlers["select"]).toBeDefined();
 
     expect(screen.getByRole("button", { name: "Previous slide" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Next slide" })).toBeEnabled();
@@ -93,7 +92,9 @@ describe("carousel", () => {
 
     const { unmount } = renderCarousel();
     act(() => {
-      hoisted.handlers.select!(makeApi({ canScrollPrev: () => false, canScrollNext: () => true }));
+      hoisted.handlers["select"]!(
+        makeApi({ canScrollPrev: () => false, canScrollNext: () => true }),
+      );
     });
 
     expect(screen.getByRole("button", { name: "Previous slide" })).toBeDisabled();
@@ -119,16 +120,14 @@ describe("carousel", () => {
     hoisted.state.api = null;
     renderCarousel({ orientation: "vertical" });
     expect(screen.getAllByRole("group")).toHaveLength(2);
-    expect(screen.getByRole("button", { name: "Previous slide" }).className).toContain(
-      "rotate-90",
-    );
+    expect(screen.getByRole("button", { name: "Previous slide" }).className).toContain("rotate-90");
   });
 
   it("ignores select events without an api and derives the orientation from the axis", () => {
     hoisted.state.api = makeApi();
     renderCarousel();
 
-    act(() => hoisted.handlers.select!(undefined as never));
+    act(() => hoisted.handlers["select"]!(undefined as never));
     expect(screen.getByText("First slide")).toBeInTheDocument();
 
     const { rerender } = render(

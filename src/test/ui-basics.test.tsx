@@ -261,7 +261,7 @@ describe("alert", () => {
     );
     const alerts = screen.getAllByRole("alert");
     expect(alerts).toHaveLength(2);
-    expect(alerts[1].className).toContain("extra");
+    expect(alerts[1]!.className).toContain("extra");
     expect(screen.getByText("Heads up")).toBeInTheDocument();
   });
 });
@@ -270,7 +270,10 @@ describe("avatar", () => {
   it("renders an image and a fallback", () => {
     render(
       <Avatar className="avatar-extra">
-        <AvatarImage src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="me" />
+        <AvatarImage
+          src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+          alt="me"
+        />
         <AvatarFallback>AB</AvatarFallback>
       </Avatar>,
     );

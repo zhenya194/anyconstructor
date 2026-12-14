@@ -26,10 +26,19 @@ const config = {
   bareTheme: { label: "Bare", theme: { light: "#abc", dark: "" } },
 } as const;
 
-type PayloadItem = Parameters<typeof ChartTooltipContent>[0]["payload"];
+type TooltipProps = React.ComponentProps<typeof ChartTooltipContent>;
+type PayloadItem = NonNullable<TooltipProps["payload"]>;
+type LegendPayload = NonNullable<React.ComponentProps<typeof ChartLegendContent>["payload"]>;
 
 const payload = [
-  { dataKey: "desktop", name: "Desktop", value: 1200, type: "line", color: "#f00", payload: { fill: "#f00" } },
+  {
+    dataKey: "desktop",
+    name: "Desktop",
+    value: 1200,
+    type: "line",
+    color: "#f00",
+    payload: { fill: "#f00" },
+  },
   { dataKey: "mobile", name: "Mobile", value: 800, type: "none", color: "#0f0", payload: {} },
   { name: "plain", value: 0, type: "line", payload: {} },
 ] as unknown as PayloadItem;
@@ -37,8 +46,10 @@ const payload = [
 function renderTooltip(props: Record<string, unknown> = {}) {
   return render(
     <ChartContainer config={config}>
-      <div>chart body</div>
-      <ChartTooltipContent active payload={payload} {...props} />
+      <div>
+        chart body
+        <ChartTooltipContent active payload={payload} {...props} />
+      </div>
     </ChartContainer>,
   );
 }
@@ -72,7 +83,9 @@ describe("chart container", () => {
 
   it("throws when the tooltip is used outside a container", () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-    expect(() => render(<ChartTooltipContent active payload={payload} />)).toThrow(/ChartContainer/);
+    expect(() => render(<ChartTooltipContent active payload={payload} />)).toThrow(
+      /ChartContainer/,
+    );
     spy.mockRestore();
   });
 });
@@ -133,7 +146,7 @@ describe("chart tooltip", () => {
 
     rerender(
       <ChartContainer config={config}>
-        <ChartTooltipContent active payload={undefined} />
+        <ChartTooltipContent active />
       </ChartContainer>,
     );
     expect(screen.queryByText("Desktop")).toBeNull();
@@ -195,7 +208,7 @@ describe("chart legend", () => {
       { value: "Desktop", dataKey: "desktop", color: "#f00", type: "line" },
       { value: "Mobile", dataKey: "mobile", color: "#0f0", type: "line" },
       { value: "Hidden", dataKey: "hidden", color: "#00f", type: "none" },
-    ] as unknown as Parameters<typeof ChartLegendContent>[0]["payload"];
+    ] as unknown as LegendPayload;
 
     render(
       <ChartContainer config={withIcon}>
@@ -210,7 +223,7 @@ describe("chart legend", () => {
   it("renders plain swatches and hides icons", () => {
     const legendPayload = [
       { value: "Desktop", dataKey: "desktop", color: "#f00" },
-    ] as unknown as Parameters<typeof ChartLegendContent>[0]["payload"];
+    ] as unknown as LegendPayload;
 
     const { container } = render(
       <ChartContainer config={config}>
@@ -221,9 +234,7 @@ describe("chart legend", () => {
   });
 
   it("skips primitive legend entries", () => {
-    const legendPayload = ["raw", "other"] as unknown as Parameters<
-      typeof ChartLegendContent
-    >[0]["payload"];
+    const legendPayload = ["raw", "other"] as unknown as LegendPayload;
     const { container } = render(
       <ChartContainer config={config}>
         <ChartLegendContent payload={legendPayload} />

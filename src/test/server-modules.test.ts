@@ -9,11 +9,8 @@ const hoisted = vi.hoisted(() => ({
   start: {
     middleware: undefined as ((ctx: unknown) => Promise<unknown>) | undefined,
     csrfOptions: undefined as { filter?: (ctx: unknown) => boolean } | undefined,
-    config: undefined as
-      | { requestMiddleware?: unknown[]; [key: string]: unknown }
-      | undefined,
+    config: undefined as { requestMiddleware?: unknown[]; [key: string]: unknown } | undefined,
   },
-
 }));
 
 vi.mock("@tanstack/react-start/server", () => ({
@@ -40,8 +37,11 @@ vi.mock("@tanstack/react-start", () => ({
   },
 }));
 
-
-import { getAppSettings, resetAppSettingsCache, updateAppSettings } from "@/lib/app-settings.server";
+import {
+  getAppSettings,
+  resetAppSettingsCache,
+  updateAppSettings,
+} from "@/lib/app-settings.server";
 import { describeError, consumeCapturedError, runWithErrorCapture } from "@/lib/error-capture";
 import { renderErrorPage } from "@/lib/error-page";
 import { botDataCopy } from "@/lib/i18n/bot-data-copy";
@@ -49,14 +49,16 @@ import { hostingMail } from "@/lib/i18n/hosting-mail";
 import { mailStrings } from "@/lib/i18n/server-mail";
 import { getLegalContent } from "@/lib/legal";
 import { templateCopy } from "@/lib/template-copy";
-import { acceptLanguageLocale, storedContentLocale, userContentLocale } from "@/lib/server-locale.server";
+import {
+  acceptLanguageLocale,
+  storedContentLocale,
+  userContentLocale,
+} from "@/lib/server-locale.server";
 
 describe("legal content", () => {
   it("returns the matching document and falls back to English", () => {
     expect(getLegalContent("ru").privacy.title).not.toBe(getLegalContent("en").privacy.title);
-    expect(getLegalContent("de" as never).privacy.title).toBe(
-      getLegalContent("en").privacy.title,
-    );
+    expect(getLegalContent("de" as never).privacy.title).toBe(getLegalContent("en").privacy.title);
     expect(getLegalContent("en").terms.sections.length).toBeGreaterThan(0);
   });
 });
@@ -67,9 +69,7 @@ describe("template copy", () => {
     expect(templateCopy("xx" as never).faq.paymentTrigger).toBe(
       templateCopy("en").faq.paymentTrigger,
     );
-    expect(templateCopy(undefined).faq.paymentTrigger).toBe(
-      templateCopy("en").faq.paymentTrigger,
-    );
+    expect(templateCopy(undefined).faq.paymentTrigger).toBe(templateCopy("en").faq.paymentTrigger);
     expect(templateCopy(null).feedback.thanks).toBe(templateCopy("en").feedback.thanks);
   });
 });
@@ -96,7 +96,9 @@ describe("hosting mail copy", () => {
 
     const other = hostingMail("de", "recovered", "Helper", "detail", "link");
     expect(other.subject).toBe(hostingMail("en", "recovered", "Helper", "detail", "link").subject);
-    expect(hostingMail(undefined, "unhealthy", "Helper", "detail", "link").text).toContain("detail");
+    expect(hostingMail(undefined, "unhealthy", "Helper", "detail", "link").text).toContain(
+      "detail",
+    );
   });
 });
 
@@ -208,7 +210,7 @@ describe("error capture", () => {
     expect(describeError({ a: 1 })).toBe(JSON.stringify({ a: 1 }));
 
     const circular: Record<string, unknown> = {};
-    circular.self = circular;
+    circular["self"] = circular;
     expect(describeError(circular)).toContain("object Object");
     expect(describeError(() => "fn")).toContain("fn");
 
@@ -287,4 +289,3 @@ describe("start instance", () => {
     expect(response.headers.get("content-type")).toContain("text/html");
   });
 });
-
