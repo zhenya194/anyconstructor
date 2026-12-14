@@ -36,6 +36,26 @@ export type BotDataCopy = {
   next: string;
   tableLabel: string;
   columnsCount: (count: number) => string;
+  newTable: string;
+  editTable: string;
+  deleteTable: string;
+  deleteTableConfirm: string;
+  tableName: string;
+  tableNamePlaceholder: string;
+  columnName: string;
+  columnNamePlaceholder: string;
+  addColumn: string;
+  removeColumn: string;
+  saveTable: string;
+  typeText: string;
+  typeInteger: string;
+  typeReal: string;
+  tableCreated: (name: string) => string;
+  tableUpdated: (name: string) => string;
+  tableDeleted: (name: string) => string;
+  tableSaveFailed: string;
+  schemaInvalid: string;
+  schemaHint: string;
 };
 
 const EN: BotDataCopy = {
@@ -70,6 +90,28 @@ const EN: BotDataCopy = {
   next: "Next page",
   tableLabel: "Tables",
   columnsCount: (count) => (count === 1 ? "1 column" : `${count} columns`),
+  newTable: "New table",
+  editTable: "Edit table",
+  deleteTable: "Delete table",
+  deleteTableConfirm:
+    "Delete this table from the project? The bot will stop creating it at its next start.",
+  tableName: "Table name",
+  tableNamePlaceholder: "table_name",
+  columnName: "Column",
+  columnNamePlaceholder: "column_name",
+  addColumn: "Add column",
+  removeColumn: "Remove column",
+  saveTable: "Save table",
+  typeText: "Text",
+  typeInteger: "Integer",
+  typeReal: "Real",
+  tableCreated: (name) => `Table «${name}» added`,
+  tableUpdated: (name) => `Table «${name}» saved`,
+  tableDeleted: (name) => `Table «${name}» deleted`,
+  tableSaveFailed: "Could not change the table",
+  schemaInvalid: "Give the table a name and at least one named column",
+  schemaHint:
+    "The tables come from the «Database» init block. Changes are saved with the project, and the bot creates the tables at its next start.",
 };
 
 const RU: BotDataCopy = {
@@ -104,6 +146,28 @@ const RU: BotDataCopy = {
   next: "Следующая страница",
   tableLabel: "Таблицы",
   columnsCount: (count) => `${count} столб.`,
+  newTable: "Новая таблица",
+  editTable: "Изменить таблицу",
+  deleteTable: "Удалить таблицу",
+  deleteTableConfirm:
+    "Удалить таблицу из проекта? При следующем запуске бот перестанет её создавать.",
+  tableName: "Имя таблицы",
+  tableNamePlaceholder: "table_name",
+  columnName: "Столбец",
+  columnNamePlaceholder: "column_name",
+  addColumn: "Добавить столбец",
+  removeColumn: "Удалить столбец",
+  saveTable: "Сохранить таблицу",
+  typeText: "Текст",
+  typeInteger: "Целое",
+  typeReal: "Дробное",
+  tableCreated: (name) => `Таблица «${name}» добавлена`,
+  tableUpdated: (name) => `Таблица «${name}» сохранена`,
+  tableDeleted: (name) => `Таблица «${name}» удалена`,
+  tableSaveFailed: "Не удалось изменить таблицу",
+  schemaInvalid: "Укажите имя таблицы и хотя бы один именованный столбец",
+  schemaHint:
+    "Таблицы задаёт блок «Инициализация: База данных». Изменения сохраняются вместе с проектом, а таблицы бот создаёт при следующем запуске.",
 };
 
 export function botDataCopy(locale: Locale | string | null | undefined): BotDataCopy {

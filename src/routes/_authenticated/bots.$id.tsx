@@ -65,6 +65,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import {
   appendCell,
+  applyDbSchemaChange,
   blockContainsId,
   blockFootprint,
   blockPixelSize,
@@ -112,6 +113,7 @@ import {
   type Platform,
   type TriggerKind,
   type ClipboardItem,
+  type DbSchemaChange,
 } from "@/lib/flow";
 import {
   DND,
@@ -1385,6 +1387,18 @@ function Editor() {
     setSelId(target);
   }
 
+  /**
+   * Table schema changes from the «Данные» panel: they edit the «Database» init
+   * block, so they take one undo step and are saved with the flow. A refused
+   * change (duplicate name, no columns) leaves the flow and its dirty flag alone.
+   */
+  function changeDbSchema(change: DbSchemaChange): boolean {
+    const probe = structuredClone(flowRef.current);
+    if (!applyDbSchemaChange(probe, change)) return false;
+    update(() => probe);
+    return true;
+  }
+
   function addInit(type: InitBlockType, cell?: Cell) {
     if (!initBlockSupportedOn(type, currentPlatform())) return;
     update((f) => {
@@ -2328,6 +2342,7 @@ function Editor() {
             flushPendingChanges={flushPendingChanges}
             onHostVersion={requestHostVersion}
             onRestoreVersion={restoreVersion}
+            onSchemaChange={changeDbSchema}
           />
         </div>
 

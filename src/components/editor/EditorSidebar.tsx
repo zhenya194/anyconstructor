@@ -15,6 +15,7 @@ import { useTranslation } from "@/lib/i18n";
 import { botDataCopy } from "@/lib/i18n/bot-data-copy";
 import { cn } from "@/lib/utils";
 import type { Flow, Platform } from "@/lib/flow";
+import type { DbSchemaChange } from "@/lib/flow";
 import type { HostingState } from "@/lib/hosting";
 import type { BotPermissions, BotRole } from "@/lib/roles";
 import { EditorPreview } from "./EditorPreview";
@@ -57,6 +58,7 @@ export function EditorSidebar({
   flushPendingChanges,
   onHostVersion,
   onRestoreVersion,
+  onSchemaChange,
 }: {
   flow: Flow;
   previewId: string | undefined;
@@ -79,6 +81,8 @@ export function EditorSidebar({
   onHostVersion: (target: VersionHostTarget) => void;
   /** Replaces the editor flow with a saved snapshot (one undo step, not saved yet). */
   onRestoreVersion: (flow: Flow) => void;
+  /** Applies a table schema change from the «Данные» tab (one undo step). */
+  onSchemaChange?: (change: DbSchemaChange) => boolean;
 }) {
   const { t, locale } = useTranslation();
   const botData = botDataCopy(locale);
@@ -161,7 +165,13 @@ export function EditorSidebar({
         <EditorSandbox flow={flow} platform={platform} botId={botId} />
       </div>
       <div className={cn("flex min-h-0 flex-1 flex-col", tab !== "data" && "hidden")}>
-        <BotDataPanel botId={botId} flow={flow} role={role} active={tab === "data"} />
+        <BotDataPanel
+          botId={botId}
+          flow={flow}
+          role={role}
+          active={tab === "data"}
+          onSchemaChange={onSchemaChange}
+        />
       </div>
       <div className={cn("flex min-h-0 flex-1 flex-col", tab !== "collab" && "hidden")}>
         <CollaboratorsPanel botId={botId} role={role} permissions={permissions} />
