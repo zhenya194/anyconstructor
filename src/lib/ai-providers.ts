@@ -33,8 +33,8 @@ export const AI_PROVIDER_ENV: Record<AiProvider, string> = {
 };
 
 /**
- * Fallback model per provider. OpenRouter keeps the slug the project used
- * before providers were selectable; OPENROUTER_MODEL still overrides it.
+ * Fallback model per provider. The model is chosen only in the admin panel;
+ * the environment holds no model override.
  */
 export const AI_DEFAULT_MODELS: Record<AiProvider, string> = {
   claude: "claude-sonnet-4-5",
@@ -110,13 +110,9 @@ export function normalizeAiSettings(value: unknown): AiSettings {
   return { provider, model };
 }
 
-/** Model sent to the API: explicit choice first, then the provider default. */
-export function resolveAiModel(settings: AiSettings, envModel?: string | null): string {
+/** Model sent to the API: explicit admin-panel choice first, then the provider default. */
+export function resolveAiModel(settings: AiSettings): string {
   const explicit = settings.model.trim();
   if (explicit) return explicit;
-  if (settings.provider === "openrouter") {
-    const fromEnv = envModel?.trim();
-    if (fromEnv) return fromEnv;
-  }
   return AI_DEFAULT_MODELS[settings.provider];
 }

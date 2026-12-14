@@ -3,8 +3,8 @@
 // API keys) into the client bundle.
 //
 // Three providers are supported: Anthropic (Claude), OpenAI and OpenRouter.
-// The provider and model come from the admin panel settings; the API keys
-// come only from the environment / .env file.
+// The provider and model come only from the admin panel settings; the API
+// keys come only from the environment / .env file.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { z } from "zod";
@@ -230,10 +230,10 @@ async function callProvider(messages: ChatMessage[], config?: AiRequestConfig): 
   const provider: AiProvider = isAiProvider(config?.provider) ? config.provider : "openrouter";
   const apiKey = apiKeyFor(provider);
   if (!apiKey) throw appError("aiNotConfigured");
-  const model = resolveAiModel(
-    { provider, model: typeof config?.model === "string" ? config.model : "" },
-    provider === "openrouter" ? readEnvVar("OPENROUTER_MODEL") : null,
-  );
+  const model = resolveAiModel({
+    provider,
+    model: typeof config?.model === "string" ? config.model : "",
+  });
 
   let url: string;
   let headers: Record<string, string>;
