@@ -39,6 +39,14 @@ export type HostingCopy = {
     webhookEnabled: string;
     pythonPath: string;
     pythonHint: string;
+    aiTitle: string;
+    aiHint: string;
+    aiProvider: string;
+    aiModel: string;
+    aiModelDefault: string;
+    aiModelHint: string;
+    aiFree: string;
+    aiPaid: string;
     monitorTitle: string;
     monitorHint: string;
     empty: string;
@@ -96,6 +104,14 @@ const EN: HostingCopy = {
     webhookEnabled: "Allow Telegram webhook mode",
     pythonPath: "Python interpreter",
     pythonHint: "Empty = auto-detect (python3 / python).",
+    aiTitle: "AI assistant",
+    aiHint: "Provider and model for the in-editor assistant. API keys are set in .env only.",
+    aiProvider: "Provider",
+    aiModel: "Model",
+    aiModelDefault: "Provider default",
+    aiModelHint: "Free OpenRouter models are listed first.",
+    aiFree: "Free",
+    aiPaid: "Paid",
     monitorTitle: "Hosted bots",
     monitorHint: "Live status, health checks, restarts and log volume per bot.",
     empty: "No bots have been hosted yet.",
@@ -153,6 +169,14 @@ const RU: HostingCopy = {
     webhookEnabled: "Разрешить webhook для Telegram",
     pythonPath: "Интерпретатор Python",
     pythonHint: "Пусто — автоопределение (python3 / python).",
+    aiTitle: "ИИ-ассистент",
+    aiHint: "Провайдер и модель для ассистента в редакторе. API-ключи задаются только в .env.",
+    aiProvider: "Провайдер",
+    aiModel: "Модель",
+    aiModelDefault: "Модель провайдера по умолчанию",
+    aiModelHint: "Бесплатные модели OpenRouter идут первыми.",
+    aiFree: "Бесплатно",
+    aiPaid: "Платно",
     monitorTitle: "Боты на хостинге",
     monitorHint: "Статус, health-check, перезапуски и объём логов по каждому боту.",
     empty: "Пока никто не запускал ботов на хостинге.",

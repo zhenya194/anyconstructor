@@ -829,6 +829,42 @@ describe("admin extra states", () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalled());
   });
 
+  it("picks the AI provider and lists free OpenRouter models first", async () => {
+    vi.mocked(adminApi.getHostingAdminData).mockResolvedValue({
+      settings: { ...settingsFixture, ai: { provider: "openrouter", model: "" } },
+      hostings: [],
+      alerts: [],
+    } as never);
+    vi.mocked(adminApi.listTemplateReviews).mockResolvedValue([] as never);
+    vi.mocked(adminApi.saveHostingSettings).mockResolvedValue({ ok: true } as never);
+
+    renderPage(AdminRoute.options.component);
+
+    const [providerSelect, modelSelect] = await screen.findAllByRole("combobox");
+    expect(providerSelect).toHaveValue("openrouter");
+
+    // The provider-default option comes first, then free models, then paid ones.
+    const options = within(modelSelect!).getAllByRole("option").slice(1);
+    const freeIndex = options.findIndex((option) => option.textContent?.includes("Free"));
+    const paidIndex = options.findIndex((option) => option.textContent?.includes("Paid"));
+    expect(freeIndex).toBe(0);
+    expect(paidIndex).toBeGreaterThan(freeIndex);
+
+    fireEvent.change(providerSelect!, { target: { value: "claude" } });
+    expect(modelSelect).toHaveValue("");
+    expect(within(modelSelect!).queryByText(/DeepSeek/)).toBeNull();
+    expect(screen.getByText(/Claude Sonnet 4\.5/)).toBeInTheDocument();
+    expect(screen.getByText("ANTHROPIC_API_KEY")).toBeInTheDocument();
+
+    fireEvent.change(modelSelect!, { target: { value: "claude-opus-4-1" } });
+    fireEvent.click(screen.getByRole("button", { name: hostingCopy("en").admin.save }));
+    await waitFor(() =>
+      expect(adminApi.saveHostingSettings).toHaveBeenCalledWith({
+        data: { ...settingsFixture, ai: { provider: "claude", model: "claude-opus-4-1" } },
+      }),
+    );
+  });
+
   it("redirects non-admins in beforeLoad", () => {
     expect(() =>
       (AdminRoute.options.beforeLoad as (ctx: unknown) => unknown)({

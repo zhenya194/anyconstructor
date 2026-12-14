@@ -11,6 +11,12 @@ import {
   type TemplateReview,
 } from "@/lib/admin";
 import type { AppSettings } from "@/lib/app-settings";
+import {
+  AI_PROVIDERS,
+  AI_PROVIDER_ENV,
+  DEFAULT_AI_SETTINGS,
+  modelsForProvider,
+} from "@/lib/ai-providers";
 import { AdminUsersPanel } from "@/components/AdminUsersPanel";
 import { PlatformBadges } from "@/components/PlatformPicker";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -93,7 +99,12 @@ function SettingsForm({
     key: K,
     value: AppSettings["hosting"][K],
   ) => setDraft((d) => ({ ...d, hosting: { ...d.hosting, [key]: value } }));
+  const chooseProvider = (provider: AppSettings["ai"]["provider"]) =>
+    setDraft((d) => ({ ...d, ai: { provider, model: "" } }));
   const a = copy.admin;
+  // Older stored settings may predate the AI section.
+  const ai = draft.ai ?? DEFAULT_AI_SETTINGS;
+  const modelOptions = modelsForProvider(ai.provider);
 
   return (
     <section className="mt-8 rounded-2xl border bg-card p-5">
@@ -165,6 +176,49 @@ function SettingsForm({
           />
           <span className="mt-1 block text-xs text-muted-foreground">{a.pythonHint}</span>
         </label>
+      </div>
+      <div className="mt-6 border-t pt-4">
+        <h3 className="font-semibold">{a.aiTitle}</h3>
+        <p className="mt-1 text-sm text-muted-foreground">{a.aiHint}</p>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <label className="block text-sm">
+            <span className="text-muted-foreground">{a.aiProvider}</span>
+            <select
+              value={ai.provider}
+              onChange={(e) => chooseProvider(e.target.value as AppSettings["ai"]["provider"])}
+              className="mt-1 w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
+            >
+              {AI_PROVIDERS.map((provider) => (
+                <option key={provider} value={provider}>
+                  {provider === "claude"
+                    ? "Claude"
+                    : provider === "openai"
+                      ? "OpenAI"
+                      : "OpenRouter"}
+                </option>
+              ))}
+            </select>
+            <span className="mt-1 block text-xs text-muted-foreground">
+              {AI_PROVIDER_ENV[ai.provider]}
+            </span>
+          </label>
+          <label className="block text-sm">
+            <span className="text-muted-foreground">{a.aiModel}</span>
+            <select
+              value={ai.model}
+              onChange={(e) => setDraft((d) => ({ ...d, ai: { ...d.ai, model: e.target.value } }))}
+              className="mt-1 w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
+            >
+              <option value="">{a.aiModelDefault}</option>
+              {modelOptions.map((model) => (
+                <option key={model.id} value={model.id}>
+                  {model.label} · {model.free ? a.aiFree : a.aiPaid}
+                </option>
+              ))}
+            </select>
+            <span className="mt-1 block text-xs text-muted-foreground">{a.aiModelHint}</span>
+          </label>
+        </div>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-4 text-sm">
         <label className="flex items-center gap-2">
