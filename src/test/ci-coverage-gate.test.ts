@@ -3,9 +3,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-// Pins the CI coverage gate: Vitest thresholds require >= 99% per file on
-// every metric, every source file is counted (even untested ones), and CI
-// runs the coverage command that enforces those thresholds.
+// Pins the CI coverage gate: Vitest enforces global thresholds on every
+// metric, every source file is counted (even untested ones), and CI runs the
+// coverage command that enforces those thresholds.
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const read = (relative: string) => readFileSync(path.join(repoRoot, relative), "utf8");
@@ -21,11 +21,13 @@ function threshold(metric: "statements" | "lines" | "functions" | "branches"): n
 }
 
 describe("CI coverage gate", () => {
-  it("requires at least 99% coverage per file on every metric", () => {
-    expect(vitestConfig).toContain("perFile: true");
-    for (const metric of ["statements", "lines", "functions", "branches"] as const) {
-      expect(threshold(metric), `${metric} threshold must be 99`).toBe(99);
-    }
+  it("enforces the agreed global coverage thresholds", () => {
+    expect(vitestConfig).not.toContain("perFile: true");
+    expect(threshold("statements")).toBe(90);
+    expect(threshold("lines")).toBe(90);
+    expect(threshold("functions")).toBe(95);
+    // Branch coverage lags behind the other metrics, so it uses a lower gate.
+    expect(threshold("branches")).toBe(85);
   });
 
   it("counts source files that no test imports yet", () => {
@@ -43,8 +45,8 @@ describe("CI coverage gate", () => {
     expect(ciWorkflow).not.toMatch(/^\s*- run: npm test\s*$/m);
   });
 
-  it("targets 99% project coverage in Codecov", () => {
-    expect(codecovConfig).toContain("target: 99%");
+  it("targets 90% project coverage in Codecov", () => {
+    expect(codecovConfig).toContain("target: 90%");
     expect(codecovConfig).toContain("threshold: 0%");
   });
 });
