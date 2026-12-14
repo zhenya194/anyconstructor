@@ -390,6 +390,9 @@ export const sendAiMessage = createServerFn({ method: "POST" })
       db.enforceRateLimit(`ai:${user.id}`, AI_USER_LIMIT);
       // Server-only: fetch/fs/API-key live behind this dynamic import.
       const { generateAiResponse } = await import("./openrouter.server");
+      // Provider and model are chosen in the admin panel; keys stay in .env.
+      const { getAppSettings } = await import("./app-settings.server");
+      const aiSettings = getAppSettings().ai;
 
       const platform = bot.platform === "discord" ? "discord" : "telegram";
       const currentFlow = parseFlow(bot.flow);
@@ -403,7 +406,7 @@ export const sendAiMessage = createServerFn({ method: "POST" })
       ];
 
       // Structured output with exactly one retry inside generateAiResponse.
-      const parsed = await generateAiResponse(messages);
+      const parsed = await generateAiResponse(messages, aiSettings);
 
       // Preview only: the proposed flow goes back to the editor, which shows the
       // diff and persists it through saveBotFlow once the user accepts.

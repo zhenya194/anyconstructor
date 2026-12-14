@@ -28,6 +28,8 @@ vi.mock("@/lib/db.server", () => ({
   enforceRateLimit: vi.fn(),
   listAiMessages: vi.fn(),
   addAiMessage: vi.fn(),
+  getAppSetting: vi.fn(() => null),
+  saveAppSetting: vi.fn(),
 }));
 
 vi.mock("@/lib/openrouter.server", () => ({
@@ -137,6 +139,11 @@ describe("AI assistant server functions", () => {
     const prompt = vi.mocked(generateAiResponse).mock.calls[0]![0];
     expect(prompt[0]!.content).toContain("discord");
     expect(prompt.at(-1)).toEqual({ role: "user", content: "add /hello" });
+    // Provider and model come from the admin settings; the default is OpenRouter.
+    expect(vi.mocked(generateAiResponse).mock.calls[0]![1]).toEqual({
+      provider: "openrouter",
+      model: "",
+    });
   });
 
   it("includes the recent history in the model prompt", async () => {

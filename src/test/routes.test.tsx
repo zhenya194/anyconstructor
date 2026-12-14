@@ -664,6 +664,7 @@ describe("Admin page", () => {
           webhookEnabled: true,
         },
         pythonPath: "",
+        ai: { provider: "openrouter", model: "" },
       },
       hostings: [
         {
