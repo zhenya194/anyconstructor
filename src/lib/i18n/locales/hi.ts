@@ -225,7 +225,7 @@ export const hi: Translation = {
     versionNotFound: "संस्करण नहीं मिला",
     versionNameRequired: "संस्करण का नाम दर्ज करें",
     versionNameTooLong: (max) => `संस्करण का नाम अधिकतम ${max} वर्णों का हो सकता है`,
-    aiNotConfigured: "AI कॉन्फ़िगर नहीं है (OPENROUTER_API_KEY अनुपलब्ध)",
+    aiNotConfigured: "AI कॉन्फ़िगर नहीं है (API key अनुपलब्ध)",
     aiUnavailable: "AI अभी उपलब्ध नहीं है। कृपया बाद में फिर कोशिश करें।",
     aiStructuredOutput: "AI दो बार वैध संरचित उत्तर नहीं बना सका। कृपया फिर कोशिश करें।",
   },

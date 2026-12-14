@@ -221,7 +221,7 @@ export const ru: Translation = {
     versionNotFound: "Версия не найдена",
     versionNameRequired: "Введите название версии",
     versionNameTooLong: (max) => `Название версии не должно превышать ${max} символов`,
-    aiNotConfigured: "ИИ не настроен (нет OPENROUTER_API_KEY)",
+    aiNotConfigured: "ИИ не настроен (нет API-ключа)",
     aiUnavailable: "ИИ сейчас недоступен. Попробуйте позже.",
     aiStructuredOutput:
       "ИИ дважды не смог дать корректный структурированный ответ. Попробуйте ещё раз.",

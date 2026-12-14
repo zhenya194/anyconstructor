@@ -215,7 +215,7 @@ export const zh: Translation = {
     versionNotFound: "未找到版本",
     versionNameRequired: "请输入版本名称",
     versionNameTooLong: (max) => `版本名称不能超过 ${max} 个字符`,
-    aiNotConfigured: "AI 尚未配置（缺少 OPENROUTER_API_KEY）",
+    aiNotConfigured: "AI 尚未配置（缺少 API key）",
     aiUnavailable: "AI 暂时不可用。请稍后重试。",
     aiStructuredOutput: "AI 连续两次未能生成有效的结构化响应。请重试。",
   },

@@ -225,7 +225,7 @@ export const uk: Translation = {
     versionNotFound: "Версію не знайдено",
     versionNameRequired: "Введіть назву версії",
     versionNameTooLong: (max) => `Назва версії не має перевищувати ${max} символів`,
-    aiNotConfigured: "ШІ не налаштовано (немає OPENROUTER_API_KEY)",
+    aiNotConfigured: "ШІ не налаштовано (немає API key)",
     aiUnavailable: "ШІ зараз недоступний. Спробуйте пізніше.",
     aiStructuredOutput: "ШІ двічі не зміг дати коректну структуровану відповідь. Спробуйте ще раз.",
   },

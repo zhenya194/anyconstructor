@@ -219,7 +219,7 @@ export const be: Translation = {
     versionNotFound: "Версія не знойдзена",
     versionNameRequired: "Увядзіце назву версіі",
     versionNameTooLong: (max) => `Назва версіі можа мець не больш за ${max} сімвалаў`,
-    aiNotConfigured: "ІІ не наладжаны (няма OPENROUTER_API_KEY)",
+    aiNotConfigured: "ІІ не наладжаны (няма API key)",
     aiUnavailable: "ІІ зараз недаступны. Паспрабуйце пазней.",
     aiStructuredOutput:
       "ІІ двойчы не здолеў стварыць правільны структураваны адказ. Паспрабуйце яшчэ раз.",

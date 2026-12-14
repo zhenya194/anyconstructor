@@ -228,7 +228,7 @@ export const pl: Translation = {
     versionNotFound: "Nie znaleziono wersji",
     versionNameRequired: "Wpisz nazwę wersji",
     versionNameTooLong: (max) => `Nazwa wersji może mieć maksymalnie ${max} znaków`,
-    aiNotConfigured: "AI nie jest skonfigurowane (brak OPENROUTER_API_KEY)",
+    aiNotConfigured: "AI nie jest skonfigurowane (brak API key)",
     aiUnavailable: "AI jest teraz niedostępne. Spróbuj ponownie później.",
     aiStructuredOutput:
       "AI dwa razy nie wygenerowało prawidłowej odpowiedzi strukturalnej. Spróbuj ponownie.",

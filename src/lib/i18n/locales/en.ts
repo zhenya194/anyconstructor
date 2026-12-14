@@ -221,7 +221,7 @@ export const en: Translation = {
     versionNotFound: "Version not found",
     versionNameRequired: "Enter a version name",
     versionNameTooLong: (max) => `A version name can be at most ${max} characters`,
-    aiNotConfigured: "AI is not configured (missing OPENROUTER_API_KEY)",
+    aiNotConfigured: "AI is not configured (missing API key)",
     aiUnavailable: "The AI is unavailable right now. Please try again later.",
     aiStructuredOutput:
       "The AI failed to produce a valid structured answer twice. Please try again.",

@@ -220,7 +220,7 @@ export const ko: Translation = {
     versionNotFound: "버전을 찾을 수 없습니다",
     versionNameRequired: "버전 이름을 입력하세요",
     versionNameTooLong: (max) => `버전 이름은 최대 ${max}자입니다`,
-    aiNotConfigured: "AI가 구성되지 않았습니다 (OPENROUTER_API_KEY 없음)",
+    aiNotConfigured: "AI가 구성되지 않았습니다 (API key 없음)",
     aiUnavailable: "현재 AI를 사용할 수 없습니다. 나중에 다시 시도해 주세요.",
     aiStructuredOutput: "AI가 유효한 구조화된 답변을 두 번 만들지 못했습니다. 다시 시도해 주세요.",
   },

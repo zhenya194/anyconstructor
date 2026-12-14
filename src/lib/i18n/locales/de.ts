@@ -239,7 +239,7 @@ export const de: Translation = {
     versionNotFound: "Version nicht gefunden",
     versionNameRequired: "Gib einen Versionsnamen ein",
     versionNameTooLong: (max) => `Ein Versionsname darf höchstens ${max} Zeichen lang sein`,
-    aiNotConfigured: "KI ist nicht konfiguriert (OPENROUTER_API_KEY fehlt)",
+    aiNotConfigured: "KI ist nicht konfiguriert (API key fehlt)",
     aiUnavailable: "KI ist gerade nicht erreichbar. Bitte versuchen Sie es später erneut.",
     aiStructuredOutput:
       "KI konnte zweimal keine gültige Antwort liefern. Bitte versuchen Sie es erneut.",

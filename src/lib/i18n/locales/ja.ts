@@ -220,7 +220,7 @@ export const ja: Translation = {
     versionNotFound: "バージョンが見つかりません",
     versionNameRequired: "バージョン名を入力してください",
     versionNameTooLong: (max) => `バージョン名は${max}文字以内にしてください`,
-    aiNotConfigured: "AI が設定されていません（OPENROUTER_API_KEY がありません）",
+    aiNotConfigured: "AI が設定されていません（API key がありません）",
     aiUnavailable: "AI は現在利用できません。後でもう一度お試しください。",
     aiStructuredOutput:
       "AI が2回続けて有効な構造化応答を生成できませんでした。もう一度お試しください。",

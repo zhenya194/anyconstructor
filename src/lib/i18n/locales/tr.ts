@@ -224,7 +224,7 @@ export const tr: Translation = {
     versionNotFound: "Sürüm bulunamadı",
     versionNameRequired: "Bir sürüm adı girin",
     versionNameTooLong: (max) => `Sürüm adı en fazla ${max} karakter olabilir`,
-    aiNotConfigured: "Yapay zekâ yapılandırılmamış (OPENROUTER_API_KEY eksik)",
+    aiNotConfigured: "Yapay zekâ yapılandırılmamış (API key eksik)",
     aiUnavailable: "Yapay zekâ şu anda kullanılamıyor. Lütfen daha sonra tekrar deneyin.",
     aiStructuredOutput:
       "Yapay zekâ iki kez geçerli yapılandırılmış yanıt üretemedi. Lütfen tekrar deneyin.",
