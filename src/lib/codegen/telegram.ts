@@ -24,6 +24,7 @@ import {
   commandIdents,
   docText,
   emitHttpText,
+  httpRequestCall,
   emitText,
   mediaRefPath,
   escapeIdent,
@@ -537,9 +538,7 @@ function renderBlock(b: Block, level: number, ctx: Ctx, track: boolean): string[
       ];
     }
     case "http_request": {
-      const args = [pyStr(b.method), emitHttpText(b.url)];
-      if (b.body.length > 0) args.push(emitHttpText(b.body));
-      const call = `await http_request(${args.join(", ")})`;
+      const call = httpRequestCall(b);
       return [b.variable.length > 0 ? `${i}uvars[${pyStr(b.variable)}] = ${call}` : `${i}${call}`];
     }
     case "goto":

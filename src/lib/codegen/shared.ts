@@ -1,7 +1,11 @@
 import {
   hasSecretRef,
+  httpRequestTexts,
+  resolveHttpRequest,
   type Block,
   type Flow,
+  type HttpHeader,
+  type HttpRequestBlock,
   type MessageBlock,
   type MessageSchedule,
 } from "../flow";
@@ -150,6 +154,25 @@ export function emitHttpText(s: string): string {
   return emitText(s);
 }
 
+/**
+ * Python call for one http_request block. Without headers the call stays the
+ * historical shape (`await http_request("GET", url)` / with body). With
+ * headers a fourth kwarg carries the resolved header dict; each value goes
+ * through emitHttpText so `{var}` and `{secret:NAME}` resolve the same way.
+ */
+export function httpRequestCall(b: HttpRequestBlock): string {
+  const resolved = resolveHttpRequest(b);
+  const args = [pyStr(resolved.method), emitHttpText(resolved.url)];
+  if (resolved.body.length > 0) args.push(emitHttpText(resolved.body));
+  if (resolved.headers.length > 0) {
+    const pairs = resolved.headers
+      .map((h: HttpHeader) => `${pyStr(h.name)}: ${emitHttpText(h.value)}`)
+      .join(", ");
+    args.push(`headers={${pairs}}`);
+  }
+  return `await http_request(${args.join(", ")})`;
+}
+
 /** Escapes one .env value (python-dotenv double-quoted style). */
 export function envValue(value: string): string {
   if (value.length === 0) return "";
@@ -285,7 +308,7 @@ export function blockTexts(b: Block): string[] {
     case "set_variable":
       return [b.value];
     case "http_request":
-      return [b.url, b.body];
+      return httpRequestTexts(b);
     case "db_insert":
       return b.values.map((v) => v.value);
     case "db_get":
@@ -404,17 +427,19 @@ def fmt_secrets(text: str) -> str:
     return _SECRET_RE.sub(lambda m: os.environ.get(m.group(1), ""), text)
 
 
-async def http_request(method: str, url: str, body: str = "") -> str:
+async def http_request(method: str, url: str, body: str = "", headers: dict | None = None) -> str:
     timeout = aiohttp.ClientTimeout(total=30)
+    hdrs = dict(headers) if headers else {}
     async with aiohttp.ClientSession(timeout=timeout) as session:
         if method.upper() == "POST":
+            hdrs.setdefault("Content-Type", "application/json")
             async with session.post(
                 url,
                 data=body.encode("utf-8"),
-                headers={"Content-Type": "application/json"},
+                headers=hdrs,
             ) as resp:
                 return await resp.text()
-        async with session.get(url) as resp:
+        async with session.get(url, headers=hdrs or None) as resp:
             return await resp.text()`;
 
 /** Imports + defs, written to api.py in the multi-file layout. */

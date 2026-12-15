@@ -10,8 +10,8 @@
  * - The app's own database is never touched: `db_*` blocks operate on a throwaway
  *   in-memory SQLite-like store seeded from the flow's `db_init` block.
  */
-import type { AdminPermission, Block, Flow, Platform, TriggerKind } from "../flow";
-import { callbackPayload, getCommandBlocks, hasSecretRef } from "../flow";
+import type { AdminPermission, Block, Flow, HttpHeader, Platform, TriggerKind } from "../flow";
+import { callbackPayload, getCommandBlocks, hasSecretRef, resolveHttpRequest } from "../flow";
 import type { SimJournalEvent, SimJournalInput } from "./journal";
 import { ru } from "../i18n/locales/ru";
 import type { Translation } from "../i18n/types";
@@ -112,6 +112,7 @@ export type HttpProxy = (req: {
   method: "GET" | "POST";
   url: string;
   body: string;
+  headers: HttpHeader[];
 }) => Promise<{ status: number; ok: boolean; body: string; error?: string }>;
 
 type FeedInput =
@@ -774,13 +775,17 @@ export class FlowSimulator {
       }
 
       case "http_request": {
-        const url = this.fmt(b.url);
-        const body = b.method === "POST" ? this.fmt(b.body) : "";
+        const resolved = resolveHttpRequest(b);
+        const method = resolved.method;
+        const url = this.fmt(resolved.url);
+        const body = method === "POST" ? this.fmt(resolved.body) : "";
+        const headers = resolved.headers.map((h) => ({ name: h.name, value: this.fmt(h.value) }));
         if (!url.trim()) {
           this.note(this.msg.httpNoUrl, "warn");
           return;
         }
-        const needsProxy = hasSecretRef(url) || hasSecretRef(body);
+        const needsProxy =
+          hasSecretRef(url) || hasSecretRef(body) || headers.some((h) => hasSecretRef(h.value));
         if (needsProxy) {
           // Secret values must never reach the browser: the request goes through
           // the server, which substitutes {secret:NAME} against the stored secrets.
@@ -791,22 +796,22 @@ export class FlowSimulator {
           }
           this.emit({ typing: true });
           try {
-            const resp = await this.httpProxy({ method: b.method, url, body });
+            const resp = await this.httpProxy({ method, url, body, headers });
             if (resp.error) {
               const msg = resp.error === "httpBlockedHost" ? this.msg.httpBlockedHost : resp.error;
-              this.note(this.msg.httpError(b.method, url, msg), "error");
+              this.note(this.msg.httpError(method, url, msg), "error");
               if (b.variable.trim()) this.setVar(b.variable.trim(), "");
               return;
             }
             const preview = resp.body.length > 120 ? `${resp.body.slice(0, 120)}…` : resp.body;
             this.note(
-              `HTTP ${b.method} ${url} → ${resp.status}${preview ? ` · ${preview}` : ""}`,
+              `HTTP ${method} ${url} → ${resp.status}${preview ? ` · ${preview}` : ""}`,
               resp.ok ? "info" : "warn",
             );
             if (b.variable.trim()) this.setVar(b.variable.trim(), resp.body);
           } catch (err) {
             const msg = err instanceof Error ? err.message : String(err);
-            this.note(this.msg.httpError(b.method, url, msg), "error");
+            this.note(this.msg.httpError(method, url, msg), "error");
             if (b.variable.trim()) this.setVar(b.variable.trim(), "");
           } finally {
             this.emit({ typing: false });
@@ -816,25 +821,29 @@ export class FlowSimulator {
         this.emit({ typing: true });
         try {
           const init: RequestInit = {
-            method: b.method,
+            method,
             signal: AbortSignal.timeout(30_000),
           };
-          if (b.method === "POST") {
+          const headerObj: Record<string, string> = {};
+          for (const h of headers) headerObj[h.name] = h.value;
+          if (method === "POST") {
             init.body = body;
-            init.headers = { "Content-Type": "application/json" };
+            if (!Object.keys(headerObj).some((k) => k.toLowerCase() === "content-type"))
+              headerObj["Content-Type"] = "application/json";
           }
+          if (Object.keys(headerObj).length > 0) init.headers = headerObj;
           const resp = await fetch(url, init);
           const responseBody = await resp.text();
           const preview =
             responseBody.length > 120 ? `${responseBody.slice(0, 120)}…` : responseBody;
           this.note(
-            `HTTP ${b.method} ${url} → ${resp.status}${preview ? ` · ${preview}` : ""}`,
+            `HTTP ${method} ${url} → ${resp.status}${preview ? ` · ${preview}` : ""}`,
             resp.ok ? "info" : "warn",
           );
           if (b.variable.trim()) this.setVar(b.variable.trim(), responseBody);
         } catch (err) {
           const msg = err instanceof Error ? err.message : String(err);
-          this.note(this.msg.httpError(b.method, url, msg), "error");
+          this.note(this.msg.httpError(method, url, msg), "error");
           if (b.variable.trim()) this.setVar(b.variable.trim(), "");
         } finally {
           this.emit({ typing: false });

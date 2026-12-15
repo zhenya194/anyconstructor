@@ -100,15 +100,36 @@ function parseHttpTest(input: unknown): {
   method: "GET" | "POST";
   url: string;
   body: string;
+  headers: { name: string; value: string }[];
 } {
-  const i = input as { botId?: unknown; method?: unknown; url?: unknown; body?: unknown } | null;
+  const i = input as {
+    botId?: unknown;
+    method?: unknown;
+    url?: unknown;
+    body?: unknown;
+    headers?: unknown;
+  } | null;
   const { botId } = parseBotId(i);
   const method = i?.method === "POST" ? "POST" : "GET";
   const url = String(i?.url ?? "");
   const body = method === "POST" ? String(i?.body ?? "") : "";
+  const headers: { name: string; value: string }[] = [];
+  if (Array.isArray(i?.headers)) {
+    for (const h of i.headers.slice(0, 20)) {
+      const o = (h ?? {}) as { name?: unknown; value?: unknown };
+      const name = String(o.name ?? "")
+        .trim()
+        .slice(0, 100);
+      const value = String(o.value ?? "").slice(0, 2000);
+      if (name.length === 0 || /[\r\n]/.test(name) || /[\r\n]/.test(value)) continue;
+      const lower = name.toLowerCase();
+      if (lower === "content-length" || lower === "host" || lower === "connection") continue;
+      headers.push({ name, value });
+    }
+  }
   if (url.length > MAX_HTTP_URL_LENGTH) throw appError("httpUrlTooLong");
   if (body.length > MAX_HTTP_BODY_LENGTH) throw appError("httpBodyTooLong");
-  return { botId, method, url, body };
+  return { botId, method, url, body, headers };
 }
 
 const PRIVATE_V4_RANGES: [number, number][] = [
@@ -236,6 +257,7 @@ async function requestPinned(
   target: ResolvedTarget,
   method: "GET" | "POST",
   body: string,
+  headers: { name: string; value: string }[] = [],
 ): Promise<RawResponse> {
   const pinned = target.addresses[0];
   if (!pinned) throw appError("httpBlockedHost");
@@ -243,6 +265,13 @@ async function requestPinned(
   const { requestForProtocol } = await import("./http-request.server");
   const request = requestForProtocol(target.url.protocol);
   const hostname = target.url.hostname.replace(/^\[|\]$/g, "");
+  const headerObj: Record<string, string | number> = {};
+  for (const h of headers) headerObj[h.name] = h.value;
+  if (body) {
+    if (!Object.keys(headerObj).some((k) => k.toLowerCase() === "content-type"))
+      headerObj["Content-Type"] = "application/json";
+    headerObj["Content-Length"] = Buffer.byteLength(body);
+  }
   return new Promise<RawResponse>((resolve, reject) => {
     const req = request(
       {
@@ -251,9 +280,7 @@ async function requestPinned(
         port: target.url.port || (isHttps ? 443 : 80),
         path: `${target.url.pathname}${target.url.search}`,
         method,
-        headers: body
-          ? { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body) }
-          : {},
+        headers: headerObj,
         // Pin to the address validated above; never let the resolver be consulted again.
         lookup: ((_host, options, callback) => {
           if (options.all) {
@@ -305,20 +332,30 @@ export const testBotHttpRequest = createServerFn({ method: "POST" })
     db.enforceRateLimit(`http-proxy:${user.id}`, HTTP_PROXY_USER_LIMIT);
 
     const { secretRefs, substituteSecrets } = await import("./flow");
-    const refs = [...new Set([...secretRefs(data.url), ...secretRefs(data.body)])];
+    const refs = [
+      ...new Set([
+        ...secretRefs(data.url),
+        ...secretRefs(data.body),
+        ...(data.headers ?? []).flatMap((h) => secretRefs(h.value)),
+      ]),
+    ];
     // Secret values are substituted server-side, so an unauthorised caller could
     // otherwise exfiltrate them by pointing the request at a host they control.
     if (refs.length > 0) db.requireBotCapability(user.id, data.botId, "secrets");
     const values = refs.length > 0 ? db.getBotSecretValues(data.botId, refs) : {};
     const url = substituteSecrets(data.url, values);
     const body = data.method === "POST" ? substituteSecrets(data.body, values) : "";
+    const headers = (data.headers ?? []).map((h) => ({
+      name: h.name,
+      value: substituteSecrets(h.value, values),
+    }));
 
     try {
       let currentMethod = data.method;
       let currentBody = body;
       let target = await assertPublicHttpUrl(url);
       for (let redirect = 0; ; redirect++) {
-        const response = await requestPinned(target, currentMethod, currentBody);
+        const response = await requestPinned(target, currentMethod, currentBody, headers);
         if (REDIRECT_STATUSES.has(response.status) && response.location) {
           if (redirect >= MAX_REDIRECTS) {
             return { status: 0, ok: false, body: "", error: "too many redirects" };
