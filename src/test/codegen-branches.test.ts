@@ -295,3 +295,20 @@ describe("discord codegen: remaining branches", () => {
     expect(Object.values(files).some((content) => content.includes("Команда /start"))).toBe(true);
   });
 });
+
+describe("codegen shared helper fallbacks", () => {
+  it("covers unknown schedules, missing secret values, guards and goto without uid", async () => {
+    const { adminGuard, gotoLines, scheduleLabel } = await import("@/lib/codegen/shared");
+    expect(scheduleLabel({ kind: "weekly", weekday: 99, time: "10:00" } as never)).toContain(
+      "понедельник",
+    );
+    expect(secretEnvLines(["TOKEN"], {})).toContain("TOKEN=");
+    const weird = cmd("x", [], "weird" as TriggerKind);
+    expect(commandIdents(flow([weird]))).toHaveLength(1);
+    expect(adminGuard(undefined)).toContain('"settings"');
+    expect(adminGuard("stats")).toContain('"stats"');
+    const ctx = { idents: ["start"], modules: [], names: ["start"], mediaPaths: undefined };
+    expect(gotoLines("start", 1, ctx).join("\n")).toContain("await run_start(message)");
+    expect(gotoLines("start", 1, ctx, "uid").join("\n")).toContain("run_start(message, uid)");
+  });
+});

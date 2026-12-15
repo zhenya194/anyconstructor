@@ -1112,6 +1112,16 @@ describe("zipFilesBase64", () => {
     expect(raw.subarray(-22, -18).toString("latin1")).toBe("PK\u0005\u0006");
   });
 
+  it("packs raw binary entries as-is", () => {
+    const raw = Buffer.from(zipFilesBase64({ "media/a.bin": new Uint8Array([1, 2, 3]) }), "base64");
+    expect(raw.subarray(0, 4).toString("latin1")).toBe("PK\u0003\u0004");
+    expect(raw.includes(Buffer.from("media/a.bin"))).toBe(true);
+    const nameLen = raw.readUInt16LE(26);
+    const compSize = raw.readUInt32LE(18);
+    const comp = raw.subarray(30 + nameLen, 30 + nameLen + compSize);
+    expect([...inflateRawSync(comp)]).toEqual([1, 2, 3]);
+  });
+
   it("round-trips content through deflate", () => {
     const content = "await message.answer('hi')\n".repeat(50);
     const raw = Buffer.from(zipFilesBase64({ "bot.py": content }), "base64");
