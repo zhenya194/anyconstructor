@@ -83,6 +83,12 @@ describe("localizeServerError", () => {
     expect(localizeServerError(appError("rateLimited", 120), en)).toBe(en.errors.rateLimited(120));
   });
 
+  it("passes non-numeric params through as strings for function entries", () => {
+    expect(localizeServerError(appError("rateLimited", "abc"), en)).toBe(
+      en.errors.rateLimited("abc" as never),
+    );
+  });
+
   it("falls back to the generic message for foreign errors", () => {
     expect(localizeServerError(new Error("boom"), en)).toBe(en.errors.generic);
     expect(errorSpy).toHaveBeenCalled();

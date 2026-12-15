@@ -142,6 +142,13 @@ describe("creation templates", () => {
     expect(de.commands[0]!.description).toBe("Begrüßung");
   });
 
+  it("falls back to English copy for an unknown locale", () => {
+    const flow = parseFlow(templateFlow("base", "telegram", "xx" as never));
+    const start = flow.commands.find((c) => c.name === "start")!;
+    expect(start.description).toBe("Greeting");
+    expect(start.blocks).toEqual([{ id: expect.any(String), type: "message", text: "Hello!" }]);
+  });
+
   it("discord base template skips the Telegram command menu", () => {
     const flow = parseFlow(templateFlow("base", "discord"));
     expect(flow.init.some((b) => b.type === "commands_menu")).toBe(false);

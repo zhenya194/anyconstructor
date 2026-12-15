@@ -23,6 +23,10 @@ describe("AI provider catalogue", () => {
     }
   });
 
+  it("returns no models for an unknown provider", () => {
+    expect(modelsForProvider("bogus" as never)).toEqual([]);
+  });
+
   it("recognises only known providers", () => {
     expect(isAiProvider("claude")).toBe(true);
     expect(isAiProvider("openai")).toBe(true);

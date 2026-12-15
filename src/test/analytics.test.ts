@@ -80,6 +80,12 @@ describe("parseAnalyticsLine", () => {
     expect(parseAnalyticsLine("just a normal bot log line")).toBeNull();
   });
 
+  it("nulls blank user id and command fields", () => {
+    expect(
+      parseAnalyticsLine(`${ANALYTICS_MARKER} {"kind":"message","user_id":"  ","command":""}`),
+    ).toEqual({ kind: "message", userId: null, command: null });
+  });
+
   it("never carries message text out of the payload", () => {
     const event = parseAnalyticsLine(
       `${ANALYTICS_MARKER} {"kind":"message","user_id":5,"text":"secret hello"}`,

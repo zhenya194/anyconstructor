@@ -37,6 +37,10 @@ describe("plural helpers", () => {
     expect(slavicPlural(1, "команда", "команды", "команд")).toBe("1 команда");
     expect(slavicPlural(3, "команда", "команды", "команд")).toBe("3 команды");
     expect(slavicPlural(11, "команда", "команды", "команд")).toBe("11 команд");
+    expect(slavicPlural(12, "команда", "команды", "команд")).toBe("12 команд");
+    expect(slavicPlural(13, "команда", "команды", "команд")).toBe("13 команд");
+    expect(slavicPlural(14, "команда", "команды", "команд")).toBe("14 команд");
+    expect(slavicPlural(112, "команда", "команды", "команд")).toBe("112 команд");
     expect(slavicPlural(21, "команда", "команды", "команд")).toBe("21 команда");
   });
 
@@ -44,5 +48,7 @@ describe("plural helpers", () => {
     expect(polishPlural(1, "komenda", "komendy", "komend")).toBe("1 komenda");
     expect(polishPlural(22, "komenda", "komendy", "komend")).toBe("22 komendy");
     expect(polishPlural(12, "komenda", "komendy", "komend")).toBe("12 komend");
+    expect(polishPlural(13, "komenda", "komendy", "komend")).toBe("13 komend");
+    expect(polishPlural(14, "komenda", "komendy", "komend")).toBe("14 komend");
   });
 });

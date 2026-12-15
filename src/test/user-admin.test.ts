@@ -69,6 +69,8 @@ describe("userAdminCopy", () => {
       expect(copy.quotaDefault(10)).toContain("10");
       expect(copy.quotaNow(11)).toContain("11");
       expect(copy.bannedAt("Jan 1")).toContain("Jan 1");
+      expect(copy.hostedLimit(0)).toBeTruthy();
+      expect(copy.hostedLimit(3)).toContain("3");
     }
   });
 });
