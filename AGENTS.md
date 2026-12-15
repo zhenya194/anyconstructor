@@ -5,7 +5,7 @@
 ### Base
 
 - Stack: TanStack Start (React) + Vite 8 + Tailwind 4 + SQLite (`node:sqlite`) in `data/app.db`.
-- Run `npm test` (vitest), `npm run lint`.
+- Run `npm test` (vitest), `npm run lint`, `npm run test:coverage`, `npm run typecheck`.
 - Server-only code lives in `*.server.ts` modules and is reached via dynamic import from server fns.
 - Do not test project in real browser.
 
