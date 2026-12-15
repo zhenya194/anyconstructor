@@ -561,4 +561,45 @@ describe("testBotHttpRequest: remaining transport branches", () => {
     expect(isBlockedIp("::ffff:999.1.1.1")).toBe(true);
     expect(isBlockedIp("::ffff:1.2.3")).toBe(true);
   });
+
+  it("rejects a missing secret name and drops malformed header entries", async () => {
+    expect(await errorCodeOf(deleteBotSecret, { botId: "b1" })).toBe("invalidSecretName");
+
+    lookup.mockResolvedValue([{ address: "8.8.8.8", family: 4 }]);
+    net.responses.push({ status: 200, body: "ok" });
+    const result = await runProxy({
+      url: "https://api.example.com/x",
+      headers: [null, { value: "no-name" }, { name: "X-Empty" }],
+    });
+    expect(result).toMatchObject({ status: 200 });
+    expect(net.calls[0]!.options["headers"]).toEqual({ "X-Empty": "" });
+  });
+
+  it("keeps a caller content type on POST", async () => {
+    lookup.mockResolvedValue([{ address: "8.8.8.8", family: 4 }]);
+    net.responses.push({ status: 200, body: "ok" });
+    await runProxy({
+      method: "POST",
+      url: "https://api.example.com/x",
+      body: "plain",
+      headers: [{ name: "Content-Type", value: "text/plain" }],
+    });
+    expect(net.calls[0]!.options["headers"]).toEqual({
+      "Content-Type": "text/plain",
+      "Content-Length": Buffer.byteLength("plain"),
+    });
+  });
+
+  it("handles missing headers", async () => {
+    lookup.mockResolvedValue([{ address: "8.8.8.8", family: 4 }]);
+    net.responses.push({ status: 200, body: "first" });
+    await expect(runProxy({ url: "https://api.example.com/no-headers" })).resolves.toMatchObject({
+      status: 200,
+    });
+  });
+
+  it("classifies a mapped IPv6 address without a colon in the first group", () => {
+    expect(isBlockedIp("::ffff:8.8.8.8")).toBe(false);
+    expect(isBlockedIp("")).toBe(false);
+  });
 });

@@ -172,6 +172,36 @@ describe("i18n localization system", () => {
     errors.mockRestore();
   });
 
+  it("works without localStorage and ignores an unsupported stored locale", () => {
+    const originalNavigator = globalThis.navigator;
+    Object.defineProperty(globalThis, "navigator", {
+      value: { language: "fr-FR" },
+      configurable: true,
+    });
+    localStorage.setItem("locale", "xx");
+    const Probe = () => {
+      const { locale, setLocale } = useTranslation();
+      return createElement("button", { onClick: () => setLocale("de") }, locale);
+    };
+    vi.stubGlobal("localStorage", undefined);
+    const withoutStorage = render(createElement(LocaleProvider, null, createElement(Probe)));
+    expect(withoutStorage.getByText("fr")).toBeTruthy();
+    fireEvent.click(withoutStorage.getByRole("button"));
+    expect(withoutStorage.getByText("de")).toBeTruthy();
+    withoutStorage.unmount();
+    vi.unstubAllGlobals();
+
+    localStorage.setItem("locale", "xx");
+    const unsupported = render(createElement(LocaleProvider, null, createElement(Probe)));
+    expect(unsupported.getByText("fr")).toBeTruthy();
+    unsupported.unmount();
+    localStorage.removeItem("locale");
+    Object.defineProperty(globalThis, "navigator", {
+      value: originalNavigator,
+      configurable: true,
+    });
+  });
+
   it("survives storage failures and missing navigator language", () => {
     const getSpy = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
       throw new Error("storage blocked");

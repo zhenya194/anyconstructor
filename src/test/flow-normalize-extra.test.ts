@@ -174,3 +174,75 @@ describe("flow normalization extra branches", () => {
 vi.mock("@/lib/logger", () => ({
   createLogger: () => ({ warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn() }),
 }));
+
+describe("flow normalization: coverage branches", () => {
+  it("drops null clients in http headers and keeps non-string names", () => {
+    const withNull = blockOf({
+      type: "http_request",
+      headers: [null, { name: 5, value: 7 }, { name: "X-Ok", value: "1" }],
+    }) as { headers?: Array<{ name: string; value: string }> };
+    expect(withNull.headers).toEqual([
+      { name: "", value: "" },
+      { name: "", value: "" },
+      { name: "X-Ok", value: "1" },
+    ]);
+
+    const empty = blockOf({ type: "http_request", headers: [] }) as {
+      headers?: unknown;
+    };
+    expect(empty.headers).toBeUndefined();
+  });
+
+  it("returns undefined for invalid preset fields shapes", () => {
+    for (const presetFields of [null, "bad", [], 5]) {
+      const b = blockOf({
+        type: "http_request",
+        preset: "notion",
+        presetFields,
+      }) as { presetFields?: unknown; preset?: string };
+      expect(b.presetFields).toBeUndefined();
+      expect(b.preset).toBe("notion");
+    }
+    const nonStringValues = blockOf({
+      type: "http_request",
+      preset: "notion",
+      presetFields: { pageId: 5, title: "ok" },
+    }) as { presetFields?: Record<string, string> };
+    expect(nonStringValues.presetFields).toEqual({ title: "ok" });
+
+    const emptyFields = blockOf({
+      type: "http_request",
+      preset: "notion",
+      presetFields: { pageId: 5, title: 7 },
+    }) as { presetFields?: unknown };
+    expect(emptyFields.presetFields).toBeUndefined();
+  });
+
+  it("keeps a connection with a string from port", () => {
+    const flow = parseFlow({
+      commands: [
+        {
+          id: "c1",
+          trigger: "command",
+          name: "start",
+          blocks: [{ id: "b1", type: "message", text: "" }],
+        },
+      ],
+      connections: [{ id: "e1", fromId: "c1", toId: "b1", fromPort: "out" }],
+    });
+    expect(flow.connections?.[0]).toMatchObject({ fromPort: "out", toPort: undefined });
+
+    const withToPort = parseFlow({
+      commands: [
+        {
+          id: "c1",
+          trigger: "command",
+          name: "start",
+          blocks: [{ id: "b1", type: "message", text: "" }],
+        },
+      ],
+      connections: [{ id: "e1", fromId: "c1", toId: "b1", fromPort: "out", toPort: "in" }],
+    });
+    expect(withToPort.connections?.[0]).toMatchObject({ fromPort: "out", toPort: "in" });
+  });
+});

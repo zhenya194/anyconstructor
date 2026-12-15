@@ -331,4 +331,26 @@ describe("media remaining branches", () => {
     const assets = await media.mediaAssetsForFlow(bot.id, flow);
     expect(Object.keys(assets.files)).toEqual([`media/${record.id}`]);
   });
+
+  it("accepts a document upload with no prefix or extension rules", () => {
+    expect(() =>
+      media.assertMediaUpload("document", new Uint8Array([1]), "application/pdf", "doc.pdf"),
+    ).not.toThrow();
+  });
+
+  it("maps a row with an unknown kind to document", async () => {
+    const record = await media.storeBotMedia(
+      bot.id,
+      "document",
+      new Uint8Array([3]),
+      "application/pdf",
+      "odd.pdf",
+    );
+    db.insertBotMedia({
+      ...record,
+      id: "odd-kind-asset",
+      kind: "hologram" as never,
+    });
+    expect(await media.getBotMedia(bot.id, "odd-kind-asset")).toMatchObject({ kind: "document" });
+  });
 });
