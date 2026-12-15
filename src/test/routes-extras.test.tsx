@@ -1090,3 +1090,201 @@ describe("marketplace and template dialog resets", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 });
+
+describe("marketplace remaining branches", () => {
+  it("renders custom templates, filters with no results and handles a failed query", async () => {
+    routerState.context = { user };
+    vi.mocked(templatesApi.listMarketplaceTemplates).mockResolvedValue([
+      {
+        id: "custom:t1",
+        name: "My custom template",
+        platform: "telegram",
+        description: "Custom description",
+        features: ["Fast"],
+        commandCount: 1,
+        visibility: "public",
+        status: "approved",
+        created_at: "",
+      },
+    ] as never);
+    const view = renderPage(MarketplaceRoute.options.component);
+    expect(await screen.findByText("My custom template")).toBeInTheDocument();
+    expect(screen.getByText("Custom description")).toBeInTheDocument();
+    const search = screen.getByRole("textbox");
+    fireEvent.change(search, { target: { value: "zzz-no-match" } });
+    expect(await screen.findByText(en.marketplace.noResults)).toBeInTheDocument();
+    view.unmount();
+
+    vi.mocked(templatesApi.listMarketplaceTemplates).mockRejectedValue(new Error("boom") as never);
+    renderPage(MarketplaceRoute.options.component);
+    expect(await screen.findByText(en.marketplace.empty)).toBeInTheDocument();
+  });
+
+  it("disables pending save buttons and shows the creating label", async () => {
+    routerState.context = { user };
+    vi.mocked(templatesApi.listMarketplaceTemplates).mockResolvedValue([
+      { ...builtinFixture(), id: "custom:t1", name: "Custom" },
+    ] as never);
+    let finishSave: (v: unknown) => void = () => {};
+    vi.mocked(templatesApi.saveMarketplaceTemplate).mockReturnValue(
+      new Promise((resolve) => {
+        finishSave = resolve;
+      }) as never,
+    );
+    let finishCreate: (v: unknown) => void = () => {};
+    vi.mocked(bots.createBotFromPublicTemplate).mockReturnValue(
+      new Promise((resolve) => {
+        finishCreate = resolve;
+      }) as never,
+    );
+    renderPage(MarketplaceRoute.options.component);
+    const save = await screen.findByRole("button", { name: en.marketplace.saveTemplate });
+    fireEvent.click(save);
+    await waitFor(() => expect(save).toBeDisabled());
+    finishSave("ok");
+
+    fireEvent.click(screen.getByRole("button", { name: en.marketplace.useTemplate }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Telegram" }));
+    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "Pending bot" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: en.marketplace.create }));
+    expect(await within(dialog).findByText(en.marketplace.creating)).toBeInTheDocument();
+    finishCreate({ id: "b1" });
+  });
+});
+
+function builtinFixture() {
+  return {
+    id: "builtin:quiz",
+    name: "Quiz",
+    platform: "telegram",
+    description: "A quiz bot",
+    features: [],
+    commandCount: 3,
+    visibility: "public" as const,
+    status: "approved" as const,
+    created_at: "",
+  };
+}
+
+describe("dashboard remaining branches", () => {
+  it("resets the selected template when it is deleted, ignores blank submits and falls back to email", async () => {
+    routerState.context = { user: { ...user, display_name: "" } };
+    vi.mocked(templatesApi.listUserTemplates).mockResolvedValue([
+      template("1", "private", "approved"),
+      template("2", "public", "pending"),
+    ] as never);
+    vi.mocked(bots.listBots).mockResolvedValue([
+      { ...bot("b1", "Alpha"), role: undefined },
+    ] as never);
+    vi.mocked(templatesApi.deleteUserTemplate).mockResolvedValue({ ok: true } as never);
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    renderPage(DashboardRoute.options.component);
+    expect(await screen.findByText("Alpha")).toBeInTheDocument();
+    expect(screen.getAllByText("user@example.com").length).toBeGreaterThan(0);
+
+    const nameInput = screen.getByPlaceholderText(en.dashboard.botNamePlaceholder);
+    fireEvent.submit(nameInput.closest("form")!);
+    expect(bots.createBot).not.toHaveBeenCalled();
+
+    const toggle = screen.getByText(en.dashboard.myTemplates).closest("button")!;
+    fireEvent.click(toggle);
+    const card = screen.getByText("Template 2").closest("button")!;
+    fireEvent.click(card);
+    expect(card).toHaveAttribute("aria-pressed", "true");
+    const deleteButtons = screen.getAllByLabelText(en.dashboard.deleteTemplate);
+    fireEvent.click(deleteButtons[1]!);
+    await waitFor(() =>
+      expect(templatesApi.deleteUserTemplate).toHaveBeenCalledWith({ data: { id: "2" } }),
+    );
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(en.dashboard.templateDeleted));
+    const emptyName = en.dashboard.templates.empty.name;
+    await waitFor(() =>
+      expect(screen.getAllByText(emptyName)[0]!.closest("button")).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      ),
+    );
+
+    vi.mocked(window.confirm).mockReturnValue(false);
+    fireEvent.click(screen.getAllByText(en.dashboard.delete)[0]!);
+    expect(bots.deleteBot).not.toHaveBeenCalled();
+  });
+});
+
+describe("auth remaining branches", () => {
+  it("handles a session without a locale, signup verification and a busy resend", async () => {
+    vi.mocked(getSessionUser).mockResolvedValue({ ...user, locale: null } as never);
+    const first = renderPage(AuthRoute.options.component);
+    await waitFor(() =>
+      expect(routerState.navigate).toHaveBeenCalledWith({ to: "/dashboard", replace: true }),
+    );
+    first.unmount();
+
+    vi.mocked(getSessionUser).mockResolvedValue(null as never);
+    vi.mocked(signUp).mockResolvedValue({
+      challengeId: "c2",
+      email: "new@example.com",
+      devCode: null,
+    } as never);
+    vi.mocked(confirmEmailCode).mockResolvedValue({ ...user, locale: null } as never);
+    renderPage(AuthRoute.options.component);
+    fireEvent.click(await screen.findByRole("button", { name: en.auth.signUpBtn }));
+    fireEvent.change(screen.getByPlaceholderText(en.auth.namePlaceholder), {
+      target: { value: "New user" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("Email"), {
+      target: { value: "new@example.com" },
+    });
+    fireEvent.change(screen.getByPlaceholderText(en.auth.passwordPlaceholder), {
+      target: { value: "secret123" },
+    });
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: en.auth.signUpBtn }));
+    const codeInput = await screen.findByLabelText(en.auth.verifyCodeLabel);
+    fireEvent.change(codeInput, { target: { value: "123456" } });
+    fireEvent.click(screen.getByRole("button", { name: en.auth.verifyBtn }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(en.auth.accountCreated));
+  });
+
+  it("ignores a second resend while the first is pending and renders a locale without a consent lead", async () => {
+    vi.mocked(getSessionUser).mockResolvedValue(null as never);
+    vi.mocked(signIn).mockResolvedValue({
+      challengeId: "c1",
+      email: "user@example.com",
+      devCode: null,
+    } as never);
+    let finishResend: (v: unknown) => void = () => {};
+    vi.mocked(resendEmailCode).mockReturnValue(
+      new Promise((resolve) => {
+        finishResend = resolve;
+      }) as never,
+    );
+    const view = renderPage(AuthRoute.options.component);
+    fireEvent.change(await screen.findByPlaceholderText("Email"), {
+      target: { value: "user@example.com" },
+    });
+    fireEvent.change(screen.getByPlaceholderText(en.auth.passwordPlaceholder), {
+      target: { value: "secret123" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: en.auth.signInBtn }));
+    await screen.findByLabelText(en.auth.verifyCodeLabel);
+    fireEvent.click(screen.getByRole("button", { name: en.auth.resendCode }));
+    fireEvent.click(screen.getByRole("button", { name: en.auth.resendCode }));
+    expect(resendEmailCode).toHaveBeenCalledTimes(1);
+    finishResend({ devCode: null });
+    view.unmount();
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const Editor = AuthRoute.options.component!;
+    render(
+      <QueryClientProvider client={qc}>
+        <LocaleProvider initialLocale="ja">
+          <Editor />
+        </LocaleProvider>
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: /アカウントを作成/ }));
+    expect(screen.getByText(/に同意します/)).toBeInTheDocument();
+  });
+});
