@@ -1195,12 +1195,10 @@ export async function stopHosting(botId: string): Promise<void> {
   entry.stoppedAt = now;
   clearTimers(entry);
   if (entry.mode === "webhook") void clearPlatformWebhook(entry.opts.platform, entry.opts.token);
-  const stream = entry.stream;
   const child = entry.child;
   entry.child = null;
   if (child?.pid) await killTree(child.pid);
   await finalizeLogs(entry, botId);
-  if (stream && entry.stream === stream) entry.stream = null;
   await persist(entry, botId);
 }
 
@@ -1296,8 +1294,6 @@ async function reconcileOnce(): Promise<void> {
     }
   }
 
-  const runningByUser = new Map<string, number>();
-
   // 2. Bring back the bots whose desired state is "running".
   for (const row of rows) {
     if (!row.desired_running) {
@@ -1382,7 +1378,6 @@ async function reconcileOnce(): Promise<void> {
         restartAttempts: row.restart_attempts,
         restarts: row.restarts ?? 0,
       });
-      runningByUser.set(row.user_id, (runningByUser.get(row.user_id) ?? 0) + 1);
       log.info("Resumed bot after server restart", { botId: bot.id, name: bot.name });
     } catch (err) {
       fail(`Failed to resume: ${err instanceof Error ? err.message : String(err)}`);
