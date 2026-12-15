@@ -411,7 +411,11 @@ describe("hosting edges: startup and project writing", () => {
     const settings = defaultSettings();
     settings.hosting.maxRestartAttempts = 1;
     hoisted.settings.mockReturnValue(settings);
-    hoisted.existsSync.mockImplementation((file: string) => file.endsWith("python.exe"));
+    // Match the venv interpreter on every platform: Windows uses
+    // Scripts/python.exe, Linux and macOS use bin/python.
+    hoisted.existsSync.mockImplementation((file: string) =>
+      path.basename(file).startsWith("python"),
+    );
     hoisted.spawn.mockImplementationOnce(() => {
       throw "spawn blew up";
     });
