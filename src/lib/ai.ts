@@ -62,7 +62,8 @@ Block types and their JSON fields (all values are strings unless noted; fill onl
 - set_variable {variable, value} — value may reference earlier variables as {variable}
 - pin_message {}
 - delete_message {target:"bot_last"|"user"}
-- http_request {method:"GET"|"POST", url, body, variable}
+- http_request manual {method:"GET"|"POST", url, body, variable, headers:[{name,value}]} — headers optional (max 20, values may use {secret:NAME})
+- http_request preset {preset:"google_sheets"|"notion"|"openai"|"claude", presetFields:{...}, variable} — prefer a preset when the user names the service: google_sheets fields {spreadsheetId, sheet, values (one cell per line), apiKey (secret NAME)}; notion {pageId, title, content, token (secret NAME)}; openai {model:"gpt-4o-mini"|"gpt-4o"|"gpt-4.1-mini", prompt, apiKey (secret NAME)}; claude {model:"claude-sonnet-4-5"|"claude-opus-4-5"|"claude-haiku-4-5", prompt, apiKey (secret NAME)}. method/url/body are then built automatically; never put raw keys in fields — only secret names
 - goto {command:"<command name without slash>"}
 - delay {seconds: 1..60}
 - fsm_set {step}, fsm_reset {} (Telegram only)

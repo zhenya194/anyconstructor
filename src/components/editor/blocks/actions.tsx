@@ -8,9 +8,13 @@ import {
 } from "@/components/ui/select";
 import {
   clampDelay,
+  HTTP_PRESET_FIELDS,
+  HTTP_PRESET_KINDS,
+  HTTP_PRESET_SECRET_DEFAULTS,
   normalizeCommand,
   normalizeVariableName,
   REACTION_EMOJIS,
+  type HttpPresetKind,
   type ReactionBlock,
   type AskBlock,
   type SetVariableBlock,
@@ -191,52 +195,197 @@ export function EditMessageEditor({ b, upd }: BlockEditorProps<EditMessageBlock>
 
 export function HttpRequestEditor({ b, upd }: BlockEditorProps<HttpRequestBlock>) {
   const { t } = useTranslation();
+  const hr = t.blocks.httpRequest;
+  const fields = hr.fields as unknown as Record<string, string>;
+  const preset = b.preset && HTTP_PRESET_FIELDS[b.preset] ? b.preset : undefined;
+  const setField = (key: string, value: string) =>
+    upd((x) => {
+      if (x.type === "http_request") x.presetFields = { ...(x.presetFields ?? {}), [key]: value };
+    });
+  const setPreset = (v: string) =>
+    upd((x) => {
+      if (x.type !== "http_request") return;
+      if (v === "manual") {
+        delete x.preset;
+        return;
+      }
+      const kind = v as HttpPresetKind;
+      x.preset = kind;
+      x.presetFields = { ...(x.presetFields ?? {}) };
+      const secret = HTTP_PRESET_FIELDS[kind].find((d) => d.kind === "secret");
+      if (secret && !x.presetFields[secret.key])
+        x.presetFields[secret.key] = HTTP_PRESET_SECRET_DEFAULTS[kind];
+      const model = HTTP_PRESET_FIELDS[kind].find((d) => d.kind === "select");
+      if (model && model.defaultValue && !x.presetFields[model.key])
+        x.presetFields[model.key] = model.defaultValue;
+    });
+  const headers = b.headers ?? [];
+  const setHeader = (index: number, key: "name" | "value", value: string) =>
+    upd((x) => {
+      if (x.type === "http_request") {
+        const list = [...(x.headers ?? [])];
+        if (list[index]) list[index] = { ...list[index], [key]: value };
+        x.headers = list;
+      }
+    });
   return (
     <div className="space-y-2">
-      <div className="flex items-center gap-2">
-        <Select
-          value={b.method}
-          onValueChange={(v) =>
-            upd((x) => {
-              if (x.type === "http_request") x.method = v === "POST" ? "POST" : "GET";
-            })
-          }
-        >
-          <SelectTrigger className="w-24">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="GET">GET</SelectItem>
-            <SelectItem value="POST">POST</SelectItem>
-          </SelectContent>
-        </Select>
-        <input
-          value={b.url}
-          placeholder="https://api.example.com/…"
-          className={`${field} text-xs`}
-          onChange={(e) =>
-            upd((x) => {
-              if (x.type === "http_request") x.url = e.target.value;
-            })
-          }
-        />
-      </div>
-      {b.method === "POST" && (
-        <textarea
-          value={b.body}
-          rows={2}
-          placeholder={t.blocks.httpRequest.bodyPlaceholder}
-          className={`${field} resize-y text-xs`}
-          onChange={(e) =>
-            upd((x) => {
-              if (x.type === "http_request") x.body = e.target.value;
-            })
-          }
-        />
+      {!preset ? (
+        <div className="flex items-center gap-2">
+          <Select
+            value={b.method}
+            onValueChange={(v) =>
+              upd((x) => {
+                if (x.type === "http_request") x.method = v === "POST" ? "POST" : "GET";
+              })
+            }
+          >
+            <SelectTrigger className="w-24">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="GET">GET</SelectItem>
+              <SelectItem value="POST">POST</SelectItem>
+            </SelectContent>
+          </Select>
+          <input
+            value={b.url}
+            placeholder="https://api.example.com/…"
+            className={`${field} text-xs`}
+            onChange={(e) =>
+              upd((x) => {
+                if (x.type === "http_request") x.url = e.target.value;
+              })
+            }
+          />
+        </div>
+      ) : null}
+      <label className="block text-xs text-muted-foreground">{hr.presetLabel}</label>
+      <Select value={preset ?? "manual"} onValueChange={setPreset}>
+        <SelectTrigger className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="manual">{hr.manual}</SelectItem>
+          {HTTP_PRESET_KINDS.map((kind) => (
+            <SelectItem key={kind} value={kind}>
+              {hr.presets[kind].name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {preset ? (
+        <>
+          <p className="text-xs text-muted-foreground">{hr.presets[preset].hint}</p>
+          {HTTP_PRESET_FIELDS[preset].map((def) => {
+            const value = (b.presetFields ?? {})[def.key] ?? def.defaultValue ?? "";
+            const placeholder = fields[def.key] ?? def.key;
+            if (def.kind === "select") {
+              return (
+                <div key={def.key}>
+                  <label className="mb-1 block text-xs text-muted-foreground">
+                    {fields["model"] ?? def.key}
+                  </label>
+                  <Select value={value} onValueChange={(v) => setField(def.key, v)}>
+                    <SelectTrigger className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {(def.options ?? []).map((opt) => (
+                        <SelectItem key={opt} value={opt}>
+                          {opt}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              );
+            }
+            if (def.kind === "textarea") {
+              return (
+                <textarea
+                  key={def.key}
+                  value={value}
+                  rows={3}
+                  placeholder={placeholder}
+                  className={`${field} resize-y text-xs`}
+                  onChange={(e) => setField(def.key, e.target.value)}
+                />
+              );
+            }
+            return (
+              <input
+                key={def.key}
+                value={value}
+                placeholder={placeholder}
+                className={`${field} text-xs`}
+                onChange={(e) => setField(def.key, e.target.value)}
+              />
+            );
+          })}
+        </>
+      ) : (
+        <>
+          {b.method === "POST" && (
+            <textarea
+              value={b.body}
+              rows={2}
+              placeholder={hr.bodyPlaceholder}
+              className={`${field} resize-y text-xs`}
+              onChange={(e) =>
+                upd((x) => {
+                  if (x.type === "http_request") x.body = e.target.value;
+                })
+              }
+            />
+          )}
+          <label className="block text-xs text-muted-foreground">{hr.headersLabel}</label>
+          {headers.map((h, index) => (
+            <div key={index} className="flex items-center gap-2">
+              <input
+                value={h.name}
+                placeholder={hr.headerNamePlaceholder}
+                className={`${field} w-32 text-xs`}
+                onChange={(e) => setHeader(index, "name", e.target.value)}
+              />
+              <input
+                value={h.value}
+                placeholder={hr.headerValuePlaceholder}
+                className={`${field} text-xs`}
+                onChange={(e) => setHeader(index, "value", e.target.value)}
+              />
+              <button
+                type="button"
+                aria-label={hr.removeHeader}
+                className="text-muted-foreground"
+                onClick={() =>
+                  upd((x) => {
+                    if (x.type === "http_request")
+                      x.headers = (x.headers ?? []).filter((_, i) => i !== index);
+                  })
+                }
+              >
+                ×
+              </button>
+            </div>
+          ))}
+          <button
+            type="button"
+            className="text-xs text-primary"
+            onClick={() =>
+              upd((x) => {
+                if (x.type === "http_request")
+                  x.headers = [...(x.headers ?? []), { name: "", value: "" }];
+              })
+            }
+          >
+            {hr.addHeader}
+          </button>
+        </>
       )}
       <input
         value={b.variable}
-        placeholder={t.blocks.httpRequest.variablePlaceholder}
+        placeholder={hr.variablePlaceholder}
         className={field}
         onChange={(e) =>
           upd((x) => {
@@ -244,7 +393,7 @@ export function HttpRequestEditor({ b, upd }: BlockEditorProps<HttpRequestBlock>
           })
         }
       />
-      <p className="text-xs text-muted-foreground">{t.blocks.httpRequest.hint}</p>
+      <p className="text-xs text-muted-foreground">{hr.hint}</p>
     </div>
   );
 }
