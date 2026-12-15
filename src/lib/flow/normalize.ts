@@ -13,6 +13,9 @@ import type {
   DbTable,
   Flow,
   Footprint,
+  HttpHeader,
+  HttpPresetKind,
+  HttpRequestBlock,
   InitBlock,
   InitBlockType,
   InlineButton,
@@ -25,6 +28,7 @@ import type {
   Platform,
   TriggerKind,
 } from "./types";
+import { HTTP_PRESET_FIELDS, HTTP_PRESET_KINDS } from "./http-presets";
 import {
   ADMIN_PERMISSION_KEYS,
   DB_COLUMN_TYPES,
@@ -653,15 +657,63 @@ function normalizeBlock(
         ...(media ? { media } : {}),
       };
     }
-    case "http_request":
-      return {
+    case "http_request": {
+      const presetRaw = raw["preset"];
+      const preset =
+        typeof presetRaw === "string" &&
+        (HTTP_PRESET_KINDS as readonly string[]).includes(presetRaw)
+          ? (presetRaw as HttpPresetKind)
+          : undefined;
+      // Manual header pairs: empty pairs dropped, names/values capped (no newlines).
+      const toHeaders = (rawHeaders: unknown): HttpHeader[] | undefined => {
+        if (!Array.isArray(rawHeaders)) return undefined;
+        const out: HttpHeader[] = [];
+        for (const h of rawHeaders.slice(0, 20)) {
+          const o = (h ?? {}) as Record<string, unknown>;
+          const name =
+            typeof o["name"] === "string"
+              ? o["name"]
+                  .trim()
+                  .replace(/[\r\n]/g, "")
+                  .slice(0, 100)
+              : "";
+          const value =
+            typeof o["value"] === "string" ? o["value"].replace(/[\r\n]/g, "").slice(0, 2000) : "";
+          out.push({ name, value });
+        }
+        return out.length > 0 ? out : undefined;
+      };
+      // Preset fields: only the known keys of the chosen preset, capped.
+      const toPresetFields = (
+        rawFields: unknown,
+        kind: HttpPresetKind,
+      ): Record<string, string> | undefined => {
+        if (typeof rawFields !== "object" || rawFields === null || Array.isArray(rawFields)) {
+          return undefined;
+        }
+        const o = rawFields as Record<string, unknown>;
+        const out: Record<string, string> = {};
+        for (const def of HTTP_PRESET_FIELDS[kind]) {
+          const v = o[def.key];
+          if (typeof v === "string") out[def.key] = v.slice(0, 4000);
+        }
+        return Object.keys(out).length > 0 ? out : undefined;
+      };
+      const headers = toHeaders(raw["headers"]);
+      const presetFields = preset ? toPresetFields(raw["presetFields"], preset) : undefined;
+      const block: HttpRequestBlock = {
         id,
         type: "http_request",
         method: raw["method"] === "POST" ? "POST" : "GET",
         url: typeof raw["url"] === "string" ? raw["url"] : "",
         body: typeof raw["body"] === "string" ? raw["body"] : "",
         variable: normalizeVariableName(typeof raw["variable"] === "string" ? raw["variable"] : ""),
+        ...(headers ? { headers } : {}),
+        ...(preset ? { preset } : {}),
+        ...(presetFields ? { presetFields } : {}),
       };
+      return block;
+    }
     case "goto":
       return {
         id,

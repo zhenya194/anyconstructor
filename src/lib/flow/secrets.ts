@@ -7,6 +7,7 @@
  * user-visible message text.
  */
 import type { Block, Flow } from "./types";
+import { httpRequestTexts } from "./http-presets";
 import { nestedBlocks } from "./grid";
 import { getCommandBlocks } from "./normalize";
 
@@ -61,8 +62,9 @@ export function flowSecretRefs(flow: Flow): string[] {
   for (const command of flow.commands) {
     walkBlocks(getCommandBlocks(command, flow), (block) => {
       if (block.type !== "http_request") return;
-      for (const name of secretRefs(block.url)) out.add(name);
-      for (const name of secretRefs(block.body)) out.add(name);
+      for (const text of httpRequestTexts(block)) {
+        for (const name of secretRefs(text)) out.add(name);
+      }
     });
   }
   return [...out];

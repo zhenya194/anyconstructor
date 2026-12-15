@@ -149,7 +149,19 @@ export type EditMessageBlock = {
   media?: MediaAttachment;
 };
 
-/** Calls an external endpoint and optionally stores the response body in a variable. */
+/** Ready-made integration presets for an http_request block (manual = raw fields). */
+export type HttpPresetKind = "google_sheets" | "notion" | "openai" | "claude";
+
+/** One manual request header: value may carry `{secret:NAME}` / `{variable}` refs. */
+export type HttpHeader = { name: string; value: string };
+
+/**
+ * Calls an external endpoint and optionally stores the response body in a variable.
+ * With `preset`, method/url/body/headers are built from `presetFields` (see
+ * `resolveHttpRequest`); without it the raw manual fields are used. Auth keys
+ * enter only as `{secret:NAME}` references — via the preset secret field, a
+ * header value, the URL or the body.
+ */
 export type HttpRequestBlock = {
   id: string;
   type: "http_request";
@@ -157,6 +169,9 @@ export type HttpRequestBlock = {
   url: string;
   body: string;
   variable: string;
+  headers?: HttpHeader[];
+  preset?: HttpPresetKind;
+  presetFields?: Record<string, string>;
 };
 
 /** Jumps to the blocks of another command in the same flow. */
