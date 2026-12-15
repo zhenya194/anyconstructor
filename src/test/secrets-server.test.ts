@@ -388,6 +388,49 @@ describe("testBotHttpRequest: pinned transport", () => {
     });
   });
 
+  it("substitutes secrets inside custom headers and drops protected names", async () => {
+    lookup.mockResolvedValue([{ address: "93.184.216.34", family: 4 }]);
+    vi.mocked(db.getBotSecretValues).mockReturnValue({ TOKEN: "s3cr3t" });
+    net.responses.push({ status: 200, body: "ok" });
+
+    await runProxy({
+      method: "POST",
+      url: "https://api.example.com/items",
+      body: "{}",
+      headers: [
+        { name: "Authorization", value: "Bearer {secret:TOKEN}" },
+        { name: "X-Keep", value: "yes" },
+        { name: "Host", value: "evil.example" },
+        { name: "Content-Length", value: "999" },
+        { name: "Connection", value: "close" },
+        { name: "Bad", value: "a\nb" },
+      ],
+    });
+
+    expect(db.requireBotCapability).toHaveBeenCalledWith("u1", "b1", "secrets");
+    expect(net.calls[0]!.options["headers"]).toEqual({
+      Authorization: "Bearer s3cr3t",
+      "X-Keep": "yes",
+      "Content-Type": "application/json",
+      "Content-Length": Buffer.byteLength("{}"),
+    });
+  });
+
+  it("requires the secrets capability when only a header references a secret", async () => {
+    lookup.mockResolvedValue([{ address: "93.184.216.34", family: 4 }]);
+    vi.mocked(db.getBotSecretValues).mockImplementationOnce(() => {
+      throw new Error("appError:permissionDenied:secrets");
+    });
+
+    expect(
+      await errorCodeOf(testBotHttpRequest, {
+        botId: "b1",
+        url: "https://api.example.com/x",
+        headers: [{ name: "Authorization", value: "Bearer {secret:TOKEN}" }],
+      }),
+    ).toBe("permissionDenied");
+  });
+
   it("follows a 302 as a GET without a body", async () => {
     lookup.mockResolvedValue([{ address: "8.8.8.8", family: 4 }]);
     net.responses.push({ status: 302, headers: { location: "/next" } });

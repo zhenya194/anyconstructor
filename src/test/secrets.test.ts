@@ -223,6 +223,7 @@ describe("FlowSimulator: secret-bearing http_request goes through the proxy", ()
       method: "GET",
       url: "https://api.example.com/charge?key={secret:PAYMENT_KEY}",
       body: "",
+      headers: [],
     });
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(engine.getSnapshot().vars["resp"]).toBe("charged");
