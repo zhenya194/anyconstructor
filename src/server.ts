@@ -1,5 +1,3 @@
-import "./lib/error-capture";
-
 import { consumeCapturedError, runWithErrorCapture } from "./lib/error-capture";
 import { MAX_MEDIA_UPLOAD_BYTES } from "./lib/flow/constants";
 import { renderErrorPage } from "./lib/error-page";
@@ -56,10 +54,14 @@ async function getServerEntry(): Promise<ServerEntry> {
  */
 function applySecurityHeaders(response: Response, request: Request): Response {
   const headers = new Headers(response.headers);
-  headers.set(
-    "Content-Security-Policy",
-    "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
-  );
+  // Endpoints such as media downloads set a stricter, purpose-built policy
+  // (sandboxed, default-src 'none'); never weaken it with the app-wide one.
+  if (!headers.has("Content-Security-Policy")) {
+    headers.set(
+      "Content-Security-Policy",
+      "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+    );
+  }
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("X-Frame-Options", "DENY");
   headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
@@ -315,10 +317,9 @@ async function handleMediaRequest(request: Request): Promise<Response | null> {
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     if (message.startsWith("appError:")) {
-      const status =
-        message.includes("mediaTooLarge") ||
-        message.includes("mediaTypeMismatch") ||
-        message.includes("mediaEmpty")
+      const status = message.includes("mediaTooLarge")
+        ? 413
+        : message.includes("mediaTypeMismatch") || message.includes("mediaEmpty")
           ? 400
           : message.includes("botNotFound") || message.includes("mediaNotFound")
             ? 404
