@@ -481,3 +481,41 @@ describe("isBlockedIp: host names and zero groups", () => {
     expect(isBlockedIp("0:0:0:0:0:0:0:0")).toBe(true);
   });
 });
+
+describe("testBotHttpRequest: remaining transport branches", () => {
+  function runProxy(input: Record<string, unknown>) {
+    return callServerFn<HttpProxyResult>(testBotHttpRequest, { botId: "b1", ...input });
+  }
+
+  it("handles missing inputs, IPv6 literals, capped chunks and non-Error failures", async () => {
+    expect(await errorCodeOf(testBotHttpRequest, null)).toBe("invalidBotId");
+    await expect(callServerFn(testBotHttpRequest, { botId: "b1" })).resolves.toMatchObject({
+      error: "httpBlockedHost",
+    });
+
+    lookup.mockResolvedValue([{ address: "8.8.8.8", family: 4 }]);
+    net.responses.push({ status: 200, body: "post-empty" });
+    await expect(
+      runProxy({ method: "POST", url: "https://api.example.com/x" }),
+    ).resolves.toMatchObject({
+      status: 200,
+      body: "post-empty",
+    });
+    lookup.mockResolvedValue([{ address: "2606:4700:4700::1111", family: 6 }]);
+    net.responses.push({
+      status: 200,
+      chunks: ["a".repeat(150_000), "b".repeat(100_000), "c".repeat(1000)],
+    });
+    const ipv6 = await runProxy({ url: "http://[2606:4700:4700::1111]/x" });
+    expect(ipv6.body).toHaveLength(200_000);
+
+    net.responses.push({ error: "plain-failure" } as never);
+    const failed = await runProxy({ method: "POST", url: "https://api.example.com/x", body: "x" });
+    expect(failed.error).toBe("plain-failure");
+  });
+
+  it("classifies malformed mapped IPv6 and non-canonical numeric hosts", () => {
+    expect(isBlockedIp("::ffff:999.1.1.1")).toBe(true);
+    expect(isBlockedIp("::ffff:1.2.3")).toBe(true);
+  });
+});

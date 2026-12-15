@@ -660,6 +660,9 @@ describe("versions", () => {
     expect(await errorCodeOf(createBotVersion, { botId: "b1", name: " " })).toBe(
       "versionNameRequired",
     );
+    expect(await errorCodeOf(createBotVersion, { botId: "b1", name: 42 })).toBe(
+      "versionNameRequired",
+    );
     expect(await errorCodeOf(createBotVersion, { botId: "b1", name: "x".repeat(31) })).toBe(
       "versionNameTooLong",
     );
@@ -753,6 +756,12 @@ describe("user templates", () => {
     expect(await errorCodeOf(saveBotAsTemplate, { name: "T" })).toBe("invalidBotId");
   });
 
+  it("rejects a non-string template name", async () => {
+    expect(await errorCodeOf(saveBotAsTemplate, { botId: "b1", name: 42 })).toBe(
+      "templateNameRequired",
+    );
+  });
+
   it("merges built-in marketplace cards with public templates", async () => {
     vi.mocked(db.listPublicTemplates).mockReturnValue([{ id: "p1", name: "Pub" }] as never);
     const result = await callServerFn<{ id: string }[]>(listMarketplaceTemplates);
@@ -816,6 +825,27 @@ describe("user templates", () => {
     expect(args[1]).toBe("Mine");
     expect(args[2]).toBe("discord");
     expect(args[6]).toEqual(["f"]);
+  });
+
+  it("copies a saved public telegram template with its own features", async () => {
+    vi.mocked(db.countUserTemplates).mockReturnValue(0 as never);
+    vi.mocked(db.getPublicTemplate).mockReturnValue({
+      id: "p1",
+      name: "Public",
+      platform: "telegram",
+      description: "Desc",
+      features: ["old"],
+      flow: { commands: [] },
+    } as never);
+    vi.mocked(db.createUserTemplate).mockReturnValue({ id: "t1" } as never);
+    await callServerFn(saveMarketplaceTemplate, {
+      templateId: "p1",
+      features: ["custom"],
+    });
+    const args = vi.mocked(db.createUserTemplate).mock.calls[0]!;
+    expect(args[1]).toBe("Public");
+    expect(args[2]).toBe("telegram");
+    expect(args[6]).toEqual(["custom"]);
   });
 
   it("rejects copying a missing marketplace template", async () => {
@@ -959,5 +989,58 @@ describe("bots: guard branches", () => {
     expect(await errorCodeOf(getInvite, {})).toBe("invalidInviteToken");
     expect(await errorCodeOf(acceptInvite, { token: "" })).toBe("invalidInviteToken");
     expect(await errorCodeOf(getBotVersion, { botId: "" })).toBe("invalidBotId");
+  });
+});
+
+describe("bots: remaining validation and fallback branches", () => {
+  it("falls back to the email when the user has no display name and handles unserialisable flow values", async () => {
+    vi.mocked(db.currentSessionUser).mockReturnValue({ ...user, display_name: "" } as never);
+    vi.mocked(db.updateBotFlow).mockReturnValue("2026-02-02T00:00:00.000Z" as never);
+    await callServerFn(saveBotFlow, { id: "b1", flow: { commands: [] } });
+    expect(broadcast).toHaveBeenCalledWith(
+      "b1",
+      expect.objectContaining({ userName: "owner@example.com" }),
+    );
+    expect(() => checkFlowSize(() => {})).not.toThrow();
+
+    vi.mocked(db.findUserByEmail).mockReturnValue({ id: "u2" } as never);
+    vi.mocked(db.isCollaborator).mockReturnValue(false as never);
+    vi.mocked(db.createInvite).mockReturnValue({ token: "tok" } as never);
+    await callServerFn(addCollaborator, { botId: "b1", email: "friend@example.com" });
+    expect(db.createMail).toHaveBeenCalledWith(
+      "u2",
+      "invite",
+      "owner@example.com invited you to My bot",
+      "invite",
+      expect.any(String),
+    );
+  });
+
+  it("accepts telegram platforms, missing template platforms and non-string invite emails", async () => {
+    vi.mocked(db.createBot).mockReturnValue(bot as never);
+    await callServerFn(createBotFromPublicTemplate, {
+      name: "TG",
+      templateId: "builtin:quiz",
+      platform: "telegram",
+    });
+    expect(vi.mocked(db.createBot).mock.lastCall?.[2]).toBe("telegram");
+
+    vi.mocked(db.getPublicTemplate).mockReturnValue({
+      id: "p2",
+      name: "No platform",
+      platform: null,
+      flow: { commands: [] },
+    } as never);
+    await callServerFn(createBotFromPublicTemplate, {
+      name: "Pub",
+      templateId: "p2",
+      platform: "telegram",
+    });
+    expect(vi.mocked(db.createBot).mock.lastCall?.[2]).toBe("telegram");
+    await callServerFn(createBotFromPublicTemplate, { name: "Pub2", templateId: "p2" });
+    expect(vi.mocked(db.createBot).mock.lastCall?.[2]).toBe("telegram");
+
+    expect(await errorCodeOf(addCollaborator, { botId: "b1", email: 42 })).toBe("invalidEmail");
+    expect(await errorCodeOf(addCollaborator, null)).toBe("invalidBotId");
   });
 });

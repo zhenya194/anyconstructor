@@ -294,3 +294,41 @@ describe("media store", () => {
     );
   });
 });
+
+describe("media remaining branches", () => {
+  it("stores a document with an invalid extension and walks flows without standalone blocks", async () => {
+    const record = await media.storeBotMedia(
+      bot.id,
+      "document",
+      new Uint8Array([1, 2]),
+      "text/plain",
+      "notes.!!!",
+    );
+    expect(record.ext).toBe("");
+    const flow = {
+      commands: [
+        {
+          id: "c1",
+          trigger: "command",
+          name: "start",
+          description: "",
+          blocks: [
+            {
+              id: "m1",
+              type: "message",
+              text: "file",
+              media: { kind: "document", source: "file", file: record.id, name: "notes.!!!" },
+            },
+          ],
+        },
+      ],
+      init: [],
+      layout: {},
+      initPos: { c: 0, r: 0 },
+      connections: [],
+      standaloneBlocks: undefined,
+    } as never;
+    const assets = await media.mediaAssetsForFlow(bot.id, flow);
+    expect(Object.keys(assets.files)).toEqual([`media/${record.id}`]);
+  });
+});

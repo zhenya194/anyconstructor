@@ -145,4 +145,53 @@ describe("MailButton", () => {
     fireEvent.click(screen.getByRole("button", { name: /inbox|mail/i }));
     expect(screen.getByText("No messages yet")).toBeInTheDocument();
   });
+
+  it("keeps the menu open for inside clicks, ignores other keys and handles bad invite metadata", async () => {
+    vi.mocked(listMails).mockResolvedValue([
+      ...mails,
+      {
+        id: "m3",
+        subject: "Invite without token",
+        body: "No token here",
+        kind: "invite",
+        meta: { token: 5 },
+        read: false,
+        created_at: "2026-01-03T10:00:00.000Z",
+      },
+      {
+        id: "m4",
+        subject: "Empty token",
+        body: "Empty",
+        kind: "invite",
+        meta: { token: "" },
+        read: true,
+        created_at: "2026-01-03T10:00:00.000Z",
+      },
+    ] as never);
+    renderMailButton();
+    await waitFor(() => expect(listMails).toHaveBeenCalled());
+    const toggle = screen.getByRole("button", { name: /inbox|mail/i });
+    fireEvent.click(toggle);
+    fireEvent.keyDown(document, { key: "Enter" });
+    expect(screen.getByText("Bot stopped")).toBeInTheDocument();
+    fireEvent.pointerDown(screen.getByText("Bot stopped"));
+    expect(screen.getByText("Bot stopped")).toBeInTheDocument();
+  });
+
+  it("caps the unread badge and respects a cancelled clear confirmation", async () => {
+    vi.mocked(listMails).mockResolvedValue(
+      Array.from({ length: 150 }, (_, i) => ({
+        ...mails[0],
+        id: `m${i}`,
+        read: false,
+      })) as never,
+    );
+    vi.spyOn(window, "confirm").mockReturnValue(false);
+    vi.mocked(clearMails).mockClear();
+    renderMailButton();
+    await waitFor(() => expect(screen.getByText("99+")).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: /inbox|mail/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^clear$/i }));
+    expect(clearMails).not.toHaveBeenCalled();
+  });
 });

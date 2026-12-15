@@ -852,4 +852,35 @@ describe("auth: failure branches", () => {
     expect(errors).toHaveBeenCalled();
     errors.mockRestore();
   });
+
+  it("treats non-string validator fields as empty values", async () => {
+    expect(await errorCodeOf(signUp, null)).toBe("consentRequired");
+    expect(await errorCodeOf(signUp, { agree: true, email: 1, password: 2, name: 3 })).toBe(
+      "invalidEmail",
+    );
+    expect(await errorCodeOf(signIn, null)).toBe("invalidEmail");
+    expect(await errorCodeOf(signIn, { email: "a@b.c", password: 5 })).toBe("passwordRequired");
+    expect(await errorCodeOf(confirmEmailCode, null)).toBe("verificationExpired");
+    expect(await errorCodeOf(confirmEmailCode, { challengeId: "a".repeat(48), code: 5 })).toBe(
+      "invalidVerificationCode",
+    );
+    expect(await errorCodeOf(revokeSession, null)).toBe("invalidSession");
+    expect(await errorCodeOf(updatePassword, { currentPassword: 5, password: 5 })).toBe(
+      "passwordRequired",
+    );
+    expect(await errorCodeOf(updatePassword, { currentPassword: "old", password: 5 })).toBe(
+      "passwordTooShort",
+    );
+    vi.mocked(db.currentSessionUser).mockReturnValue(null as never);
+    expect(await errorCodeOf(updateDisplayName, null)).toBe("unauthorized");
+    expect(await errorCodeOf(updateLocale, null)).toBe("invalidLocale");
+    expect(await errorCodeOf(requestEmailChange, null)).toBe("invalidEmail");
+    expect(await errorCodeOf(requestPasswordReset, null)).toBe("invalidEmail");
+    expect(await errorCodeOf(checkPasswordReset, null)).toBe("invalidResetLink");
+    expect(await errorCodeOf(resetPassword, null)).toBe("invalidResetLink");
+    expect(await errorCodeOf(resetPassword, { token: "b".repeat(64), password: 5 })).toBe(
+      "passwordTooShort",
+    );
+    expect(await errorCodeOf(deleteAccount, null)).toBe("passwordRequired");
+  });
 });

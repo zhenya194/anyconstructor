@@ -228,6 +228,19 @@ describe("startBotHosting", () => {
     expect(manager.startHosting).toHaveBeenCalledWith(expect.objectContaining({ versionId: "v1" }));
   });
 
+  it("starts a saved version without an explicit token, using the stored one", async () => {
+    vi.mocked(db.getBotSecretValues).mockReturnValue({ BOT_TOKEN: "stored-token-123" } as never);
+    vi.mocked(db.getBotVersion).mockReturnValue({
+      id: "v1",
+      flow: { commands: [] },
+    } as never);
+    await callServerFn(startBotHosting, { botId: "b1", versionId: "v1" });
+    expect(db.upsertBotSecret).not.toHaveBeenCalled();
+    expect(manager.startHosting).toHaveBeenCalledWith(
+      expect.objectContaining({ versionId: "v1", token: "stored-token-123" }),
+    );
+  });
+
   it("reports a missing saved version", async () => {
     vi.mocked(db.getBotVersion).mockReturnValue(null as never);
     expect(

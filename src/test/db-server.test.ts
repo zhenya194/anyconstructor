@@ -1170,3 +1170,118 @@ describe("resilience guards and transaction rollbacks", () => {
     );
   });
 });
+
+describe("remaining db branches", () => {
+  it("lists sessions without a token or with an unknown token and revokes a different device", () => {
+    const user = makeUser();
+    serverMock.cookies.clear();
+    expect(db.listUserSessions(user.id)).toEqual([]);
+    serverMock.cookies.set("session", "unknown-token");
+    expect(db.listUserSessions(user.id)).toEqual([]);
+
+    serverMock.cookies.clear();
+    const first = db.createSession(user.id);
+    const second = db.createSession(user.id);
+    db.setSessionCookie(second);
+    const other = db.listUserSessions(user.id).find((row) => !row.current)!;
+    expect(db.revokeSession(user.id, other.id)).toBe(true);
+    expect(db.listUserSessions(user.id)).toHaveLength(1);
+    expect(serverMock.cookies.get("session")).toBe(second);
+    expect(first).toBeTruthy();
+  });
+
+  it("saves a hosting record with omitted optional fields", () => {
+    const owner = makeUser();
+    const bot = makeBot(owner.id);
+    db.saveBotHosting({
+      bot_id: bot.id,
+      user_id: owner.id,
+      status: "stopped",
+      pid: null,
+      started_at: null,
+      stopped_at: null,
+      last_error: null,
+      version_id: null,
+      updated_at: new Date().toISOString(),
+    } as never);
+    const row = db.getBotHosting(bot.id);
+    expect(row).toMatchObject({
+      desired_running: 0,
+      restart_attempts: 0,
+      mode: "polling",
+      webhook_secret: null,
+      webhook_port: null,
+      restarts: 0,
+      health_ok: null,
+      health_checked_at: null,
+      health_error: null,
+    });
+  });
+
+  it("records collaborator and secret changes without a session and covers all grants", () => {
+    const owner = makeUser();
+    const editor = makeUser();
+    const bot = makeBot(owner.id);
+    serverMock.cookies.clear();
+
+    db.addCollaborator(bot.id, editor.id, "editor", {
+      host: true,
+      secrets: true,
+      invite: true,
+      data: true,
+      publish: true,
+    });
+    expect(db.getCollaboratorSettings(bot.id, editor.id)?.permissions).toEqual({
+      host: true,
+      secrets: true,
+      invite: true,
+      data: true,
+      publish: true,
+    });
+    db.updateCollaboratorSettings(bot.id, editor.id, "editor", {
+      host: true,
+      secrets: false,
+      invite: false,
+      data: false,
+      publish: false,
+    });
+    db.updateCollaboratorSettings(bot.id, editor.id, "viewer", {
+      host: false,
+      secrets: true,
+      invite: true,
+      data: true,
+      publish: true,
+    });
+    db.removeCollaborator(bot.id, editor.id);
+
+    db.upsertBotSecret(bot.id, "NO_SESSION", "v");
+    db.deleteBotSecret(bot.id, "NO_SESSION");
+    const actions = db.listBotAudit(bot.id).map((entry) => entry.actor_id);
+    expect(actions).toContain(null);
+  });
+
+  it("cancels and reads invites with malformed or missing mail metadata", () => {
+    type RawDb = InstanceType<typeof DatabaseSync>;
+    const raw = new DatabaseSync(process.env["ANYCONSTRUCTOR_DB_PATH"]!) as RawDb;
+    const owner = makeUser();
+    const invited = makeUser();
+    const bot = makeBot(owner.id);
+    const invite = db.createInvite(bot.id, invited.email, owner.id, {
+      role: "editor",
+      ttlDays: 3,
+      permissions: { host: false, secrets: false, invite: false, data: false, publish: false },
+    });
+    db.createMail(invited.id, "invite", "subject", "invite", null);
+    raw
+      .prepare(
+        "INSERT INTO mails (id, user_id, subject, body, kind, meta, read, created_at) VALUES (?, ?, ?, ?, 'invite', ?, 0, ?)",
+      )
+      .run("bad-meta-mail", invited.id, "bad", "bad", "{broken", new Date().toISOString());
+    db.markInviteMailsRead(invited.id, invite.token);
+    serverMock.cookies.clear();
+    const pending = db.listPendingInvites(bot.id)[0]!;
+    expect(db.cancelInvite(bot.id, pending.id)).toBe(true);
+    expect(db.findInviteByToken("missing-token")).toBeNull();
+    raw.close();
+  });
+});

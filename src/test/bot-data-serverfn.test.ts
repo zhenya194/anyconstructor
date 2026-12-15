@@ -209,3 +209,58 @@ describe("exportBotDbCsv", () => {
     expect(store.exportBotDbCsv).not.toHaveBeenCalled();
   });
 });
+
+describe("validator edge values", () => {
+  it("normalizes null inputs, long text, array values and numeric row ids", async () => {
+    expect(await errorCodeOf(listBotDbTables, null)).toBe("invalidBotId");
+    expect(await errorCodeOf(getBotDbRows, { botId: "b1", table: 5 })).toBe("invalidBotId");
+    await callServerFn(addBotDbRow, {
+      botId: "b1",
+      table: "users",
+      values: { "": "x", ["k".repeat(129)]: "y", name: "z".repeat(10_001) },
+    });
+    expect(store.insertBotDbRow).toHaveBeenCalledWith("b1", "users", {
+      name: "z".repeat(10_000),
+    });
+    await callServerFn(addBotDbRow, { botId: "b1", table: "users", values: ["x"] });
+    expect(store.insertBotDbRow).toHaveBeenLastCalledWith("b1", "users", {});
+    await callServerFn(saveBotDbCell, {
+      botId: "b1",
+      table: "users",
+      rowId: "7",
+      column: 5,
+      value: Number.NaN,
+    }).catch(() => undefined);
+    await callServerFn(saveBotDbCell, {
+      botId: "b1",
+      table: "users",
+      rowId: "7",
+      column: "name",
+      value: Number.NaN,
+    });
+    expect(store.updateBotDbCell).toHaveBeenCalledWith("b1", "users", 7, "name", null);
+  });
+});
+
+describe("missing session on every handler", () => {
+  it("rejects unauthenticated reads and writes", async () => {
+    db.currentSessionUser.mockReturnValue(null);
+    expect(await errorCodeOf(getBotDbRows, { botId: "b1", table: "users" })).toBe("unauthorized");
+    expect(await errorCodeOf(getBotDbUsers, { botId: "b1" })).toBe("unauthorized");
+    expect(
+      await errorCodeOf(saveBotDbCell, {
+        botId: "b1",
+        table: "users",
+        rowId: 1,
+        column: "name",
+        value: "x",
+      }),
+    ).toBe("unauthorized");
+    expect(
+      await errorCodeOf(addBotDbRow, { botId: "b1", table: "users", values: { name: "x" } }),
+    ).toBe("unauthorized");
+    expect(await errorCodeOf(deleteBotDbRow, { botId: "b1", table: "users", rowId: 1 })).toBe(
+      "unauthorized",
+    );
+  });
+});

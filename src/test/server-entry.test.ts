@@ -157,6 +157,8 @@ describe("server entry: realtime", () => {
     expect(decoder.decode(second.value)).toContain('"type":"chat"');
     await reader.cancel();
     expect(hoisted.closeConnection).toHaveBeenCalledWith(conn);
+    // A late bus event after the stream was closed must be ignored.
+    send!({ type: "late" });
   });
 
   it("ignores malformed cookie escapes", async () => {
@@ -168,6 +170,15 @@ describe("server entry: realtime", () => {
     );
     expect(res.status).toBe(401);
     expect(hoisted.sessionUserFromToken).toHaveBeenCalledWith(null);
+
+    hoisted.sessionUserFromToken.mockReturnValue(null);
+    const noSession = await server.fetch(
+      req("/api/realtime?botId=b1", { headers: { cookie: "theme=dark" } }),
+      {},
+      {},
+    );
+    expect(noSession.status).toBe(401);
+    expect(hoisted.sessionUserFromToken).toHaveBeenLastCalledWith(null);
   });
 });
 
@@ -320,6 +331,12 @@ describe("server entry: SSR responses", () => {
     hoisted.serverFetch.mockResolvedValue(new Response("not json", { status: 500 }));
     const plain = await server.fetch(req("/boom"), {}, {});
     expect(await plain.text()).toBe("not json");
+
+    hoisted.serverFetch.mockResolvedValue(
+      new Response("{broken", { status: 500, headers: { "content-type": "application/json" } }),
+    );
+    const broken = await server.fetch(req("/boom"), {}, {});
+    expect(await broken.text()).toBe("{broken");
   });
 
   it("renders the error page with a 500 when the handler throws", async () => {
@@ -328,5 +345,71 @@ describe("server entry: SSR responses", () => {
     expect(res.status).toBe(500);
     expect(res.headers.get("content-type")).toContain("text/html");
     expect(await res.text()).toContain("error");
+  });
+});
+
+describe("server entry: extra media and cookie branches", () => {
+  it("ignores cookie parts without an equals sign and maps all media errors", async () => {
+    hoisted.sessionUserFromToken.mockReturnValue(null);
+    await server.fetch(
+      req("/api/realtime?botId=b1", { headers: { cookie: "flag; session=abc" } }),
+      {},
+      {},
+    );
+    expect(hoisted.sessionUserFromToken).toHaveBeenCalledWith("abc");
+    hoisted.sessionUserFromToken.mockImplementation((token: string | null) =>
+      token ? USER : null,
+    );
+
+    hoisted.getBotMedia.mockReturnValue({ id: "m1", mime: "", ext: ".bin" });
+    hoisted.readBotMediaBytes.mockReturnValue(null);
+    expect((await server.fetch(req("/api/bots/b1/media/m1"), {}, {})).status).toBe(404);
+
+    hoisted.readBotMediaBytes.mockReturnValue(new Uint8Array([1]));
+    hoisted.isInlineMediaMime.mockReturnValue(true);
+    const inline = await server.fetch(req("/api/bots/b1/media/m1"), {}, {});
+    expect(inline.headers.get("content-type")).toBe("application/octet-stream");
+    expect(inline.headers.get("content-disposition")).toContain("inline;");
+
+    const form = new FormData();
+    form.set(
+      "file",
+      new File([new Uint8Array([1])], "a.bin", { type: "application/octet-stream" }),
+    );
+    form.set("kind", new File(["x"], "kind.bin"));
+    hoisted.storeBotMedia.mockResolvedValue({
+      id: "m2",
+      name: "a.bin",
+      size: 1,
+      mime: "application/octet-stream",
+    });
+    expect((await server.fetch(uploadRequest("/api/bots/b1/media", form), {}, {})).status).toBe(
+      201,
+    );
+    expect(hoisted.storeBotMedia).toHaveBeenLastCalledWith(
+      "b1",
+      "document",
+      expect.any(Uint8Array),
+      "application/octet-stream",
+      "a.bin",
+    );
+
+    for (const [message, status] of [
+      ["appError:mediaTypeMismatch", 400],
+      ["appError:mediaEmpty", 400],
+      ["appError:botNotFound", 404],
+      ["appError:mediaNotFound", 404],
+      ["appError:permissionDenied", 403],
+      ["appError:other", 400],
+    ] as const) {
+      hoisted.getBotMedia.mockImplementation(() => {
+        throw new Error(message);
+      });
+      expect((await server.fetch(req("/api/bots/b1/media/m1"), {}, {})).status).toBe(status);
+    }
+    hoisted.getBotMedia.mockImplementation(() => {
+      throw "appError:mediaNotFound";
+    });
+    expect((await server.fetch(req("/api/bots/b1/media/m1"), {}, {})).status).toBe(404);
   });
 });

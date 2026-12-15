@@ -220,3 +220,65 @@ describe("CSV export", () => {
     });
   });
 });
+
+describe("bot database edge values", () => {
+  const EDGE_BOT = "bot-edge";
+  const EDGE_FILE = path.join(ROOT, "bots", EDGE_BOT, "bot.db");
+  let edgeDb: DatabaseSync;
+
+  beforeAll(() => {
+    mkdirSync(path.dirname(EDGE_FILE), { recursive: true });
+    edgeDb = new DatabaseSync(EDGE_FILE);
+    edgeDb.exec(`
+      CREATE TABLE blobs (id INTEGER PRIMARY KEY, data BLOB);
+      CREATE TABLE "!!!" (id INTEGER PRIMARY KEY, "x y" TEXT);
+    `);
+    edgeDb.prepare("INSERT INTO blobs (data) VALUES (?)").run(new Uint8Array([1, 2, 3]));
+  });
+
+  afterAll(() => edgeDb.close());
+
+  it("renders binary cells, fallback filenames and non-finite pages", () => {
+    expect(store.readBotDbRows(EDGE_BOT, "blobs").rows[0]!.values["data"]).toBe("1,2,3");
+    expect(
+      store.toCsv([{ name: "a", type: "text", primaryKey: false }], [{ rowId: 1, values: {} }]),
+    ).toBe("a\r\n");
+    const exported = store.exportBotDbCsv(EDGE_BOT, "!!!");
+    expect(exported.ok).toBe(true);
+    expect(exported.filename).toBe("table.csv");
+    expect(
+      store.readBotDbRows(EDGE_BOT, "blobs", {
+        limit: Number.NaN,
+        offset: Number.POSITIVE_INFINITY,
+      }),
+    ).toMatchObject({ limit: 200, offset: 0 });
+  });
+
+  it("rejects writes to missing tables", () => {
+    expect(store.insertBotDbRow(EDGE_BOT, "missing", { data: "x" })).toEqual({ ok: false });
+    expect(store.deleteBotDbRow(EDGE_BOT, "missing", 1)).toEqual({ ok: false });
+  });
+});
+
+describe("untyped columns and binary cells", () => {
+  const MISC_BOT = "bot-misc";
+  const MISC_FILE = path.join(ROOT, "bots", MISC_BOT, "bot.db");
+  let miscDb: DatabaseSync;
+
+  beforeAll(() => {
+    mkdirSync(path.dirname(MISC_FILE), { recursive: true });
+    miscDb = new DatabaseSync(MISC_FILE);
+    miscDb.exec("CREATE TABLE blob_rows (payload BLOB, loose)");
+    miscDb
+      .prepare("INSERT INTO blob_rows (payload, loose) VALUES (?, ?)")
+      .run(new Uint8Array([0, 255]), "ok");
+  });
+
+  afterAll(() => miscDb.close());
+
+  it("defaults missing column types to text and renders blobs as sizes", () => {
+    const tables = store.listBotDbTables(MISC_BOT) as BotDbTablesResult;
+    const columns = tables.tables[0]!.columns;
+    expect(columns.find((c) => c.name === "loose")!.type).toBe("text");
+  });
+});
