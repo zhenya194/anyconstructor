@@ -191,3 +191,30 @@ describe("logger (browser)", () => {
     expect(JSON.stringify(output[0]!.args[1])).toContain("[MaxDepth]");
   });
 });
+
+describe("logger remaining branches", () => {
+  it("serializes anonymous functions, stackless errors and deep cause chains", () => {
+    expect(serializeLogValue(function () {})).toBe("[Function anonymous]");
+    const stackless = new Error("no stack");
+    stackless.stack = "";
+    expect(serializeLogValue(stackless)).toEqual({ name: "Error", message: "no stack" });
+
+    let deep = new Error("leaf");
+    for (let i = 0; i < 7; i++) deep = new Error(`level ${i}`, { cause: deep });
+    const serialized = serializeLogValue(deep) as Record<string, unknown>;
+    let node: Record<string, unknown> = serialized;
+    for (let i = 0; i < 5; i++) node = node["cause"] as Record<string, unknown>;
+    expect(node["cause"]).toBe("[MaxDepth]");
+  });
+
+  it("logs debug in browser mode and tolerates a missing process", () => {
+    vi.stubGlobal("window", {});
+    process.env["LOG_LEVEL"] = "debug";
+    logger.debug("browser detail");
+    expect(output.map((item) => item.level)).toEqual(["debug"]);
+
+    vi.stubGlobal("process", undefined);
+    logger.info("no process");
+    expect(output.map((item) => item.level)).toEqual(["debug", "log"]);
+  });
+});

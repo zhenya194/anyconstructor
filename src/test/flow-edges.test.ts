@@ -139,4 +139,24 @@ describe("getCommandBlocks: connection ordering", () => {
     expect(result.flow.commands.map((c) => c.id)).toEqual(["r"]);
     expect(result.conflicts).toBe(0);
   });
+
+  it("takes initPos from remote when local position is untouched", () => {
+    const base = flow([cmd("a", "start")]);
+    const local = flow([cmd("a", "start")]);
+    const remote = flow([cmd("a", "start")], { initPos: { c: 5, r: 6 } });
+    expect(mergeFlows(base, local, remote).flow.initPos).toEqual({ c: 5, r: 6 });
+    const moved = flow([cmd("a", "start")], { initPos: { c: 1, r: 1 } });
+    expect(mergeFlows(base, moved, remote).flow.initPos).toEqual({ c: 1, r: 1 });
+  });
+
+  it("drops undefined layout cells instead of resurrecting them", () => {
+    const base = flow([cmd("a", "start")]);
+    const local = flow([cmd("a", "start")], {
+      layout: { a: undefined } as unknown as Flow["layout"],
+    });
+    const remote = flow([cmd("a", "start")], {
+      layout: { a: undefined } as unknown as Flow["layout"],
+    });
+    expect(mergeFlows(base, local, remote).flow.layout).toEqual({});
+  });
 });

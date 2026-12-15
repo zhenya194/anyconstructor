@@ -52,6 +52,27 @@ describe("diffFlows", () => {
     expect(diff.commands.removed).toHaveLength(0);
   });
 
+  it("labels non-command triggers without a slash prefix", () => {
+    const before = base();
+    const after = base({
+      commands: [
+        {
+          id: "cmd-1",
+          trigger: "command",
+          name: "start",
+          description: "",
+          blocks: [{ id: "b-1", type: "message", text: "hello" }],
+        },
+        { id: "cmd-2", trigger: "message", name: "Привет", description: "", blocks: [] },
+        { id: "cmd-3", trigger: "callback", name: "act_x", description: "", blocks: [] },
+      ],
+    });
+    const diff = diffFlows(before, after);
+    expect(diff.commands.added.map((c) => c.label)).toEqual(["Привет", "act_x"]);
+    const reverse = diffFlows(after, before);
+    expect(reverse.commands.removed.map((c) => c.label)).toEqual(["Привет", "act_x"]);
+  });
+
   it("counts top-level and nested block edits", () => {
     const before = base({
       commands: [

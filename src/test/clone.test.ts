@@ -5,6 +5,7 @@ import {
   collectBlockIds,
   collectBlocksDeep,
   findBlockLocation,
+  type Flow,
   newBlock,
   parseFlow,
   snapshotBlocks,
@@ -103,6 +104,14 @@ describe("snapshotBlocks / collectBlockIds / collectBlocksDeep", () => {
   it("collectBlocksDeep walks nested lists", () => {
     const cmd = flow.commands[0]!;
     expect(collectBlocksDeep(cmd.blocks).sort()).toEqual(["a", "b"]);
+  });
+
+  it("tolerates a flow without standaloneBlocks", () => {
+    const sparse = flow as unknown as Record<string, unknown>;
+    delete sparse["standaloneBlocks"];
+    expect([...collectBlockIds(flow)].sort()).toEqual(["a", "b", "i"]);
+    expect(findBlockLocation(flow, "nope")).toBeNull();
+    expect(snapshotBlocks(flow, ["a"])).toHaveLength(1);
   });
 
   it("snapshotBlocks deep-copies selected blocks", () => {

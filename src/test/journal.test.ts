@@ -19,6 +19,70 @@ function makeFlow(commands: CommandBlock[]): Flow {
 }
 
 describe("journal store", () => {
+  it("creates a listener set for a new bot and drops it after the last unsubscribe", () => {
+    const botId = "journal-listeners-test";
+    let calls = 0;
+    const unsubA = subscribeJournalEvents(botId, () => {
+      calls += 1;
+    });
+    const unsubB = subscribeJournalEvents(botId, () => {});
+    unsubA();
+    unsubB();
+    // The second unsubscribe removed the empty set, so a later double
+    // unsubscribe hits the missing-set guard.
+    expect(() => unsubB()).not.toThrow();
+    recordJournalEvent(botId, {
+      id: "x",
+      ts: 1,
+      kind: "reset",
+      actorId: null,
+      command: null,
+      blockType: null,
+      blockId: null,
+      text: "t",
+      tone: "info",
+    });
+    expect(calls).toBe(0);
+    const unsubC = subscribeJournalEvents(botId, () => {
+      calls += 1;
+    });
+    recordJournalEvent(botId, {
+      id: "y",
+      ts: 2,
+      kind: "reset",
+      actorId: null,
+      command: null,
+      blockType: null,
+      blockId: null,
+      text: "t",
+      tone: "info",
+    });
+    expect(calls).toBe(1);
+    unsubC();
+  });
+
+  it("caps the per-bot history at 400 events, dropping the oldest", () => {
+    const botId = "journal-cap-test";
+    clearJournalEvents(botId);
+    for (let i = 0; i < 401; i++) {
+      recordJournalEvent(botId, {
+        id: `e${i}`,
+        ts: i,
+        kind: "note",
+        actorId: null,
+        command: null,
+        blockType: null,
+        blockId: null,
+        text: `${i}`,
+        tone: "info",
+      });
+    }
+    const events = getJournalEvents(botId);
+    expect(events).toHaveLength(400);
+    expect(events[0]!.id).toBe("e1");
+    expect(events.at(-1)!.id).toBe("e400");
+  });
+
   it("unsubscribes idempotently once the bot has no listeners", () => {
     const botId = "journal-unsubscribe-test";
     const unsubscribe = subscribeJournalEvents(botId, () => {});

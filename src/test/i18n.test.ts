@@ -171,4 +171,37 @@ describe("i18n localization system", () => {
     expect(() => render(createElement(Probe))).toThrow(/LocaleProvider/);
     errors.mockRestore();
   });
+
+  it("survives storage failures and missing navigator language", () => {
+    const getSpy = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("storage blocked");
+    });
+    const setSpy = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("storage blocked");
+    });
+    Object.defineProperty(globalThis, "navigator", {
+      value: { language: undefined },
+      configurable: true,
+    });
+    expect(getSystemLocale()).toBe("en");
+    const Probe = () => {
+      const { locale, setLocale } = useTranslation();
+      return createElement("button", { onClick: () => setLocale("de") }, locale);
+    };
+    const { getByRole, getByText } = render(
+      createElement(LocaleProvider, null, createElement(Probe)),
+    );
+    expect(getByText("en")).toBeTruthy();
+    fireEvent.click(getByRole("button"));
+    expect(getByText("de")).toBeTruthy();
+    getSpy.mockRestore();
+    setSpy.mockRestore();
+
+    vi.stubGlobal("localStorage", undefined);
+    const local = render(
+      createElement(LocaleProvider, { initialLocale: "en", children: createElement(Probe) }),
+    );
+    expect(local.getByText("en")).toBeTruthy();
+    vi.unstubAllGlobals();
+  });
 });

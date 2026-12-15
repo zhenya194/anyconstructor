@@ -4,6 +4,7 @@ import {
   applyDbSchemaChange,
   declaredDbTables,
   MAX_DB_COLUMNS,
+  MAX_DB_TABLES,
   parseFlow,
   sanitizeDbTable,
   type DbTable,
@@ -85,6 +86,75 @@ describe("sanitizeDbTable", () => {
     const table = sanitizeDbTable({ name: "t", columns });
     expect(table.columns).toHaveLength(MAX_DB_COLUMNS);
     expect(table.columns[0]!.type).toBe("text");
+  });
+});
+
+describe("undeclared standalone lists and reorders", () => {
+  it("renames a table in a flow without standaloneBlocks", () => {
+    const flow = flowWithDb([users], [insertBlock("b1")]) as unknown as Record<string, unknown>;
+    delete flow["standaloneBlocks"];
+    const f = flow as never;
+    expect(
+      applyDbSchemaChange(f, {
+        kind: "replace",
+        from: "users",
+        table: { name: "members", columns: [{ name: "name", type: "text" }] },
+      }),
+    ).toBe(true);
+    const cmd = (f as { commands: { blocks: { type: string; table?: string }[] }[] }).commands[0]!;
+    expect(cmd.blocks[0]!.table).toBe("members");
+  });
+
+  it("deletes a table when an init block is not a db_init", () => {
+    const flow = parseFlow({
+      init: [
+        { id: "a1", type: "admin", admins: [{ userId: "1", permissions: [] }] },
+        { id: "d1", type: "db_init", tables: [users] },
+      ],
+    });
+    expect(applyDbSchemaChange(flow, { kind: "delete", name: "users" })).toBe(true);
+    expect(declaredDbTables(flow)).toEqual([]);
+  });
+
+  it("does not treat a pure column reorder as a rename", () => {
+    const flow = flowWithDb(
+      [
+        {
+          name: "users",
+          columns: [
+            { name: "a", type: "text" },
+            { name: "b", type: "text" },
+          ],
+        },
+      ],
+      [
+        {
+          id: "i1",
+          type: "db_insert",
+          table: "users",
+          values: [
+            { column: "a", value: "1" },
+            { column: "b", value: "2" },
+          ],
+        },
+      ],
+    );
+    expect(
+      applyDbSchemaChange(flow, {
+        kind: "replace",
+        from: "users",
+        table: {
+          name: "users",
+          columns: [
+            { name: "b", type: "text" },
+            { name: "a", type: "text" },
+          ],
+        },
+      }),
+    ).toBe(true);
+    const ins = flow.commands[0]!.blocks[0]!;
+    if (ins.type !== "db_insert") throw new Error("unexpected");
+    expect(ins.values.map((p) => p.column)).toEqual(["a", "b"]);
   });
 });
 
@@ -202,5 +272,108 @@ describe("applyDbSchemaChange", () => {
     });
     expect(applyDbSchemaChange(flow, { kind: "delete", name: "users" })).toBe(true);
     expect(declaredDbTables(flow).map((t) => t.name)).toEqual(["scores"]);
+  });
+
+  it("creates a new db_init block when every existing block is full", () => {
+    const fullTables = Array.from({ length: MAX_DB_TABLES }, (_, i) => ({
+      name: `t${i}`,
+      columns: [{ name: "c", type: "text" as const }],
+    }));
+    const flow = flowWithDb(fullTables);
+    expect(
+      applyDbSchemaChange(flow, {
+        kind: "create",
+        table: { name: "extra", columns: [{ name: "c", type: "text" }] },
+      }),
+    ).toBe(true);
+    expect(flow.init.filter((b) => b.type === "db_init")).toHaveLength(2);
+  });
+
+  it("renames tables inside nested and standalone blocks and updates every DB block kind", () => {
+    const flow = parseFlow({
+      init: [{ id: "d1", type: "db_init", tables: [users] }],
+      standaloneBlocks: [
+        {
+          id: "s1",
+          type: "db_delete",
+          table: "users",
+          conditions: [{ column: "name", value: "x" }],
+        },
+      ],
+      commands: [
+        {
+          id: "c1",
+          trigger: "command",
+          name: "start",
+          blocks: [
+            {
+              id: "f1",
+              type: "fsm_if",
+              step: "s",
+              blocks: [
+                {
+                  id: "u1",
+                  type: "db_update",
+                  table: "users",
+                  values: [{ column: "name", value: "y" }],
+                  conditions: [{ column: "name", value: "x" }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    expect(
+      applyDbSchemaChange(flow, {
+        kind: "replace",
+        from: "users",
+        table: { name: "users", columns: [{ name: "title", type: "text" }] },
+      }),
+    ).toBe(true);
+    const standalone = flow.standaloneBlocks![0] as { conditions: { column: string }[] };
+    expect(standalone.conditions[0]!.column).toBe("title");
+    const nested = (
+      flow.commands[0]!.blocks[0] as {
+        blocks: { values: { column: string }[]; conditions: { column: string }[] }[];
+      }
+    ).blocks[0]!;
+    expect(nested.values[0]!.column).toBe("title");
+    expect(nested.conditions[0]!.column).toBe("title");
+  });
+
+  it("drops duplicate declarations from the other db_init blocks on replace", () => {
+    const flow = parseFlow({
+      init: [
+        { id: "d1", type: "db_init", tables: [users] },
+        { id: "d2", type: "db_init", tables: [users] },
+      ],
+    });
+    expect(
+      applyDbSchemaChange(flow, {
+        kind: "replace",
+        from: "users",
+        table: { name: "users", columns: [{ name: "name", type: "text" }] },
+      }),
+    ).toBe(true);
+    expect(declaredDbTables(flow).map((t) => t.name)).toEqual(["users"]);
+  });
+
+  it("rejects empty replace tables and accepts a no-op replace", () => {
+    const flow = flowWithDb([users]);
+    expect(
+      applyDbSchemaChange(flow, {
+        kind: "replace",
+        from: "users",
+        table: { name: "", columns: [{ name: "a", type: "text" }] },
+      }),
+    ).toBe(false);
+    expect(
+      applyDbSchemaChange(flow, {
+        kind: "replace",
+        from: "users",
+        table: { name: "users", columns: [{ name: "name", type: "text" }] },
+      }),
+    ).toBe(true);
   });
 });
