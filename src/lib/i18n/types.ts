@@ -648,6 +648,31 @@ export interface Translation {
       bodyPlaceholder: string;
       variablePlaceholder: string;
       hint: string;
+      presetLabel: string;
+      manual: string;
+      headersLabel: string;
+      addHeader: string;
+      removeHeader: string;
+      headerNamePlaceholder: string;
+      headerValuePlaceholder: string;
+      presets: {
+        google_sheets: { name: string; hint: string };
+        notion: { name: string; hint: string };
+        openai: { name: string; hint: string };
+        claude: { name: string; hint: string };
+      };
+      fields: {
+        spreadsheetId: string;
+        sheet: string;
+        values: string;
+        apiKey: string;
+        pageId: string;
+        title: string;
+        content: string;
+        token: string;
+        model: string;
+        prompt: string;
+      };
     };
     goto: {
       commandPlaceholder: string;

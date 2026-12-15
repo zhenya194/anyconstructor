@@ -283,6 +283,43 @@ export const ru: Translation = {
       bodyPlaceholder: "Тело запроса (JSON, необязательно)",
       variablePlaceholder: "Сохранить ответ в переменную (необязательно)",
       hint: "Вызов внешнего API: тело ответа можно записать в переменную. В URL и тело можно вставить секрет: {secret:ИМЯ} — значение хранится отдельно от сценария (вкладка «Секреты»).",
+      presetLabel: "Интеграция",
+      manual: "Вручную (метод, URL, тело)",
+      headersLabel: "Заголовки",
+      addHeader: "+ Заголовок",
+      removeHeader: "Убрать заголовок",
+      headerNamePlaceholder: "Имя заголовка, напр. X-Api-Key",
+      headerValuePlaceholder: "Значение, можно {secret:ИМЯ}",
+      presets: {
+        google_sheets: {
+          name: "Google Sheets",
+          hint: "Добавит строку в таблицу: укажите ID таблицы и значения — по одному на строку.",
+        },
+        notion: {
+          name: "Notion",
+          hint: "Создаст страницу в Notion внутри родительской страницы pageId.",
+        },
+        openai: {
+          name: "OpenAI (GPT)",
+          hint: "Отправит prompt в Chat Completions; ответ сохранится в переменную.",
+        },
+        claude: {
+          name: "Claude",
+          hint: "Отправит prompt в Messages API; ответ сохранится в переменную.",
+        },
+      },
+      fields: {
+        spreadsheetId: "ID таблицы (spreadsheetId)",
+        sheet: "Лист, напр. Sheet1",
+        values: "Значения — по одному в строке",
+        apiKey: "Имя секрета с API-ключом, напр. GOOGLE_API_KEY",
+        pageId: "ID родительской страницы (pageId)",
+        title: "Заголовок страницы (необязательно)",
+        content: "Текст страницы (необязательно)",
+        token: "Имя секрета с токеном, напр. NOTION_TOKEN",
+        model: "Модель",
+        prompt: "Prompt для модели",
+      },
     },
     goto: {
       commandPlaceholder: "имя_команды",
