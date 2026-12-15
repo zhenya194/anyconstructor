@@ -89,10 +89,30 @@ function tableNames(db: DatabaseSync): string[] {
 /** Converts a SQLite cell to something the client can render. */
 function cellValue(value: unknown): string | number | null {
   if (value === null || value === undefined) return null;
-  if (typeof value === "bigint") return Number(value);
+  // Number() loses precision past 2^53; keep such ids as text so the UI shows
+  // the exact value instead of a rounded one.
+  if (typeof value === "bigint") {
+    const num = Number(value);
+    return Number.isSafeInteger(num) ? num : value.toString();
+  }
   if (typeof value === "number" || typeof value === "string") return value;
   if (value instanceof Uint8Array) return `[binary ${value.byteLength} B]`;
   return String(value);
+}
+
+/**
+ * Reads rows with big integers as `bigint`: node:sqlite otherwise throws a
+ * RangeError as soon as any cell holds an integer past 2^53 (a Telegram chat
+ * id, for example), which used to break the whole Data panel.
+ */
+function readRows(
+  db: DatabaseSync,
+  sql: string,
+  ...params: (string | number)[]
+): Record<string, unknown>[] {
+  const statement = db.prepare(sql);
+  statement.setReadBigInts(true);
+  return statement.all(...params) as Record<string, unknown>[];
 }
 
 function toRows(raw: Record<string, unknown>[]): BotDbRow[] {
@@ -149,11 +169,12 @@ export function readBotDbRows(
     if (!tableNames(db).includes(table)) return empty;
     const columns = columnsOf(db, table);
     const total = countRows(db, table);
-    const rows = db
-      .prepare(
-        `SELECT rowid AS __rid, * FROM ${quoteIdent(table)} ORDER BY rowid DESC LIMIT ? OFFSET ?`,
-      )
-      .all(limit, offset) as Record<string, unknown>[];
+    const rows = readRows(
+      db,
+      `SELECT rowid AS __rid, * FROM ${quoteIdent(table)} ORDER BY rowid DESC LIMIT ? OFFSET ?`,
+      limit,
+      offset,
+    );
     return { exists: true, table, columns, rows: toRows(rows), total, limit, offset };
   } finally {
     db.close();
@@ -168,9 +189,11 @@ export function readBotDbUsers(botId: string): BotDbUsersResult {
     const users: BotDbUsersResult["users"] = [];
     for (const name of tableNames(db).slice(0, MAX_TABLES)) {
       if (!isUserTable(name)) continue;
-      const rows = db
-        .prepare(`SELECT rowid AS __rid, * FROM ${quoteIdent(name)} ORDER BY rowid DESC LIMIT ?`)
-        .all(MAX_USER_ROWS) as Record<string, unknown>[];
+      const rows = readRows(
+        db,
+        `SELECT rowid AS __rid, * FROM ${quoteIdent(name)} ORDER BY rowid DESC LIMIT ?`,
+        MAX_USER_ROWS,
+      );
       users.push({ table: name, columns: columnsOf(db, name), rows: toRows(rows) });
     }
     return { users };
@@ -264,9 +287,11 @@ export function exportBotDbCsv(botId: string, table: string): BotDbCsvResult {
     if (!tableNames(db).includes(table)) return failed;
     const columns = columnsOf(db, table);
     const rows = toRows(
-      db
-        .prepare(`SELECT rowid AS __rid, * FROM ${quoteIdent(table)} ORDER BY rowid ASC LIMIT ?`)
-        .all(MAX_EXPORT_ROWS) as Record<string, unknown>[],
+      readRows(
+        db,
+        `SELECT rowid AS __rid, * FROM ${quoteIdent(table)} ORDER BY rowid ASC LIMIT ?`,
+        MAX_EXPORT_ROWS,
+      ),
     );
     return {
       ok: true,

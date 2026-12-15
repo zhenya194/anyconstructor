@@ -133,6 +133,30 @@ describe("bot database file", () => {
   });
 });
 
+describe("large integer cells", () => {
+  const BIG_BOT = "bot-big";
+  const BIG_FILE = path.join(ROOT, "bots", BIG_BOT, "bot.db");
+  let bigDb: DatabaseSync;
+
+  beforeAll(() => {
+    mkdirSync(path.dirname(BIG_FILE), { recursive: true });
+    bigDb = new DatabaseSync(BIG_FILE);
+    bigDb.exec("CREATE TABLE numbers (id INTEGER PRIMARY KEY, seq INTEGER)");
+    bigDb.prepare("INSERT INTO numbers (seq) VALUES (?)").run(9007199254740993n);
+  });
+
+  afterAll(() => bigDb.close());
+
+  it("keeps an out-of-safe-range id as an exact string", () => {
+    const page = store.readBotDbRows(BIG_BOT, "numbers");
+    expect(page.rows[0]!.values["seq"]).toBe("9007199254740993");
+    // Ordinary integers still render as numbers, not bigints.
+    const users = store.readBotDbRows(BOT, "users").rows;
+    expect(users.some((row) => typeof row.values["age"] === "number")).toBe(true);
+    expect(users.every((row) => typeof row.values["age"] !== "bigint")).toBe(true);
+  });
+});
+
 describe("CSV export", () => {
   const CSV_BOT = "bot-csv";
   const CSV_FILE = path.join(ROOT, "bots", CSV_BOT, "bot.db");
