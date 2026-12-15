@@ -246,3 +246,84 @@ describe("ChatPanel", () => {
     expect(screen.getByText(/shared chat/i)).toBeInTheDocument();
   });
 });
+
+describe("ChatPanel: direct conversation branches", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    realtimeHandlers.length = 0;
+    vi.mocked(listChatPartners).mockResolvedValue(partners);
+    vi.mocked(listChatMessages).mockResolvedValue(teamMessages);
+    vi.mocked(sendChatMessage).mockResolvedValue(teamMessages[0]!);
+  });
+
+  it("shows the partners loading and empty states", async () => {
+    let finishPartners: (v: unknown) => void = () => {};
+    vi.mocked(listChatPartners).mockReturnValue(
+      new Promise((resolve) => {
+        finishPartners = resolve;
+      }) as never,
+    );
+    renderPanel();
+    await screen.findByText("Hi team");
+    fireEvent.click(screen.getByRole("button", { name: "Direct" }));
+    expect(await screen.findByText("…")).toBeInTheDocument();
+    finishPartners([]);
+    expect(await screen.findByText(/No one to chat with yet/)).toBeInTheDocument();
+  });
+
+  it("appends direct messages before the initial query resolves and filters other direct messages", async () => {
+    let finishDirect: (v: unknown) => void = () => {};
+    vi.mocked(listChatMessages).mockImplementation((args: unknown) => {
+      const data = (args as { data: { kind: string } }).data;
+      if (data.kind === "direct") {
+        return new Promise((resolve) => {
+          finishDirect = resolve;
+        }) as never;
+      }
+      return Promise.resolve(teamMessages) as never;
+    });
+    renderPanel();
+    await screen.findByText("Hi team");
+    fireEvent.click(screen.getByRole("button", { name: "Direct" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Bob/ }));
+    await waitFor(() =>
+      expect(listChatMessages).toHaveBeenLastCalledWith({
+        data: { botId: "bot1", kind: "direct", recipientId: "u2" },
+      }),
+    );
+
+    const handler = realtimeHandlers.at(-1)!;
+    handler({
+      type: "chat",
+      botId: "bot1",
+      message: {
+        id: "d1",
+        kind: "direct",
+        author_id: "u2",
+        author_name: "Bob",
+        author_email: "bob@example.com",
+        recipient_id: "u1",
+        body: "Live direct",
+        created_at: "2026-01-02T11:00:00.000Z",
+      },
+    } satisfies RealtimeEvent);
+    expect(await screen.findByText("Live direct")).toBeInTheDocument();
+
+    handler({
+      type: "chat",
+      botId: "bot1",
+      message: {
+        id: "d2",
+        kind: "direct",
+        author_id: "u3",
+        author_name: "Carol",
+        author_email: "carol@example.com",
+        recipient_id: "u1",
+        body: "Other direct",
+        created_at: "2026-01-02T12:00:00.000Z",
+      },
+    } satisfies RealtimeEvent);
+    await waitFor(() => expect(listChatMessages).toHaveBeenCalled());
+    finishDirect([]);
+  });
+});

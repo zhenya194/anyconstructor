@@ -350,4 +350,150 @@ describe("JournalPanel", () => {
     expect(screen.getByText("Warned")).toBeInTheDocument();
     expect(screen.getByText("Unknown event")).toBeInTheDocument();
   });
+
+  it("renders yesterday groups, error details without timestamps and empty stopped logs", async () => {
+    vi.mocked(listBotAudit).mockResolvedValue([
+      auditRecord({
+        id: "m1",
+        action: "flow_updated",
+        meta: {
+          changed: true,
+          commandsBefore: 0,
+          commandsAfter: 0,
+          blocksBefore: 0,
+          blocksAfter: 0,
+          addedCommands: [],
+          removedCommands: [],
+          editedCommands: [],
+          initChanged: false,
+        },
+      }),
+      auditRecord({
+        id: "m2",
+        action: "flow_updated",
+        meta: {
+          changed: true,
+          commandsBefore: 0,
+          commandsAfter: 0,
+          blocksBefore: 0,
+          blocksAfter: 0,
+          addedCommands: [""],
+          removedCommands: [""],
+          editedCommands: [""],
+          initChanged: true,
+        },
+      }),
+    ] as never);
+    vi.mocked(getBotHosting).mockResolvedValue({
+      status: "stopped",
+      versionId: null,
+      lastError: "Failed to start",
+      stoppedAt: null,
+      pid: null,
+      logTail: "ERROR no timestamp",
+    } as never);
+    recordJournalEvent("b1", {
+      id: "y1",
+      ts: Date.now() - 86_400_000,
+      kind: "note",
+      actorId: "tester",
+      command: null,
+      blockType: null,
+      blockId: null,
+      text: "yesterday event",
+      tone: "error",
+    });
+    wrap(<JournalPanel botId="b1" active />);
+    expect(await screen.findByText("yesterday event")).toBeInTheDocument();
+    expect(screen.getAllByText("Yesterday").length).toBeGreaterThan(0);
+    const journal = screen.getByRole("group", { name: "Journal" });
+    fireEvent.click(within(journal).getByRole("button", { name: /Errors/ }));
+    expect(await screen.findByText("Failed to start")).toBeInTheDocument();
+    expect(screen.getByText("Sandbox · tester")).toBeInTheDocument();
+    fireEvent.click(within(journal).getByRole("button", { name: /Logs/ }));
+    expect(await screen.findByText(/no timestamp/)).toBeInTheDocument();
+  });
+
+  it("shows stopped empty log text and starting/error hosting badges", async () => {
+    vi.mocked(getBotHosting).mockResolvedValue({
+      status: "stopped",
+      versionId: null,
+      lastError: null,
+      stoppedAt: null,
+      pid: null,
+      logTail: "",
+    } as never);
+    const first = wrap(<JournalPanel botId="b1" active />);
+    fireEvent.click(screen.getByRole("button", { name: /Logs/ }));
+    expect(await screen.findByText(/The bot has not been started yet/)).toBeInTheDocument();
+    first.unmount();
+
+    for (const status of ["starting", "error"] as const) {
+      vi.mocked(getBotHosting).mockResolvedValue({
+        status,
+        versionId: null,
+        lastError: null,
+        stoppedAt: null,
+        pid: null,
+        logTail: "INFO line",
+      } as never);
+      const view = wrap(<JournalPanel botId="b1" active />);
+      const journal = screen.getByRole("group", { name: "Journal" });
+      fireEvent.click(within(journal).getByRole("button", { name: /Logs/ }));
+      expect(await screen.findByText("INFO line")).toBeInTheDocument();
+      view.unmount();
+    }
+  });
+});
+
+describe("JournalPanel: remaining summary and time branches", () => {
+  it("renders empty command diff lists and events with non-finite timestamps", async () => {
+    vi.mocked(listBotAudit).mockResolvedValue([
+      auditRecord({
+        id: "m1",
+        action: "flow_updated",
+        meta: {
+          changed: true,
+          commandsBefore: 0,
+          commandsAfter: 0,
+          blocksBefore: 0,
+          blocksAfter: 0,
+          addedCommands: [],
+          removedCommands: [""],
+          editedCommands: [""],
+          initChanged: false,
+        },
+      }),
+      auditRecord({
+        id: "m2",
+        action: "flow_updated",
+        meta: {
+          changed: true,
+          commandsBefore: 0,
+          commandsAfter: 0,
+          blocksBefore: 0,
+          blocksAfter: 0,
+          addedCommands: [],
+          removedCommands: [],
+          editedCommands: [],
+          initChanged: false,
+        },
+      }),
+    ] as never);
+    recordJournalEvent("b1", {
+      id: "bad-time",
+      ts: Number.NaN,
+      kind: "note",
+      actorId: null,
+      command: null,
+      blockType: null,
+      blockId: null,
+      text: "No timestamp event",
+      tone: "info",
+    });
+    wrap(<JournalPanel botId="b1" active />);
+    expect(await screen.findByText("No timestamp event")).toBeInTheDocument();
+    expect((await screen.findAllByText("Flow changed")).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText(/Commands: 0/).length).toBeGreaterThanOrEqual(2);
+  });
 });

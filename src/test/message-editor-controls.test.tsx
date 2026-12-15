@@ -5,7 +5,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "@/lib/i18n";
 import { newBlock, parseFlow, type Block, type MediaAttachment } from "@/lib/flow";
 import { EditorContext, type EditorContextValue } from "@/components/editor/EditorContext";
-import { MediaEditor, MessageEditor } from "@/components/editor/blocks/message";
+import {
+  ButtonsEditor,
+  MediaEditor,
+  MessageEditor,
+  ReplyKeyboardEditor,
+} from "@/components/editor/blocks/message";
 
 /**
  * Media and broadcast/schedule controls of the message block: the existing
@@ -242,7 +247,114 @@ describe("MessageEditor recipients and schedule", () => {
     fireEvent.change(minutes, { target: { value: "15" } });
     expect(minutes).toHaveValue(15);
 
+    chooseOption(container, 1, "Every day");
+    expect(await screen.findByDisplayValue("09:00")).toBeInTheDocument();
+    chooseOption(container, 1, "Every N minutes");
+    expect(await screen.findByDisplayValue("60")).toBeInTheDocument();
+
     chooseOption(container, 1, "No schedule");
     await waitFor(() => expect(screen.queryByDisplayValue("15")).toBeNull());
+  });
+
+  it("uses defaults for unknown media kinds and probes broadcast fields", () => {
+    const { container } = wrap(
+      <MediaHarness
+        initial={media({ source: "file", kind: "unknown" as never, file: "m1", name: "" })}
+      />,
+    );
+    expect(container.textContent).toContain("m1");
+    expect(screen.getByText(/Max size:/)).toBeInTheDocument();
+  });
+
+  it("mutation callbacks ignore blocks of another type", async () => {
+    const raw = newBlock("message") as Record<string, unknown>;
+    raw["recipients"] = "all";
+    raw["schedule"] = { kind: "weekly", weekday: 0, time: "09:00" };
+    raw["media"] = media({ source: "url", url: "https://x.test/a.png" });
+    const wrongUpd = (fn: (b: Block) => void) => {
+      const wrong = structuredClone(raw) as unknown as Block;
+      (wrong as { type: string }).type = "delay";
+      fn(wrong);
+    };
+    const { container, unmount } = wrap(<MessageEditor cid="c1" b={raw as never} upd={wrongUpd} />);
+    fireEvent.change(screen.getByPlaceholderText("Message text"), {
+      target: { value: "changed" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    fireEvent.change(screen.getByPlaceholderText("Table, e.g. users"), { target: { value: "u" } });
+    fireEvent.change(screen.getByPlaceholderText("ID column (empty = id)"), {
+      target: { value: "c" },
+    });
+    fireEvent.change(screen.getByDisplayValue("09:00"), { target: { value: "10:00" } });
+    chooseOption(container, 2, "Current user");
+    chooseOption(container, 3, "Every N minutes");
+    unmount();
+
+    const intervalRaw = newBlock("message") as Record<string, unknown>;
+    intervalRaw["recipients"] = "all";
+    intervalRaw["schedule"] = { kind: "interval", everyMinutes: 30 };
+    delete intervalRaw["broadcastTable"];
+    delete intervalRaw["broadcastColumn"];
+    const interval = wrap(<MessageEditor cid="c1" b={intervalRaw as never} upd={wrongUpd} />);
+    expect(screen.getByPlaceholderText("Table, e.g. users")).toHaveValue("");
+    expect(screen.getByPlaceholderText("ID column (empty = id)")).toHaveValue("");
+    fireEvent.change(screen.getByDisplayValue("30"), { target: { value: "5" } });
+    chooseOption(interval.container, 1, "Every day");
+    interval.unmount();
+
+    const weeklyRaw = newBlock("message") as Record<string, unknown>;
+    weeklyRaw["schedule"] = { kind: "weekly", weekday: 0, time: "09:00" };
+    const weekly = wrap(<MessageEditor cid="c1" b={weeklyRaw as never} upd={wrongUpd} />);
+    chooseOption(weekly.container, 2, "wednesday");
+    weekly.unmount();
+
+    const buttonBlock = {
+      id: "b",
+      type: "buttons" as const,
+      text: "go",
+      buttons: [{ label: "Open", kind: "url" as const, value: "https://x" }],
+    };
+    const buttons = wrap(<ButtonsEditor cid="c1" b={buttonBlock} upd={wrongUpd} />);
+    expect(screen.getByPlaceholderText("https://…")).toBeInTheDocument();
+    fireEvent.change(screen.getByPlaceholderText("https://…"), { target: { value: "v" } });
+    fireEvent.change(screen.getByDisplayValue("Open"), { target: { value: "Go" } });
+    chooseOption(buttons.container, 0, "Reply to the bot");
+    fireEvent.click(screen.getByRole("button", { name: "Remove button" }));
+    buttons.unmount();
+
+    const keyboardBlock = {
+      id: "k",
+      type: "reply_keyboard" as const,
+      text: "",
+      rows: [["A"], ["B"]],
+      resize: true,
+      oneTime: false,
+      placeholder: "",
+    };
+    wrap(<ReplyKeyboardEditor cid="c1" b={keyboardBlock} upd={wrongUpd} />);
+    fireEvent.change(screen.getByDisplayValue("A"), { target: { value: "C" } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Remove row" })[0]!);
+  });
+});
+
+describe("MessageEditor schedule fallbacks", () => {
+  it("keeps defaults across schedule kind switches and invalid time or interval inputs", async () => {
+    const { container } = wrap(<MessageHarness initial={newBlock("message")} />);
+
+    chooseOption(container, 1, "Every N minutes");
+    expect(await screen.findByDisplayValue("60")).toBeInTheDocument();
+
+    chooseOption(container, 1, "Every day");
+    expect(await screen.findByDisplayValue("09:00")).toBeInTheDocument();
+    fireEvent.change(screen.getByDisplayValue("09:00"), { target: { value: "" } });
+    expect(screen.getByDisplayValue("09:00")).toBeInTheDocument();
+
+    chooseOption(container, 1, "Once a week");
+    expect(await screen.findByText("monday")).toBeInTheDocument();
+
+    chooseOption(container, 1, "Every N minutes");
+    const minutes = await screen.findByDisplayValue("60");
+    fireEvent.change(minutes, { target: { value: "" } });
+    expect(screen.getByDisplayValue("1")).toBeInTheDocument();
   });
 });

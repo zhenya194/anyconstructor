@@ -621,3 +621,56 @@ describe("EditorCanvas defensive gestures", () => {
     }
   });
 });
+
+describe("EditorCanvas remaining branches", () => {
+  it("renders flows without layout entries or connections and deletes standalone blocks", () => {
+    const base = makeFlow();
+    const raw = {
+      ...base,
+      layout: {},
+      connections: undefined,
+      standaloneBlocks: [...base.standaloneBlocks!],
+    } as unknown as Flow;
+    const { container, updaters, applyLast } = renderCanvas({ flow: raw });
+    expect(container.querySelector('[data-block-id="s1"]')).not.toBeNull();
+    expect(container.querySelector('[data-card-id="c1"]')).not.toBeNull();
+
+    const del = within(block(container, "s1")).getAllByRole("button", { name: "Delete" })[0]!;
+    fireEvent.click(del);
+    const next = structuredClone(raw) as Flow;
+    updaters[updaters.length - 1]!(next);
+    expect(next.connections).toEqual([]);
+    expect(next.standaloneBlocks!.some((b) => b.id === "s1")).toBe(false);
+    expect(applyLast).toBeTypeOf("function");
+  });
+
+  it("adds a connection to a flow that has no connections array", () => {
+    const base = makeFlow();
+    const raw = { ...base, connections: undefined } as unknown as Flow;
+    const { container, updaters } = renderCanvas({ flow: raw });
+    const from = container.querySelector<HTMLElement>('[data-port="m1:out"]')!;
+    const to = container.querySelector<HTMLElement>('[data-port="a1:in"]')!;
+    fireEvent.pointerDown(from, { button: 0, pointerId: 41, clientX: 10, clientY: 10 });
+    fireEvent.pointerUp(window, { pointerId: 41, clientX: 1000, clientY: 1000 });
+    fireEvent.pointerDown(to, { button: 0, pointerId: 42, clientX: 10, clientY: 10 });
+    const next = structuredClone(raw) as Flow;
+    updaters[updaters.length - 1]!(next);
+    expect(next.connections?.some((c) => c.fromId === "m1" && c.toId === "a1")).toBe(true);
+  });
+
+  it("renders a standalone container with nested blocks", () => {
+    const flow = parseFlow({
+      standaloneBlocks: [
+        {
+          id: "s1",
+          type: "admin_if",
+          permission: "stats",
+          blocks: [{ id: "n1", type: "delay", seconds: 1 }],
+        },
+      ],
+      layout: { s1: { c: 0, r: 0 }, n1: { c: 0, r: 1 } },
+    });
+    const { container } = renderCanvas({ flow });
+    expect(container.querySelector('[data-block-id="n1"]')).not.toBeNull();
+  });
+});

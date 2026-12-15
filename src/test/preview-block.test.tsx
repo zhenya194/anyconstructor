@@ -253,4 +253,66 @@ describe("PreviewBlock nested variants", () => {
     };
     expect(preview(update).container.textContent).toContain("id=1");
   });
+
+  it("covers preview branch variants for schedules, media and fallback values", () => {
+    const blocks: unknown[] = [
+      { ...newBlock("message"), schedule: { kind: "daily", time: "09:00" } },
+      { ...newBlock("message"), schedule: { kind: "weekly", weekday: 99, time: "09:00" } },
+      { ...newBlock("message"), schedule: { kind: "interval", everyMinutes: 10 } },
+      {
+        ...newBlock("message"),
+        recipients: "all",
+        broadcastTable: "",
+        broadcastColumn: "",
+      },
+      {
+        ...newBlock("message"),
+        media: { kind: "photo", source: "url", url: "", fileId: "", file: "", name: "" },
+      },
+      {
+        ...newBlock("message"),
+        media: { kind: "photo", source: "file", url: "", fileId: "", file: "m1", name: "" },
+      },
+      {
+        ...newBlock("message"),
+        media: { kind: "photo", source: "file", url: "", fileId: "", file: "m1", name: "a.png" },
+      },
+      { ...newBlock("admin_if"), permission: undefined, blocks: [] },
+      { ...newBlock("ask"), variable: "" },
+      { ...newBlock("ask"), variable: "answer" },
+      {
+        ...newBlock("edit_message"),
+        media: { kind: "photo", source: "url", url: "https://x", fileId: "", file: "", name: "" },
+      },
+      { ...newBlock("http_request"), variable: "" },
+      { ...newBlock("http_request"), variable: "resp" },
+      { ...newBlock("reply_keyboard"), text: "", rows: [[""]] },
+      { ...newBlock("reply_keyboard"), text: "Keys", rows: [["A"]] },
+      {
+        ...newBlock("db_insert"),
+        values: [{ column: "name", value: "" }],
+      },
+      {
+        ...newBlock("db_get"),
+        column: "name",
+        variable: "v",
+        conditions: [{ column: "id", value: "" }],
+      },
+      {
+        ...newBlock("db_update"),
+        values: [{ column: "name", value: "" }],
+        conditions: [{ column: "id", value: "" }],
+      },
+      {
+        ...newBlock("db_delete"),
+        conditions: [{ column: "id", value: "" }],
+      },
+      { ...newBlock("embed"), title: "Title", description: "", color: "" },
+    ];
+    for (const block of blocks) {
+      const { container, unmount } = preview(block as never);
+      expect(container.textContent).not.toBe("");
+      unmount();
+    }
+  });
 });

@@ -347,3 +347,46 @@ describe("SecretsPanel", () => {
     expect(await screen.findByText(en.editor.secrets.empty)).toBeInTheDocument();
   });
 });
+
+describe("AiPanel remaining branches", () => {
+  function renderAi() {
+    const props = {
+      botId: "b1",
+      active: true,
+      flow,
+      onApplyFlow: vi.fn(),
+      flushPendingChanges: vi.fn(async () => {}),
+    };
+    wrap(<AiPanel {...props} />);
+    return props;
+  }
+
+  it("ignores an empty submit, shows thinking while pending and accepts a zero-op reply", async () => {
+    vi.mocked(listAiMessages).mockResolvedValue([
+      { id: "m1", role: "user", content: "Hello", created_at: "2026-01-02T10:00:00.000Z" },
+    ]);
+    renderAi();
+    const form = screen.getByPlaceholderText(en.ai.placeholder).closest("form")!;
+    fireEvent.submit(form);
+    expect(sendAiMessage).not.toHaveBeenCalled();
+
+    let finish: (v: unknown) => void = () => {};
+    vi.mocked(sendAiMessage).mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }) as never,
+    );
+    fireEvent.change(screen.getByPlaceholderText(en.ai.placeholder), {
+      target: { value: "Do nothing" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: en.ai.send }));
+    await waitFor(() =>
+      expect(sendAiMessage).toHaveBeenCalledWith({ data: { botId: "b1", message: "Do nothing" } }),
+    );
+    expect(await screen.findByText(/AI is thinking/)).toBeInTheDocument();
+    finish({ flow, appliedOps: 0, skippedOps: 0 });
+    await waitFor(() => expect(screen.queryByText(/AI is thinking/)).not.toBeInTheDocument());
+    expect(screen.queryByText(en.ai.proposalTitle)).not.toBeInTheDocument();
+    expect(toast.info).not.toHaveBeenCalledWith(expect.stringContaining("skipped"));
+  });
+});

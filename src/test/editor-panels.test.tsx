@@ -882,3 +882,85 @@ describe("AnalyticsPanel", () => {
     );
   });
 });
+
+describe("VersionsPanel: remaining preview branches", () => {
+  it("summarizes http, roles, db tables, embeds and commands menus with missing standalone blocks", () => {
+    const oddFlow = {
+      ...sampleFlow,
+      standaloneBlocks: undefined,
+      init: [
+        {
+          id: "i1",
+          type: "db_init",
+          tables: [
+            { name: "users", columns: [] },
+            { name: "scores", columns: [] },
+          ],
+        },
+        { id: "i2", type: "commands_menu", all: true, commands: [] },
+        { id: "i3", type: "commands_menu", all: false, commands: ["c1", "missing"] },
+      ],
+      commands: [
+        {
+          id: "c1",
+          trigger: "command",
+          name: "start",
+          description: "",
+          blocks: [
+            {
+              id: "h1",
+              type: "http_request",
+              method: "POST",
+              url: "https://example.com/api",
+              body: "",
+            },
+            { id: "r1", type: "set_role", action: "add", roleId: "777" },
+            { id: "d1", type: "db_insert", table: "users", values: [] },
+            { id: "d2", type: "db_update", table: "users", values: [], conditions: [] },
+            { id: "d3", type: "db_delete", table: "users", conditions: [] },
+            {
+              id: "d4",
+              type: "db_get",
+              table: "scores",
+              column: "id",
+              variable: "x",
+              conditions: [],
+            },
+            { id: "e1", type: "embed", title: "", description: "Fallback description" },
+          ],
+        },
+      ],
+    } as unknown as Flow;
+    renderVersions({ flow: oddFlow });
+    fireEvent.click(screen.getByText("Current"));
+    expect(screen.getByText(/POST https:\/\/example.com\/api/)).toBeInTheDocument();
+    expect(screen.getByText(/777/)).toBeInTheDocument();
+    expect(screen.getByText(/users, scores/)).toBeInTheDocument();
+    expect(screen.getByText(/Fallback description/)).toBeInTheDocument();
+    expect(screen.getByText(/· \*/)).toBeInTheDocument();
+    expect(screen.getByText(/start, missing/)).toBeInTheDocument();
+  });
+});
+
+describe("VersionsPanel: unknown block fallbacks", () => {
+  it("falls back to raw type labels and summaries for unknown init and command blocks", () => {
+    const weirdFlow = {
+      ...sampleFlow,
+      init: [{ id: "i1", type: "mystery_init" }],
+      standaloneBlocks: [],
+      commands: [
+        {
+          id: "c1",
+          trigger: "command",
+          name: "start",
+          description: "",
+          blocks: [{ id: "b1", type: "mystery_block" }],
+        },
+      ],
+    } as unknown as Flow;
+    renderVersions({ flow: weirdFlow });
+    fireEvent.click(screen.getByText("Current"));
+    expect(screen.getAllByText(/mystery_init/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/mystery_block/).length).toBeGreaterThan(0);
+  });
+});

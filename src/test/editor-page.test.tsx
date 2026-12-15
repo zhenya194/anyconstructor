@@ -1696,3 +1696,90 @@ describe("bot editor page: defensive guards", () => {
     );
   });
 });
+
+describe("bot editor page: remaining UI branches", () => {
+  it("handles clean unload, missing bot fields, rename escape/empty and empty file pick", async () => {
+    vi.mocked(botsApi.getBot).mockResolvedValue(
+      makeBot({ flow: null, name: undefined, platform: undefined, role: undefined }) as never,
+    );
+    const { container } = renderPage();
+    await screen.findByText(en.editor.blocksSidebar);
+
+    const unload = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(unload);
+    expect(unload.defaultPrevented).toBe(false);
+
+    const rename = screen.getByRole("button", { name: en.dashboard.rename });
+    fireEvent.click(rename);
+    fireEvent.keyDown(container.querySelector("header form input")!, { key: "Escape" });
+    expect(container.querySelector("header form input")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: en.dashboard.rename }));
+    const input = container.querySelector("header form input")!;
+    fireEvent.change(input, { target: { value: "   " } });
+    fireEvent.submit(input.closest("form")!);
+    expect(container.querySelector("header form input")).toBeNull();
+
+    const fileInput = container.querySelector('input[type="file"]')!;
+    fireEvent.change(fileInput, { target: { files: [] } });
+    expect(botsApi.saveBotFlow).not.toHaveBeenCalled();
+  });
+
+  it("selects all in an empty flow and renders duplicate peers with empty names", async () => {
+    const emptyFlow = parseFlow({ init: [], standaloneBlocks: [], commands: [] });
+    vi.mocked(botsApi.getBot).mockResolvedValue(makeBot({ flow: emptyFlow }) as never);
+    renderPage();
+    await screen.findAllByText("Alpha");
+
+    fireEvent.keyDown(document.body, { key: "a", ctrlKey: true });
+    fireEvent.keyDown(document.body, { key: "c", ctrlKey: true });
+    fireEvent.keyDown(document.body, { key: "Delete" });
+    expect(toast.success).not.toHaveBeenCalled();
+
+    const peer = (id: string, name: string, selection: string[]) => ({
+      id,
+      userId: id,
+      name,
+      color: "#ff0000",
+      selection,
+      pointer: null,
+    });
+    realtimeState.handler!({
+      type: "hello",
+      peers: [peer("p1", "One", ["m1"]), peer("p2", "", ["m1"])],
+    });
+    expect(await screen.findByText("?")).toBeInTheDocument();
+  });
+
+  it("shows starting hosting status and switches versions when the current name is missing", async () => {
+    vi.mocked(hostingApi.getBotHosting).mockResolvedValue({
+      ...runningHosting,
+      status: "starting",
+      versionId: "other",
+      versionName: null,
+      logTail: "",
+      alerts: [],
+    } as never);
+    renderPage();
+    await screen.findAllByText("Alpha");
+
+    const startingButtons = await screen.findAllByRole("button", {
+      name: new RegExp(en.editor.hosting.statusStarting),
+    });
+    const statusButton = startingButtons.find((b) => b.textContent?.includes("·"))!;
+    fireEvent.click(statusButton);
+    const hostingDialog = await screen.findByRole("dialog");
+    expect(within(hostingDialog).getByText(en.editor.hosting.statusStarting)).toBeInTheDocument();
+    fireEvent.click(within(hostingDialog).getByRole("button", { name: en.editor.cancel }));
+
+    fireEvent.click(screen.getByRole("tab", { name: en.editor.versions.title }));
+    const hostButtons = await screen.findAllByRole("button", { name: en.editor.versions.host });
+    fireEvent.click(hostButtons[hostButtons.length - 1]!);
+    const confirm = await screen.findByRole("dialog");
+    expect(
+      within(confirm).getByText(
+        en.editor.versions.confirmSwitch(en.editor.versions.current, "Snapshot"),
+      ),
+    ).toBeInTheDocument();
+  });
+});
