@@ -28,7 +28,16 @@ export type BotAnalyticsDaily = {
   count: number;
 };
 
-/** All-time summary shown in the editor's Analytics panel. */
+/** Supported activity periods, in days. */
+export const ANALYTICS_PERIODS = [7, 30, 90] as const;
+
+export type BotAnalyticsPeriod = (typeof ANALYTICS_PERIODS)[number];
+
+export function isAnalyticsPeriod(value: unknown): value is BotAnalyticsPeriod {
+  return typeof value === "number" && (ANALYTICS_PERIODS as readonly number[]).includes(value);
+}
+
+/** Period summary shown in the editor's Analytics panel. */
 export type BotAnalyticsSummary = {
   totalEvents: number;
   totalMessages: number;
@@ -36,7 +45,7 @@ export type BotAnalyticsSummary = {
   totalCommands: number;
   totalCallbacks: number;
   topCommands: BotAnalyticsTopCommand[];
-  /** Last 14 UTC days (today included), oldest first, zero days included. */
+  /** Last N UTC days (today included), oldest first, zero days included. */
   daily: BotAnalyticsDaily[];
   firstEventAt: string | null;
   lastEventAt: string | null;

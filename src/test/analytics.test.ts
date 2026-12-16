@@ -142,11 +142,11 @@ describe("bot analytics storage", () => {
       { kind: "command", command: "start", count: 2 },
       { kind: "callback", command: "menu", count: 1 },
     ]);
-    expect(summary.daily).toHaveLength(14);
-    expect(summary.daily[13]).toEqual({ date: today, count: 3 });
+    expect(summary.daily).toHaveLength(7);
+    expect(summary.daily[6]).toEqual({ date: today, count: 3 });
     const threeDaysAgoEntry = summary.daily.find((d) => d.date === threeDaysAgo.slice(0, 10));
     expect(threeDaysAgoEntry?.count).toBe(2);
-    expect(summary.daily.filter((d) => d.count === 0)).toHaveLength(12);
+    expect(summary.daily.filter((d) => d.count === 0)).toHaveLength(5);
 
     const other = db.createBot(user.id, "Empty bot", "telegram");
     const empty = db.getBotAnalyticsSummary(other.id);
@@ -154,6 +154,51 @@ describe("bot analytics storage", () => {
     expect(empty.totalUsers).toBe(0);
     expect(empty.topCommands).toEqual([]);
     expect(empty.firstEventAt).toBeNull();
-    expect(empty.daily).toHaveLength(14);
+    expect(empty.daily).toHaveLength(7);
+  });
+
+  it("scopes counters, top commands and daily bars to the selected period", () => {
+    const user = db.createUser("analytics-period@example.test", "owner-password", "Owner");
+    const bot = db.createBot(user.id, "Period bot", "telegram");
+    const now = new Date().toISOString();
+    const twentyDaysAgo = new Date(Date.now() - 20 * 86_400_000).toISOString();
+    const sixtyDaysAgo = new Date(Date.now() - 60 * 86_400_000).toISOString();
+
+    db.recordBotAnalyticsEvent(bot.id, { kind: "message", userId: "1", command: null }, now);
+    db.recordBotAnalyticsEvent(
+      bot.id,
+      { kind: "command", userId: "2", command: "old" },
+      twentyDaysAgo,
+    );
+    db.recordBotAnalyticsEvent(
+      bot.id,
+      { kind: "command", userId: "3", command: "ancient" },
+      sixtyDaysAgo,
+    );
+
+    const week = db.getBotAnalyticsSummary(bot.id, 7);
+    expect(week.daily).toHaveLength(7);
+    expect(week.totalEvents).toBe(1);
+    expect(week.totalUsers).toBe(1);
+    expect(week.topCommands).toEqual([]);
+    expect(week.firstEventAt).toBe(sixtyDaysAgo);
+    expect(week.lastEventAt).toBe(now);
+
+    const month = db.getBotAnalyticsSummary(bot.id, 30);
+    expect(month.daily).toHaveLength(30);
+    expect(month.totalEvents).toBe(2);
+    expect(month.totalUsers).toBe(2);
+    expect(month.totalCommands).toBe(1);
+    expect(month.topCommands).toEqual([{ kind: "command", command: "old", count: 1 }]);
+    expect(month.daily.find((d) => d.date === twentyDaysAgo.slice(0, 10))?.count).toBe(1);
+
+    const quarter = db.getBotAnalyticsSummary(bot.id, 90);
+    expect(quarter.daily).toHaveLength(90);
+    expect(quarter.totalEvents).toBe(3);
+    expect(quarter.totalUsers).toBe(3);
+    expect(quarter.topCommands).toEqual([
+      { kind: "command", command: "ancient", count: 1 },
+      { kind: "command", command: "old", count: 1 },
+    ]);
   });
 });

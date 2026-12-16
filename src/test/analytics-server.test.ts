@@ -68,9 +68,20 @@ describe("getBotAnalytics", () => {
     };
     vi.mocked(db.getBotAnalyticsSummary).mockReturnValue(summary);
 
-    await expect(callServerFn(getBotAnalytics, { botId: "b1" })).resolves.toEqual(summary);
+    await expect(callServerFn(getBotAnalytics, { botId: "b1", days: 30 })).resolves.toEqual(
+      summary,
+    );
     expect(db.requireBotAccess).toHaveBeenCalledWith("u1", "b1");
-    expect(db.getBotAnalyticsSummary).toHaveBeenCalledWith("b1");
+    expect(db.getBotAnalyticsSummary).toHaveBeenCalledWith("b1", 30);
+  });
+
+  it("defaults the period to 7 days and rejects unsupported periods", async () => {
+    await callServerFn(getBotAnalytics, { botId: "b1" });
+    expect(db.getBotAnalyticsSummary).toHaveBeenCalledWith("b1", 7);
+
+    expect(await errorCodeOf(getBotAnalytics, { botId: "b1", days: 14 })).toBe("invalidPeriod");
+    expect(await errorCodeOf(getBotAnalytics, { botId: "b1", days: 0 })).toBe("invalidPeriod");
+    expect(await errorCodeOf(getBotAnalytics, { botId: "b1", days: "7" })).toBe("invalidPeriod");
   });
 
   it("rejects a missing, non-string or empty bot id", async () => {

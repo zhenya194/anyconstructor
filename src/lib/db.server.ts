@@ -25,6 +25,7 @@ import type {
   BotAnalyticsEventInput,
   BotAnalyticsDaily,
   BotAnalyticsKind,
+  BotAnalyticsPeriod,
   BotAnalyticsSummary,
 } from "./analytics-events";
 import { nextRateDecision, type RateLimitRule, type RateState } from "./auth-rate";
@@ -3047,41 +3048,49 @@ export function recordBotAnalyticsEvent(
 type AnalyticsDayRow = { day: string; count: number };
 
 /**
- * All-time summary of one bot's analytics events, plus the last 14 UTC days
- * (zero-filled) for the activity bars.
+ * Summary of one bot's analytics events for the last `days` UTC days (today
+ * included), with zero-filled daily buckets for the activity chart. First and
+ * last event timestamps stay all-time.
  */
-export function getBotAnalyticsSummary(botId: string): BotAnalyticsSummary {
+export function getBotAnalyticsSummary(
+  botId: string,
+  days: BotAnalyticsPeriod = 7,
+): BotAnalyticsSummary {
+  const since = new Date(Date.now() - (days - 1) * 86_400_000).toISOString().slice(0, 10);
   const totals = db
     .prepare(
       `SELECT COUNT(*) AS total,
               COALESCE(SUM(kind = 'message'), 0) AS messages,
               COALESCE(SUM(kind = 'command'), 0) AS commands,
               COALESCE(SUM(kind = 'callback'), 0) AS callbacks,
-              COUNT(DISTINCT user_id) AS users,
-              MIN(created_at) AS first_at,
-              MAX(created_at) AS last_at
-       FROM bot_analytics_events WHERE bot_id = ?`,
+              COUNT(DISTINCT user_id) AS users
+       FROM bot_analytics_events
+       WHERE bot_id = ? AND substr(created_at, 1, 10) >= ?`,
     )
-    .get(botId) as {
+    .get(botId, since) as {
     total: number;
     messages: number;
     commands: number;
     callbacks: number;
     users: number;
-    first_at: string | null;
-    last_at: string | null;
   };
+  const bounds = db
+    .prepare(
+      `SELECT MIN(created_at) AS first_at, MAX(created_at) AS last_at
+       FROM bot_analytics_events WHERE bot_id = ?`,
+    )
+    .get(botId) as { first_at: string | null; last_at: string | null };
   const topCommands = db
     .prepare(
       `SELECT kind, command, COUNT(*) AS count
        FROM bot_analytics_events
        WHERE bot_id = ? AND command IS NOT NULL AND command != ''
+         AND substr(created_at, 1, 10) >= ?
        GROUP BY kind, command
        ORDER BY count DESC, kind ASC, command ASC
        LIMIT 5`,
     )
-    .all(botId) as { kind: BotAnalyticsKind; command: string; count: number }[];
-  const since = new Date(Date.now() - 13 * 86_400_000).toISOString().slice(0, 10);
+    .all(botId, since) as { kind: BotAnalyticsKind; command: string; count: number }[];
   const dayRows = db
     .prepare(
       `SELECT substr(created_at, 1, 10) AS day, COUNT(*) AS count
@@ -3093,7 +3102,7 @@ export function getBotAnalyticsSummary(botId: string): BotAnalyticsSummary {
     .all(botId, since) as AnalyticsDayRow[];
   const byDay = new Map(dayRows.map((row) => [row.day, row.count]));
   const daily: BotAnalyticsDaily[] = [];
-  for (let offset = 13; offset >= 0; offset--) {
+  for (let offset = days - 1; offset >= 0; offset--) {
     const date = new Date(Date.now() - offset * 86_400_000).toISOString().slice(0, 10);
     daily.push({ date, count: byDay.get(date) ?? 0 });
   }
@@ -3105,7 +3114,7 @@ export function getBotAnalyticsSummary(botId: string): BotAnalyticsSummary {
     totalCallbacks: totals.callbacks,
     topCommands,
     daily,
-    firstEventAt: totals.first_at,
-    lastEventAt: totals.last_at,
+    firstEventAt: bounds.first_at,
+    lastEventAt: bounds.last_at,
   };
 }
