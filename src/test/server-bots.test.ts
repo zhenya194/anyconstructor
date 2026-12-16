@@ -62,6 +62,10 @@ vi.mock("@/lib/db.server", () => ({
   countUserTemplates: vi.fn(),
   createUserTemplate: vi.fn(),
   deleteUserTemplate: vi.fn(),
+  templateRatingSummaries: vi.fn(() => ({})),
+  listTemplateReviews: vi.fn(),
+  upsertTemplateReview: vi.fn(),
+  deleteTemplateReview: vi.fn(),
 }));
 
 vi.mock("@/lib/server-locale.server", () => ({
@@ -125,12 +129,15 @@ import {
 } from "@/lib/bots";
 import { createBotVersion, getBotVersion, listBotVersions } from "@/lib/versions";
 import {
+  deleteTemplateReview,
   deleteUserTemplate,
   getPublicTemplateDetails,
   listMarketplaceTemplates,
+  listTemplateReviews,
   listUserTemplates,
   saveBotAsTemplate,
   saveMarketplaceTemplate,
+  submitTemplateReview,
 } from "@/lib/user-templates";
 import { publishEditorPresence } from "@/lib/realtime";
 
@@ -165,6 +172,7 @@ beforeEach(() => {
     role: "owner",
     permissions: { host: true, secrets: true, invite: true, data: true, publish: true },
   } as never);
+  vi.mocked(db.templateRatingSummaries).mockReturnValue({});
 });
 
 describe("bots: listing and creation", () => {
@@ -1042,5 +1050,115 @@ describe("bots: remaining validation and fallback branches", () => {
 
     expect(await errorCodeOf(addCollaborator, { botId: "b1", email: 42 })).toBe("invalidEmail");
     expect(await errorCodeOf(addCollaborator, null)).toBe("invalidBotId");
+  });
+});
+
+describe("template ratings and reviews", () => {
+  it("attaches rating summaries to marketplace cards", async () => {
+    vi.mocked(db.templateRatingSummaries).mockReturnValue({
+      "builtin:quiz": { average: 4.5, count: 2 },
+    });
+    vi.mocked(db.listPublicTemplates).mockReturnValue([
+      {
+        id: "pub1",
+        name: "Public",
+        platform: "telegram",
+        description: "",
+        features: [],
+        commandCount: 0,
+        visibility: "public",
+        status: "approved",
+        rating: 3,
+        ratingCount: 1,
+        created_at: "",
+      },
+    ]);
+
+    const cards =
+      await callServerFn<{ id: string; rating: number; ratingCount: number }[]>(
+        listMarketplaceTemplates,
+      );
+    expect(cards.find((card) => card.id === "builtin:quiz")).toMatchObject({
+      rating: 4.5,
+      ratingCount: 2,
+    });
+    expect(cards.find((card) => card.id === "builtin:faq")).toMatchObject({
+      rating: 0,
+      ratingCount: 0,
+    });
+    expect(cards.find((card) => card.id === "pub1")).toMatchObject({ rating: 3, ratingCount: 1 });
+  });
+
+  it("lists reviews of a built-in card with the canonical key", async () => {
+    vi.mocked(db.listTemplateReviews).mockReturnValue({
+      average: 4,
+      count: 1,
+      reviews: [
+        {
+          authorName: "Ada",
+          rating: 4,
+          comment: "Nice",
+          createdAt: "2026-01-01T00:00:00.000Z",
+          updatedAt: "2026-01-01T00:00:00.000Z",
+          mine: true,
+        },
+      ],
+    });
+    const result = await callServerFn(listTemplateReviews, {
+      templateId: "builtin:quiz:telegram",
+    });
+    expect(db.listTemplateReviews).toHaveBeenCalledWith("builtin:quiz", "u1");
+    expect(result).toMatchObject({ average: 4, count: 1 });
+  });
+
+  it("serves public templates, hides missing ones and allows anonymous reading", async () => {
+    vi.mocked(db.currentSessionUser).mockReturnValue(null);
+    vi.mocked(db.getPublicTemplate).mockReturnValue({ id: "p1" } as never);
+    vi.mocked(db.listTemplateReviews).mockReturnValue({ average: 0, count: 0, reviews: [] });
+    await callServerFn(listTemplateReviews, { templateId: "p1" });
+    expect(db.listTemplateReviews).toHaveBeenCalledWith("p1", null);
+
+    vi.mocked(db.getPublicTemplate).mockReturnValue(null);
+    expect(await errorCodeOf(listTemplateReviews, { templateId: "missing" })).toBe(
+      "templateNotFound",
+    );
+    expect(await errorCodeOf(listTemplateReviews, {})).toBe("invalidTemplateId");
+  });
+
+  it("creates reviews only for signed-in users on existing templates", async () => {
+    await callServerFn(submitTemplateReview, {
+      templateId: "builtin:quiz",
+      rating: 5,
+      comment: " ",
+    });
+    expect(db.upsertTemplateReview).toHaveBeenCalledWith("u1", "builtin:quiz", 5, "");
+
+    vi.mocked(db.currentSessionUser).mockReturnValue(null);
+    expect(await errorCodeOf(submitTemplateReview, { templateId: "builtin:quiz", rating: 5 })).toBe(
+      "unauthorized",
+    );
+    vi.mocked(db.currentSessionUser).mockReturnValue(user);
+
+    expect(await errorCodeOf(submitTemplateReview, { templateId: "builtin:quiz", rating: 0 })).toBe(
+      "invalidReviewRating",
+    );
+    expect(
+      await errorCodeOf(submitTemplateReview, { templateId: "builtin:quiz", rating: 4.5 }),
+    ).toBe("invalidReviewRating");
+
+    vi.mocked(db.getPublicTemplate).mockReturnValue(null);
+    expect(
+      await errorCodeOf(submitTemplateReview, { templateId: "custom:missing", rating: 3 }),
+    ).toBe("templateNotFound");
+  });
+
+  it("deletes only the signed-in user's review", async () => {
+    await callServerFn(deleteTemplateReview, { templateId: "builtin:quiz" });
+    expect(db.deleteTemplateReview).toHaveBeenCalledWith("u1", "builtin:quiz");
+
+    vi.mocked(db.currentSessionUser).mockReturnValue(null);
+    expect(await errorCodeOf(deleteTemplateReview, { templateId: "builtin:quiz" })).toBe(
+      "unauthorized",
+    );
   });
 });

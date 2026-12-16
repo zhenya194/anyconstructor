@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { appError } from "./errors";
 
-import type { SavedTemplate } from "./db.server";
+import type { SavedTemplate, TemplateReviewItem } from "./db.server";
 import { checkFlowSize } from "./bots";
 import { filterFlowForPlatform, parseFlow } from "./flow";
 import {
@@ -11,16 +11,20 @@ import {
   builtinMarketplaceTemplates,
   builtinTemplateRef,
   templateFlow,
+  parseReviewComment,
+  parseReviewRating,
   parseTemplateDescription,
   parseTemplateFeatures,
   parseTemplateVisibility,
   templateOutline,
+  templateReviewKey,
   type TemplateOutline,
   type TemplateVisibility,
 } from "./templates";
 
-export type { SavedTemplate, TemplateVisibility };
-export { MAX_SAVED_TEMPLATES, MAX_TEMPLATE_NAME };
+export type { SavedTemplate, TemplateRatingSummary, TemplateReviewItem } from "./db.server";
+export type { TemplateVisibility };
+export { MAX_SAVED_TEMPLATES, MAX_TEMPLATE_NAME, MAX_REVIEW_COMMENT } from "./templates";
 
 function parseId(input: unknown): { id: string } {
   const id = (input as { id?: unknown } | null)?.id;
@@ -107,6 +111,7 @@ export const saveBotAsTemplate = createServerFn({ method: "POST" })
 export const listMarketplaceTemplates = createServerFn({ method: "POST" }).handler(
   async (): Promise<SavedTemplate[]> => {
     const db = await import("./db.server");
+    const ratings = db.templateRatingSummaries();
     const builtin = builtinMarketplaceTemplates().map(({ id, template }) => {
       // One card per template; the flow preview/count follows the Telegram layout.
       const flow = parseFlow(templateFlow(template, "telegram"));
@@ -120,6 +125,8 @@ export const listMarketplaceTemplates = createServerFn({ method: "POST" }).handl
         commandCount: flow.commands.length,
         visibility: "public" as const,
         status: "approved" as const,
+        rating: ratings[id]?.average ?? 0,
+        ratingCount: ratings[id]?.count ?? 0,
         created_at: "",
       };
     });
@@ -236,6 +243,66 @@ export const saveMarketplaceTemplate = createServerFn({ method: "POST" })
       data.description || saved.description,
       data.features.length > 0 ? data.features : saved.features,
     );
+  });
+
+/** Reviews of one marketplace template plus its average rating. */
+export type TemplateReviewsResult = {
+  average: number;
+  count: number;
+  reviews: TemplateReviewItem[];
+};
+
+function parseReviewTemplateInput(input: unknown): { templateId: string } {
+  const i = input as { templateId?: unknown } | null;
+  const raw = typeof i?.templateId === "string" ? i.templateId : "";
+  if (!raw) throw appError("invalidTemplateId");
+  return { templateId: templateReviewKey(raw) };
+}
+
+/** Reviews and the average rating of a marketplace template, newest first. */
+export const listTemplateReviews = createServerFn({ method: "POST" })
+  .validator(parseReviewTemplateInput)
+  .handler(async ({ data }): Promise<TemplateReviewsResult> => {
+    const db = await import("./db.server");
+    if (!builtinTemplateRef(data.templateId) && !db.getPublicTemplate(data.templateId)) {
+      throw appError("templateNotFound");
+    }
+    const user = db.currentSessionUser();
+    return db.listTemplateReviews(data.templateId, user?.id ?? null);
+  });
+
+/**
+ * Adds or replaces the signed-in user's review of a marketplace template.
+ * The template must be a built-in card or an approved public template.
+ */
+export const submitTemplateReview = createServerFn({ method: "POST" })
+  .validator((input: unknown) => {
+    const { templateId } = parseReviewTemplateInput(input);
+    const i = input as { rating?: unknown; comment?: unknown } | null;
+    const rating = parseReviewRating(i?.rating);
+    if (rating === null) throw appError("invalidReviewRating");
+    return { templateId, rating, comment: parseReviewComment(i?.comment) };
+  })
+  .handler(async ({ data }): Promise<{ ok: true }> => {
+    const db = await import("./db.server");
+    const user = db.currentSessionUser();
+    if (!user) throw appError("unauthorized");
+    if (!builtinTemplateRef(data.templateId) && !db.getPublicTemplate(data.templateId)) {
+      throw appError("templateNotFound");
+    }
+    db.upsertTemplateReview(user.id, data.templateId, data.rating, data.comment);
+    return { ok: true };
+  });
+
+/** Removes the signed-in user's own review of a marketplace template. */
+export const deleteTemplateReview = createServerFn({ method: "POST" })
+  .validator(parseReviewTemplateInput)
+  .handler(async ({ data }): Promise<{ ok: true }> => {
+    const db = await import("./db.server");
+    const user = db.currentSessionUser();
+    if (!user) throw appError("unauthorized");
+    db.deleteTemplateReview(user.id, data.templateId);
+    return { ok: true };
   });
 
 export const deleteUserTemplate = createServerFn({ method: "POST" })
