@@ -162,6 +162,29 @@ export function parseTemplateFeatures(value: unknown): string[] {
   return [...seen];
 }
 
+/** Longest review comment kept for a marketplace template. */
+export const MAX_REVIEW_COMMENT = 1000;
+
+/**
+ * Key that stores reviews of a marketplace entry. Old `builtin:<template>:<platform>`
+ * links alias the same card, so they share one review thread.
+ */
+export function templateReviewKey(id: string): string {
+  const builtin = builtinTemplateRef(id);
+  return builtin ? builtinTemplateId(builtin.template) : id;
+}
+
+/** Accepts whole-star ratings from 1 to 5; anything else is invalid. */
+export function parseReviewRating(value: unknown): number | null {
+  if (typeof value !== "number" || !Number.isInteger(value)) return null;
+  return value >= 1 && value <= 5 ? value : null;
+}
+
+/** Trims the optional review comment and caps its length. */
+export function parseReviewComment(value: unknown): string {
+  return typeof value === "string" ? value.trim().slice(0, MAX_REVIEW_COMMENT) : "";
+}
+
 /** One handler of a saved template, as shown on the public template page. */
 export type TemplateCommandOutline = {
   trigger: TriggerKind;

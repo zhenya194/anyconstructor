@@ -16,9 +16,13 @@ import {
   isTemplateChoice,
   isTemplateId,
   marketplaceTemplatePlatforms,
+  MAX_REVIEW_COMMENT,
+  parseReviewComment,
+  parseReviewRating,
   parseTemplateFeatures,
   templateFlow,
   templateOutline,
+  templateReviewKey,
 } from "@/lib/templates";
 
 const PLATFORMS: Platform[] = ["telegram", "discord"];
@@ -62,6 +66,27 @@ describe("creation templates", () => {
     expect(marketplaceTemplateCategory(builtinTemplateId("orders"))).toBe("commerce");
     // User-saved public templates are grouped as community templates.
     expect(marketplaceTemplateCategory("3f1c9a2e-template")).toBe("community");
+  });
+
+  it("normalizes review keys and validates review input", () => {
+    // Old platform-bound links share the review thread of the single card.
+    expect(templateReviewKey("builtin:quiz:telegram")).toBe("builtin:quiz");
+    expect(templateReviewKey("builtin:quiz")).toBe("builtin:quiz");
+    expect(templateReviewKey("custom-1")).toBe("custom-1");
+
+    expect(parseReviewRating(1)).toBe(1);
+    expect(parseReviewRating(5)).toBe(5);
+    expect(parseReviewRating(0)).toBeNull();
+    expect(parseReviewRating(6)).toBeNull();
+    expect(parseReviewRating(3.5)).toBeNull();
+    expect(parseReviewRating("5")).toBeNull();
+    expect(parseReviewRating(undefined)).toBeNull();
+
+    expect(parseReviewComment("  nice  ")).toBe("nice");
+    expect(parseReviewComment("x".repeat(MAX_REVIEW_COMMENT + 10))).toHaveLength(
+      MAX_REVIEW_COMMENT,
+    );
+    expect(parseReviewComment(42)).toBe("");
   });
 
   it("offers built-in and user-saved templates for both platforms", () => {
