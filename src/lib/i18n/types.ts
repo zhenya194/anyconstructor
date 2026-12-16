@@ -207,6 +207,24 @@ export interface Translation {
     initTitle: string;
     noDescription: string;
     noBlocks: string;
+    /** Accessible label of a star rating. */
+    ratingAria: string;
+    noRatings: string;
+    /** Number of reviews of a template. */
+    reviewsCount: (count: number) => string;
+    reviewsTitle: string;
+    reviewsEmpty: string;
+    yourRating: string;
+    reviewCommentLabel: string;
+    reviewCommentPlaceholder: string;
+    submitReview: string;
+    updateReview: string;
+    reviewSaved: string;
+    deleteReview: string;
+    reviewDeleted: string;
+    signInToReview: string;
+    /** Author name shown when the account has no display name. */
+    anonymousAuthor: string;
   };
   account: {
     pageTitle: string;
@@ -511,6 +529,8 @@ export interface Translation {
     botNameRequired: string;
     botNameTooLong: (max: number) => string;
     templateNotFound: string;
+    /** A review rating must be a whole number from 1 to 5. */
+    invalidReviewRating: string;
     templateNameRequired: string;
     templateLimitReached: (max: number) => string;
     invalidInviteToken: string;
