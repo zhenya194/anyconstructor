@@ -1,21 +1,39 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { BarChart3, MousePointerClick, RefreshCw, TerminalSquare, Users } from "lucide-react";
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { getBotAnalytics } from "@/lib/analytics";
+import {
+  ANALYTICS_PERIODS,
+  type BotAnalyticsDaily,
+  type BotAnalyticsPeriod,
+} from "@/lib/analytics-events";
 import { useTranslation } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import {
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+  type ChartConfig,
+} from "@/components/ui/chart";
+
+const chartConfig: ChartConfig = {
+  count: { color: "var(--primary)" },
+};
 
 /**
- * «Аналитика»: simple all-time counters for the hosted bot — messages,
- * unique users, command runs and button presses, the top commands and a
- * 14-day activity strip. Sandbox runs are never counted (they are ephemeral
- * browser runs; only the hosting process prints analytics events).
+ * «Аналитика»: period counters for the hosted bot — messages, unique users,
+ * command runs and button presses, the top commands and a daily activity chart
+ * for the selected period (7 / 30 / 90 days). Sandbox runs are never counted
+ * (they are ephemeral browser runs; only the hosting process prints analytics
+ * events).
  */
 export function AnalyticsPanel({ botId, active }: { botId: string; active: boolean }) {
   const { t, locale } = useTranslation();
+  const [days, setDays] = useState<BotAnalyticsPeriod>(7);
   const query = useQuery({
-    queryKey: ["bot-analytics", botId],
-    queryFn: () => getBotAnalytics({ data: { botId } }),
+    queryKey: ["bot-analytics", botId, days],
+    queryFn: () => getBotAnalytics({ data: { botId, days } }),
     refetchInterval: active ? 15_000 : false,
   });
 
@@ -26,6 +44,11 @@ export function AnalyticsPanel({ botId, active }: { botId: string; active: boole
   }, [active, refetch]);
 
   const summary = query.data;
+  const periodLabels: Record<BotAnalyticsPeriod, string> = {
+    7: t.analytics.period7,
+    30: t.analytics.period30,
+    90: t.analytics.period90,
+  };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -48,6 +71,31 @@ export function AnalyticsPanel({ botId, active }: { botId: string; active: boole
         </button>
       </div>
 
+      <div className="border-b px-4 py-3">
+        <div
+          role="group"
+          aria-label={t.analytics.periodLabel}
+          className="grid grid-cols-3 gap-1 rounded-lg border p-1"
+        >
+          {ANALYTICS_PERIODS.map((value) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={days === value}
+              onClick={() => setDays(value)}
+              className={cn(
+                "rounded-md px-2 py-1.5 text-xs font-medium transition-colors",
+                days === value
+                  ? "bg-primary text-primary-foreground"
+                  : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+              )}
+            >
+              {periodLabels[value]}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <div className="min-h-0 flex-1 overflow-y-auto">
         {query.isLoading ? (
           <p className="px-4 py-8 text-center text-sm text-muted-foreground">
@@ -57,88 +105,95 @@ export function AnalyticsPanel({ botId, active }: { botId: string; active: boole
           <p className="px-4 py-8 text-center text-sm text-red-600 dark:text-red-400">
             {t.analytics.empty}
           </p>
-        ) : summary.totalEvents === 0 ? (
-          <div className="px-4 py-8 text-center">
-            <p className="text-sm text-muted-foreground">{t.analytics.empty}</p>
-            <p className="mt-2 text-xs text-muted-foreground">{t.analytics.emptyHint}</p>
-          </div>
         ) : (
           <div className="space-y-4 px-4 py-4">
-            <div className="grid grid-cols-2 gap-2">
-              <Stat
-                icon={<TerminalSquare className="h-3.5 w-3.5" />}
-                value={summary.totalMessages}
-                label={t.analytics.messages}
-              />
-              <Stat
-                icon={<Users className="h-3.5 w-3.5" />}
-                value={summary.totalUsers}
-                label={t.analytics.users}
-              />
-              <Stat
-                icon={<TerminalSquare className="h-3.5 w-3.5" />}
-                value={summary.totalCommands}
-                label={t.analytics.commands}
-              />
-              <Stat
-                icon={<MousePointerClick className="h-3.5 w-3.5" />}
-                value={summary.totalCallbacks}
-                label={t.analytics.callbacks}
-              />
-            </div>
-
-            <section>
-              <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                {t.analytics.topTitle}
-              </h3>
-              {summary.topCommands.length === 0 ? (
-                <p className="text-xs text-muted-foreground">{t.analytics.noTop}</p>
-              ) : (
-                <ul className="space-y-1">
-                  {summary.topCommands.map((item) => (
-                    <li
-                      key={`${item.kind}:${item.command}`}
-                      className="flex items-baseline justify-between gap-2 text-sm"
-                    >
-                      <span className="min-w-0 truncate font-medium">
-                        {item.command || "—"}
-                        <span className="ml-2 text-[11px] font-normal text-muted-foreground">
-                          {item.kind}
-                        </span>
-                      </span>
-                      <span className="shrink-0 font-semibold tabular-nums">{item.count}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-
-            <section>
-              <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                {t.analytics.periodTitle}
-              </h3>
-              <DailyBars
-                days={summary.daily}
-                locale={locale}
-                todayLabel={t.journal.today}
-                yesterdayLabel={t.journal.yesterday}
-              />
-            </section>
-
-            <dl className="space-y-1 border-t pt-3 text-xs">
-              {summary.firstEventAt && (
-                <div className="flex items-baseline justify-between gap-2">
-                  <dt className="text-muted-foreground">{t.analytics.firstEvent}</dt>
-                  <dd className="font-medium">{formatDate(summary.firstEventAt, locale)}</dd>
+            {summary.totalEvents === 0 ? (
+              <div className="px-4 py-8 text-center">
+                <p className="text-sm text-muted-foreground">{t.analytics.empty}</p>
+                <p className="mt-2 text-xs text-muted-foreground">{t.analytics.emptyHint}</p>
+              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-2 gap-2">
+                  <Stat
+                    icon={<TerminalSquare className="h-3.5 w-3.5" />}
+                    value={summary.totalMessages}
+                    label={t.analytics.messages}
+                  />
+                  <Stat
+                    icon={<Users className="h-3.5 w-3.5" />}
+                    value={summary.totalUsers}
+                    label={t.analytics.users}
+                  />
+                  <Stat
+                    icon={<TerminalSquare className="h-3.5 w-3.5" />}
+                    value={summary.totalCommands}
+                    label={t.analytics.commands}
+                  />
+                  <Stat
+                    icon={<MousePointerClick className="h-3.5 w-3.5" />}
+                    value={summary.totalCallbacks}
+                    label={t.analytics.callbacks}
+                  />
                 </div>
-              )}
-              {summary.lastEventAt && (
-                <div className="flex items-baseline justify-between gap-2">
-                  <dt className="text-muted-foreground">{t.analytics.lastEvent}</dt>
-                  <dd className="font-medium">{formatDate(summary.lastEventAt, locale)}</dd>
-                </div>
-              )}
-            </dl>
+
+                <section>
+                  <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    {t.analytics.topTitle}
+                  </h3>
+                  {summary.topCommands.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">{t.analytics.noTop}</p>
+                  ) : (
+                    <ul className="space-y-1">
+                      {summary.topCommands.map((item) => (
+                        <li
+                          key={`${item.kind}:${item.command}`}
+                          className="flex items-baseline justify-between gap-2 text-sm"
+                        >
+                          <span className="min-w-0 truncate font-medium">
+                            {item.command || "—"}
+                            <span className="ml-2 text-[11px] font-normal text-muted-foreground">
+                              {item.kind}
+                            </span>
+                          </span>
+                          <span className="shrink-0 font-semibold tabular-nums">{item.count}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+
+                <section>
+                  <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    {t.analytics.periodTitle}
+                  </h3>
+                  <ActivityChart
+                    days={summary.daily}
+                    label={t.analytics.periodTitle}
+                    locale={locale}
+                    todayLabel={t.journal.today}
+                    yesterdayLabel={t.journal.yesterday}
+                  />
+                </section>
+              </>
+            )}
+
+            {(summary.firstEventAt || summary.lastEventAt) && (
+              <dl className="space-y-1 border-t pt-3 text-xs">
+                {summary.firstEventAt && (
+                  <div className="flex items-baseline justify-between gap-2">
+                    <dt className="text-muted-foreground">{t.analytics.firstEvent}</dt>
+                    <dd className="font-medium">{formatDate(summary.firstEventAt, locale)}</dd>
+                  </div>
+                )}
+                {summary.lastEventAt && (
+                  <div className="flex items-baseline justify-between gap-2">
+                    <dt className="text-muted-foreground">{t.analytics.lastEvent}</dt>
+                    <dd className="font-medium">{formatDate(summary.lastEventAt, locale)}</dd>
+                  </div>
+                )}
+              </dl>
+            )}
 
             <p className="text-[11px] leading-relaxed text-muted-foreground">{t.analytics.hint}</p>
           </div>
@@ -160,58 +215,57 @@ function Stat({ icon, value, label }: { icon: React.ReactNode; value: number; la
   );
 }
 
-function DailyBars({
+function ActivityChart({
   days,
+  label,
   locale,
   todayLabel,
   yesterdayLabel,
 }: {
-  days: { date: string; count: number }[];
+  days: BotAnalyticsDaily[];
+  label: string;
   locale: string;
   todayLabel: string;
   yesterdayLabel: string;
 }) {
-  const max = Math.max(1, ...days.map((day) => day.count));
   const today = new Date().toISOString().slice(0, 10);
   const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+  const labelFor = (date: string) =>
+    date === today
+      ? todayLabel
+      : date === yesterday
+        ? yesterdayLabel
+        : new Date(`${date}T00:00:00Z`).toLocaleDateString(locale, {
+            day: "numeric",
+            month: "short",
+            timeZone: "UTC",
+          });
+
   return (
-    <div
-      className="flex h-16 items-end gap-1"
+    <ChartContainer
+      config={{ count: { ...chartConfig["count"], label } }}
+      className="h-40 w-full aspect-auto"
       role="img"
       aria-label={days.map((d) => `${d.date}: ${d.count}`).join(", ")}
     >
-      {days.map((day) => {
-        const height = day.count === 0 ? 2 : Math.max(8, Math.round((day.count / max) * 56));
-        const label =
-          day.date === today
-            ? todayLabel
-            : day.date === yesterday
-              ? yesterdayLabel
-              : new Date(`${day.date}T00:00:00Z`).toLocaleDateString(locale, {
-                  day: "numeric",
-                  month: "short",
-                  timeZone: "UTC",
-                });
-        return (
-          <div
-            key={day.date}
-            className="group relative flex min-w-0 flex-1 flex-col items-center justify-end gap-1"
-            title={`${day.date} · ${day.count}`}
-          >
-            <div
-              className={cn(
-                "w-full rounded-sm",
-                day.count === 0 ? "bg-secondary" : "bg-primary/80",
-              )}
-              style={{ height }}
-            />
-            <span className="w-full truncate text-center text-[9px] text-muted-foreground">
-              {label}
-            </span>
-          </div>
-        );
-      })}
-    </div>
+      <BarChart data={days} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
+        <CartesianGrid vertical={false} />
+        <XAxis
+          dataKey="date"
+          tickLine={false}
+          axisLine={false}
+          minTickGap={16}
+          interval="preserveStartEnd"
+          tickFormatter={labelFor}
+        />
+        <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={36} />
+        <ChartTooltip
+          cursor={false}
+          content={<ChartTooltipContent labelFormatter={(value) => labelFor(String(value))} />}
+        />
+        <Bar dataKey="count" fill="var(--color-count)" radius={[3, 3, 0, 0]} />
+      </BarChart>
+    </ChartContainer>
   );
 }
 

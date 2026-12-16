@@ -25,6 +25,34 @@ vi.mock("@/lib/analytics", () => ({
   getBotAnalytics: vi.fn(),
 }));
 
+const chartSpy = vi.hoisted(() => ({
+  barChart: [] as { data?: { date: string; count: number }[] }[],
+  xAxis: [] as { tickFormatter?: (value: string) => string }[],
+}));
+
+vi.mock("recharts", () => ({
+  ResponsiveContainer: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  BarChart: ({
+    children,
+    ...props
+  }: {
+    children: React.ReactNode;
+    data?: { date: string; count: number }[];
+  }) => {
+    chartSpy.barChart.push(props);
+    return <div>{children}</div>;
+  },
+  Bar: () => null,
+  CartesianGrid: () => null,
+  XAxis: (props: { tickFormatter?: (value: string) => string }) => {
+    chartSpy.xAxis.push(props);
+    return null;
+  },
+  YAxis: () => null,
+  Tooltip: () => null,
+  Legend: () => null,
+}));
+
 import { toast } from "sonner";
 import { createBotVersion, getBotVersion, listBotVersions } from "@/lib/versions";
 import {
@@ -825,7 +853,11 @@ describe("AnalyticsPanel", () => {
     expect(screen.getByText("7")).toBeInTheDocument();
     expect(screen.getByText("start")).toBeInTheDocument();
     expect(screen.getByText("menu")).toBeInTheDocument();
-    expect(screen.getByTitle(/2026-01-01/)).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /2026-01-01: 3/ })).toBeInTheDocument();
+    expect(chartSpy.barChart.at(-1)?.data).toEqual([
+      { date: "2026-01-01", count: 3 },
+      { date: today, count: 5 },
+    ]);
   });
 
   it("shows the empty state when the analytics query fails", async () => {
@@ -852,10 +884,38 @@ describe("AnalyticsPanel", () => {
     } as never);
     wrap(<AnalyticsPanel botId="b1" active />);
 
-    expect(await screen.findByText("Yesterday")).toBeInTheDocument();
-    expect(screen.getByText("Today")).toBeInTheDocument();
+    await screen.findByText("First event");
+    const formatter = chartSpy.xAxis.at(-1)?.tickFormatter;
+    expect(formatter?.(yesterday)).toBe("Yesterday");
+    expect(formatter?.(new Date().toISOString().slice(0, 10))).toBe("Today");
     expect(screen.getByText("—")).toBeInTheDocument();
     expect(screen.getByText("not-a-date")).toBeInTheDocument();
+  });
+
+  it("refetches with the selected period when the user picks 30 or 90 days", async () => {
+    vi.mocked(getBotAnalytics).mockResolvedValue({
+      ...emptySummary,
+      totalEvents: 1,
+      daily: [{ date: "2026-01-01", count: 1 }],
+    } as never);
+    wrap(<AnalyticsPanel botId="b1" active />);
+    await screen.findByRole("img", { name: /2026-01-01: 1/ });
+    expect(vi.mocked(getBotAnalytics)).toHaveBeenCalledWith({ data: { botId: "b1", days: 7 } });
+
+    fireEvent.click(screen.getByRole("button", { name: "30 days" }));
+    await waitFor(() =>
+      expect(vi.mocked(getBotAnalytics)).toHaveBeenCalledWith({
+        data: { botId: "b1", days: 30 },
+      }),
+    );
+    expect(screen.getByRole("button", { name: "30 days" })).toHaveAttribute("aria-pressed", "true");
+
+    fireEvent.click(screen.getByRole("button", { name: "90 days" }));
+    await waitFor(() =>
+      expect(vi.mocked(getBotAnalytics)).toHaveBeenCalledWith({
+        data: { botId: "b1", days: 90 },
+      }),
+    );
   });
 
   it("refetches from the refresh button and when the tab becomes active", async () => {
