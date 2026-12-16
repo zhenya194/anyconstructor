@@ -196,7 +196,7 @@ export const getBotHosting = createServerFn({ method: "POST" })
     const candidates = hostingTokenCandidates(access.bot.platform);
     const storedSecrets = db.listBotSecrets(data.botId);
     const hasDbToken = storedSecrets.some((s) => candidates.includes(s.name));
-    return withVersionName(db, data.botId, {
+    const full = withVersionName(db, data.botId, {
       ...state,
       tokenName,
       tokenConfigured: hasDbToken,
@@ -204,6 +204,15 @@ export const getBotHosting = createServerFn({ method: "POST" })
       // it in the URL), so only users allowed to start the bot may read it.
       logTail: canHost ? await manager.readHostingLog(data.botId) : "",
     });
+    if (canHost) return full;
+    // Crash reports and alerts quote the process log too, so hide those fields
+    // from users who may not host.
+    return {
+      ...full,
+      lastError: null,
+      alerts: [],
+      health: { ...full.health, error: null },
+    };
   });
 
 export const startBotHosting = createServerFn({ method: "POST" })

@@ -130,14 +130,31 @@ describe("getBotHosting", () => {
     expect(state["logTail"]).toBe("log tail");
   });
 
-  it("hides the log from users who may not host", async () => {
+  it("hides the log and log-derived fields from users who may not host", async () => {
     vi.mocked(db.requireBotAccess).mockReturnValue({
       bot,
       role: "editor",
       permissions: { host: false, secrets: false, invite: false, data: false, publish: false },
     } as never);
+    vi.mocked(manager.readHostingState).mockResolvedValue({
+      ...runtime,
+      lastError: "crashed: token 123456789:abcdefghijk rejected",
+      health: { ok: false, checkedAt: null, error: "probe failed", failures: 1 },
+    } as never);
+    vi.mocked(db.listBotHostingAlerts).mockReturnValue([
+      {
+        id: "al1",
+        kind: "down",
+        severity: "error",
+        message: "crashed: token 123456789:abcdefghijk rejected",
+        created_at: "2026-01-01T00:00:00.000Z",
+      },
+    ] as never);
     const state = await callServerFn<Record<string, unknown>>(getBotHosting, { botId: "b1" });
     expect(state["logTail"]).toBe("");
+    expect(state["lastError"]).toBeNull();
+    expect(state["alerts"]).toEqual([]);
+    expect(state["health"]).toMatchObject({ error: null });
   });
 
   it("reports whether a token secret is stored", async () => {
