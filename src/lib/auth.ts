@@ -354,6 +354,7 @@ export const updatePassword = createServerFn({ method: "POST" })
         ? (input as { password: string }).password
         : "";
     if (!currentPassword) throw appError("passwordRequired");
+    if (currentPassword.length > MAX_PASSWORD_LENGTH) throw appError("passwordTooLong");
     if (password.length < 6) throw appError("passwordTooShort");
     if (password.length > MAX_PASSWORD_LENGTH) throw appError("passwordTooLong");
     return { currentPassword, password };
@@ -455,6 +456,7 @@ export const requestEmailChange = createServerFn({ method: "POST" })
     if (!email.includes("@")) throw appError("invalidEmail");
     if (email.length > MAX_EMAIL_LENGTH) throw appError("invalidEmail");
     if (!password) throw appError("passwordRequired");
+    if (password.length > MAX_PASSWORD_LENGTH) throw appError("passwordTooLong");
     return { email, password };
   })
   .handler(async ({ data }): Promise<EmailChangeChallenge> => {
@@ -660,6 +662,7 @@ export const deleteAccount = createServerFn({ method: "POST" })
         ? (input as { password: string }).password
         : "";
     if (!password) throw appError("passwordRequired");
+    if (password.length > MAX_PASSWORD_LENGTH) throw appError("passwordTooLong");
     return { password };
   })
   .handler(async ({ data }): Promise<{ ok: true }> => {

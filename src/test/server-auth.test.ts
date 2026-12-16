@@ -451,6 +451,12 @@ describe("profile updates", () => {
         password: "1".repeat(129),
       }),
     ).toBe("passwordTooLong");
+    expect(
+      await errorCodeOf(updatePassword, {
+        currentPassword: "x".repeat(129),
+        password: "123456",
+      }),
+    ).toBe("passwordTooLong");
   });
 
   it("changes the password, mails the user and drops other sessions", async () => {
@@ -512,6 +518,12 @@ describe("email change", () => {
     expect(await errorCodeOf(requestEmailChange, { email: "new@example.com", password: "" })).toBe(
       "passwordRequired",
     );
+    expect(
+      await errorCodeOf(requestEmailChange, {
+        email: "new@example.com",
+        password: "x".repeat(129),
+      }),
+    ).toBe("passwordTooLong");
   });
 
   it("requires a session and the current password", async () => {
@@ -756,6 +768,7 @@ describe("password reset", () => {
 describe("account deletion", () => {
   it("requires a password", async () => {
     expect(await errorCodeOf(deleteAccount, { password: "" })).toBe("passwordRequired");
+    expect(await errorCodeOf(deleteAccount, { password: "x".repeat(129) })).toBe("passwordTooLong");
   });
 
   it("stops hosted bots and deletes the account", async () => {
