@@ -504,7 +504,9 @@ export function initDbDef(flow: Flow): string[] {
       if (cols.length === 0) continue;
       // Every table gets an auto id unless the user declared their own `id` column.
       const decls = [
-        ...(cols.some((c) => c.name === "id") ? [] : ['"id" INTEGER PRIMARY KEY AUTOINCREMENT']),
+        ...(cols.some((c) => c.name.toLowerCase() === "id")
+          ? []
+          : ['"id" INTEGER PRIMARY KEY AUTOINCREMENT']),
         ...cols.map((c) => `${escapeIdent(c.name)} ${c.type.toUpperCase()}`),
       ];
       const sql = `CREATE TABLE IF NOT EXISTS ${escapeIdent(t.name)} (${decls.join(", ")})`;

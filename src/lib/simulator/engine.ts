@@ -295,9 +295,11 @@ export class FlowSimulator {
             const name = t.name.trim();
             const cols = t.columns.filter((c) => c.name.trim().length > 0);
             if (!name || cols.length === 0) continue;
-            this.tables.set(name, {
-              columns: cols.map((c) => ({ name: c.name.trim(), type: c.type })),
-              autoId: !cols.some((c) => c.name.trim() === "id"),
+            this.tables.set(name.toLowerCase(), {
+              // SQLite identifiers are case-insensitive: store table and column
+              // names lowercased so blocks match regardless of the case typed.
+              columns: cols.map((c) => ({ name: c.name.trim().toLowerCase(), type: c.type })),
+              autoId: !cols.some((c) => c.name.trim().toLowerCase() === "id"),
               nextId: 1,
               rows: [],
             });
@@ -636,7 +638,7 @@ export class FlowSimulator {
         const broadcastTable = (b.recipients === "all" ? b.broadcastTable : undefined)?.trim();
         if (b.recipients === "all" && broadcastTable) {
           const column = (b.broadcastColumn ?? "").trim() || "id";
-          const table = this.tables.get(broadcastTable);
+          const table = this.tables.get(broadcastTable.toLowerCase());
           const count = table?.rows.length ?? 0;
           if (!table || count === 0) {
             this.note(this.msg.broadcastNoRecipients(broadcastTable), "warn");
@@ -919,7 +921,7 @@ export class FlowSimulator {
         return;
 
       case "db_insert": {
-        const table = this.tables.get(b.table.trim());
+        const table = this.tables.get(b.table.trim().toLowerCase());
         const vals = b.values.filter((v) => v.column.trim().length > 0);
         if (!table) {
           this.note(this.msg.dbTableMissingInit(b.table || "…"), "error");
@@ -932,13 +934,17 @@ export class FlowSimulator {
         const row: Record<string, string | number> = {};
         if (table.autoId) row["id"] = table.nextId++;
         for (const v of vals)
-          row[v.column.trim()] = this.coerce(table, v.column.trim(), this.fmt(v.value));
+          row[v.column.trim().toLowerCase()] = this.coerce(
+            table,
+            v.column.trim(),
+            this.fmt(v.value),
+          );
         table.rows.push(row);
         return;
       }
 
       case "db_get": {
-        const table = this.tables.get(b.table.trim());
+        const table = this.tables.get(b.table.trim().toLowerCase());
         if (!table) {
           this.note(this.msg.dbTableMissing(b.table || "…"), "error");
           if (b.variable.trim()) this.setVar(b.variable.trim(), "");
@@ -948,14 +954,16 @@ export class FlowSimulator {
         // Without an explicit column the generated SQL is `SELECT *` and reads its
         // first column: the implicit `id` when the table has one, else the first
         // declared column.
-        const col = b.column.trim() || (table.autoId ? "id" : (table.columns[0]?.name ?? "id"));
+        const col =
+          b.column.trim().toLowerCase() ||
+          (table.autoId ? "id" : (table.columns[0]?.name ?? "id"));
         const value = row ? String(row[col] ?? "") : "";
         if (b.variable.trim()) this.setVar(b.variable.trim(), value);
         return;
       }
 
       case "db_update": {
-        const table = this.tables.get(b.table.trim());
+        const table = this.tables.get(b.table.trim().toLowerCase());
         const sets = b.values.filter((v) => v.column.trim().length > 0);
         if (!table) {
           this.note(this.msg.dbTableMissing(b.table || "…"), "error");
@@ -968,13 +976,17 @@ export class FlowSimulator {
         for (const row of table.rows) {
           if (!this.matchRow(table, row, b.conditions)) continue;
           for (const v of sets)
-            row[v.column.trim()] = this.coerce(table, v.column.trim(), this.fmt(v.value));
+            row[v.column.trim().toLowerCase()] = this.coerce(
+              table,
+              v.column.trim(),
+              this.fmt(v.value),
+            );
         }
         return;
       }
 
       case "db_delete": {
-        const table = this.tables.get(b.table.trim());
+        const table = this.tables.get(b.table.trim().toLowerCase());
         if (!table) {
           this.note(this.msg.dbTableMissing(b.table || "…"), "error");
           return;
@@ -1015,9 +1027,10 @@ export class FlowSimulator {
 
   /** Declared SQLite type of a column; the implicit AUTOINCREMENT id is integer. */
   private columnType(table: SimTable, column: string): "text" | "integer" | "real" | null {
-    const declared = table.columns.find((c) => c.name === column)?.type;
+    const name = column.trim().toLowerCase();
+    const declared = table.columns.find((c) => c.name === name)?.type;
     if (declared) return declared;
-    return table.autoId && column === "id" ? "integer" : null;
+    return table.autoId && name === "id" ? "integer" : null;
   }
 
   /**
@@ -1043,7 +1056,7 @@ export class FlowSimulator {
     return conditions
       .filter((c) => c.column.trim().length > 0)
       .every((c) => {
-        const column = c.column.trim();
+        const column = c.column.trim().toLowerCase();
         const expected = this.fmt(c.value);
         const actual = row[column] ?? "";
         const type = this.columnType(table, column);

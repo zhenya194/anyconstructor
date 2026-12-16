@@ -479,6 +479,47 @@ describe("simulator database blocks", () => {
     // AUTOINCREMENT keeps counting after a delete, and `SELECT *` reads id first.
     expect(engine.getSnapshot().vars["id"]).toBe("2");
   });
+
+  it("matches table, column and id names case-insensitively", async () => {
+    const flow = makeFlow(
+      [
+        cmd("run", "command", [
+          {
+            id: bid(),
+            type: "db_insert",
+            table: "ITEMS",
+            values: [{ column: "Name", value: "first" }],
+          },
+          {
+            id: bid(),
+            type: "db_get",
+            table: "Items",
+            column: "NAME",
+            conditions: [],
+            variable: "got",
+          },
+        ]),
+      ],
+      [
+        {
+          id: bid(),
+          type: "db_init",
+          tables: [
+            {
+              name: "Items",
+              columns: [
+                { name: "ID", type: "integer" },
+                { name: "Name", type: "text" },
+              ],
+            },
+          ],
+        },
+      ],
+    );
+    const engine = freshEngine(flow);
+    await engine.sendText(flow, "/run");
+    expect(engine.getSnapshot().vars["got"]).toBe("first");
+  });
 });
 
 describe("simulator platform-specific blocks", () => {

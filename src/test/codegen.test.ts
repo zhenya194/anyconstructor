@@ -302,6 +302,38 @@ describe("generateBotFiles: single style", () => {
     expect(py.match(/CREATE TABLE/g)).toHaveLength(1);
   });
 
+  it("treats an uppercase ID column as the explicit id column", () => {
+    const files = generateBotFiles(
+      "demo",
+      flow(
+        [cmd("start", [msg("hi")])],
+        [
+          {
+            id: "dbi",
+            type: "db_init",
+            tables: [
+              {
+                name: "users",
+                columns: [
+                  { name: "ID", type: "integer" },
+                  { name: "name", type: "text" },
+                ],
+              },
+            ],
+          },
+        ],
+      ),
+      "single",
+    );
+    const py = files["bot.py"]!;
+    // SQLite column names are case-insensitive: an implicit lowercase "id"
+    // next to "ID" would make CREATE TABLE fail at import.
+    expect(py).toContain(
+      'db_exec("CREATE TABLE IF NOT EXISTS \\"users\\" (\\"ID\\" INTEGER, \\"name\\" TEXT)")',
+    );
+    expect(py).not.toContain("AUTOINCREMENT");
+  });
+
   it("collects admins from the admin init block", () => {
     const files = generateBotFiles(
       "demo",
