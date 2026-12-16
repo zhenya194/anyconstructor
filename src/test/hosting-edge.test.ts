@@ -603,6 +603,13 @@ describe("hosting edges: state persistence and notifications", () => {
     expect((await hosting.readHostingState("no-user")).status).toBe("error");
   });
 
+  it("allows the next alert email after the 30 minute cooldown", () => {
+    expect(hosting.claimAlertEmailSlot("cooldown-unit", 1_000)).toBe(true);
+    expect(hosting.claimAlertEmailSlot("cooldown-unit", 1_000 + 29 * 60_000)).toBe(false);
+    expect(hosting.claimAlertEmailSlot("cooldown-unit", 1_000 + 30 * 60_000)).toBe(true);
+    expect(hosting.claimAlertEmailSlot("other-bot", 1_000)).toBe(true);
+  });
+
   it("sends crash mail and logs email failures", async () => {
     await startAndSpawn("crash-mail");
     hoisted.sendEmail.mockRejectedValueOnce(new Error("smtp down"));
