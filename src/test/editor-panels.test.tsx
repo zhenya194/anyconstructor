@@ -64,6 +64,7 @@ import {
   updateCollaborator,
 } from "@/lib/bots";
 import { LocaleProvider } from "@/lib/i18n";
+import { en } from "@/lib/i18n/locales/en";
 import { parseFlow, type Flow } from "@/lib/flow";
 import { VersionsPanel } from "@/components/editor/VersionsPanel";
 import { CollaboratorsPanel } from "@/components/editor/CollaboratorsPanel";
@@ -827,6 +828,14 @@ describe("AnalyticsPanel", () => {
     wrap(<AnalyticsPanel botId="b1" active />);
     expect(await screen.findByText("No events yet")).toBeInTheDocument();
     expect(screen.getByText(/sandbox is not counted/i)).toBeInTheDocument();
+  });
+
+  it("keeps the header compact: title only, no subtitle or footer hint", async () => {
+    vi.mocked(getBotAnalytics).mockResolvedValue(emptySummary as never);
+    wrap(<AnalyticsPanel botId="b1" active />);
+    expect(await screen.findByText("Analytics")).toBeInTheDocument();
+    expect(screen.queryByText(en.analytics.subtitle)).not.toBeInTheDocument();
+    expect(screen.queryByText(en.analytics.hint)).not.toBeInTheDocument();
   });
 
   it("renders all-time counters, top commands and daily bars", async () => {

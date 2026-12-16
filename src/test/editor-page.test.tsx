@@ -341,6 +341,21 @@ describe("bot editor page: palette and selection", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: en.editor.save })).toBeEnabled());
   });
 
+  it("keeps the sidebar strip icon-only while every tab keeps its name", async () => {
+    renderPage();
+    await screen.findAllByText("Alpha");
+    const strip = screen.getByRole("tablist", { name: en.editor.sandbox.title });
+    const tabs = within(strip).getAllByRole("tab");
+    // One icon button per tab, no label text inside the strip.
+    expect(tabs.length).toBeGreaterThanOrEqual(9);
+    for (const tab of tabs) expect(tab.textContent).toBe("");
+    // The accessible name still identifies each tab for screen readers and hover.
+    expect(within(strip).getByRole("tab", { name: en.editor.preview })).toBeInTheDocument();
+    const aiTab = within(strip).getByRole("tab", { name: en.ai.title });
+    fireEvent.click(aiTab);
+    expect(aiTab.getAttribute("aria-selected")).toBe("true");
+  });
+
   it("selects, copies, pastes, duplicates and deletes blocks with the keyboard", async () => {
     const { container } = renderPage();
     await screen.findAllByText("Alpha");
