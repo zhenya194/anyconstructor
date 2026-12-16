@@ -664,6 +664,55 @@ describe("templates and moderation", () => {
     expect(db.deleteUserTemplate(user.id, rejected.id)).toBe(true);
     expect(db.deleteUserTemplate(user.id, rejected.id)).toBe(false);
   });
+
+  it("stores one rating and review per user and aggregates them", () => {
+    const author = makeUser("Author");
+    const alice = makeUser("Alice");
+    const bob = makeUser("Bob");
+    const template = db.createUserTemplate(
+      author.id,
+      "Reviewed",
+      "telegram",
+      makeFlow("rev"),
+      "public",
+    );
+    db.setTemplateStatus(template.id, "approved");
+    const templateId = template.id;
+
+    expect(db.listTemplateReviews(templateId)).toEqual({ average: 0, count: 0, reviews: [] });
+    expect(db.templateRatingSummaries()[templateId]).toBeUndefined();
+
+    db.upsertTemplateReview(alice.id, templateId, 5, "Great");
+    db.upsertTemplateReview(bob.id, templateId, 2, "");
+    const listed = db.listTemplateReviews(templateId, alice.id);
+    expect(listed.average).toBe(3.5);
+    expect(listed.count).toBe(2);
+    expect(listed.reviews.map((review) => review.rating).sort()).toEqual([2, 5]);
+    expect(listed.reviews.find((review) => review.authorName === "Alice")?.mine).toBe(true);
+    expect(listed.reviews.find((review) => review.authorName === "Bob")?.mine).toBe(false);
+    expect(db.templateRatingSummaries()[templateId]).toEqual({ average: 3.5, count: 2 });
+    expect(db.listPublicTemplates().find((row) => row.id === templateId)).toMatchObject({
+      rating: 3.5,
+      ratingCount: 2,
+    });
+
+    // A second submission from the same user replaces the first one.
+    db.upsertTemplateReview(alice.id, templateId, 1, "Changed");
+    const updated = db.listTemplateReviews(templateId);
+    expect(updated.count).toBe(2);
+    expect(updated.average).toBe(1.5);
+    expect(updated.reviews.find((review) => review.authorName === "Alice")).toMatchObject({
+      rating: 1,
+      comment: "Changed",
+    });
+
+    expect(db.deleteTemplateReview(bob.id, templateId)).toBe(true);
+    expect(db.deleteTemplateReview(bob.id, templateId)).toBe(false);
+    expect(db.listTemplateReviews(templateId).count).toBe(1);
+
+    db.deleteUserTemplate(author.id, templateId);
+    expect(db.listTemplateReviews(templateId).count).toBe(0);
+  });
 });
 
 describe("collaborator invites", () => {

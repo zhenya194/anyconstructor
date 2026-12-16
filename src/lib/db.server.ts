@@ -464,6 +464,24 @@ const MIGRATIONS: string[] = [
   ALTER TABLE bot_invites ADD COLUMN can_data INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE bot_invites ADD COLUMN can_publish INTEGER NOT NULL DEFAULT 0;
   `,
+  `
+  -- Ratings and reviews of marketplace templates. One review per user and
+  -- template; template_id is the marketplace card id (builtin:<name> or a
+  -- public template id, never a private copy).
+  CREATE TABLE IF NOT EXISTS template_reviews (
+    id TEXT PRIMARY KEY,
+    template_id TEXT NOT NULL,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    rating INTEGER NOT NULL CHECK(rating BETWEEN 1 AND 5),
+    comment TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE(template_id, user_id)
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_template_reviews_template
+    ON template_reviews(template_id, updated_at);
+  `,
 ];
 
 /**
@@ -1700,7 +1718,17 @@ export type SavedTemplate = {
   visibility: TemplateVisibility;
   /** Review state; only approved public templates reach the marketplace. */
   status: TemplateStatus;
+  /** Average user rating from 1 to 5; 0 when nobody has rated the template yet. */
+  rating: number;
+  /** Number of users who rated the template. */
+  ratingCount: number;
   created_at: string;
+};
+
+export type TemplateRatingSummary = {
+  /** Average rating rounded to one decimal; 0 without reviews. */
+  average: number;
+  count: number;
 };
 
 type TemplateRow = {
@@ -1738,7 +1766,7 @@ function countFlowCommands(raw: string): number {
   }
 }
 
-function toSavedTemplate(row: TemplateRow): SavedTemplate {
+function toSavedTemplate(row: TemplateRow, rating?: TemplateRatingSummary): SavedTemplate {
   return {
     id: row.id,
     name: row.name,
@@ -1748,6 +1776,8 @@ function toSavedTemplate(row: TemplateRow): SavedTemplate {
     commandCount: countFlowCommands(row.flow),
     visibility: row.visibility === "public" ? "public" : "private",
     status: row.status === "pending" || row.status === "rejected" ? row.status : "approved",
+    rating: rating?.average ?? 0,
+    ratingCount: rating?.count ?? 0,
     created_at: row.created_at,
   };
 }
@@ -1756,7 +1786,8 @@ export function listUserTemplates(userId: string): SavedTemplate[] {
   const rows = db
     .prepare("SELECT * FROM bot_templates WHERE user_id = ? ORDER BY created_at DESC")
     .all(userId) as TemplateRow[];
-  return rows.map(toSavedTemplate);
+  const ratings = templateRatingSummaries();
+  return rows.map((row) => toSavedTemplate(row, ratings[row.id]));
 }
 
 export function countUserTemplates(userId: string): number {
@@ -1844,7 +1875,8 @@ export function listPublicTemplates(): SavedTemplate[] {
       "SELECT * FROM bot_templates WHERE visibility = 'public' AND status = 'approved' ORDER BY created_at DESC",
     )
     .all() as TemplateRow[];
-  return rows.map(toSavedTemplate);
+  const ratings = templateRatingSummaries();
+  return rows.map((row) => toSavedTemplate(row, ratings[row.id]));
 }
 
 /** An approved public template of any user; null when private, pending or missing. */
@@ -1875,6 +1907,103 @@ export function deleteUserTemplate(userId: string, id: string): boolean {
   const result = db
     .prepare("DELETE FROM bot_templates WHERE id = ? AND user_id = ?")
     .run(id, userId);
+  if (Number(result.changes) === 0) return false;
+  db.prepare("DELETE FROM template_reviews WHERE template_id = ?").run(id);
+  return true;
+}
+
+// ---------------------------------------------------------------------------
+// Template ratings and reviews
+// ---------------------------------------------------------------------------
+
+export type TemplateReviewItem = {
+  /** Display name of the author; empty when the account has no name. */
+  authorName: string;
+  rating: number;
+  comment: string;
+  createdAt: string;
+  updatedAt: string;
+  /** True when the review belongs to the requested reader. */
+  mine: boolean;
+};
+
+type TemplateReviewRow = {
+  user_id: string;
+  rating: number;
+  comment: string | null;
+  created_at: string;
+  updated_at: string;
+  display_name: string | null;
+};
+
+/** Average rating and review count for every reviewed template, keyed by template id. */
+export function templateRatingSummaries(): Record<string, TemplateRatingSummary> {
+  const rows = db
+    .prepare(
+      "SELECT template_id, AVG(rating) AS average, COUNT(*) AS count FROM template_reviews GROUP BY template_id",
+    )
+    .all() as { template_id: string; average: number; count: number }[];
+  const out: Record<string, TemplateRatingSummary> = {};
+  for (const row of rows) {
+    out[row.template_id] = { average: Math.round(row.average * 10) / 10, count: row.count };
+  }
+  return out;
+}
+
+/** Reviews of one template, newest first, with the average and the reader's own flag. */
+export function listTemplateReviews(
+  templateId: string,
+  readerId: string | null = null,
+): { average: number; count: number; reviews: TemplateReviewItem[] } {
+  const rows = db
+    .prepare(
+      `SELECT r.user_id, r.rating, r.comment, r.created_at, r.updated_at, u.display_name
+       FROM template_reviews r
+       LEFT JOIN users u ON u.id = r.user_id
+       WHERE r.template_id = ?
+       ORDER BY r.updated_at DESC`,
+    )
+    .all(templateId) as TemplateReviewRow[];
+  const reviews = rows.map((row) => ({
+    authorName: row.display_name?.trim() ?? "",
+    rating: row.rating,
+    comment: row.comment ?? "",
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    mine: readerId !== null && row.user_id === readerId,
+  }));
+  const count = reviews.length;
+  const sum = reviews.reduce((total, review) => total + review.rating, 0);
+  return {
+    average: count === 0 ? 0 : Math.round((sum / count) * 10) / 10,
+    count,
+    reviews,
+  };
+}
+
+/** Creates or updates the user's single review of a template. */
+export function upsertTemplateReview(
+  userId: string,
+  templateId: string,
+  rating: number,
+  comment: string,
+): void {
+  const now = new Date().toISOString();
+  db.prepare(
+    `INSERT INTO template_reviews (id, template_id, user_id, rating, comment, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(template_id, user_id) DO UPDATE SET
+       rating = excluded.rating,
+       comment = excluded.comment,
+       updated_at = excluded.updated_at`,
+  ).run(randomUUID(), templateId, userId, rating, comment, now, now);
+}
+
+/** Removes the user's own review of a template; returns false when there was none. */
+export function deleteTemplateReview(userId: string, templateId: string): boolean {
+  const result = db
+    .prepare("DELETE FROM template_reviews WHERE template_id = ? AND user_id = ?")
+    .run(templateId, userId);
   return Number(result.changes) > 0;
 }
 

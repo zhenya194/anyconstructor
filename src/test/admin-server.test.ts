@@ -94,6 +94,8 @@ const review: TemplateReview = {
   commandCount: 1,
   visibility: "public",
   status: "pending",
+  rating: 0,
+  ratingCount: 0,
   created_at: "",
   authorEmail: "author@example.com",
   commands: [],
