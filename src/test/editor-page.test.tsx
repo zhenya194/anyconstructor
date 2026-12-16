@@ -528,6 +528,29 @@ describe("bot editor page: header actions", () => {
     expect(toast.success).toHaveBeenCalledWith(en.dashboard.botRenamed);
   });
 
+  it("saves with the refreshed revision after a rename", async () => {
+    vi.mocked(botsApi.renameBot).mockImplementation(async () => {
+      vi.mocked(botsApi.getBot).mockResolvedValue(
+        makeBot({ name: "Beta", updated_at: "2026-01-04T00:00:00.000Z" }) as never,
+      );
+      return { ok: true } as never;
+    });
+    renderPage();
+    await screen.findAllByText("Alpha");
+
+    fireEvent.click(screen.getByRole("button", { name: en.dashboard.rename }));
+    fireEvent.change(screen.getByLabelText(en.dashboard.rename), { target: { value: "Beta" } });
+    fireEvent.click(screen.getByRole("button", { name: en.dashboard.renameSave }));
+    await screen.findAllByText("Beta");
+
+    fireEvent.click(within(palette()).getByRole("button", { name: en.editor.blockMeta.message }));
+    fireEvent.click(screen.getByRole("button", { name: en.editor.save }));
+    await waitFor(() => expect(botsApi.saveBotFlow).toHaveBeenCalled());
+    expect(vi.mocked(botsApi.saveBotFlow).mock.calls[0]![0]).toMatchObject({
+      data: { baseUpdatedAt: "2026-01-04T00:00:00.000Z" },
+    });
+  });
+
   it("keeps the rename form open on Escape and closes it without changes", async () => {
     renderPage();
     await screen.findAllByText("Alpha");

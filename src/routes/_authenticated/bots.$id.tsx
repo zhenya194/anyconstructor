@@ -371,7 +371,11 @@ function Editor() {
     const seeded = seededRef.current;
     if (seeded && seeded.id === data.id) {
       // Same bot: keep the local flow when the snapshot is unchanged, or when the
-      // user has unsaved edits (never re-seed over dirty state).
+      // user has unsaved edits (never re-seed over dirty state). The server
+      // revision can still move (rename, hosting start) without a flow change, so
+      // keep it current — otherwise every later save sends a stale baseUpdatedAt
+      // and fails with flowConflict.
+      revisionRef.current = data.updated_at;
       if (seeded.signature === signature || dirtyRef.current) return;
     }
     // A flow can carry blocks from the other platform (imported or legacy): drop them
