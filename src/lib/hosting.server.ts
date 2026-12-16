@@ -113,8 +113,6 @@ type ManagedBot = {
   healthOk: boolean | null;
   healthCheckedAt: string | null;
   healthError: string | null;
-  /** Throttles repeat "unhealthy" emails while a bot keeps flapping. */
-  lastHealthAlertAt: number;
   /** Delivery mode and webhook address (Telegram only). */
   mode: "polling" | "webhook";
   webhookSecret: string | null;
@@ -317,6 +315,25 @@ async function finalizeLogs(entry: ManagedBot, botId: string): Promise<void> {
 }
 
 /**
+ * Minimum gap between two alert emails for the same bot. A bot that keeps
+ * crashing and recovering must not flood the owner's inbox: alerts still land
+ * in the panel and the in-app mailbox, but email is sent at most once per
+ * 30 minutes per bot.
+ */
+export const HOSTING_ALERT_EMAIL_COOLDOWN_MS = 30 * 60_000;
+
+/** Last time an alert email went out for a bot (wall-clock ms). */
+const lastAlertEmailAt = new Map<string, number>();
+
+/** True when the email cooldown has passed; claims the slot when it has. */
+export function claimAlertEmailSlot(botId: string, now = Date.now()): boolean {
+  const last = lastAlertEmailAt.get(botId);
+  if (last !== undefined && now - last < HOSTING_ALERT_EMAIL_COOLDOWN_MS) return false;
+  lastAlertEmailAt.set(botId, now);
+  return true;
+}
+
+/**
  * Tells the bot owner (in-app mailbox and real email) that the hosted process
  * stopped with an error, and records the alert for monitoring. Best-effort: a
  * mail failure must not break hosting.
@@ -353,6 +370,7 @@ async function notifyBotDown(
       "hosting",
       JSON.stringify({ botId }),
     );
+    if (!claimAlertEmailSlot(botId)) return;
     const { sendEmail } = await import("./email.server");
     await sendEmail({
       to: user.email,
@@ -393,6 +411,7 @@ async function notifyHealth(
       `${appBaseUrlSafe()}${path}`,
     );
     db.createMail(entry.userId, mail.subject, mail.text, "hosting", JSON.stringify({ botId }));
+    if (!claimAlertEmailSlot(botId)) return;
     const { sendEmail } = await import("./email.server");
     await sendEmail({ to: user.email, subject: mail.subject, text: mail.text });
   } catch (err) {
@@ -725,8 +744,6 @@ function enforceLimit(entry: ManagedBot, botId: string, reason: string): void {
 // the token still works. Repeated failures restart the bot and alert the owner.
 // ---------------------------------------------------------------------------
 
-const HEALTH_ALERT_THROTTLE_MS = 10 * 60_000;
-
 /** Verifies the bot token against the platform API; null = healthy. */
 async function probePlatform(platform: Platform, token: string): Promise<string | null> {
   const signal = AbortSignal.timeout(8_000);
@@ -811,10 +828,7 @@ async function checkHealth(entry: ManagedBot, botId: string): Promise<void> {
   entry.status = "error";
   entry.lastError = reason;
   void persist(entry, botId);
-  if (Date.now() - entry.lastHealthAlertAt > HEALTH_ALERT_THROTTLE_MS) {
-    entry.lastHealthAlertAt = Date.now();
-    void notifyHealth(entry, botId, "unhealthy", reason);
-  }
+  void notifyHealth(entry, botId, "unhealthy", reason);
   // Killing the child makes the normal exit handler schedule the backoff restart.
   const currentPid = entry.child?.pid;
   if (currentPid) await killTree(currentPid);
@@ -1091,7 +1105,6 @@ export async function startHosting(opts: StartOptions): Promise<void> {
     healthOk: null,
     healthCheckedAt: null,
     healthError: null,
-    lastHealthAlertAt: 0,
     mode,
     webhookSecret,
     webhookPort,
@@ -1206,6 +1219,7 @@ export async function stopHosting(botId: string): Promise<void> {
 export async function removeHosting(botId: string): Promise<void> {
   await stopHosting(botId);
   managed.delete(botId);
+  lastAlertEmailAt.delete(botId);
   try {
     rmSync(botDir(botId), { recursive: true, force: true });
   } catch (err) {
