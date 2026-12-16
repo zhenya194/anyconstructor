@@ -186,7 +186,7 @@ export function EditorSandbox({
             </div>
           ))}
           {snap.replyKeyboard.placeholder && (
-            <p className="px-1 text-[10px] text-muted-foreground">
+            <p className="px-1 text-[11px] text-muted-foreground">
               {snap.replyKeyboard.placeholder}
             </p>
           )}
@@ -204,7 +204,7 @@ export function EditorSandbox({
             <Variable className="h-3.5 w-3.5" />
             {t.editor.sandbox.stateTitle}
             {vars.length > 0 && (
-              <span className="rounded-full bg-secondary px-1.5 text-[10px]">{vars.length}</span>
+              <span className="rounded-full bg-secondary px-1.5 text-[11px]">{vars.length}</span>
             )}
           </span>
           <ChevronDown
@@ -486,7 +486,7 @@ function SelectCard({ select, onPick }: { select: SimSelect; onPick: (index: num
         <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
       </div>
       {select.variable && (
-        <p className="mt-1 px-1 text-[10px] text-muted-foreground">
+        <p className="mt-1 px-1 text-[11px] text-muted-foreground">
           {t.preview.selectVariableNote(select.variable)}
         </p>
       )}

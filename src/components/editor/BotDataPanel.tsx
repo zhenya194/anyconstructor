@@ -313,7 +313,6 @@ export function BotDataPanel({ botId, flow, role, active, onSchemaChange }: Prop
             <Database className="h-4 w-4 shrink-0 text-primary" />
             {c.title}
           </p>
-          <p className="mt-0.5 truncate text-xs text-muted-foreground">{c.subtitle}</p>
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {canEditSchema && (
@@ -364,7 +363,7 @@ export function BotDataPanel({ botId, flow, role, active, onSchemaChange }: Prop
           </button>
         ))}
         {!canEdit && (
-          <span className="ml-auto self-center text-[10px] text-muted-foreground">
+          <span className="ml-auto self-center text-[11px] text-muted-foreground">
             {c.readOnly}
           </span>
         )}
@@ -376,7 +375,7 @@ export function BotDataPanel({ botId, flow, role, active, onSchemaChange }: Prop
         <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
           <div className="space-y-2">
             <label className="block">
-              <span className="mb-1 block text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
+              <span className="mb-1 block text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
                 {c.tableName}
               </span>
               <input
@@ -479,7 +478,7 @@ export function BotDataPanel({ botId, flow, role, active, onSchemaChange }: Prop
               <section key={group.table} className="border-b last:border-b-0">
                 <header className="flex items-center justify-between gap-2 bg-secondary/40 px-4 py-2">
                   <span className="truncate font-mono text-xs font-semibold">{group.table}</span>
-                  <span className="shrink-0 text-[10px] text-muted-foreground">
+                  <span className="shrink-0 text-[11px] text-muted-foreground">
                     {c.rowCount(group.rows.length)}
                   </span>
                 </header>
@@ -528,7 +527,7 @@ export function BotDataPanel({ botId, flow, role, active, onSchemaChange }: Prop
                 >
                   <span className="max-w-[10rem] truncate">{name}</span>
                   {rowCountOf(name) !== undefined && (
-                    <span className="text-[10px] text-muted-foreground">{rowCountOf(name)}</span>
+                    <span className="text-[11px] text-muted-foreground">{rowCountOf(name)}</span>
                   )}
                 </button>
               ))
@@ -723,7 +722,7 @@ export function BotDataPanel({ botId, flow, role, active, onSchemaChange }: Prop
               <div className="grid grid-cols-2 gap-1.5">
                 {columns.map((column) => (
                   <label key={column.name} className="min-w-0">
-                    <span className="block truncate font-mono text-[10px] text-muted-foreground">
+                    <span className="block truncate font-mono text-[11px] text-muted-foreground">
                       {column.name}
                     </span>
                     <input

@@ -116,8 +116,10 @@ export function EditorSidebar({
         <div className="h-full w-px bg-transparent transition-colors group-hover:bg-primary/70" />
       </div>
       <div className="p-2 pb-0">
+        {/* Icon-only strip: the panel titles already name each tab, so the strip
+            carries no label text and stays one compact row. */}
         <div
-          className="grid grid-cols-2 gap-1 rounded-xl border bg-secondary/60 p-1"
+          className="flex items-center gap-0.5 rounded-xl border bg-secondary/60 p-1"
           role="tablist"
           aria-label={t.editor.sandbox.title}
         >
@@ -142,17 +144,17 @@ export function EditorSidebar({
               type="button"
               role="tab"
               aria-selected={tab === id}
+              aria-label={label}
               onClick={() => setTab(id)}
               title={label}
               className={cn(
-                "flex min-w-0 items-center gap-1.5 rounded-lg px-2.5 py-2 text-left text-xs font-semibold transition-colors",
+                "flex h-8 min-w-0 flex-1 items-center justify-center rounded-lg transition-colors",
                 tab === id
                   ? "bg-background text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground",
+                  : "text-muted-foreground hover:bg-background/60 hover:text-foreground",
               )}
             >
-              <Icon className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">{label}</span>
+              <Icon className="h-4 w-4 shrink-0" />
             </button>
           ))}
         </div>

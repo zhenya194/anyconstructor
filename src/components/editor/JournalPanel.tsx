@@ -275,7 +275,6 @@ export function JournalPanel({ botId, active }: { botId: string; active: boolean
             <ScrollText className="h-4 w-4 shrink-0 text-primary" />
             {t.journal.title}
           </p>
-          <p className="mt-0.5 truncate text-xs text-muted-foreground">{t.journal.subtitle}</p>
         </div>
         <button
           type="button"
@@ -420,7 +419,7 @@ export function JournalPanel({ botId, active }: { botId: string; active: boolean
                     line.level === "warn" && "bg-amber-500/5",
                   )}
                 >
-                  <span className="w-8 shrink-0 select-none text-right text-[10px] leading-5 text-muted-foreground/70">
+                  <span className="w-8 shrink-0 select-none text-right text-[11px] leading-5 text-muted-foreground/70">
                     {index + 1}
                   </span>
                   <span

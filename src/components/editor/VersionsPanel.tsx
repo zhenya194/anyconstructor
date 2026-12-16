@@ -188,7 +188,6 @@ export function VersionsPanel({
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="border-b p-3">
         <p className="text-sm font-semibold">{t.editor.versions.title}</p>
-        <p className="mt-0.5 text-xs text-muted-foreground">{t.editor.versions.hint}</p>
         <form onSubmit={createVersion} className="mt-2 flex items-center gap-1.5">
           <input
             value={name}
@@ -349,7 +348,7 @@ function VersionCard({
             <span className="block truncate text-sm font-semibold">{title}</span>
             <span className="block truncate text-[11px] text-muted-foreground">{meta}</span>
             {hosted && (
-              <span className="mt-0.5 inline-block rounded-full bg-emerald-500/15 px-1.5 text-[10px] font-semibold text-emerald-600">
+              <span className="mt-0.5 inline-block rounded-full bg-emerald-500/15 px-1.5 text-[11px] font-semibold text-emerald-600">
                 {t.editor.versions.hosted}
               </span>
             )}
@@ -384,7 +383,7 @@ function FlowBlocks({ flow }: { flow: Flow }) {
     <div className="mt-2 space-y-2.5 text-xs">
       {flow.init.length > 0 && (
         <section>
-          <p className="mb-1 text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
+          <p className="mb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
             {t.editor.versions.init}
           </p>
           <ul className="space-y-1">
@@ -402,7 +401,7 @@ function FlowBlocks({ flow }: { flow: Flow }) {
       )}
       {standalone.length > 0 && (
         <section>
-          <p className="mb-1 text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
+          <p className="mb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
             {t.editor.versions.standalone}
           </p>
           <ul className="space-y-1">

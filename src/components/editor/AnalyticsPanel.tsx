@@ -58,7 +58,6 @@ export function AnalyticsPanel({ botId, active }: { botId: string; active: boole
             <BarChart3 className="h-4 w-4 shrink-0 text-primary" />
             {t.analytics.title}
           </p>
-          <p className="mt-0.5 truncate text-xs text-muted-foreground">{t.analytics.subtitle}</p>
         </div>
         <button
           type="button"
@@ -194,8 +193,6 @@ export function AnalyticsPanel({ botId, active }: { botId: string; active: boole
                 )}
               </dl>
             )}
-
-            <p className="text-[11px] leading-relaxed text-muted-foreground">{t.analytics.hint}</p>
           </div>
         )}
       </div>

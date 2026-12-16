@@ -89,9 +89,6 @@ export function SecretsPanel({ botId, role, permissions }: Props) {
         {t.editor.secrets.title}
       </p>
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <p className="border-b px-4 py-2.5 text-[11px] leading-snug text-muted-foreground">
-          {t.editor.secrets.hint}
-        </p>
         {secrets.isLoading ? (
           <div className="px-4 py-6 text-center text-sm text-muted-foreground">…</div>
         ) : list.length === 0 ? (
@@ -109,7 +106,7 @@ export function SecretsPanel({ botId, role, permissions }: Props) {
               </div>
               <div className="min-w-0 flex-1">
                 <div className="truncate font-mono text-xs font-semibold">{secret.name}</div>
-                <div className="truncate text-[10px] text-muted-foreground">
+                <div className="truncate text-[11px] text-muted-foreground">
                   {t.editor.secrets.stored} · {new Date(secret.updated_at).toLocaleDateString()}
                 </div>
               </div>
@@ -162,7 +159,7 @@ export function SecretsPanel({ botId, role, permissions }: Props) {
               </button>
             </div>
           ) : (
-            <label className="mb-1.5 block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               {t.editor.secrets.nameLabel}
               <input
                 value={name}
@@ -176,7 +173,7 @@ export function SecretsPanel({ botId, role, permissions }: Props) {
               />
             </label>
           )}
-          <label className="block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <label className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             {t.editor.secrets.valueLabel}
             <input
               type="password"
