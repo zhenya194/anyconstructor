@@ -1,13 +1,20 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
-import { ArrowLeft, Check } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ArrowLeft, Check, Star } from "lucide-react";
 import { toast } from "sonner";
 import { getSessionUser } from "@/lib/auth";
 import { createBotFromPublicTemplate } from "@/lib/bots";
-import { getPublicTemplateDetails } from "@/lib/user-templates";
+import {
+  MAX_REVIEW_COMMENT,
+  deleteTemplateReview,
+  getPublicTemplateDetails,
+  listTemplateReviews,
+  submitTemplateReview,
+} from "@/lib/user-templates";
 import { builtinTemplateRef, marketplaceTemplatePlatforms } from "@/lib/templates";
 import { PlatformBadges, PlatformPicker } from "@/components/PlatformPicker";
+import { StarRating } from "@/components/TemplateRating";
 import { getBlockMeta, getInitMeta, getTriggerMeta } from "@/components/editor/meta";
 import { SiteHeader } from "@/components/SiteHeader";
 import { localizeServerError, useTranslation } from "@/lib/i18n";
@@ -92,6 +99,44 @@ function TemplatePage() {
   const data = template.data;
   const title = meta?.name ?? data?.name ?? "";
   const description = meta?.desc ?? data?.description ?? "";
+
+  const reviews = useQuery({
+    queryKey: ["template-reviews", id],
+    queryFn: () => listTemplateReviews({ data: { templateId: id } }),
+    enabled: !!data,
+  });
+  const mine = reviews.data?.reviews.find((review) => review.mine) ?? null;
+  const mineRating = mine?.rating;
+  const mineComment = mine?.comment;
+  const [rating, setRating] = useState(0);
+  const [comment, setComment] = useState("");
+
+  useEffect(() => {
+    setRating(mineRating ?? 0);
+    setComment(mineComment ?? "");
+  }, [mineRating, mineComment]);
+
+  const saveReview = useMutation({
+    mutationFn: () => submitTemplateReview({ data: { templateId: id, rating, comment } }),
+    onSuccess: () => {
+      toast.success(t.marketplace.reviewSaved);
+      qc.invalidateQueries({ queryKey: ["template-reviews", id] });
+      qc.invalidateQueries({ queryKey: ["marketplace-templates"] });
+    },
+    onError: (e) => toast.error(localizeServerError(e, t)),
+  });
+
+  const removeReview = useMutation({
+    mutationFn: () => deleteTemplateReview({ data: { templateId: id } }),
+    onSuccess: () => {
+      toast.success(t.marketplace.reviewDeleted);
+      setRating(0);
+      setComment("");
+      qc.invalidateQueries({ queryKey: ["template-reviews", id] });
+      qc.invalidateQueries({ queryKey: ["marketplace-templates"] });
+    },
+    onError: (e) => toast.error(localizeServerError(e, t)),
+  });
 
   return (
     <div className="min-h-screen">
@@ -251,6 +296,122 @@ function TemplatePage() {
                 </div>
               </section>
             )}
+
+            <section className="mt-8 rounded-2xl border bg-card p-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-xl font-bold">{t.marketplace.reviewsTitle}</h2>
+                {reviews.data && reviews.data.count > 0 && (
+                  <div className="flex items-center gap-2 text-sm">
+                    <StarRating value={reviews.data.average} label={t.marketplace.ratingAria} />
+                    <span className="font-semibold">{reviews.data.average.toFixed(1)}</span>
+                    <span className="text-muted-foreground">
+                      · {t.marketplace.reviewsCount(reviews.data.count)}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {signedIn ? (
+                <form
+                  className="mt-4 space-y-3"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (rating > 0) saveReview.mutate();
+                  }}
+                >
+                  <div>
+                    <span className="text-sm font-semibold">{t.marketplace.yourRating}</span>
+                    <div className="mt-1 flex items-center gap-1">
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <button
+                          key={star}
+                          type="button"
+                          aria-label={`${star} / 5`}
+                          aria-pressed={rating === star}
+                          onClick={() => setRating(star)}
+                          className="rounded p-0.5"
+                        >
+                          <Star
+                            aria-hidden="true"
+                            className={`h-6 w-6 ${
+                              star <= rating
+                                ? "fill-amber-400 text-amber-400"
+                                : "text-muted-foreground/40"
+                            }`}
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <label htmlFor="template-review-comment" className="text-sm font-semibold">
+                      {t.marketplace.reviewCommentLabel}
+                    </label>
+                    <textarea
+                      id="template-review-comment"
+                      value={comment}
+                      onChange={(e) => setComment(e.target.value)}
+                      maxLength={MAX_REVIEW_COMMENT}
+                      rows={3}
+                      placeholder={t.marketplace.reviewCommentPlaceholder}
+                      className="mt-1 w-full rounded-xl border bg-background px-4 py-2.5 text-sm outline-none focus:border-primary"
+                    />
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="submit"
+                      disabled={rating === 0 || saveReview.isPending}
+                      className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50"
+                    >
+                      {saveReview.isPending
+                        ? t.marketplace.loading
+                        : mine
+                          ? t.marketplace.updateReview
+                          : t.marketplace.submitReview}
+                    </button>
+                    {mine && (
+                      <button
+                        type="button"
+                        onClick={() => removeReview.mutate()}
+                        disabled={removeReview.isPending}
+                        className="rounded-xl border px-4 py-2 text-sm font-semibold hover:bg-secondary disabled:opacity-50"
+                      >
+                        {t.marketplace.deleteReview}
+                      </button>
+                    )}
+                  </div>
+                </form>
+              ) : (
+                <p className="mt-4 text-sm text-muted-foreground">
+                  {t.marketplace.signInToReview}{" "}
+                  <Link to="/auth" className="font-semibold text-primary hover:underline">
+                    {t.landing.signIn}
+                  </Link>
+                </p>
+              )}
+
+              <div className="mt-6 space-y-3">
+                {reviews.data && reviews.data.reviews.length === 0 && (
+                  <p className="text-sm text-muted-foreground">{t.marketplace.reviewsEmpty}</p>
+                )}
+                {(reviews.data?.reviews ?? []).map((review, index) => (
+                  <article key={index} className="rounded-xl border bg-background p-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-semibold">
+                        {review.authorName || t.marketplace.anonymousAuthor}
+                      </span>
+                      <StarRating value={review.rating} label={t.marketplace.ratingAria} />
+                      <span className="text-xs text-muted-foreground">
+                        {review.updatedAt.slice(0, 10)}
+                      </span>
+                    </div>
+                    {review.comment && (
+                      <p className="mt-2 whitespace-pre-line text-sm">{review.comment}</p>
+                    )}
+                  </article>
+                ))}
+              </div>
+            </section>
           </>
         )}
       </main>

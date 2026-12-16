@@ -85,6 +85,10 @@ vi.mock("@/lib/user-templates", () => ({
   listMarketplaceTemplates: vi.fn(),
   saveMarketplaceTemplate: vi.fn(),
   getPublicTemplateDetails: vi.fn(),
+  listTemplateReviews: vi.fn(),
+  submitTemplateReview: vi.fn(),
+  deleteTemplateReview: vi.fn(),
+  MAX_REVIEW_COMMENT: 1000,
 }));
 
 vi.mock("@/lib/admin", () => ({
@@ -139,6 +143,8 @@ const savedTemplate = {
   commandCount: 2,
   visibility: "private" as const,
   status: "approved" as const,
+  rating: 0,
+  ratingCount: 0,
   created_at: "",
 };
 
@@ -166,6 +172,11 @@ function setup() {
   vi.mocked(bots.createBotFromPublicTemplate).mockResolvedValue(bot("b9", "Made"));
   vi.mocked(templatesApi.listUserTemplates).mockResolvedValue([]);
   vi.mocked(templatesApi.listMarketplaceTemplates).mockResolvedValue([]);
+  vi.mocked(templatesApi.listTemplateReviews).mockResolvedValue({
+    average: 0,
+    count: 0,
+    reviews: [],
+  });
   vi.mocked(adminApi.listTemplateReviews).mockResolvedValue([]);
 }
 
@@ -574,6 +585,8 @@ describe("Marketplace page", () => {
     commandCount: 3,
     visibility: "public" as const,
     status: "approved" as const,
+    rating: 4.5,
+    ratingCount: 2,
     created_at: "",
   };
 
@@ -872,5 +885,134 @@ describe("account sign out", () => {
     fireEvent.click(await screen.findByRole("button", { name: en.account.signOut }));
     await waitFor(() => expect(auth.signOut).toHaveBeenCalled());
     expect(routerState.navigate).toHaveBeenCalledWith({ to: "/auth", replace: true });
+  });
+});
+
+describe("marketplace ratings and reviews", () => {
+  const builtin = {
+    id: "builtin:quiz",
+    name: "Quiz",
+    platform: "telegram",
+    description: "A quiz bot",
+    features: [],
+    commandCount: 3,
+    visibility: "public" as const,
+    status: "approved" as const,
+    rating: 4.5,
+    ratingCount: 2,
+    created_at: "",
+  };
+
+  const details = {
+    id: "builtin:quiz",
+    name: "Quiz",
+    platform: "telegram",
+    description: "A quiz bot",
+    features: [],
+    outline: { commands: [], init: [], standalone: [] },
+  };
+
+  it("shows the average rating on marketplace cards and a placeholder without reviews", async () => {
+    vi.mocked(templatesApi.listMarketplaceTemplates).mockResolvedValue([
+      builtin,
+      { ...builtin, id: "builtin:faq", name: "FAQ", rating: 0, ratingCount: 0 },
+    ]);
+
+    renderPage(MarketplaceRoute.options.component);
+
+    expect(await screen.findByText("4.5")).toBeInTheDocument();
+    expect(screen.getByText(`· ${en.marketplace.reviewsCount(2)}`)).toBeInTheDocument();
+    expect(screen.getByText(en.marketplace.noRatings)).toBeInTheDocument();
+  });
+
+  it("shows reviews and lets a signed-in user submit one", async () => {
+    routerState.context = { user };
+    routerState.params = { id: "builtin:quiz" };
+    vi.mocked(templatesApi.getPublicTemplateDetails).mockResolvedValue(details);
+    vi.mocked(templatesApi.listTemplateReviews).mockResolvedValue({
+      average: 5,
+      count: 1,
+      reviews: [
+        {
+          authorName: "Ada",
+          rating: 5,
+          comment: "Great template",
+          createdAt: "2026-01-01T00:00:00.000Z",
+          updatedAt: "2026-01-01T00:00:00.000Z",
+          mine: false,
+        },
+      ],
+    });
+    vi.mocked(templatesApi.submitTemplateReview).mockResolvedValue({ ok: true });
+
+    renderPage(TemplateRoute.options.component);
+
+    expect(await screen.findByText("Great template")).toBeInTheDocument();
+    expect(screen.getByText("Ada")).toBeInTheDocument();
+
+    const submit = screen.getByRole("button", { name: en.marketplace.submitReview });
+    expect(submit).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "4 / 5" }));
+    expect(submit).not.toBeDisabled();
+    fireEvent.change(screen.getByLabelText(en.marketplace.reviewCommentLabel), {
+      target: { value: "Very useful" },
+    });
+    fireEvent.click(submit);
+
+    await waitFor(() =>
+      expect(templatesApi.submitTemplateReview).toHaveBeenCalledWith({
+        data: { templateId: "builtin:quiz", rating: 4, comment: "Very useful" },
+      }),
+    );
+    expect(toast.success).toHaveBeenCalledWith(en.marketplace.reviewSaved);
+  });
+
+  it("prefills the user's own review and lets them delete it", async () => {
+    routerState.context = { user };
+    routerState.params = { id: "builtin:quiz" };
+    vi.mocked(templatesApi.getPublicTemplateDetails).mockResolvedValue(details);
+    vi.mocked(templatesApi.listTemplateReviews).mockResolvedValue({
+      average: 3,
+      count: 1,
+      reviews: [
+        {
+          authorName: "",
+          rating: 3,
+          comment: "Mine",
+          createdAt: "2026-01-01T00:00:00.000Z",
+          updatedAt: "2026-01-01T00:00:00.000Z",
+          mine: true,
+        },
+      ],
+    });
+    vi.mocked(templatesApi.deleteTemplateReview).mockResolvedValue({ ok: true });
+
+    renderPage(TemplateRoute.options.component);
+
+    expect(await screen.findByText("Mine")).toBeInTheDocument();
+    expect(screen.getByText(en.marketplace.anonymousAuthor)).toBeInTheDocument();
+    expect(
+      await screen.findByRole("button", { name: en.marketplace.updateReview }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText(en.marketplace.reviewCommentLabel)).toHaveValue("Mine");
+
+    fireEvent.click(screen.getByRole("button", { name: en.marketplace.deleteReview }));
+    await waitFor(() =>
+      expect(templatesApi.deleteTemplateReview).toHaveBeenCalledWith({
+        data: { templateId: "builtin:quiz" },
+      }),
+    );
+    expect(toast.success).toHaveBeenCalledWith(en.marketplace.reviewDeleted);
+  });
+
+  it("asks anonymous visitors to sign in before reviewing", async () => {
+    routerState.context = { user: null };
+    routerState.params = { id: "builtin:quiz" };
+    vi.mocked(templatesApi.getPublicTemplateDetails).mockResolvedValue(details);
+
+    renderPage(TemplateRoute.options.component);
+
+    expect(await screen.findByText(/Sign in to leave a review/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: en.marketplace.submitReview })).toBeNull();
   });
 });

@@ -18,6 +18,7 @@ import {
   type TemplateCategory,
 } from "@/lib/templates";
 import { PlatformBadges, PlatformPicker } from "@/components/PlatformPicker";
+import { StarRating } from "@/components/TemplateRating";
 import { SlidingTabs } from "@/components/SlidingTabs";
 import { SiteHeader } from "@/components/SiteHeader";
 import type { Platform } from "@/lib/flow";
@@ -246,6 +247,19 @@ function Marketplace() {
                   <span className="text-muted-foreground">
                     · {t.marketplace.commands(template.commandCount)}
                   </span>
+                </div>
+                <div className="mt-3 flex items-center gap-1.5 text-xs">
+                  {template.ratingCount > 0 ? (
+                    <>
+                      <StarRating value={template.rating} label={t.marketplace.ratingAria} />
+                      <span className="font-semibold">{template.rating.toFixed(1)}</span>
+                      <span className="text-muted-foreground">
+                        · {t.marketplace.reviewsCount(template.ratingCount)}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="text-muted-foreground">{t.marketplace.noRatings}</span>
+                  )}
                 </div>
                 <div className="mt-5 flex gap-2">
                   <button

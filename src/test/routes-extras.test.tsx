@@ -77,6 +77,10 @@ vi.mock("@/lib/user-templates", () => ({
   listMarketplaceTemplates: vi.fn(),
   saveMarketplaceTemplate: vi.fn(),
   getPublicTemplateDetails: vi.fn(),
+  listTemplateReviews: vi.fn(),
+  submitTemplateReview: vi.fn(),
+  deleteTemplateReview: vi.fn(),
+  MAX_REVIEW_COMMENT: 1000,
 }));
 
 vi.mock("@/lib/admin", () => ({
@@ -173,6 +177,11 @@ beforeEach(() => {
   vi.mocked(auth.listSessions).mockResolvedValue([]);
   vi.mocked(bots.listBots).mockResolvedValue([]);
   vi.mocked(templatesApi.listUserTemplates).mockResolvedValue([]);
+  vi.mocked(templatesApi.listTemplateReviews).mockResolvedValue({
+    average: 0,
+    count: 0,
+    reviews: [],
+  });
 });
 
 describe("dashboard template list", () => {
