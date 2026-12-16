@@ -363,6 +363,10 @@ export interface Translation {
     topTitle: string;
     noTop: string;
     periodTitle: string;
+    periodLabel: string;
+    period7: string;
+    period30: string;
+    period90: string;
     firstEvent: string;
     lastEvent: string;
   };
