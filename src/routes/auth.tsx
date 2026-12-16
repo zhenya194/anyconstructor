@@ -77,6 +77,9 @@ function AuthPage() {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    // The checkbox is `required`, but implicit submits and scripting can bypass
+    // native validation; never send consent the user did not give.
+    if (mode === "signup" && !agreed) return;
     setBusy(true);
     try {
       if (mode === "reset") {
@@ -90,7 +93,7 @@ function AuthPage() {
         setChallengeKind("signin");
         setChallenge(next);
       } else {
-        const next = await signUp({ data: { email, password, name, agree: true } });
+        const next = await signUp({ data: { email, password, name, agree: agreed } });
         setChallengeKind("signup");
         setChallenge(next);
       }

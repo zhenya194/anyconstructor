@@ -919,6 +919,21 @@ describe("auth extra branches", () => {
     expect(await screen.findByText(en.auth.devCodeNote("654321"))).toBeInTheDocument();
   });
 
+  it("does not call signUp when the consent checkbox is unchecked", async () => {
+    renderPage(AuthRoute.options.component);
+    fireEvent.click(await screen.findByRole("button", { name: en.auth.signUpBtn }));
+    fireEvent.change(screen.getByPlaceholderText("Email"), {
+      target: { value: "new@example.com" },
+    });
+    fireEvent.change(screen.getByPlaceholderText(en.auth.passwordPlaceholder), {
+      target: { value: "secret123" },
+    });
+    const form = screen.getByPlaceholderText("Email").closest("form") as HTMLFormElement;
+    fireEvent.submit(form);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(signUp).not.toHaveBeenCalled();
+  });
+
   it("signs up with consent and shows reset links", async () => {
     vi.mocked(signUp).mockResolvedValue({
       challengeId: "c2",
