@@ -955,8 +955,7 @@ export class FlowSimulator {
         // first column: the implicit `id` when the table has one, else the first
         // declared column.
         const col =
-          b.column.trim().toLowerCase() ||
-          (table.autoId ? "id" : (table.columns[0]?.name ?? "id"));
+          b.column.trim().toLowerCase() || (table.autoId ? "id" : (table.columns[0]?.name ?? "id"));
         const value = row ? String(row[col] ?? "") : "";
         if (b.variable.trim()) this.setVar(b.variable.trim(), value);
         return;
