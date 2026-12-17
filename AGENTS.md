@@ -6,6 +6,7 @@
 
 - Stack: TanStack Start (React) + Vite 8 + Tailwind 4 + SQLite (`node:sqlite`) in `data/app.db`.
 - Run `npm test` (vitest), `npm run lint`, `npm run test:coverage`, `npm run typecheck`.
+- **Mandatory CI check before commit and push:** Before every commit and push, run all checks that CI runs: `npm run typecheck`, `npm run lint`, and `npm run test:coverage` (the full test suite with coverage thresholds). Do not commit or push until every check passes. Fix all reported errors (including formatting) before committing.
 - Server-only code lives in `*.server.ts` modules and is reached via dynamic import from server fns.
 - Do not test project in real browser.
 
@@ -33,8 +34,8 @@ Workflow for every task:
 2. **Write Tests**: Immediately write unit, integration, or end-to-end tests covering the modified or newly added logic.
 	- For bug fixes: You must write a regression test that reproduces the exact bug scenario and verifies the fix.
 	- For new features: Cover happy paths, edge cases, and potential error states.
-3. **Run Test Suite**: Execute the newly created tests alongside the existing test suite to ensure there are no regressions.
-4. **Fix Failures**: If any test fails (new or existing), debug and resolve the issue before finishing the task.
+3. **Run All Checks**: Before committing or pushing, execute `npm run typecheck`, `npm run lint`, and `npm run test:coverage` so the full test suite, formatting/lint rules, types, and coverage thresholds all pass locally just as in CI.
+4. **Fix Failures**: If any check or test fails (new or existing), debug and resolve the issue before finishing the task. Never commit or push with a failing or skipped check.
 
 Testing standards:
 - Follow the project's existing testing framework, directory structure, and naming conventions.
