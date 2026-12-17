@@ -107,6 +107,52 @@ export const saveBotAsTemplate = createServerFn({ method: "POST" })
     );
   });
 
+function parseUpdateInput(input: unknown): {
+  id: string;
+  name: string;
+  description: string;
+  features?: string[];
+  visibility: TemplateVisibility;
+} {
+  const { id } = parseId(input);
+  const i = input as {
+    name?: unknown;
+    description?: unknown;
+    features?: unknown;
+    visibility?: unknown;
+  } | null;
+  const name = typeof i?.name === "string" ? i.name.trim().slice(0, MAX_TEMPLATE_NAME) : "";
+  if (!name) throw appError("templateNameRequired");
+  return {
+    id,
+    name,
+    description: parseTemplateDescription(i?.description),
+    ...(i?.features !== undefined ? { features: parseTemplateFeatures(i.features) } : {}),
+    visibility: parseTemplateVisibility(i?.visibility),
+  };
+}
+
+/**
+ * Changes the name, description, features and visibility of a saved template.
+ * The owner is the only one allowed to edit it; public templates go back to
+ * moderation.
+ */
+export const updateUserTemplate = createServerFn({ method: "POST" })
+  .validator(parseUpdateInput)
+  .handler(async ({ data }): Promise<SavedTemplate> => {
+    const db = await import("./db.server");
+    const user = db.currentSessionUser();
+    if (!user) throw appError("unauthorized");
+    const updated = db.updateUserTemplate(user.id, data.id, {
+      name: data.name,
+      description: data.description,
+      visibility: data.visibility,
+      ...(data.features !== undefined ? { features: data.features } : {}),
+    });
+    if (!updated) throw appError("templateNotFound");
+    return updated;
+  });
+
 /** Built-in catalogue entries plus public templates, shown in the marketplace. */
 export const listMarketplaceTemplates = createServerFn({ method: "POST" }).handler(
   async (): Promise<SavedTemplate[]> => {

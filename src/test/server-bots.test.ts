@@ -62,6 +62,7 @@ vi.mock("@/lib/db.server", () => ({
   countUserTemplates: vi.fn(),
   createUserTemplate: vi.fn(),
   deleteUserTemplate: vi.fn(),
+  updateUserTemplate: vi.fn(),
   templateRatingSummaries: vi.fn(() => ({})),
   listTemplateReviews: vi.fn(),
   upsertTemplateReview: vi.fn(),
@@ -138,6 +139,7 @@ import {
   saveBotAsTemplate,
   saveMarketplaceTemplate,
   submitTemplateReview,
+  updateUserTemplate,
 } from "@/lib/user-templates";
 import { publishEditorPresence } from "@/lib/realtime";
 
@@ -893,6 +895,53 @@ describe("user templates", () => {
     expect(await errorCodeOf(deleteUserTemplate, { id: "t1" })).toBe("templateNotFound");
     vi.mocked(db.currentSessionUser).mockReturnValue(null);
     expect(await errorCodeOf(deleteUserTemplate, { id: "t1" })).toBe("unauthorized");
+  });
+
+  it("updates a template's name, description and visibility", async () => {
+    const updated = { id: "t1", name: "Renamed", visibility: "public" };
+    vi.mocked(db.updateUserTemplate).mockReturnValue(updated as never);
+    await expect(
+      callServerFn(updateUserTemplate, {
+        id: "t1",
+        name: "  Renamed  ",
+        description: " New description ",
+        visibility: "public",
+      }),
+    ).resolves.toEqual(updated);
+    expect(db.updateUserTemplate).toHaveBeenCalledWith("u1", "t1", {
+      name: "Renamed",
+      description: "New description",
+      visibility: "public",
+    });
+  });
+
+  it("passes edited features through and reports a missing template", async () => {
+    vi.mocked(db.updateUserTemplate).mockReturnValue(null as never);
+    expect(
+      await errorCodeOf(updateUserTemplate, {
+        id: "t1",
+        name: "Renamed",
+        visibility: "private",
+        features: ["one", "one", " two "],
+      }),
+    ).toBe("templateNotFound");
+    expect(db.updateUserTemplate).toHaveBeenCalledWith("u1", "t1", {
+      name: "Renamed",
+      description: "",
+      visibility: "private",
+      features: ["one", "two"],
+    });
+  });
+
+  it("validates update input and requires a signed-in owner", async () => {
+    expect(await errorCodeOf(updateUserTemplate, { name: "T" })).toBe("invalidTemplateId");
+    expect(await errorCodeOf(updateUserTemplate, { id: "t1", name: "  " })).toBe(
+      "templateNameRequired",
+    );
+    vi.mocked(db.currentSessionUser).mockReturnValue(null);
+    expect(
+      await errorCodeOf(updateUserTemplate, { id: "t1", name: "T", visibility: "private" }),
+    ).toBe("unauthorized");
   });
 });
 
