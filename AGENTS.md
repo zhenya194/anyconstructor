@@ -5,8 +5,7 @@
 ### Base
 
 - Stack: TanStack Start (React) + Vite 8 + Tailwind 4 + SQLite (`node:sqlite`) in `data/app.db`.
-- Run `npm test` (vitest), `npm run lint`, `npm run test:coverage`, `npm run typecheck`.
-- **Mandatory CI check before commit and push:** Before every commit and push, run all checks that CI runs: `npm run typecheck`, `npm run lint`, and `npm run test:coverage` (the full test suite with coverage thresholds). Do not commit or push until every check passes. Fix all reported errors (including formatting) before committing.
+- Mandatory CI check before commit and push: Before every commit and push, run all checks that CI runs: `npm run typecheck`, `npm run lint`, and `npm run test:coverage` (the full test suite with coverage thresholds). Do not commit or push until every check passes. Fix all reported errors (including formatting) before committing.
 - Server-only code lives in `*.server.ts` modules and is reached via dynamic import from server fns.
 - Do not test project in real browser.
 
