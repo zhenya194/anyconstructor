@@ -347,6 +347,11 @@ export default {
         await import("./lib/health.server")
       ).handleHealthRequest(request);
       if (healthResponse) return applySecurityHeaders(healthResponse, request);
+      const seo = await import("./lib/sitemap.server");
+      const sitemapResponse = await seo.handleSitemapRequest(request);
+      if (sitemapResponse) return applySecurityHeaders(sitemapResponse, request);
+      const robotsResponse = seo.handleRobotsRequest(request);
+      if (robotsResponse) return applySecurityHeaders(robotsResponse, request);
       const realtimeResponse = await handleRealtimeRequest(request);
       if (realtimeResponse) return applySecurityHeaders(realtimeResponse, request);
       const mediaResponse = await handleMediaRequest(request);
