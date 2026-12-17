@@ -782,7 +782,8 @@ export const ja: Translation = {
     deleting: "削除中…",
     accountDeleted: "アカウントを削除しました",
     exportSection: "あなたのデータ",
-    exportHint: "アカウントのコピーをダウンロード：プロフィール、ボット、テンプレート、メール、セッション。",
+    exportHint:
+      "アカウントのコピーをダウンロード：プロフィール、ボット、テンプレート、メール、セッション。",
     exportData: "データをエクスポート",
     exporting: "エクスポート中…",
     exportReady: "データをダウンロードしました",

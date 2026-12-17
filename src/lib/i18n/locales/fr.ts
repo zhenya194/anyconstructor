@@ -796,7 +796,8 @@ export const fr: Translation = {
     deleting: "Suppression…",
     accountDeleted: "Compte supprimé",
     exportSection: "Vos données",
-    exportHint: "Téléchargez une copie de votre compte : profil, bots, modèles, courriers et sessions.",
+    exportHint:
+      "Téléchargez une copie de votre compte : profil, bots, modèles, courriers et sessions.",
     exportData: "Exporter les données",
     exporting: "Exportation…",
     exportReady: "Export téléchargé",

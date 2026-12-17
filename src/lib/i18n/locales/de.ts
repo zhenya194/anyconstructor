@@ -803,7 +803,8 @@ export const de: Translation = {
     deleting: "Wird gelöscht…",
     accountDeleted: "Konto gelöscht",
     exportSection: "Ihre Daten",
-    exportHint: "Laden Sie eine Kopie Ihres Kontos herunter: Profil, Bots, Vorlagen, Post und Sitzungen.",
+    exportHint:
+      "Laden Sie eine Kopie Ihres Kontos herunter: Profil, Bots, Vorlagen, Post und Sitzungen.",
     exportData: "Daten exportieren",
     exporting: "Exportiere…",
     exportReady: "Datenexport heruntergeladen",
