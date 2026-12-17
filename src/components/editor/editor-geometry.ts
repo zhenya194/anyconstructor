@@ -1,0 +1,226 @@
+import {
+  appendCell,
+  blockFootprint,
+  blockPixelSize,
+  CELL_H,
+  CELL_W,
+  clampCell,
+  commandFootprint,
+  commandPixelSize,
+  findBlockDeep,
+  gridExtent,
+  initSectionFootprint,
+  initSectionPixelSize,
+  nestedBlocks,
+  placedItems,
+  type Block,
+  type Cell,
+  type Flow,
+  type Footprint,
+  type PlacedItem,
+} from "@/lib/flow";
+import { sameDropTarget, type DropTarget } from "./constants";
+
+/**
+ * Cell for a block that is being placed. A drop keeps the exact release cell (sub-cell
+ * precision, free placement — it may overlap a neighbour, but it never jumps away from
+ * the pointer), while a block added by a click has no release point and is appended
+ * after the last block in reading order.
+ */
+export function placementCell(taken: PlacedItem[], drop: Cell | undefined, size: Footprint): Cell {
+  return drop ? clampCell(drop) : appendCell(taken, size);
+}
+
+/** Cell under a screen point for the given grid element. */
+export function cellAt(
+  el: HTMLElement | null,
+  clientX: number,
+  clientY: number,
+  scale: number,
+): Cell {
+  if (!el) return { c: 0, r: 0 };
+  const rect = el.getBoundingClientRect();
+  return {
+    c: Math.max(0, Math.round((clientX - rect.left) / scale / CELL_W - 0.5)),
+    r: Math.max(0, Math.round((clientY - rect.top) / scale / CELL_H - 0.5)),
+  };
+}
+
+/**
+ * Top-left cell of an item dropped at a screen point, keeping the sub-cell offset so
+ * the item lands under the pointer instead of snapping to the cell's corner. `grab` is
+ * the pointer offset inside the dragged item (0 for a new palette item) and `latticeTop`
+ * is the connector gap a block grid reserves above its tiles.
+ */
+export function dropCellAt(
+  el: HTMLElement | null,
+  clientX: number,
+  clientY: number,
+  scale: number,
+  opts: { grabX?: number; grabY?: number; latticeTop?: number } = {},
+): Cell | null {
+  if (!el) return null;
+  const rect = el.getBoundingClientRect();
+  const thousandth = (n: number) => Math.round(n * 1000) / 1000;
+  // Client coordinates are screen px, the lattice offset is layout px: scale it too.
+  const latticeTop = (opts.latticeTop ?? 0) / CELL_H;
+  return {
+    c: thousandth((clientX - (opts.grabX ?? 0) - rect.left) / scale / CELL_W),
+    r: thousandth((clientY - (opts.grabY ?? 0) - rect.top) / scale / CELL_H - latticeTop),
+  };
+}
+
+/** Connector gap a grid leaves above its tiles (0 for the plane and for empty grids). */
+export function latticeTopOf(el: HTMLElement | null): number {
+  const top = Number(el?.dataset["latticeTop"]);
+  return Number.isFinite(top) ? top : 0;
+}
+
+/** Cell at the middle of a grid — where click-added blocks land (not in a row). */
+export function centerCell(taken: PlacedItem[]): Cell {
+  const { cols, rows } = gridExtent(taken);
+  return { c: Math.floor((cols - 1) / 2), r: Math.floor((rows - 1) / 2) };
+}
+
+/**
+ * Innermost card grid under the pointer, resolved from the elements' DOM rects rather
+ * than from `elementFromPoint`. The dragged card follows the cursor as a ghost, and
+ * element hit-testing there is unreliable, so geometry keeps the drop target stable no
+ * matter how fast or far the pointer moves.
+ *
+ * A release is rarely pixel-perfect: with the canvas zoomed out a card is only a few
+ * dozen screen pixels wide and the pointer often lets go a little beside it. `snapPx`
+ * therefore accepts the nearest grid within that screen distance, so a drop just off a
+ * card still lands in that card instead of being thrown onto the plane. Only the card
+ * the dragged item came from is a snap candidate (`snapTarget`): a release on the empty
+ * plane must stay under the pointer instead of being pulled into a neighbour. `accept`
+ * drops targets the dragged payload may not enter (an init block cannot go into a
+ * command).
+ */
+export function dropZoneAt(
+  plane: HTMLElement | null,
+  clientX: number,
+  clientY: number,
+  opts: {
+    draggedEl?: HTMLElement | null;
+    snapPx?: number;
+    /** The only target a release beside the grid may snap into (the item's own card). */
+    snapTarget?: DropTarget | null;
+    accept?: (target: DropTarget) => boolean;
+  } = {},
+): { target: DropTarget; gridEl: HTMLElement | null } | null {
+  if (!plane) return null;
+  const snapPx = opts.snapPx ?? 0;
+  let best: HTMLElement | null = null;
+  let bestArea = Infinity;
+  let nearest: HTMLElement | null = null;
+  let nearestDist = Infinity;
+  for (const el of Array.from(plane.querySelectorAll<HTMLElement>("[data-drop-kind]"))) {
+    // A dragged container carries its own children grid: that grid moves with the
+    // pointer, so it must never become the drop target of its own drag.
+    if (opts.draggedEl?.contains(el)) continue;
+    const kind = el.dataset["dropKind"];
+    // Grids decide the drop; the plane itself always accepts the pointer as a fallback.
+    if (kind !== "cmd" && kind !== "init") continue;
+    const target: DropTarget | null =
+      kind === "init"
+        ? { kind: "init" }
+        : el.dataset["cid"]
+          ? { kind: "cmd", cid: el.dataset["cid"]!, parentId: el.dataset["parent"] || null }
+          : null;
+    if (!target) continue;
+    if (opts.accept && !opts.accept(target)) continue;
+    const r = el.getBoundingClientRect();
+    const dx = clientX < r.left ? r.left - clientX : clientX > r.right ? clientX - r.right : 0;
+    const dy = clientY < r.top ? r.top - clientY : clientY > r.bottom ? clientY - r.bottom : 0;
+    if (dx === 0 && dy === 0) {
+      const area = r.width * r.height;
+      if (area < bestArea) {
+        bestArea = area;
+        best = el;
+      }
+      continue;
+    }
+    if (snapPx <= 0) continue;
+    // A near-miss may only keep the item in the card it came from: snapping it into
+    // any other card would drop it somewhere the user never released it.
+    if (!opts.snapTarget || !sameDropTarget(target, opts.snapTarget)) continue;
+    const dist = Math.hypot(dx, dy);
+    if (dist <= snapPx && dist < nearestDist) {
+      nearestDist = dist;
+      nearest = el;
+    }
+  }
+  const chosen = best ?? nearest;
+  if (!chosen) return null;
+  const gridEl = chosen.hasAttribute("data-grid")
+    ? chosen
+    : chosen.querySelector<HTMLElement>("[data-grid]");
+  const kind = chosen.dataset["dropKind"];
+  if (kind === "init") return { target: { kind: "init" }, gridEl };
+  const cid = chosen.dataset["cid"];
+  if (!cid) return null;
+  return {
+    target: { kind: "cmd", cid, parentId: chosen.dataset["parent"] || null },
+    gridEl,
+  };
+}
+
+/** The plane's placed items: the init section, standalone blocks plus every command card. */
+export function planeItems(f: Flow): PlacedItem[] {
+  return [
+    {
+      id: "__init__",
+      pos: f.initPos,
+      size: initSectionFootprint(f.init, f.layout),
+      px: initSectionPixelSize(f.init, f.layout),
+    },
+    ...placedItems(
+      f.commands,
+      f.layout,
+      (c) => commandFootprint(c, f.layout),
+      (c) => commandPixelSize(c, f.layout),
+    ),
+    ...placedItems(
+      f.standaloneBlocks ?? [],
+      f.layout,
+      (b) => blockFootprint(b, f.layout),
+      (b) => blockPixelSize(b, f.layout),
+    ),
+  ];
+}
+
+/** The block list of a command (or of a nested «Если админ») in placed form; null when the target is gone. */
+export function blockItems(
+  f: Flow,
+  cid: string,
+  parentId: string | null,
+): { list: Block[] | null; taken: PlacedItem[] } {
+  const cmd = f.commands.find((x) => x.id === cid);
+  if (!cmd) return { list: null, taken: [] };
+  let list: Block[] | null = cmd.blocks;
+  if (parentId) {
+    const p = findBlockDeep(cmd.blocks, parentId);
+    list = p ? nestedBlocks(p) : null;
+    // Children of container blocks are auto-stacked; they occupy no cells.
+    return { list, taken: [] };
+  }
+  return {
+    list,
+    taken: placedItems(
+      list ?? [],
+      f.layout,
+      (x) => blockFootprint(x, f.layout),
+      (x) => blockPixelSize(x, f.layout),
+    ),
+  };
+}
+
+export function initItems(f: Flow): PlacedItem[] {
+  return placedItems(
+    f.init,
+    f.layout,
+    (x) => blockFootprint(x, f.layout),
+    (x) => blockPixelSize(x, f.layout),
+  );
+}

@@ -1,0 +1,141 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  appendCell,
+  blockFootprint,
+  CELL_H,
+  CELL_W,
+  clampCell,
+  parseFlow,
+  type PlacedItem,
+} from "@/lib/flow";
+import {
+  blockItems,
+  cellAt,
+  centerCell,
+  dropCellAt,
+  dropZoneAt,
+  initItems,
+  latticeTopOf,
+  placementCell,
+  planeItems,
+} from "@/components/editor/editor-geometry";
+
+function rect(left: number, top: number, width = 400, height = 400): DOMRect {
+  return {
+    left,
+    top,
+    width,
+    height,
+    right: left + width,
+    bottom: top + height,
+    x: left,
+    y: top,
+    toJSON: () => ({}),
+  } as DOMRect;
+}
+
+describe("editor geometry", () => {
+  it("keeps the exact release cell when placing at a drop point", () => {
+    const taken: PlacedItem[] = [];
+    expect(placementCell(taken, { c: -2, r: 3 }, { cw: 1, ch: 1 })).toEqual(
+      clampCell({ c: -2, r: 3 }),
+    );
+    expect(placementCell(taken, undefined, { cw: 1, ch: 1 })).toEqual(
+      appendCell(taken, { cw: 1, ch: 1 }),
+    );
+  });
+
+  it("computes the cell under a screen point or returns the origin without an element", () => {
+    expect(cellAt(null, 100, 100, 1)).toEqual({ c: 0, r: 0 });
+    const el = document.createElement("div");
+    vi.spyOn(el, "getBoundingClientRect").mockReturnValue(rect(10, 20));
+    expect(cellAt(el, 10 + CELL_W * 1.2, 20 + CELL_H * 2.3, 1)).toEqual({ c: 1, r: 2 });
+    expect(cellAt(el, 10 + CELL_W * 1.2, 20 + CELL_H * 2.3, 2)).toEqual({ c: 0, r: 1 });
+  });
+
+  it("keeps the sub-cell offset for dropped items", () => {
+    expect(dropCellAt(null, 0, 0, 1)).toBeNull();
+    const el = document.createElement("div");
+    vi.spyOn(el, "getBoundingClientRect").mockReturnValue(rect(100, 50));
+    expect(dropCellAt(el, 100 + CELL_W * 2, 50 + CELL_H * 3, 1)).toEqual({ c: 2, r: 3 });
+    expect(
+      dropCellAt(el, 100 + CELL_W * 2, 50 + CELL_H * 3, 1, {
+        grabX: CELL_W / 2,
+        grabY: CELL_H / 2,
+        latticeTop: CELL_H,
+      }),
+    ).toEqual({ c: 1.5, r: 1.5 });
+  });
+
+  it("reads the lattice connector gap from the element dataset", () => {
+    expect(latticeTopOf(null)).toBe(0);
+    const el = document.createElement("div");
+    el.dataset["latticeTop"] = "14";
+    expect(latticeTopOf(el)).toBe(14);
+    el.dataset["latticeTop"] = "not-a-number";
+    expect(latticeTopOf(el)).toBe(0);
+  });
+
+  it("computes the center cell of the occupied grid", () => {
+    expect(centerCell([])).toEqual({ c: 0, r: 0 });
+    const taken: PlacedItem[] = [
+      { id: "b1", pos: { c: 0, r: 0 }, size: { cw: 2, ch: 1 }, px: { w: 200, h: 100 } },
+    ];
+    expect(centerCell(taken)).toEqual({ c: 0, r: 0 });
+  });
+
+  it("finds the innermost grid under the pointer and honors accept/snap rules", () => {
+    expect(dropZoneAt(null, 0, 0)).toBeNull();
+    const plane = document.createElement("div");
+    const card = document.createElement("div");
+    card.dataset["dropKind"] = "cmd";
+    card.dataset["cid"] = "c1";
+    const grid = document.createElement("div");
+    grid.dataset["grid"] = "";
+    card.appendChild(grid);
+    plane.appendChild(card);
+    document.body.appendChild(plane);
+    vi.spyOn(card, "getBoundingClientRect").mockReturnValue(rect(0, 0, 100, 100));
+
+    expect(dropZoneAt(plane, 10, 10)).toEqual({
+      target: { kind: "cmd", cid: "c1", parentId: null },
+      gridEl: grid,
+    });
+    expect(dropZoneAt(plane, 120, 10, { snapPx: 28 })).toBeNull();
+    expect(
+      dropZoneAt(plane, 120, 10, {
+        snapPx: 28,
+        snapTarget: { kind: "cmd", cid: "c1", parentId: null },
+      }),
+    ).toEqual({
+      target: { kind: "cmd", cid: "c1", parentId: null },
+      gridEl: grid,
+    });
+    expect(dropZoneAt(plane, 10, 10, { accept: (t) => t.kind === "init" })).toBeNull();
+    expect(dropZoneAt(plane, 10, 10, { draggedEl: card })).toBeNull();
+    plane.remove();
+  });
+
+  it("resolves plane, init and per-command placed items from the flow", () => {
+    const flow = parseFlow({
+      commands: [
+        {
+          id: "c1",
+          trigger: "command",
+          name: "start",
+          blocks: [{ id: "m1", type: "message", text: "Hi" }],
+        },
+      ],
+      init: [{ id: "i1", type: "db_init", tables: [] }],
+    });
+    expect(planeItems(flow).length).toBe(2);
+    expect(initItems(flow).map((i) => i.id)).toEqual(["i1"]);
+    const cmd = blockItems(flow, "c1", null);
+    expect(cmd.list?.map((b) => b.id)).toEqual(["m1"]);
+    expect(cmd.taken.length).toBe(1);
+    expect(blockItems(flow, "missing", null)).toEqual({ list: null, taken: [] });
+    expect(blockItems(flow, "c1", "missing")).toEqual({ list: null, taken: [] });
+    const block = flow.commands[0]!.blocks[0]!;
+    expect(blockFootprint(block, flow.layout).cw).toBeGreaterThan(0);
+  });
+});
