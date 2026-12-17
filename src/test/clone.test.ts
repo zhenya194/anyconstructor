@@ -5,7 +5,6 @@ import {
   collectBlockIds,
   collectBlocksDeep,
   findBlockLocation,
-  type Flow,
   newBlock,
   parseFlow,
   snapshotBlocks,

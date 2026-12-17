@@ -1300,7 +1300,7 @@ describe("bot editor page: pointer drag precision", () => {
   it("places a block on the released sub-cell when the canvas is zoomed out", async () => {
     const { container } = renderPage();
     await screen.findAllByText("Alpha");
-    const { grid, block, gridLeft, gridTop } = zoomedScenario(container);
+    const { block, gridLeft, gridTop } = zoomedScenario(container);
 
     const targetX = gridLeft + 1.5 * CELL_W * 0.5;
     const targetY = gridTop + 1.5 * CELL_H * 0.5;

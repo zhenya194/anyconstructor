@@ -8,7 +8,6 @@ import {
   setUserBan,
   setUserBotQuota,
   type AdminUser,
-  type AdminUserDetail,
 } from "@/lib/admin";
 import {
   ADMIN_USERS_PAGE_SIZE,

@@ -19,7 +19,6 @@ import {
   blockTexts,
   commandIdents,
   docText,
-  emitHttpText,
   httpRequestCall,
   emitText,
   escapeIdent,

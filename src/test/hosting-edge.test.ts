@@ -26,7 +26,7 @@ const hoisted = vi.hoisted(() => ({
     getBot: vi.fn(),
     getBotVersion: vi.fn(),
     getBotSecretValues: vi.fn<(...args: [string, string[]]) => Record<string, string>>(
-      (...args: [string, string[]]) => ({}),
+      (..._args: [string, string[]]) => ({}),
     ),
   },
   spawn: vi.fn(),
@@ -41,7 +41,7 @@ const hoisted = vi.hoisted(() => ({
   createServer: vi.fn(),
   writeFileSecure: vi.fn(),
   generateBotFiles: vi.fn<(...args: [string, ...unknown[]]) => Record<string, string>>(
-    (...args: [string, ...unknown[]]) => ({ "bot.py": "# bot" }),
+    (..._args: [string, ...unknown[]]) => ({ "bot.py": "# bot" }),
   ),
   sendEmail: vi.fn(async () => true),
   mediaAssetsForFlow: vi.fn(async () => ({ files: {}, missing: [] })),
