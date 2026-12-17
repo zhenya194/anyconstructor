@@ -48,6 +48,8 @@ vi.mock("sonner", () => ({
 
 vi.mock("@/components/MailButton", () => ({ MailButton: () => null }));
 
+vi.mock("@/lib/download", () => ({ downloadBlob: vi.fn() }));
+
 vi.mock("@/lib/auth", () => ({
   getSessionUser: vi.fn(),
   signIn: vi.fn(),
@@ -62,6 +64,7 @@ vi.mock("@/lib/auth", () => ({
   checkPasswordReset: vi.fn(),
   resetPassword: vi.fn(),
   deleteAccount: vi.fn(),
+  exportAccountData: vi.fn(),
   requestEmailChange: vi.fn(),
   confirmEmailChange: vi.fn(),
   resendEmailChangeCode: vi.fn(),
@@ -82,6 +85,7 @@ vi.mock("@/lib/bots", () => ({
 vi.mock("@/lib/user-templates", () => ({
   listUserTemplates: vi.fn(),
   deleteUserTemplate: vi.fn(),
+  updateUserTemplate: vi.fn(),
   listMarketplaceTemplates: vi.fn(),
   saveMarketplaceTemplate: vi.fn(),
   getPublicTemplateDetails: vi.fn(),
@@ -103,6 +107,7 @@ import * as auth from "@/lib/auth";
 import * as bots from "@/lib/bots";
 import * as templatesApi from "@/lib/user-templates";
 import * as adminApi from "@/lib/admin";
+import { downloadBlob } from "@/lib/download";
 import { Route as DashboardRoute } from "@/routes/_authenticated/dashboard";
 import { Route as AccountRoute } from "@/routes/_authenticated/account";
 import { Route as SessionsRoute } from "@/routes/_authenticated/sessions";
@@ -435,6 +440,29 @@ describe("Account page", () => {
 
     fireEvent.click(screen.getByRole("button", { name: en.account.cancelEmailChange }));
     expect(screen.getByPlaceholderText(en.account.newEmailPlaceholder)).toBeInTheDocument();
+  });
+
+  it("downloads the account data export and reports failures", async () => {
+    vi.mocked(auth.exportAccountData).mockResolvedValue({
+      filename: "account.json",
+      content: '{"account":{"id":"u1"}}',
+    } as never);
+
+    renderPage(AccountRoute.options.component);
+    fireEvent.click(screen.getByRole("button", { name: en.account.exportData }));
+
+    await waitFor(() => expect(downloadBlob).toHaveBeenCalledOnce());
+    const [blob, filename] = vi.mocked(downloadBlob).mock.calls[0]!;
+    expect(blob).toBeInstanceOf(Blob);
+    expect(filename).toBe("account.json");
+    expect(await (blob as Blob).text()).toBe('{"account":{"id":"u1"}}');
+    expect(toast.success).toHaveBeenCalledWith(en.account.exportReady);
+
+    vi.mocked(auth.exportAccountData).mockRejectedValueOnce(
+      new Error("appError:unauthorized") as never,
+    );
+    fireEvent.click(screen.getByRole("button", { name: en.account.exportData }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
   });
 
   it("closes the delete dialog with Escape and clears the password", async () => {

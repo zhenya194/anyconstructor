@@ -51,6 +51,7 @@ vi.mock("@/lib/db.server", () => ({
   createUser: vi.fn(),
   pendingInvitesForEmail: vi.fn(() => []),
   deleteUserAccount: vi.fn(),
+  exportUserData: vi.fn(),
   verifyPasswordDummy: vi.fn(),
   verifyPassword: vi.fn(),
   verifyEmailCode: vi.fn(),
@@ -105,6 +106,7 @@ import {
   confirmEmailChange,
   confirmEmailCode,
   deleteAccount,
+  exportAccountData,
   getSessionUser,
   listSessions,
   requestEmailChange,
@@ -762,6 +764,23 @@ describe("password reset", () => {
     expect(await errorCodeOf(resetPassword, { token, password: "newpass" })).toBe(
       "resetLinkInvalid",
     );
+  });
+});
+
+describe("account data export", () => {
+  it("requires a signed-in user", async () => {
+    vi.mocked(db.currentSessionUser).mockReturnValue(null);
+    expect(await errorCodeOf(exportAccountData)).toBe("unauthorized");
+  });
+
+  it("returns a JSON download of the account data", async () => {
+    vi.mocked(db.currentSessionUser).mockReturnValue(user as never);
+    vi.mocked(db.exportUserData).mockReturnValue({ account: { id: "u1" }, bots: [] } as never);
+
+    const result = await callServerFn<{ filename: string; content: string }>(exportAccountData);
+    expect(result.filename).toMatch(/^anyconstructor-account-\d{4}-\d{2}-\d{2}\.json$/);
+    expect(JSON.parse(result.content)).toEqual({ account: { id: "u1" }, bots: [] });
+    expect(db.exportUserData).toHaveBeenCalledWith("u1");
   });
 });
 

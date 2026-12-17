@@ -58,6 +58,7 @@ vi.mock("@/lib/auth", () => ({
   updateLocale: vi.fn(),
   updatePassword: vi.fn(),
   deleteAccount: vi.fn(),
+  exportAccountData: vi.fn(),
   requestEmailChange: vi.fn(),
   confirmEmailChange: vi.fn(),
   resendEmailChangeCode: vi.fn(),
@@ -74,6 +75,7 @@ vi.mock("@/lib/bots", () => ({
 vi.mock("@/lib/user-templates", () => ({
   listUserTemplates: vi.fn(),
   deleteUserTemplate: vi.fn(),
+  updateUserTemplate: vi.fn(),
   listMarketplaceTemplates: vi.fn(),
   saveMarketplaceTemplate: vi.fn(),
   getPublicTemplateDetails: vi.fn(),
@@ -237,6 +239,63 @@ describe("dashboard template list", () => {
     renderPage(DashboardRoute.options.component);
 
     fireEvent.click(await screen.findByLabelText(en.dashboard.deleteTemplate));
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+  });
+
+  it("edits a saved template's name, description and visibility", async () => {
+    vi.mocked(templatesApi.listUserTemplates).mockResolvedValue([
+      template("1", "private", "approved"),
+    ] as never);
+    vi.mocked(templatesApi.updateUserTemplate).mockResolvedValue(
+      template("1", "public", "pending") as never,
+    );
+    renderPage(DashboardRoute.options.component);
+
+    fireEvent.click(await screen.findByLabelText(en.dashboard.editTemplate));
+    fireEvent.change(screen.getByLabelText(en.editor.templateName), {
+      target: { value: "  Renamed  " },
+    });
+    fireEvent.change(screen.getByLabelText(en.editor.templateDescription), {
+      target: { value: " New description " },
+    });
+    fireEvent.click(screen.getByRole("button", { name: en.editor.templatePublic }));
+    fireEvent.click(screen.getByRole("button", { name: en.dashboard.renameSave }));
+
+    await waitFor(() =>
+      expect(templatesApi.updateUserTemplate).toHaveBeenCalledWith({
+        data: {
+          id: "1",
+          name: "Renamed",
+          description: "New description",
+          visibility: "public",
+        },
+      }),
+    );
+    expect(toast.success).toHaveBeenCalledWith(en.dashboard.templateUpdated);
+  });
+
+  it("cancels template editing and reports update errors", async () => {
+    vi.mocked(templatesApi.listUserTemplates).mockResolvedValue([
+      template("1", "private", "approved"),
+    ] as never);
+    vi.mocked(templatesApi.updateUserTemplate).mockRejectedValue(
+      new Error("appError:templateNotFound") as never,
+    );
+    renderPage(DashboardRoute.options.component);
+
+    fireEvent.click(await screen.findByLabelText(en.dashboard.editTemplate));
+    fireEvent.change(screen.getByLabelText(en.editor.templateName), {
+      target: { value: "Discarded" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: en.dashboard.renameCancel }));
+    expect(templatesApi.updateUserTemplate).not.toHaveBeenCalled();
+    expect(screen.getByText("Template 1")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByLabelText(en.dashboard.editTemplate));
+    fireEvent.change(screen.getByLabelText(en.editor.templateName), {
+      target: { value: "Broken" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: en.dashboard.renameSave }));
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
   });
 });
