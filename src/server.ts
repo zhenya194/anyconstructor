@@ -18,6 +18,12 @@ void import("./lib/app-settings.server")
   .then((m) => m.getAppSettings())
   .catch((err) => log.error("Failed to load app settings", { err }));
 
+// Tell every account when the Privacy Policy or Terms of Use change between
+// releases (the first run only stores the baseline).
+void import("./lib/legal-update.server")
+  .then((m) => m.notifyLegalUpdate())
+  .catch((err) => log.error("Failed to send legal update notices", { err }));
+
 // Periodic online backups of data/app.db. DB_BACKUP_INTERVAL_HOURS tunes the
 // schedule (0 disables it); the first backup runs after one interval.
 void import("./lib/db-backup.server")

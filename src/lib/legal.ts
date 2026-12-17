@@ -12,6 +12,13 @@ export interface LegalDocument {
   sections: LegalSection[];
 }
 
+/**
+ * Version of the legal documents. Bump it together with the "lastUpdated"
+ * date; the server compares it with the last announced version and notifies
+ * every account by in-app mail and email when it changes.
+ */
+export const LEGAL_VERSION = "2026-11-21";
+
 export interface LegalContent {
   privacy: LegalDocument;
   terms: LegalDocument;

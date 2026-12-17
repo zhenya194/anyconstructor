@@ -18,6 +18,9 @@ vi.mock("@/lib/app-settings.server", () => ({
 vi.mock("@/lib/db-backup.server", () => ({
   startBackupScheduler: vi.fn().mockRejectedValue(new Error("backup failed")),
 }));
+vi.mock("@/lib/legal-update.server", () => ({
+  notifyLegalUpdate: vi.fn().mockRejectedValue(new Error("legal notice failed")),
+}));
 vi.mock("@/lib/error-page", () => ({ renderErrorPage: () => "error page" }));
 vi.mock("@/lib/error-capture", () => ({
   consumeCapturedError: () => null,
@@ -48,6 +51,7 @@ describe("server entry startup", () => {
       expect.arrayContaining([
         "Failed to start the hosting reconciler",
         "Failed to load app settings",
+        "Failed to send legal update notices",
         "Failed to start the database backup scheduler",
       ]),
     );
