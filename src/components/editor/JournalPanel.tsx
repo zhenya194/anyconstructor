@@ -666,6 +666,13 @@ function auditView(record: BotAuditRecord, t: Translation) {
         title: t.journal.actionSecretDeleted,
         detail: record.subject,
       };
+    case "simulation_run":
+      return {
+        ...base,
+        icon: <Play className="h-4 w-4" />,
+        title: t.journal.commandRun,
+        detail: record.subject,
+      };
     default:
       return {
         ...base,

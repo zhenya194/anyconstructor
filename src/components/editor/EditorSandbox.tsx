@@ -28,6 +28,7 @@ import {
   type SimButton,
   type SimSelect,
 } from "@/lib/simulator/engine";
+import { logSimulationRun } from "@/lib/audit-api";
 import { recordJournalEvent } from "@/lib/simulator/journal";
 import { testBotHttpRequest } from "@/lib/secrets";
 import { localizeServerError } from "@/lib/i18n";
@@ -57,7 +58,22 @@ export function EditorSandbox({
       botId,
       locale,
       engine: new FlowSimulator(platform, {
-        onEvent: (event) => recordJournalEvent(botId, event),
+        onEvent: (event) => {
+          recordJournalEvent(botId, event);
+          if (event.kind === "command" && event.command) {
+            const name = event.command.name.trim();
+            const label =
+              event.command.trigger === "command"
+                ? `/${name || "-"}`
+                : event.command.trigger === "callback"
+                  ? `⚡${name || "-"}`
+                  : name || "-";
+            // Stored in the project journal; a network hiccup must not break the sandbox.
+            void Promise.resolve()
+              .then(() => logSimulationRun({ data: { botId, command: label } }))
+              .catch(() => {});
+          }
+        },
         messages: t.simulator,
         httpProxy: (req) =>
           testBotHttpRequest({ data: { botId, ...req } }).catch((err: unknown) => ({

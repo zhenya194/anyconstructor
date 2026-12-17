@@ -104,6 +104,7 @@ vi.mock("@/lib/versions", () => ({
 
 vi.mock("@/lib/audit-api", () => ({
   listBotAudit: vi.fn(async () => []),
+  logSimulationRun: vi.fn(async () => ({ ok: true })),
 }));
 
 import { toast } from "sonner";

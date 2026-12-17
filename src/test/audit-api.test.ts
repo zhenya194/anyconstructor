@@ -25,10 +25,11 @@ vi.mock("@/lib/db.server", () => ({
   currentSessionUser: vi.fn(),
   requireBotAccess: vi.fn(),
   listBotAudit: vi.fn(),
+  recordSimulationRun: vi.fn(),
 }));
 
 import * as db from "@/lib/db.server";
-import { listBotAudit } from "@/lib/audit-api";
+import { listBotAudit, logSimulationRun } from "@/lib/audit-api";
 
 const user = { id: "u1", email: "u@example.com" };
 
@@ -81,5 +82,25 @@ describe("listBotAudit server fn", () => {
     vi.mocked(db.listBotAudit).mockReturnValue(rows as never);
     const result = await callServerFn<typeof rows>(listBotAudit, { botId: "b1", limit: 5 });
     expect(result).toBe(rows);
+  });
+});
+
+describe("logSimulationRun server fn", () => {
+  it("validates the bot id and trims the command", async () => {
+    expect(await errorCodeOf(logSimulationRun, null)).toBe("invalidBotId");
+    expect(await errorCodeOf(logSimulationRun, { botId: "" })).toBe("invalidBotId");
+    await expect(
+      callServerFn(logSimulationRun, { botId: "b1", command: `  ${"x".repeat(200)}  ` }),
+    ).resolves.toEqual({ ok: true });
+    expect(db.recordSimulationRun).toHaveBeenCalledWith("u1", "b1", "x".repeat(120));
+    await callServerFn(logSimulationRun, { botId: "b1", command: 42 });
+    expect(db.recordSimulationRun).toHaveBeenLastCalledWith("u1", "b1", "");
+  });
+
+  it("requires a session", async () => {
+    vi.mocked(db.currentSessionUser).mockReturnValue(null);
+    expect(await errorCodeOf(logSimulationRun, { botId: "b1", command: "/start" })).toBe(
+      "unauthorized",
+    );
   });
 });

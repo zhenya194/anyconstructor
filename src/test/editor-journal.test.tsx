@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/audit-api", () => ({
   listBotAudit: vi.fn(),
+  logSimulationRun: vi.fn(async () => ({ ok: true })),
 }));
 
 vi.mock("@/lib/hosting", async (importOriginal) => {
