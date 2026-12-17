@@ -68,6 +68,11 @@ export function SiteFooter() {
                 {t.footer.terms}
               </Link>
             </li>
+            <li>
+              <a href="mailto:support@anyconstructor.app" className="hover:text-primary">
+                support@anyconstructor.app
+              </a>
+            </li>
           </ul>
         </nav>
       </div>
