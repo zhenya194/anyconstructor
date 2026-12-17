@@ -146,6 +146,8 @@ export interface Translation {
     deleteTemplate: string;
     deleteTemplateConfirm: string;
     templateDeleted: string;
+    editTemplate: string;
+    templateUpdated: string;
     loading: string;
     noBots: string;
     draft: string;
@@ -269,6 +271,11 @@ export interface Translation {
     deleteAccountForever: string;
     deleting: string;
     accountDeleted: string;
+    exportSection: string;
+    exportHint: string;
+    exportData: string;
+    exporting: string;
+    exportReady: string;
   };
   /** Server-generated mail content (in-app mailbox), keyed by recipient language. */
   mails: {
