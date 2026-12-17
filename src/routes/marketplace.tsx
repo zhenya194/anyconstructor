@@ -124,10 +124,13 @@ function Marketplace() {
       };
     });
     return list.filter((template) => {
-      const matchesName = query === "" || template.name.toLowerCase().includes(query);
+      const matchesQuery =
+        query === "" ||
+        template.name.toLowerCase().includes(query) ||
+        (template.description ?? "").toLowerCase().includes(query);
       const matchesPlatform = platform === "all" || template.platforms.includes(platform);
       const matchesCategory = category === "all" || template.category === category;
-      return matchesName && matchesPlatform && matchesCategory;
+      return matchesQuery && matchesPlatform && matchesCategory;
     });
   }, [templates.data, search, platform, category, t.dashboard.templates]);
 

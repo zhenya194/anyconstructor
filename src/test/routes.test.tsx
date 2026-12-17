@@ -610,6 +610,22 @@ describe("Marketplace page", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: en.editor.cancel }));
   });
 
+  it("matches the template description as well as its name", async () => {
+    vi.mocked(templatesApi.listMarketplaceTemplates).mockResolvedValue([
+      { ...builtin, id: "custom:t1", name: "Alpha", description: "Unique xylophone phrase" },
+    ]);
+
+    renderPage(MarketplaceRoute.options.component);
+
+    expect(await screen.findByText("Alpha")).toBeInTheDocument();
+    const search = screen.getByPlaceholderText(en.marketplace.searchPlaceholder);
+    fireEvent.change(search, { target: { value: "xylophone" } });
+    expect(screen.getByText("Alpha")).toBeInTheDocument();
+    expect(screen.queryByText(en.marketplace.noResults)).toBeNull();
+    fireEvent.change(search, { target: { value: "alpha" } });
+    expect(screen.getByText("Alpha")).toBeInTheDocument();
+  });
+
   it("saves a template to the dashboard", async () => {
     vi.mocked(templatesApi.listMarketplaceTemplates).mockResolvedValue([builtin]);
     vi.mocked(templatesApi.saveMarketplaceTemplate).mockResolvedValue(savedTemplate);
