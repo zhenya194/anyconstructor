@@ -98,9 +98,14 @@ vi.mock("@/lib/hosting.server", () => ({
   removeHosting: vi.fn(async () => undefined),
 }));
 
+vi.mock("@/lib/media.server", () => ({
+  removeBotMediaDir: vi.fn(),
+}));
+
 import * as db from "@/lib/db.server";
 import { isEmailConfigured, sendEmail } from "@/lib/email.server";
 import { removeHosting } from "@/lib/hosting.server";
+import { removeBotMediaDir } from "@/lib/media.server";
 import {
   checkPasswordReset,
   confirmEmailChange,
@@ -203,6 +208,11 @@ describe("sign up", () => {
     });
     expect(db.createUser).toHaveBeenCalledWith("user@example.com", "123456", "User");
     expect(db.createMail).toHaveBeenCalledWith("u1", "Welcome", "Hi User", "welcome");
+    expect(sendEmail).toHaveBeenCalledWith({
+      to: "user@example.com",
+      subject: "Welcome",
+      text: "Hi User",
+    });
     expect(db.createEmailCode).toHaveBeenCalledWith("u1", "signup");
     expect(db.enforceRateLimit).toHaveBeenCalledWith("signup:ip:127.0.0.1", expect.anything());
   });
@@ -232,6 +242,11 @@ describe("sign up", () => {
       await errorCodeOf(signUp, { email: "user@example.com", password: "123456", agree: true }),
     ).toBe("signUpFailed");
     expect(db.createMail).toHaveBeenCalledWith("u1", "Signup attempt", "Someone tried", "security");
+    expect(sendEmail).toHaveBeenCalledWith({
+      to: "user@example.com",
+      subject: "Signup attempt",
+      text: "Someone tried",
+    });
   });
 
   it("rolls the fresh account back when the code cannot be delivered", async () => {
@@ -476,6 +491,11 @@ describe("profile updates", () => {
       "changed",
       "password_changed",
     );
+    expect(sendEmail).toHaveBeenCalledWith({
+      to: "user@example.com",
+      subject: "Password changed",
+      text: "changed",
+    });
   });
 
   it("rejects a wrong current password", async () => {
@@ -599,6 +619,9 @@ describe("email change", () => {
       "email_changed",
     );
     expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({ to: "old@example.com" }));
+    expect(sendEmail).toHaveBeenCalledWith(
+      expect.objectContaining({ to: "new@example.com", subject: "Email changed" }),
+    );
   });
 
   it("keeps the change when warning the old mailbox fails", async () => {
@@ -748,6 +771,7 @@ describe("password reset", () => {
 
   it("consumes the link, sets the new password and mails the user", async () => {
     vi.mocked(db.consumePasswordReset).mockReturnValue("u1" as never);
+    vi.mocked(db.getUserById).mockReturnValue(user as never);
     await expect(callServerFn(resetPassword, { token, password: "newpass" })).resolves.toEqual({
       ok: true,
     });
@@ -757,6 +781,11 @@ describe("password reset", () => {
       "done",
       "password_changed",
     );
+    expect(sendEmail).toHaveBeenCalledWith({
+      to: "user@example.com",
+      subject: "Password changed",
+      text: "done",
+    });
   });
 
   it("rejects an expired reset link", async () => {
@@ -801,6 +830,8 @@ describe("account deletion", () => {
     await expect(callServerFn(deleteAccount, { password: "mine" })).resolves.toEqual({ ok: true });
     expect(removeHosting).toHaveBeenCalledTimes(1);
     expect(removeHosting).toHaveBeenCalledWith("b1");
+    expect(removeBotMediaDir).toHaveBeenCalledTimes(1);
+    expect(removeBotMediaDir).toHaveBeenCalledWith("b1");
     expect(db.deleteUserAccount).toHaveBeenCalledWith("u1");
   });
 

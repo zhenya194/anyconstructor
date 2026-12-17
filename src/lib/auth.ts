@@ -133,6 +133,25 @@ async function deliverEmailChangeCode(
   return delivered ? null : code;
 }
 
+/**
+ * Best-effort copy of an account notification to the real mailbox. The in-app
+ * mail is already stored; a missing or failing SMTP transport must never fail
+ * the action the user asked for.
+ */
+async function sendAccountEmail(
+  to: string,
+  subject: string,
+  text: string,
+  context: string,
+): Promise<void> {
+  try {
+    const { sendEmail } = await import("./email.server");
+    await sendEmail({ to, subject, text });
+  } catch (err) {
+    log.error(`Failed to send ${context} email`, { err });
+  }
+}
+
 /** Creates a pending challenge, mails the code and returns the client payload. */
 async function startEmailChallenge(
   userId: string,
@@ -163,6 +182,12 @@ export const signUp = createServerFn({ method: "POST" })
         const { mailStrings } = await import("./i18n/server-mail");
         const mails = mailStrings(userContentLocale(db.getUserLocale(existing.id)));
         db.createMail(existing.id, mails.signupAttemptSubject, mails.signupAttemptBody, "security");
+        await sendAccountEmail(
+          existing.email,
+          mails.signupAttemptSubject,
+          mails.signupAttemptBody,
+          "signup attempt notice",
+        );
       } catch (err) {
         log.error("Failed to notify owner about signup attempt", { err });
       }
@@ -191,7 +216,14 @@ export const signUp = createServerFn({ method: "POST" })
     // The account exists, but the session is created only after the email code
     // is confirmed, proving the address really belongs to the person signing up.
     try {
-      return await startEmailChallenge(user.id, user.email, user.locale, "signup");
+      const challenge = await startEmailChallenge(user.id, user.email, user.locale, "signup");
+      await sendAccountEmail(
+        user.email,
+        mails.welcomeSubject,
+        mails.welcomeBody(data.name || null),
+        "welcome",
+      );
+      return challenge;
     } catch (err) {
       // The mailbox is unreachable (SMTP down / not configured in production).
       // Roll the fresh account back so the user can retry signup instead of being
@@ -377,6 +409,12 @@ export const updatePassword = createServerFn({ method: "POST" })
       mails.passwordChangedBody,
       "password_changed",
     );
+    await sendAccountEmail(
+      user.email,
+      mails.passwordChangedSubject,
+      mails.passwordChangedBody,
+      "password changed",
+    );
     // The password just changed: kick every other device off, keep the current one.
     db.destroyOtherSessions(user.id);
     return { ok: true };
@@ -510,6 +548,12 @@ export const confirmEmailChange = createServerFn({ method: "POST" })
       mails.emailChangedSubject,
       mails.emailChangedBody(result.newEmail),
       "email_changed",
+    );
+    await sendAccountEmail(
+      result.newEmail,
+      mails.emailChangedSubject,
+      mails.emailChangedBody(result.newEmail),
+      "email changed",
     );
     // Warn the OLD mailbox: if the owner did not ask for this, they still have a
     // recent message explaining why sign-in no longer works. Best-effort only.
@@ -651,6 +695,15 @@ export const resetPassword = createServerFn({ method: "POST" })
       mails.passwordResetDoneBody,
       "password_changed",
     );
+    const user = db.getUserById(userId);
+    if (user) {
+      await sendAccountEmail(
+        user.email,
+        mails.passwordChangedSubject,
+        mails.passwordResetDoneBody,
+        "password reset notice",
+      );
+    }
     return { ok: true };
   });
 
@@ -693,12 +746,18 @@ export const deleteAccount = createServerFn({ method: "POST" })
     // processes and their working directories are managed in memory/on disk and
     // would keep polling the platform forever. Stop and remove them first.
     const { removeHosting } = await import("./hosting.server");
+    const { removeBotMediaDir } = await import("./media.server");
     for (const bot of db.listBots(user.id)) {
       if (bot.user_id !== user.id) continue; // shared bots belong to someone else
       try {
         await removeHosting(bot.id);
       } catch (err) {
         log.error("Failed to stop hosted bot during account deletion", { err, botId: bot.id });
+      }
+      try {
+        removeBotMediaDir(bot.id);
+      } catch (err) {
+        log.error("Failed to remove bot media during account deletion", { err, botId: bot.id });
       }
     }
     db.deleteUserAccount(user.id);

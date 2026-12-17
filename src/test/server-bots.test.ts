@@ -96,6 +96,7 @@ vi.mock("@/lib/codegen", () => ({
 
 vi.mock("@/lib/media.server", () => ({
   mediaAssetsForFlow: vi.fn(async () => ({ files: {}, missing: [] })),
+  removeBotMediaDir: vi.fn(),
 }));
 
 vi.mock("@/lib/zip.server", () => ({
@@ -341,6 +342,7 @@ describe("bots: reading and editing", () => {
     await expect(callServerFn(deleteBot, { id: "b1" })).resolves.toEqual({ ok: true });
     expect(removeHosting).toHaveBeenCalledWith("b1");
     expect(db.deleteBot).toHaveBeenCalledWith("u1", "b1");
+    expect(mediaApi.removeBotMediaDir).toHaveBeenCalledWith("b1");
   });
 
   it("rejects deleting when signed out", async () => {

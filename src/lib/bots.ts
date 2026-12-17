@@ -248,6 +248,9 @@ export const deleteBot = createServerFn({ method: "POST" })
     // (and the cascading hosting record) disappears.
     const hosting = await import("./hosting.server");
     await hosting.removeHosting(data.id);
+    // Uploaded media files live on disk; drop them together with the bot row.
+    const { removeBotMediaDir } = await import("./media.server");
+    removeBotMediaDir(data.id);
     db.deleteBot(user.id, data.id);
     return { ok: true };
   });
