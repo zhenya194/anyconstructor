@@ -654,6 +654,24 @@ export const resetPassword = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+/**
+ * Returns the current account's own data as a JSON file download. Includes
+ * profile, bots, templates, mail, sessions, reviews and shared access; never
+ * password hashes, tokens or secret values.
+ */
+export const exportAccountData = createServerFn({ method: "POST" }).handler(
+  async (): Promise<{ filename: string; content: string }> => {
+    const db = await import("./db.server");
+    const user = requireUser(db.currentSessionUser());
+    const data = db.exportUserData(user.id);
+    const day = new Date().toISOString().slice(0, 10);
+    return {
+      filename: `anyconstructor-account-${day}.json`,
+      content: JSON.stringify(data, null, 2),
+    };
+  },
+);
+
 /** Irreversibly deletes the current account after confirming its password. */
 export const deleteAccount = createServerFn({ method: "POST" })
   .validator((input: unknown): { password: string } => {

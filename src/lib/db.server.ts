@@ -730,6 +730,145 @@ export function deleteUserAccount(userId: string): void {
   deleteCookie(SESSION_COOKIE, { path: "/" });
 }
 
+/**
+ * Everything the account owns, as a plain JSON-safe object for the data export.
+ * Never includes the password hash, session tokens, reset tokens or secret
+ * values — secret names are listed so the owner knows what to re-enter.
+ */
+export function exportUserData(userId: string): Record<string, unknown> {
+  const user = db
+    .prepare("SELECT id, email, display_name, locale, created_at, is_admin FROM users WHERE id = ?")
+    .get(userId) as
+    | {
+        id: string;
+        email: string;
+        display_name: string | null;
+        locale: string | null;
+        created_at: string;
+        is_admin: number;
+      }
+    | undefined;
+  if (!user) throw appError("accountNotFound");
+
+  const botRows = db
+    .prepare(
+      `SELECT id, name, platform, username, flow, is_active, created_at, updated_at
+       FROM bots WHERE user_id = ? ORDER BY created_at`,
+    )
+    .all(userId) as {
+    id: string;
+    name: string;
+    platform: string;
+    username: string | null;
+    flow: string;
+    is_active: number;
+    created_at: string;
+    updated_at: string;
+  }[];
+  const secretStmt = db.prepare(
+    "SELECT name, created_at, updated_at FROM bot_secrets WHERE bot_id = ? ORDER BY name",
+  );
+  const bots = botRows.map((row) => {
+    let flow: unknown = row.flow;
+    try {
+      flow = JSON.parse(row.flow);
+    } catch {
+      // Keep the raw string so a malformed flow still appears in the export.
+    }
+    return {
+      id: row.id,
+      name: row.name,
+      platform: row.platform,
+      username: row.username,
+      flow,
+      is_active: row.is_active === 1,
+      created_at: row.created_at,
+      updated_at: row.updated_at,
+      secret_names: (secretStmt.all(row.id) as { name: string }[]).map((s) => s.name),
+    };
+  });
+
+  const templates = db
+    .prepare(
+      `SELECT id, name, platform, description, features, flow, visibility, status, created_at
+       FROM bot_templates WHERE user_id = ? ORDER BY created_at`,
+    )
+    .all(userId) as {
+    id: string;
+    name: string;
+    platform: string;
+    description: string;
+    features: string;
+    flow: string;
+    visibility: TemplateVisibility;
+    status: TemplateStatus;
+    created_at: string;
+  }[];
+
+  const mails = db
+    .prepare(
+      `SELECT id, subject, body, kind, meta, read, created_at
+       FROM mails WHERE user_id = ? ORDER BY created_at`,
+    )
+    .all(userId) as {
+    id: string;
+    subject: string;
+    body: string;
+    kind: string;
+    meta: string | null;
+    read: number;
+    created_at: string;
+  }[];
+
+  const sessions = db
+    .prepare(
+      `SELECT public_id AS id, created_at, expires_at, ip, user_agent, last_seen
+       FROM sessions WHERE user_id = ? ORDER BY created_at`,
+    )
+    .all(userId) as Record<string, unknown>[];
+
+  const reviews = db
+    .prepare(
+      `SELECT template_id, rating, comment, created_at, updated_at
+       FROM template_reviews WHERE user_id = ? ORDER BY created_at`,
+    )
+    .all(userId) as Record<string, unknown>[];
+
+  const collaborations = db
+    .prepare(
+      `SELECT bot_id, role, can_host, can_secrets, can_invite, can_data, can_publish, created_at
+       FROM bot_collaborators WHERE user_id = ? ORDER BY created_at`,
+    )
+    .all(userId) as Record<string, unknown>[];
+
+  const invites = db
+    .prepare(
+      `SELECT bot_id, email, role, created_at, expires_at, accepted_at
+       FROM bot_invites WHERE invited_by = ? ORDER BY created_at`,
+    )
+    .all(userId) as Record<string, unknown>[];
+
+  return {
+    exported_at: new Date().toISOString(),
+    account: { ...user, is_admin: user.is_admin === 1 },
+    bots,
+    templates: templates.map((row) => {
+      let features: unknown = row.features;
+      try {
+        features = JSON.parse(row.features);
+      } catch {
+        // Keep the raw string on malformed features.
+      }
+      return { ...row, features };
+    }),
+    mails: mails.map((row) => ({ ...row, read: row.read === 1 })),
+    sessions,
+    reviews,
+    collaborations,
+    invites,
+  };
+}
+
 export function updateUserName(userId: string, displayName: string | null): void {
   db.prepare("UPDATE users SET display_name = ? WHERE id = ?").run(displayName, userId);
 }
@@ -1866,6 +2005,46 @@ export function createUserTemplate(
     features: JSON.stringify(features),
     created_at: createdAt,
   });
+}
+
+export type UpdateUserTemplateInput = {
+  name: string;
+  description: string;
+  features?: string[];
+  visibility: TemplateVisibility;
+};
+
+/**
+ * Updates the metadata of a template owned by the user. Public templates
+ * (re)enter moderation because their visible content changed; private ones
+ * stay approved since they never leave the owner's menu.
+ */
+export function updateUserTemplate(
+  userId: string,
+  id: string,
+  input: UpdateUserTemplateInput,
+): SavedTemplate | null {
+  const existing = db
+    .prepare("SELECT * FROM bot_templates WHERE id = ? AND user_id = ?")
+    .get(id, userId) as TemplateRow | undefined;
+  if (!existing) return null;
+  const features = input.features ?? parseStoredFeatures(existing.features);
+  const status: TemplateStatus = input.visibility === "public" ? "pending" : "approved";
+  const featuresJson = JSON.stringify(features);
+  db.prepare(
+    "UPDATE bot_templates SET name = ?, description = ?, features = ?, visibility = ?, status = ? WHERE id = ? AND user_id = ?",
+  ).run(input.name, input.description, featuresJson, input.visibility, status, id, userId);
+  return toSavedTemplate(
+    {
+      ...existing,
+      name: input.name,
+      description: input.description,
+      features: featuresJson,
+      visibility: input.visibility,
+      status,
+    },
+    templateRatingSummaries()[id],
+  );
 }
 
 /** Every approved public template, newest first — the marketplace catalogue. */

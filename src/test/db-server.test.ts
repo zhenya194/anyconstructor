@@ -665,6 +665,85 @@ describe("templates and moderation", () => {
     expect(db.deleteUserTemplate(user.id, rejected.id)).toBe(false);
   });
 
+  it("updates a saved template and re-enters moderation when public", () => {
+    const owner = makeUser("Template Owner");
+    const other = makeUser("Template Other");
+    const created = db.createUserTemplate(
+      owner.id,
+      "Original",
+      "telegram",
+      makeFlow("cmd"),
+      "private",
+      "Old description",
+      ["old"],
+    );
+
+    expect(
+      db.updateUserTemplate(other.id, created.id, {
+        name: "Hacked",
+        description: "",
+        visibility: "private",
+      }),
+    ).toBeNull();
+    expect(
+      db.updateUserTemplate(owner.id, "missing", {
+        name: "Missing",
+        description: "",
+        visibility: "private",
+      }),
+    ).toBeNull();
+
+    expect(
+      db.updateUserTemplate(owner.id, created.id, {
+        name: "Renamed",
+        description: "New description",
+        visibility: "private",
+      }),
+    ).toMatchObject({
+      id: created.id,
+      name: "Renamed",
+      description: "New description",
+      features: ["old"],
+      visibility: "private",
+      status: "approved",
+    });
+    expect(db.getUserTemplate(owner.id, created.id)).toMatchObject({
+      name: "Renamed",
+      description: "New description",
+      features: ["old"],
+    });
+
+    expect(
+      db.updateUserTemplate(owner.id, created.id, {
+        name: "Renamed",
+        description: "Public description",
+        features: ["new"],
+        visibility: "public",
+      }),
+    ).toMatchObject({ visibility: "public", status: "pending", features: ["new"] });
+    expect(db.listPublicTemplates().map((row) => row.id)).not.toContain(created.id);
+    expect(db.setTemplateStatus(created.id, "approved")).toBe(true);
+    expect(db.listPublicTemplates().map((row) => row.id)).toContain(created.id);
+
+    // Editing an approved public template sends it back to moderation.
+    expect(
+      db.updateUserTemplate(owner.id, created.id, {
+        name: "Renamed again",
+        description: "Public description",
+        visibility: "public",
+      }),
+    ).toMatchObject({ name: "Renamed again", status: "pending", features: ["new"] });
+    expect(db.listPublicTemplates().map((row) => row.id)).not.toContain(created.id);
+
+    expect(
+      db.updateUserTemplate(owner.id, created.id, {
+        name: "Private again",
+        description: "",
+        visibility: "private",
+      }),
+    ).toMatchObject({ visibility: "private", status: "approved" });
+  });
+
   it("stores one rating and review per user and aggregates them", () => {
     const author = makeUser("Author");
     const alice = makeUser("Alice");
@@ -1332,5 +1411,42 @@ describe("remaining db branches", () => {
     expect(db.cancelInvite(bot.id, pending.id)).toBe(true);
     expect(db.findInviteByToken("missing-token")).toBeNull();
     raw.close();
+  });
+});
+
+describe("account data export", () => {
+  it("exports owned data without password hashes or secret values", () => {
+    const user = makeUser("Exporter");
+    const bot = makeBot(user.id, "Export Bot");
+    db.upsertBotSecret(bot.id, "API_KEY", "super-secret-value");
+    db.createUserTemplate(user.id, "Saved", "telegram", makeFlow("exp"), "public");
+    db.upsertTemplateReview(user.id, "builtin:base", 4, "Nice");
+    db.createMail(user.id, "Hello", "Body", "general");
+    db.createSession(user.id);
+
+    const data = db.exportUserData(user.id) as {
+      exported_at: string;
+      account: { id: string; email: string; is_admin: boolean };
+      bots: { name: string; flow: { commands: unknown[] }; secret_names: string[] }[];
+      templates: { name: string }[];
+      mails: { subject: string; read: boolean }[];
+      sessions: unknown[];
+      reviews: { template_id: string; rating: number }[];
+    };
+    const raw = JSON.stringify(data);
+    expect(raw).not.toContain("super-secret-value");
+    expect(raw).not.toContain("password_hash");
+    expect(raw).not.toContain("token_hash");
+    expect(data.exported_at).toBeTruthy();
+    expect(data.account).toMatchObject({ id: user.id, email: user.email, is_admin: false });
+    expect(data.bots).toHaveLength(1);
+    expect(data.bots[0]!.secret_names).toEqual(["API_KEY"]);
+    expect(data.bots[0]!.flow.commands).toEqual([]);
+    expect(data.templates).toHaveLength(1);
+    expect(data.mails[0]).toMatchObject({ subject: "Hello", read: false });
+    expect(data.sessions).toHaveLength(1);
+    expect(data.reviews[0]).toMatchObject({ template_id: "builtin:base", rating: 4 });
+
+    expect(() => db.exportUserData("missing-user")).toThrow("accountNotFound");
   });
 });
