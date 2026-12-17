@@ -2,10 +2,11 @@ import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-r
 import { useEffect, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ChevronRight, MonitorSmartphone, Trash2 } from "lucide-react";
+import { ChevronRight, Download, MonitorSmartphone, Trash2 } from "lucide-react";
 import {
   confirmEmailChange,
   deleteAccount,
+  exportAccountData,
   requestEmailChange,
   resendEmailChangeCode,
   signOut,
@@ -13,6 +14,7 @@ import {
   updateLocale,
   updatePassword,
 } from "@/lib/auth";
+import { downloadBlob } from "@/lib/download";
 import { normalizeVerificationCode } from "@/lib/verification-code";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { MailButton } from "@/components/MailButton";
@@ -66,6 +68,7 @@ function AccountPage() {
   const [savingPassword, setSavingPassword] = useState(false);
   const [savingLocale, setSavingLocale] = useState(false);
   const [savingEmail, setSavingEmail] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deletePassword, setDeletePassword] = useState("");
   const [deleting, setDeleting] = useState(false);
@@ -75,7 +78,7 @@ function AccountPage() {
   }, [locale]);
 
   // Any in-flight account write locks the others, so a slow request cannot race a second one.
-  const busy = savingName || savingPassword || savingLocale || savingEmail || deleting;
+  const busy = savingName || savingPassword || savingLocale || savingEmail || deleting || exporting;
 
   async function submitEmail(e: FormEvent) {
     e.preventDefault();
@@ -193,6 +196,20 @@ function AccountPage() {
     qc.clear();
     await signOut();
     navigate({ to: "/auth", replace: true });
+  }
+
+  async function exportData() {
+    if (busy) return;
+    setExporting(true);
+    try {
+      const file = await exportAccountData();
+      downloadBlob(new Blob([file.content], { type: "application/json" }), file.filename);
+      toast.success(t.account.exportReady);
+    } catch (err) {
+      toast.error(localizeServerError(err, t));
+    } finally {
+      setExporting(false);
+    }
   }
 
   async function removeAccount() {
@@ -395,6 +412,20 @@ function AccountPage() {
             {savingPassword ? t.account.saving : t.account.updatePassword}
           </button>
         </form>
+
+        <section className="mt-6 rounded-2xl border bg-card p-6">
+          <h2 className="font-semibold">{t.account.exportSection}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{t.account.exportHint}</p>
+          <button
+            type="button"
+            onClick={exportData}
+            disabled={busy}
+            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-secondary px-5 py-3 text-sm font-semibold hover:bg-muted disabled:opacity-50"
+          >
+            <Download className="h-4 w-4" />
+            {exporting ? t.account.exporting : t.account.exportData}
+          </button>
+        </section>
 
         <section className="mt-6 rounded-2xl border border-destructive/40 bg-destructive/5 p-6">
           <h2 className="font-semibold text-destructive">{t.account.dangerZone}</h2>
