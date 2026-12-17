@@ -6,8 +6,13 @@ import { toast } from "sonner";
 import { signOut } from "@/lib/auth";
 import { createBot, deleteBot, listBots, renameBot } from "@/lib/bots";
 import { countProjects, filterProjects, type Project, type ProjectFilter } from "@/lib/projects";
-import { deleteUserTemplate, listUserTemplates } from "@/lib/user-templates";
-import { TEMPLATE_IDS, type TemplateChoice } from "@/lib/templates";
+import {
+  deleteUserTemplate,
+  listUserTemplates,
+  updateUserTemplate,
+  type TemplateVisibility,
+} from "@/lib/user-templates";
+import { MAX_TEMPLATE_DESCRIPTION, TEMPLATE_IDS, type TemplateChoice } from "@/lib/templates";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { MailButton } from "@/components/MailButton";
 import { MarketplaceLink } from "@/components/MarketplaceLink";
@@ -43,6 +48,11 @@ function Dashboard() {
   const [renamingKind, setRenamingKind] = useState<Project["kind"]>("telegram");
   const [renameValue, setRenameValue] = useState("");
   const [templatesOpen, setTemplatesOpen] = useState(true);
+  const [editingTemplateId, setEditingTemplateId] = useState<string | null>(null);
+  const [editTemplateName, setEditTemplateName] = useState("");
+  const [editTemplateDescription, setEditTemplateDescription] = useState("");
+  const [editTemplateVisibility, setEditTemplateVisibility] =
+    useState<TemplateVisibility>("private");
 
   const bots = useQuery({
     queryKey: ["bots"],
@@ -112,6 +122,52 @@ function Dashboard() {
     },
     onError: (e) => toast.error(localizeServerError(e, t)),
   });
+
+  const updateTemplate = useMutation({
+    mutationFn: (vars: {
+      id: string;
+      name: string;
+      description: string;
+      visibility: TemplateVisibility;
+    }) =>
+      updateUserTemplate({
+        data: {
+          id: vars.id,
+          name: vars.name,
+          description: vars.description,
+          visibility: vars.visibility,
+        },
+      }),
+    onSuccess: () => {
+      toast.success(t.dashboard.templateUpdated);
+      setEditingTemplateId(null);
+      qc.invalidateQueries({ queryKey: ["user-templates"] });
+    },
+    onError: (e) => toast.error(localizeServerError(e, t)),
+  });
+
+  function startEditTemplate(tpl: {
+    id: string;
+    name: string;
+    description: string;
+    visibility: TemplateVisibility;
+  }) {
+    setEditingTemplateId(tpl.id);
+    setEditTemplateName(tpl.name);
+    setEditTemplateDescription(tpl.description);
+    setEditTemplateVisibility(tpl.visibility);
+  }
+
+  function submitEditTemplate(e: FormEvent) {
+    e.preventDefault();
+    if (!editingTemplateId || !editTemplateName.trim()) return;
+    updateTemplate.mutate({
+      id: editingTemplateId,
+      name: editTemplateName.trim(),
+      description: editTemplateDescription.trim(),
+      visibility: editTemplateVisibility,
+    });
+  }
 
   async function signOutUser() {
     await qc.cancelQueries();
@@ -276,6 +332,90 @@ function Dashboard() {
                   {myTemplates.map((tpl) => {
                     const choice = `custom:${tpl.id}` as const;
                     const active = template === choice;
+                    if (editingTemplateId === tpl.id) {
+                      return (
+                        <form
+                          key={tpl.id}
+                          onSubmit={submitEditTemplate}
+                          className="space-y-2 rounded-xl border border-primary bg-primary/5 p-3 sm:col-span-3"
+                        >
+                          <div>
+                            <label
+                              htmlFor={`edit-template-name-${tpl.id}`}
+                              className="block text-xs font-semibold"
+                            >
+                              {t.editor.templateName}
+                            </label>
+                            <input
+                              id={`edit-template-name-${tpl.id}`}
+                              autoFocus
+                              value={editTemplateName}
+                              onChange={(e) => setEditTemplateName(e.target.value)}
+                              maxLength={80}
+                              className="mt-1 w-full rounded-lg border bg-background px-3 py-1.5 text-sm outline-none focus:border-primary"
+                            />
+                          </div>
+                          <div>
+                            <label
+                              htmlFor={`edit-template-description-${tpl.id}`}
+                              className="block text-xs font-semibold"
+                            >
+                              {t.editor.templateDescription}
+                            </label>
+                            <textarea
+                              id={`edit-template-description-${tpl.id}`}
+                              value={editTemplateDescription}
+                              onChange={(e) => setEditTemplateDescription(e.target.value)}
+                              placeholder={t.editor.templateDescriptionPlaceholder}
+                              maxLength={MAX_TEMPLATE_DESCRIPTION}
+                              rows={2}
+                              className="mt-1 w-full resize-none rounded-lg border bg-background px-3 py-1.5 text-sm outline-none focus:border-primary"
+                            />
+                          </div>
+                          <div>
+                            <p className="text-xs font-semibold">{t.editor.templateVisibility}</p>
+                            <div className="mt-1 grid grid-cols-2 gap-2">
+                              {(
+                                [
+                                  { id: "private", label: t.editor.templatePrivate },
+                                  { id: "public", label: t.editor.templatePublic },
+                                ] as const
+                              ).map((option) => (
+                                <button
+                                  type="button"
+                                  key={option.id}
+                                  onClick={() => setEditTemplateVisibility(option.id)}
+                                  aria-pressed={editTemplateVisibility === option.id}
+                                  className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                                    editTemplateVisibility === option.id
+                                      ? "border-primary bg-primary/10 text-primary"
+                                      : "bg-background text-muted-foreground hover:bg-secondary"
+                                  }`}
+                                >
+                                  {option.label}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="submit"
+                              disabled={updateTemplate.isPending || !editTemplateName.trim()}
+                              className="rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground disabled:opacity-40"
+                            >
+                              {t.dashboard.renameSave}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingTemplateId(null)}
+                              className="rounded-lg border px-3 py-1.5 text-xs font-semibold hover:bg-secondary"
+                            >
+                              {t.dashboard.renameCancel}
+                            </button>
+                          </div>
+                        </form>
+                      );
+                    }
                     return (
                       <div
                         key={tpl.id}
@@ -318,6 +458,16 @@ function Dashboard() {
                             <PlatformBadges platforms={["telegram", "discord"]} />
                             <span>{t.dashboard.templateCommands(tpl.commandCount)}</span>
                           </span>
+                        </button>
+                        <button
+                          type="button"
+                          title={t.dashboard.editTemplate}
+                          aria-label={t.dashboard.editTemplate}
+                          disabled={updateTemplate.isPending}
+                          onClick={() => startEditTemplate(tpl)}
+                          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-40"
+                        >
+                          <Pencil className="h-4 w-4" />
                         </button>
                         <button
                           type="button"
