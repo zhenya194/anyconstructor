@@ -281,6 +281,8 @@ export interface Translation {
   mails: {
     welcomeSubject: string;
     welcomeBody: (name: string | null) => string;
+    legalUpdatedSubject: string;
+    legalUpdatedBody: string;
     passwordChangedSubject: string;
     passwordChangedBody: string;
     passwordResetRequestedSubject: string;
@@ -507,6 +509,7 @@ export interface Translation {
     placeholder: string;
     send: string;
     back: string;
+    delete: string;
   };
   errors: {
     /** Fallback shown when a server error has no matching code. */
@@ -551,6 +554,7 @@ export interface Translation {
     pickRecipient: string;
     messageEmpty: string;
     messageTooLong: string;
+    messageNotFound: string;
     recipientNotCollaborator: string;
     accountNotFound: string;
     ownerOnly: string;

@@ -179,6 +179,7 @@ export const hi: Translation = {
     pickRecipient: "प्राप्तकर्ता चुनें",
     messageEmpty: "संदेश दर्ज करें",
     messageTooLong: "संदेश बहुत लंबा है",
+    messageNotFound: "संदेश नहीं मिला",
     recipientNotCollaborator: "वह व्यक्ति सह-लेखक नहीं है",
     accountNotFound: "खाता नहीं मिला",
     ownerOnly: "केवल मालिक ही यह कर सकता है",
@@ -791,6 +792,9 @@ export const hi: Translation = {
     emailChangedSubject: "AnyConstructor ईमेल बदला गया",
     emailChangedBody: (newEmail) =>
       `आपके AnyConstructor खाते का साइन-इन ईमेल ${newEmail} में बदल दिया गया है।\n\nयदि यह आपने नहीं किया, तो तुरंत सहायता से संपर्क करें।`,
+    legalUpdatedSubject: "AnyConstructor के कानूनी दस्तावेज़ अपडेट हुए",
+    legalUpdatedBody:
+      "हमने गोपनीयता नीति और उपयोग की शर्तें अपडेट की हैं। कृपया ऐप में इन्हें देखें — ये बताती हैं कि आपका डेटा कैसे संसाधित होता है और AnyConstructor के उपयोग के नियम क्या हैं।",
     welcomeSubject: "AnyConstructor में आपका स्वागत है!",
     welcomeBody: (name) =>
       `नमस्ते${name ? `, ${name}` : ""}!\n\nAnyConstructor में साइन अप करने के लिए धन्यवाद। यहाँ आप Telegram और Discord के लिए बॉट बना सकते हैं — बिना कोडिंग।\n\nकोई प्रश्न हो तो सहायता टीम को लिखें।\n\nशुभकामनाएँ,\nAnyConstructor टीम`,
@@ -1015,6 +1019,7 @@ export const hi: Translation = {
     empty: "अभी कोई संदेश नहीं",
     placeholder: "संदेश…",
     send: "भेजें",
+    delete: "हटाएँ",
     back: "वापस",
   },
   editor: {

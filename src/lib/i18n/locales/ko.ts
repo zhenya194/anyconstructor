@@ -174,6 +174,7 @@ export const ko: Translation = {
     pickRecipient: "수신자를 선택하세요",
     messageEmpty: "메시지를 입력하세요",
     messageTooLong: "메시지가 너무 깁니다",
+    messageNotFound: "메시지를 찾을 수 없습니다",
     recipientNotCollaborator: "이 사람은 공동 작성자가 아닙니다",
     accountNotFound: "계정을 찾을 수 없습니다",
     ownerOnly: "소유자만 이 작업을 할 수 있습니다",
@@ -780,6 +781,9 @@ export const ko: Translation = {
     emailChangedSubject: "AnyConstructor 이메일이 변경되었습니다",
     emailChangedBody: (newEmail) =>
       `AnyConstructor 계정의 로그인 이메일이 ${newEmail}(으)로 변경되었습니다.\n\n본인이 아니라면 즉시 지원팀에 문의하세요.`,
+    legalUpdatedSubject: "AnyConstructor 법적 문서가 업데이트되었습니다",
+    legalUpdatedBody:
+      "개인정보 처리방침과 이용약관이 업데이트되었습니다. 앱에서 확인해 주세요. 데이터 처리 방식과 AnyConstructor 사용 규칙을 설명합니다.",
     welcomeSubject: "AnyConstructor에 오신 것을 환영합니다!",
     welcomeBody: (name) =>
       `안녕하세요${name ? `, ${name}님` : ""}!\n\nAnyConstructor에 가입해 주셔서 감사합니다. 여기에서 코드 없이 Telegram과 Discord용 봇을 만들 수 있습니다.\n\n질문이 있으시면 지원팀에 문의하세요.\n\n감사합니다,\nAnyConstructor 팀`,
@@ -1004,6 +1008,7 @@ export const ko: Translation = {
     empty: "아직 메시지가 없습니다",
     placeholder: "메시지…",
     send: "보내기",
+    delete: "삭제",
     back: "뒤로",
   },
   editor: {

@@ -603,6 +603,18 @@ describe("bots, versions and the audit trail", () => {
     );
     expect(db.listBotAudit(bot.id, 1)).toHaveLength(1);
   });
+
+  it("stores sandbox command runs in the journal only for users with access", () => {
+    const owner = makeUser("Runner");
+    const outsider = makeUser("Outsider");
+    const bot = makeBot(owner.id);
+    db.recordSimulationRun(owner.id, bot.id, "  /start  ");
+    const entry = db.listBotAudit(bot.id).find((row) => row.action === "simulation_run");
+    expect(entry).toMatchObject({ actor_id: owner.id, subject: "/start" });
+    expect(() => db.recordSimulationRun(outsider.id, bot.id, "/start")).toThrow(
+      /appError:forbidden|appError:botNotFound/,
+    );
+  });
 });
 
 describe("templates and moderation", () => {
@@ -909,6 +921,28 @@ describe("team chat", () => {
     expect(db.listChatMessages(bot.id, member.id, "note", undefined, 1)).toHaveLength(1);
     expect(db.listChatMessages(bot.id, member.id, "direct", owner.id)).toHaveLength(2);
     expect(db.listChatMessages(bot.id, member.id, "direct")).toHaveLength(0);
+  });
+
+  it("deletes only messages the caller authored", () => {
+    const owner = makeUser("Owner");
+    const member = makeUser("Member");
+    const bot = makeBot(owner.id);
+    db.addCollaborator(bot.id, member.id, "editor");
+    const mine = db.createChatMessage(bot.id, owner.id, "team", null, "mine");
+    const theirs = db.createChatMessage(bot.id, member.id, "team", null, "theirs");
+
+    expect(db.deleteChatMessage(member.id, mine.id)).toBeNull();
+    expect(db.listChatMessages(bot.id, owner.id, "team")).toHaveLength(2);
+
+    expect(db.deleteChatMessage(owner.id, mine.id)).toEqual({
+      id: mine.id,
+      bot_id: bot.id,
+      kind: "team",
+      author_id: owner.id,
+      recipient_id: null,
+    });
+    expect(db.listChatMessages(bot.id, owner.id, "team").map((row) => row.id)).toEqual([theirs.id]);
+    expect(db.deleteChatMessage(owner.id, theirs.id)).toBeNull();
   });
 });
 

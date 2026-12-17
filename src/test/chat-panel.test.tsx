@@ -10,6 +10,7 @@ vi.mock("@/lib/chat", () => ({
   listChatPartners: vi.fn(),
   listChatMessages: vi.fn(),
   sendChatMessage: vi.fn(),
+  deleteChatMessage: vi.fn(),
 }));
 
 const realtimeHandlers: ((event: unknown) => void)[] = [];
@@ -21,7 +22,7 @@ vi.mock("@/lib/realtime/client", () => ({
 }));
 
 import { toast } from "sonner";
-import { listChatMessages, listChatPartners, sendChatMessage } from "@/lib/chat";
+import { deleteChatMessage, listChatMessages, listChatPartners, sendChatMessage } from "@/lib/chat";
 import { LocaleProvider } from "@/lib/i18n";
 import type { RealtimeEvent } from "@/lib/realtime/protocol";
 import { ChatPanel } from "@/components/ChatPanel";
@@ -75,6 +76,7 @@ describe("ChatPanel", () => {
     vi.mocked(listChatPartners).mockResolvedValue(partners);
     vi.mocked(listChatMessages).mockResolvedValue(teamMessages);
     vi.mocked(sendChatMessage).mockResolvedValue(teamMessages[0]!);
+    vi.mocked(deleteChatMessage).mockResolvedValue({ ok: true });
   });
 
   it("lists team messages with authors and timestamps", async () => {
@@ -86,6 +88,15 @@ describe("ChatPanel", () => {
     expect(listChatMessages).toHaveBeenCalledWith({
       data: { botId: "bot1", kind: "team", recipientId: undefined },
     });
+  });
+
+  it("lets the author delete their own message", async () => {
+    renderPanel();
+    await screen.findByText("Hello");
+    const deleteButtons = screen.getAllByRole("button", { name: "Delete" });
+    expect(deleteButtons).toHaveLength(1);
+    fireEvent.click(deleteButtons[0]!);
+    await waitFor(() => expect(deleteChatMessage).toHaveBeenCalledWith({ data: { id: "c2" } }));
   });
 
   it("switches to notes and back", async () => {
@@ -254,6 +265,7 @@ describe("ChatPanel: direct conversation branches", () => {
     vi.mocked(listChatPartners).mockResolvedValue(partners);
     vi.mocked(listChatMessages).mockResolvedValue(teamMessages);
     vi.mocked(sendChatMessage).mockResolvedValue(teamMessages[0]!);
+    vi.mocked(deleteChatMessage).mockResolvedValue({ ok: true });
   });
 
   it("shows the partners loading and empty states", async () => {

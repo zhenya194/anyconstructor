@@ -44,6 +44,14 @@ export type RealtimeEvent =
   | { type: "presence"; peers: PresenceUser[] }
   | { type: "chat"; botId: string; message: RealtimeChatMessage }
   | {
+      type: "chat-delete";
+      botId: string;
+      id: string;
+      kind: RealtimeChatKind;
+      authorId: string;
+      recipientId: string | null;
+    }
+  | {
       type: "flow";
       botId: string;
       flow: unknown;

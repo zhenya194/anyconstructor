@@ -171,6 +171,7 @@ export const zh: Translation = {
     pickRecipient: "请选择收件人",
     messageEmpty: "请输入消息",
     messageTooLong: "消息过长",
+    messageNotFound: "未找到消息",
     recipientNotCollaborator: "该用户不是协作者",
     accountNotFound: "未找到账户",
     ownerOnly: "只有所有者可以执行此操作",
@@ -765,6 +766,9 @@ export const zh: Translation = {
     emailChangedSubject: "AnyConstructor 邮箱已更改",
     emailChangedBody: (newEmail) =>
       `你的 AnyConstructor 账户登录邮箱已更改为 ${newEmail}。\n\n如果不是你本人操作，请立即联系支持团队。`,
+    legalUpdatedSubject: "AnyConstructor 法律文件已更新",
+    legalUpdatedBody:
+      "我们已更新《隐私政策》和《使用条款》。请在应用中查看——其中说明了您的数据处理方式以及使用 AnyConstructor 的规则。",
     welcomeSubject: "欢迎来到 AnyConstructor！",
     welcomeBody: (name) =>
       `你好${name ? `，${name}` : ""}！\n\n感谢注册 AnyConstructor。在这里你可以为 Telegram 和 Discord 创建机器人——无需编程。\n\n如有问题，请联系支持团队。\n\n此致，\nAnyConstructor 团队`,
@@ -986,6 +990,7 @@ export const zh: Translation = {
     empty: "还没有消息",
     placeholder: "消息…",
     send: "发送",
+    delete: "删除",
     back: "返回",
   },
   editor: {

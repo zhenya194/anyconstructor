@@ -10,7 +10,8 @@ export type BotAuditAction =
   | "collaborator_updated"
   | "invite_accepted"
   | "secret_saved"
-  | "secret_deleted";
+  | "secret_deleted"
+  | "simulation_run";
 
 /** A compact, human-readable description of what changed between two flows. */
 export type FlowChangeSummary = {

@@ -177,6 +177,7 @@ export const es: Translation = {
     pickRecipient: "Elige un destinatario",
     messageEmpty: "Escribe un mensaje",
     messageTooLong: "El mensaje es demasiado largo",
+    messageNotFound: "Mensaje no encontrado",
     recipientNotCollaborator: "Esa persona no es colaboradora",
     accountNotFound: "Cuenta no encontrada",
     ownerOnly: "Solo el propietario puede hacer esto",
@@ -798,6 +799,9 @@ export const es: Translation = {
     emailChangedSubject: "Email de AnyConstructor cambiado",
     emailChangedBody: (newEmail) =>
       `El email de inicio de sesión de tu cuenta de AnyConstructor se cambió a ${newEmail}.\n\nSi no fuiste tú, contacta con soporte de inmediato.`,
+    legalUpdatedSubject: "Documentos legales de AnyConstructor actualizados",
+    legalUpdatedBody:
+      "Hemos actualizado la Política de privacidad y los Términos de uso. Revísalos en la aplicación: describen cómo se tratan tus datos y las normas para usar AnyConstructor.",
     welcomeSubject: "¡Bienvenido a AnyConstructor!",
     welcomeBody: (name) =>
       `¡Hola${name ? `, ${name}` : ""}!\n\nGracias por registrarte en AnyConstructor. Aquí puedes crear bots para Telegram y Discord — sin programar.\n\nSi tienes preguntas, escribe a soporte.\n\nUn saludo,\nel equipo de AnyConstructor`,
@@ -1023,6 +1027,7 @@ export const es: Translation = {
     empty: "Aún no hay mensajes",
     placeholder: "Mensaje…",
     send: "Enviar",
+    delete: "Eliminar",
     back: "Atrás",
   },
   editor: {

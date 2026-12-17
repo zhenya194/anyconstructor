@@ -175,6 +175,7 @@ export const ru: Translation = {
     pickRecipient: "Выберите собеседника",
     messageEmpty: "Введите сообщение",
     messageTooLong: "Сообщение слишком длинное",
+    messageNotFound: "Сообщение не найдено",
     recipientNotCollaborator: "Собеседник не найден среди соавторов",
     accountNotFound: "Аккаунт не найден",
     ownerOnly: "Только владелец может выполнить это действие",
@@ -788,6 +789,9 @@ export const ru: Translation = {
     emailChangedSubject: "Email AnyConstructor изменён",
     emailChangedBody: (newEmail) =>
       `Email для входа в аккаунт AnyConstructor изменён на ${newEmail}.\n\nЕсли это были не вы, немедленно обратитесь в поддержку.`,
+    legalUpdatedSubject: "Обновлены юридические документы AnyConstructor",
+    legalUpdatedBody:
+      "Мы обновили Политику конфиденциальности и Условия использования. Пожалуйста, ознакомьтесь с ними в приложении — они описывают, как обрабатываются ваши данные, и правила пользования AnyConstructor.",
     welcomeSubject: "Добро пожаловать в AnyConstructor!",
     welcomeBody: (name) =>
       `Здравствуйте${name ? `, ${name}` : ""}!\n\nСпасибо за регистрацию в AnyConstructor. Здесь вы можете создавать ботов для Telegram и Discord — без программирования.\n\nЕсли у вас возникнут вопросы — напишите в поддержку.\n\nС уважением,\nкоманда AnyConstructor`,
@@ -1012,6 +1016,7 @@ export const ru: Translation = {
     empty: "Сообщений пока нет",
     placeholder: "Сообщение…",
     send: "Отправить",
+    delete: "Удалить",
     back: "Назад",
   },
   editor: {

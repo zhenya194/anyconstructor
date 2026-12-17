@@ -173,6 +173,7 @@ export const ja: Translation = {
     pickRecipient: "送信先を選択してください",
     messageEmpty: "メッセージを入力してください",
     messageTooLong: "メッセージが長すぎます",
+    messageNotFound: "メッセージが見つかりません",
     recipientNotCollaborator: "このユーザーは共同編集者ではありません",
     accountNotFound: "アカウントが見つかりません",
     ownerOnly: "オーナーのみが実行できます",
@@ -795,6 +796,9 @@ export const ja: Translation = {
     emailChangedSubject: "AnyConstructor のメールアドレスが変更されました",
     emailChangedBody: (newEmail) =>
       `AnyConstructor アカウントのサインイン用メールアドレスが ${newEmail} に変更されました。\n\n心当たりがない場合は、すぐにサポートへご連絡ください。`,
+    legalUpdatedSubject: "AnyConstructor の法的文書を更新しました",
+    legalUpdatedBody:
+      "プライバシーポリシーと利用規約を更新しました。アプリ内でご確認ください。データの取り扱いと AnyConstructor の利用ルールについて記載しています。",
     welcomeSubject: "AnyConstructor へようこそ！",
     welcomeBody: (name) =>
       `こんにちは${name ? `、${name}さん` : ""}！\n\nAnyConstructor へのご登録ありがとうございます。Telegram と Discord のボットを、プログラミングなしで作成できます。\n\nご質問があればサポートまでお問い合わせください。\n\nAnyConstructor チーム`,
@@ -1020,6 +1024,7 @@ export const ja: Translation = {
     empty: "メッセージはまだありません",
     placeholder: "メッセージ…",
     send: "送信",
+    delete: "削除",
     back: "戻る",
   },
   editor: {

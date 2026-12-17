@@ -176,6 +176,7 @@ export const tr: Translation = {
     pickRecipient: "Bir alıcı seçin",
     messageEmpty: "Bir mesaj girin",
     messageTooLong: "Mesaj çok uzun",
+    messageNotFound: "Mesaj bulunamadı",
     recipientNotCollaborator: "Bu kişi ortak yazar değil",
     accountNotFound: "Hesap bulunamadı",
     ownerOnly: "Bunu yalnızca sahip yapabilir",
@@ -798,6 +799,9 @@ export const tr: Translation = {
     emailChangedSubject: "AnyConstructor e-postası değişti",
     emailChangedBody: (newEmail) =>
       `AnyConstructor hesabınızın giriş e-postası ${newEmail} olarak değiştirildi.\n\nBu siz değilseniz hemen destek ekibiyle iletişime geçin.`,
+    legalUpdatedSubject: "AnyConstructor yasal belgeleri güncellendi",
+    legalUpdatedBody:
+      "Gizlilik Politikası ve Kullanım Şartları'nı güncelledik. Lütfen uygulamada inceleyin — verilerinizin nasıl işlendiğini ve AnyConstructor kullanım kurallarını açıklar.",
     welcomeSubject: "AnyConstructor'a hoş geldiniz!",
     welcomeBody: (name) =>
       `Merhaba${name ? `, ${name}` : ""}!\n\nAnyConstructor'a kaydolduğunuz için teşekkürler. Burada Telegram ve Discord için kod yazmadan bot oluşturabilirsiniz.\n\nSorularınız olursa desteğe yazın.\n\nSaygılarımızla,\nAnyConstructor ekibi`,
@@ -1022,6 +1026,7 @@ export const tr: Translation = {
     empty: "Henüz mesaj yok",
     placeholder: "Mesaj…",
     send: "Gönder",
+    delete: "Sil",
     back: "Geri",
   },
   editor: {

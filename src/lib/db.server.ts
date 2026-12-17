@@ -883,6 +883,15 @@ export function getUserLocale(userId: string): string | null {
   return row?.locale ?? null;
 }
 
+/** Every account, used by service-wide notices such as legal document updates. */
+export function listAllUsers(): { id: string; email: string; locale: string | null }[] {
+  return db.prepare("SELECT id, email, locale FROM users ORDER BY created_at").all() as {
+    id: string;
+    email: string;
+    locale: string | null;
+  }[];
+}
+
 /** Session user by id — used after an email confirmation code resolves the account. */
 export function getUserById(userId: string): SessionUser | null {
   const row = db
@@ -1808,6 +1817,13 @@ export function logBotAudit(
     meta === null ? null : JSON.stringify(meta),
     new Date().toISOString(),
   );
+}
+
+/** Records one sandbox command run in the bot's project journal. */
+export function recordSimulationRun(userId: string, botId: string, commandName: string): void {
+  requireBotAccess(userId, botId);
+  const subject = commandName.trim().slice(0, 120) || null;
+  logBotAudit(botId, userId, "simulation_run", subject);
 }
 
 /** Audit entries of one bot, newest first, with the actor's display name resolved. */
@@ -2807,6 +2823,24 @@ export function createChatMessage(
        WHERE m.id = ?`,
     )
     .get(id) as ChatMessage;
+  return row;
+}
+
+export type DeletedChatMessage = {
+  id: string;
+  bot_id: string;
+  kind: ChatKind;
+  author_id: string;
+  recipient_id: string | null;
+};
+
+/** Deletes one chat message authored by `userId`; null when missing or not the author. */
+export function deleteChatMessage(userId: string, id: string): DeletedChatMessage | null {
+  const row = db
+    .prepare("SELECT id, bot_id, kind, author_id, recipient_id FROM bot_chat_messages WHERE id = ?")
+    .get(id) as DeletedChatMessage | undefined;
+  if (!row || row.author_id !== userId) return null;
+  db.prepare("DELETE FROM bot_chat_messages WHERE id = ? AND author_id = ?").run(id, userId);
   return row;
 }
 

@@ -34,6 +34,7 @@ vi.mock("@/lib/db.server", () => ({
   listChatMessages: vi.fn(),
   hasBotAccess: vi.fn(),
   createChatMessage: vi.fn(),
+  deleteChatMessage: vi.fn(),
   enforceRateLimit: vi.fn(),
 }));
 
@@ -52,7 +53,7 @@ import {
   markMailRead,
   unreadMailCount,
 } from "@/lib/mail";
-import { listChatMessages, listChatPartners, sendChatMessage } from "@/lib/chat";
+import { deleteChatMessage, listChatMessages, listChatPartners, sendChatMessage } from "@/lib/chat";
 import { countProjects, filterProjects } from "@/lib/projects";
 import {
   DEFAULT_INVITE_TTL_DAYS,
@@ -255,6 +256,51 @@ describe("chat", () => {
         body: "hey",
       }),
     ).toBe("recipientNotCollaborator");
+  });
+
+  it("deletes the user's own message and pushes the removal", async () => {
+    vi.mocked(db.deleteChatMessage).mockReturnValue({
+      id: "c1",
+      bot_id: "b1",
+      kind: "team",
+      author_id: "u1",
+      recipient_id: null,
+    } as never);
+    await expect(callServerFn(deleteChatMessage, { id: "c1" })).resolves.toEqual({ ok: true });
+    expect(db.deleteChatMessage).toHaveBeenCalledWith("u1", "c1");
+    expect(broadcast).toHaveBeenCalledWith("b1", {
+      type: "chat-delete",
+      botId: "b1",
+      id: "c1",
+      kind: "team",
+      authorId: "u1",
+      recipientId: null,
+    });
+  });
+
+  it("sends direct chat deletions to both participants only", async () => {
+    vi.mocked(db.deleteChatMessage).mockReturnValue({
+      id: "c2",
+      bot_id: "b1",
+      kind: "direct",
+      author_id: "u1",
+      recipient_id: "u2",
+    } as never);
+    await callServerFn(deleteChatMessage, { id: "c2" });
+    expect(sendToUsers).toHaveBeenCalledWith(
+      "b1",
+      ["u1", "u2"],
+      expect.objectContaining({ type: "chat-delete" }),
+    );
+    expect(broadcast).not.toHaveBeenCalled();
+  });
+
+  it("rejects deleting a message that is missing or belongs to someone else", async () => {
+    vi.mocked(db.deleteChatMessage).mockReturnValue(null as never);
+    expect(await errorCodeOf(deleteChatMessage, { id: "c1" })).toBe("messageNotFound");
+    expect(await errorCodeOf(deleteChatMessage, { id: "" })).toBe("messageNotFound");
+    vi.mocked(db.currentSessionUser).mockReturnValue(null);
+    expect(await errorCodeOf(deleteChatMessage, { id: "c1" })).toBe("unauthorized");
   });
 
   it("rejects chat when signed out", async () => {

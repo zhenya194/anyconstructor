@@ -91,6 +91,47 @@ export const listChatMessages = createServerFn({ method: "POST" })
       .map((m) => ({ ...m, mine: m.author_id === user.id }));
   });
 
+function parseMessageId(input: unknown): { id: string } {
+  const id =
+    typeof (input as { id?: unknown } | null)?.id === "string"
+      ? (input as { id: string }).id.trim()
+      : "";
+  if (!id) throw appError("messageNotFound");
+  return { id };
+}
+
+/** Deletes one of the current user's chat messages and pushes the removal to the room. */
+export const deleteChatMessage = createServerFn({ method: "POST" })
+  .validator(parseMessageId)
+  .handler(async ({ data }): Promise<{ ok: true }> => {
+    const db = await import("./db.server");
+    const user = db.currentSessionUser();
+    if (!user) throw appError("unauthorized");
+    const row = db.deleteChatMessage(user.id, data.id);
+    if (!row) throw appError("messageNotFound");
+    const bus = await import("./realtime/bus.server");
+    const event: RealtimeEvent = {
+      type: "chat-delete",
+      botId: row.bot_id,
+      id: row.id,
+      kind: row.kind,
+      authorId: row.author_id,
+      recipientId: row.recipient_id,
+    };
+    if (row.kind === "team") {
+      bus.broadcast(row.bot_id, event);
+    } else if (row.kind === "note") {
+      bus.sendToUsers(row.bot_id, [user.id], event);
+    } else {
+      bus.sendToUsers(
+        row.bot_id,
+        [user.id, row.recipient_id].filter((id): id is string => typeof id === "string"),
+        event,
+      );
+    }
+    return { ok: true };
+  });
+
 export const sendChatMessage = createServerFn({ method: "POST" })
   .validator(parseSend)
   .handler(async ({ data }): Promise<ChatMessage> => {

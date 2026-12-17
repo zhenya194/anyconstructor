@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Send } from "lucide-react";
+import { ArrowLeft, Send, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
+  deleteChatMessage,
   listChatMessages,
   listChatPartners,
   sendChatMessage,
@@ -81,6 +82,10 @@ export function ChatPanel({ botId, active }: Props) {
         setLive(true);
         return;
       }
+      if (event.type === "chat-delete") {
+        invalidate();
+        return;
+      }
       if (event.type !== "chat") return;
       const m = event.message;
       const belongs =
@@ -103,6 +108,12 @@ export function ChatPanel({ botId, active }: Props) {
     // `invalidate` is stable (closes over qc/botId), so the stream is not reopened.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, botId, tab, partnerId, qc]);
+
+  const remove = useMutation({
+    mutationFn: (id: string) => deleteChatMessage({ data: { id } }),
+    onSuccess: invalidate,
+    onError: (e) => toast.error(localizeServerError(e, t)),
+  });
 
   const send = useMutation({
     mutationFn: (text: string) =>
@@ -259,8 +270,19 @@ export function ChatPanel({ botId, active }: Props) {
                     >
                       {m.body}
                     </div>
-                    <span className="mt-0.5 px-1 text-[11px] text-muted-foreground">
+                    <span className="mt-0.5 flex items-center gap-1 px-1 text-[11px] text-muted-foreground">
                       {formatTime(m.created_at)}
+                      {m.mine && (
+                        <button
+                          type="button"
+                          onClick={() => remove.mutate(m.id)}
+                          title={t.chat.delete}
+                          aria-label={t.chat.delete}
+                          className="rounded p-0.5 text-destructive hover:bg-secondary"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      )}
                     </span>
                   </div>
                 ))}
