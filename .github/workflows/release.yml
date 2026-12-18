@@ -8,7 +8,7 @@ on:
         required: true
         type: string
       description:
-        description: "Release notes (markdown). Use \\n for line breaks. Leave empty to generate notes from commits."
+        description: "Release notes (markdown). Use \\n for line breaks. Leave empty to generate notes automatically (PR titles, plus feat/docs commits when the release has fewer than 3 PRs)."
         required: false
         type: string
       prerelease:
@@ -80,6 +80,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: v${{ env.RELEASE_VERSION }}
+          TARGET_SHA: ${{ github.sha }}
           DESCRIPTION: ${{ inputs.description }}
           PRERELEASE: ${{ inputs.prerelease }}
           DRAFT: ${{ inputs.draft }}
@@ -89,7 +90,8 @@ jobs:
             printf '%b\n' "$DESCRIPTION" > release-notes.md
             args+=(--notes-file release-notes.md)
           else
-            args+=(--generate-notes)
+            node scripts/release-notes.mjs > release-notes.md
+            args+=(--notes-file release-notes.md)
           fi
           if [ "$PRERELEASE" = "true" ]; then
             args+=(--prerelease)
