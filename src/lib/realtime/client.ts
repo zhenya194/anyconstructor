@@ -39,7 +39,10 @@ export function subscribeRealtime(botId: string, handler: Handler): () => void {
       // While CONNECTING the browser retries on its own. CLOSED means it gave
       // up (e.g. the session expired): drop the room so the next subscriber
       // opens a fresh stream instead of reusing a dead one.
-      if (source.readyState === EventSource.CLOSED) rooms.delete(botId);
+      if (source.readyState === EventSource.CLOSED) {
+        source.close();
+        if (rooms.get(botId) === entry) rooms.delete(botId);
+      }
     };
     rooms.set(botId, entry);
     room = entry;

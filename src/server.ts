@@ -165,19 +165,22 @@ async function handleRealtimeRequest(request: Request): Promise<Response | null>
   const bus = await import("./lib/realtime/bus.server");
   const encoder = new TextEncoder();
   const name = user.display_name || user.email;
-  let conn: import("./lib/realtime/bus.server").RealtimeConnection | null = null;
-  let heartbeat: ReturnType<typeof setInterval> | null = null;
+  let cleanup = () => {};
 
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
       let closed = false;
-      const cleanup = () => {
+      let conn: import("./lib/realtime/bus.server").RealtimeConnection | null = null;
+      let heartbeat: ReturnType<typeof setInterval> | null = null;
+      cleanup = () => {
         if (closed) return;
         closed = true;
         if (heartbeat) clearInterval(heartbeat);
         heartbeat = null;
         if (conn) bus.closeConnection(conn);
         conn = null;
+        // The request outlives the stream; drop the listener with it.
+        request.signal.removeEventListener("abort", cleanup);
         try {
           controller.close();
         } catch {
@@ -206,10 +209,7 @@ async function handleRealtimeRequest(request: Request): Promise<Response | null>
       request.signal.addEventListener("abort", cleanup);
     },
     cancel() {
-      if (heartbeat) clearInterval(heartbeat);
-      heartbeat = null;
-      if (conn) bus.closeConnection(conn);
-      conn = null;
+      cleanup();
     },
   });
 

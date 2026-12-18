@@ -161,6 +161,25 @@ describe("server entry: realtime", () => {
     send!({ type: "late" });
   });
 
+  it("drops the abort listener when the stream is cancelled", async () => {
+    const conn = { id: "c2" };
+    hoisted.openConnection.mockReturnValue(conn);
+    const controller = new AbortController();
+    const abortable = new Request("http://localhost/api/realtime?botId=b1", {
+      headers: { cookie: "session=abc" },
+      signal: controller.signal,
+    });
+    const res = await server.fetch(abortable, {}, {});
+    const reader = res.body!.getReader();
+    await reader.read();
+    await reader.cancel();
+    expect(hoisted.closeConnection).toHaveBeenCalledTimes(1);
+
+    // A late abort event must not run the cleanup a second time.
+    controller.abort();
+    expect(hoisted.closeConnection).toHaveBeenCalledTimes(1);
+  });
+
   it("ignores malformed cookie escapes", async () => {
     hoisted.sessionUserFromToken.mockReturnValue(null);
     const res = await server.fetch(

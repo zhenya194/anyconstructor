@@ -89,6 +89,17 @@ describe("subscribeRealtime", () => {
     expect(FakeEventSource.instances).toHaveLength(2);
   });
 
+  it("closes the dead stream and drops the room when the browser gives up", () => {
+    subscribeRealtime("bot-closed", vi.fn());
+    const source = FakeEventSource.instances[0]!;
+    source.readyState = FakeEventSource.CLOSED;
+    source.onerror!();
+
+    expect(source.closed).toBe(true);
+    subscribeRealtime("bot-closed", vi.fn());
+    expect(FakeEventSource.instances).toHaveLength(2);
+  });
+
   it("keeps the room when the stream is still reconnecting", () => {
     subscribeRealtime("bot3", vi.fn());
     const source = FakeEventSource.instances[0]!;
