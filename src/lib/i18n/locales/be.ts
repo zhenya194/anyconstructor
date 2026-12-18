@@ -687,6 +687,10 @@ export const be: Translation = {
     searchPlaceholder: "Пошук шаблонаў…",
     filterAll: "Усе",
     categoryLabel: "Катэгорыя",
+    sortLabel: "Сартаванне",
+    sortDefault: "Па змаўчанні",
+    sortRating: "Па рэйтынгу",
+    sortNewest: "Спачатку новыя",
     categories: {
       engagement: "Уцягванне",
       support: "Падтрымка",

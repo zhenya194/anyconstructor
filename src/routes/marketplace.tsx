@@ -15,6 +15,8 @@ import {
   builtinTemplateRef,
   marketplaceTemplateCategory,
   marketplaceTemplatePlatforms,
+  sortMarketplaceTemplates,
+  type MarketplaceSort,
   type TemplateCategory,
 } from "@/lib/templates";
 import { PlatformBadges, PlatformPicker } from "@/components/PlatformPicker";
@@ -59,6 +61,7 @@ function Marketplace() {
   const [search, setSearch] = useState("");
   const [platform, setPlatform] = useState<PlatformFilter>("all");
   const [category, setCategory] = useState<CategoryFilter>("all");
+  const [sort, setSort] = useState<MarketplaceSort>("default");
   const [selected, setSelected] = useState<SavedTemplate | null>(null);
   const [selectedPlatform, setSelectedPlatform] = useState<Platform | null>(null);
   const [botName, setBotName] = useState("");
@@ -123,7 +126,7 @@ function Marketplace() {
         category: marketplaceTemplateCategory(template.id),
       };
     });
-    return list.filter((template) => {
+    const filtered = list.filter((template) => {
       const matchesQuery =
         query === "" ||
         template.name.toLowerCase().includes(query) ||
@@ -132,7 +135,8 @@ function Marketplace() {
       const matchesCategory = category === "all" || template.category === category;
       return matchesQuery && matchesPlatform && matchesCategory;
     });
-  }, [templates.data, search, platform, category, t.dashboard.templates]);
+    return sortMarketplaceTemplates(filtered, sort);
+  }, [templates.data, search, platform, category, sort, t.dashboard.templates]);
 
   function openTemplate(template: SavedTemplate) {
     if (!signedIn) {
@@ -201,6 +205,20 @@ function Marketplace() {
             value={category}
             onChange={setCategory}
             ariaLabel={t.marketplace.categoryLabel}
+          />
+        </div>
+
+        <div className="mt-3 overflow-x-auto pb-1">
+          <SlidingTabs
+            className="w-max bg-card"
+            items={[
+              { id: "default", label: t.marketplace.sortDefault },
+              { id: "rating", label: t.marketplace.sortRating },
+              { id: "newest", label: t.marketplace.sortNewest },
+            ]}
+            value={sort}
+            onChange={setSort}
+            ariaLabel={t.marketplace.sortLabel}
           />
         </div>
 

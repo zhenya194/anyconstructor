@@ -681,6 +681,10 @@ export const ko: Translation = {
     searchPlaceholder: "템플릿 검색…",
     filterAll: "전체",
     categoryLabel: "카테고리",
+    sortLabel: "정렬",
+    sortDefault: "기본",
+    sortRating: "평점순",
+    sortNewest: "최신순",
     categories: {
       engagement: "참여",
       support: "지원",

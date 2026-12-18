@@ -712,6 +712,10 @@ export const de: Translation = {
     searchPlaceholder: "Vorlagen durchsuchen…",
     filterAll: "Alle",
     categoryLabel: "Kategorie",
+    sortLabel: "Sortierung",
+    sortDefault: "Standard",
+    sortRating: "Nach Bewertung",
+    sortNewest: "Neueste zuerst",
     categories: {
       engagement: "Interaktion",
       support: "Support",

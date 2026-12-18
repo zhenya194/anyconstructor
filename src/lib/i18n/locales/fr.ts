@@ -705,6 +705,10 @@ export const fr: Translation = {
     searchPlaceholder: "Rechercher des modèles…",
     filterAll: "Tous",
     categoryLabel: "Catégorie",
+    sortLabel: "Tri",
+    sortDefault: "Par défaut",
+    sortRating: "Par note",
+    sortNewest: "Plus récents",
     categories: {
       engagement: "Engagement",
       support: "Support",

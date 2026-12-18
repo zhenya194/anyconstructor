@@ -716,6 +716,10 @@ export const pt: Translation = {
     searchPlaceholder: "Buscar modelos…",
     filterAll: "Todos",
     categoryLabel: "Categoria",
+    sortLabel: "Ordenação",
+    sortDefault: "Padrão",
+    sortRating: "Por avaliação",
+    sortNewest: "Mais recentes",
     categories: {
       engagement: "Engajamento",
       support: "Suporte",

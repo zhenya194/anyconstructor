@@ -97,6 +97,28 @@ export function marketplaceTemplateCategory(id: string): TemplateCategory {
   return builtin ? BUILTIN_TEMPLATE_CATEGORY[builtin.template] : "community";
 }
 
+/** Sort orders offered by the marketplace template list. */
+export const MARKETPLACE_SORTS = ["default", "rating", "newest"] as const;
+export type MarketplaceSort = (typeof MARKETPLACE_SORTS)[number];
+
+/**
+ * Orders marketplace templates for display. `default` keeps the server order.
+ * `rating` puts the highest average first (more reviews break ties), and
+ * `newest` puts the most recently created templates first; built-in templates
+ * have no creation date, so they stay after the user-published ones.
+ */
+export function sortMarketplaceTemplates<
+  T extends { rating: number; ratingCount: number; created_at: string },
+>(list: T[], sort: MarketplaceSort): T[] {
+  if (sort === "rating") {
+    return [...list].sort((a, b) => b.rating - a.rating || b.ratingCount - a.ratingCount);
+  }
+  if (sort === "newest") {
+    return [...list].sort((a, b) => b.created_at.localeCompare(a.created_at));
+  }
+  return list;
+}
+
 /**
  * Platforms a marketplace entry can start a bot on. Built-in cards and
  * user-saved templates fit both, since the flow is fitted to the target

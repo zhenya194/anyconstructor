@@ -697,6 +697,10 @@ export const tr: Translation = {
     searchPlaceholder: "Şablonlarda ara…",
     filterAll: "Tümü",
     categoryLabel: "Kategori",
+    sortLabel: "Sıralama",
+    sortDefault: "Varsayılan",
+    sortRating: "Puana göre",
+    sortNewest: "En yeni önce",
     categories: {
       engagement: "Etkileşim",
       support: "Destek",

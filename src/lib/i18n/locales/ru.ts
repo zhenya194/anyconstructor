@@ -688,6 +688,10 @@ export const ru: Translation = {
     searchPlaceholder: "Поиск шаблонов…",
     filterAll: "Все",
     categoryLabel: "Категория",
+    sortLabel: "Сортировка",
+    sortDefault: "По умолчанию",
+    sortRating: "По рейтингу",
+    sortNewest: "Сначала новые",
     categories: {
       engagement: "Вовлечение",
       support: "Поддержка",

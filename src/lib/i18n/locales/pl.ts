@@ -697,6 +697,10 @@ export const pl: Translation = {
     searchPlaceholder: "Szukaj szablonów…",
     filterAll: "Wszystkie",
     categoryLabel: "Kategoria",
+    sortLabel: "Sortowanie",
+    sortDefault: "Domyślne",
+    sortRating: "Według oceny",
+    sortNewest: "Najnowsze najpierw",
     categories: {
       engagement: "Zaangażowanie",
       support: "Wsparcie",

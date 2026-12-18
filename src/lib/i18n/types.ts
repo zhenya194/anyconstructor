@@ -175,6 +175,11 @@ export interface Translation {
     filterAll: string;
     /** Label above the category filter when browsing templates. */
     categoryLabel: string;
+    /** Label of the marketplace sort control. */
+    sortLabel: string;
+    sortDefault: string;
+    sortRating: string;
+    sortNewest: string;
     categories: {
       engagement: string;
       support: string;

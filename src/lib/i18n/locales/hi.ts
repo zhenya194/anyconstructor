@@ -690,6 +690,10 @@ export const hi: Translation = {
     searchPlaceholder: "टेम्पलेट खोजें…",
     filterAll: "सभी",
     categoryLabel: "श्रेणी",
+    sortLabel: "क्रमबद्ध करें",
+    sortDefault: "डिफ़ॉल्ट",
+    sortRating: "रेटिंग के अनुसार",
+    sortNewest: "नए पहले",
     categories: {
       engagement: "सहभागिता",
       support: "सहायता",

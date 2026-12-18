@@ -694,6 +694,10 @@ export const uk: Translation = {
     searchPlaceholder: "Пошук шаблонів…",
     filterAll: "Усі",
     categoryLabel: "Категорія",
+    sortLabel: "Сортування",
+    sortDefault: "За замовчуванням",
+    sortRating: "За рейтингом",
+    sortNewest: "Спершу нові",
     categories: {
       engagement: "Залучення",
       support: "Підтримка",

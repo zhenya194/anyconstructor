@@ -688,6 +688,10 @@ export const en: Translation = {
     searchPlaceholder: "Search templates…",
     filterAll: "All",
     categoryLabel: "Category",
+    sortLabel: "Sort",
+    sortDefault: "Default",
+    sortRating: "By rating",
+    sortNewest: "Newest first",
     categories: {
       engagement: "Engagement",
       support: "Support",

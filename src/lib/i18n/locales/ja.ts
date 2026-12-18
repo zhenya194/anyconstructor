@@ -692,6 +692,10 @@ export const ja: Translation = {
     searchPlaceholder: "テンプレートを検索…",
     filterAll: "すべて",
     categoryLabel: "カテゴリ",
+    sortLabel: "並び替え",
+    sortDefault: "デフォルト",
+    sortRating: "評価順",
+    sortNewest: "新着順",
     categories: {
       engagement: "エンゲージメント",
       support: "サポート",

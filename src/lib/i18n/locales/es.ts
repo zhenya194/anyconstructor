@@ -696,6 +696,10 @@ export const es: Translation = {
     searchPlaceholder: "Buscar plantillas…",
     filterAll: "Todas",
     categoryLabel: "Categoría",
+    sortLabel: "Ordenar",
+    sortDefault: "Predeterminado",
+    sortRating: "Por valoración",
+    sortNewest: "Más recientes",
     categories: {
       engagement: "Interacción",
       support: "Soporte",

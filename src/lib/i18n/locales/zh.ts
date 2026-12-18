@@ -666,6 +666,10 @@ export const zh: Translation = {
     searchPlaceholder: "搜索模板…",
     filterAll: "全部",
     categoryLabel: "分类",
+    sortLabel: "排序",
+    sortDefault: "默认",
+    sortRating: "按评分",
+    sortNewest: "最新优先",
     categories: {
       engagement: "互动",
       support: "支持",
