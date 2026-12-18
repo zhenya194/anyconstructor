@@ -146,6 +146,21 @@ describe("AI client providers", () => {
     );
   });
 
+  it("passes a request timeout signal to the provider", async () => {
+    process.env["OPENROUTER_API_KEY"] = "sk-or";
+    const fetchMock = vi.mocked(fetch);
+    fetchMock.mockResolvedValueOnce(completion(validAnswer));
+
+    await generateAiResponse([{ role: "user", content: "hi" }], {
+      provider: "openrouter",
+      model: "",
+    });
+
+    const init = fetchMock.mock.calls[0]![1] as RequestInit;
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+    expect(init.signal!.aborted).toBe(false);
+  });
+
   it("requires the key of the selected provider, not another provider's key", async () => {
     process.env["OPENROUTER_API_KEY"] = "sk-or";
     await expect(

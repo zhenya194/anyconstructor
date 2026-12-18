@@ -33,6 +33,8 @@ const ANTHROPIC_VERSION = "2023-06-01";
  * the {reply, operations} JSON.
  */
 const MAX_OUTPUT_TOKENS = 16384;
+/** A hung provider request must not hold a server call open forever. */
+export const AI_REQUEST_TIMEOUT_MS = 90_000;
 /** The assistant only emits a compact JSON document, so deep thinking is waste. */
 const REASONING_EFFORT = "low";
 
@@ -262,7 +264,12 @@ async function callProvider(messages: ChatMessage[], config?: AiRequestConfig): 
 
   let res: Response;
   try {
-    res = await fetch(url, { method: "POST", headers, body: JSON.stringify(body) });
+    res = await fetch(url, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(AI_REQUEST_TIMEOUT_MS),
+    });
   } catch (err) {
     log.error("AI request failed", { err, provider });
     throw appError("aiUnavailable");
