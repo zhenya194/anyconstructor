@@ -14,7 +14,7 @@
  * Never import this module statically from client code.
  */
 import { spawn, type ChildProcess } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { randomUUID, timingSafeEqual } from "node:crypto";
 import {
   createWriteStream,
   existsSync,
@@ -1541,6 +1541,19 @@ async function readBodyBounded(request: Request, max: number): Promise<ArrayBuff
 }
 
 /**
+ * Compares the URL secret without leaking its prefix through timing. Length
+ * mismatches are rejected before the constant-time compare (timingSafeEqual
+ * throws on different lengths).
+ */
+function secretsMatch(expected: string | null, actual: string): boolean {
+  if (!expected) return false;
+  const a = Buffer.from(expected, "utf8");
+  const b = Buffer.from(actual, "utf8");
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
+}
+
+/**
  * Proxies a Telegram webhook update from the public app URL to the bot's local
  * aiohttp server. The URL secret is the auth check; unknown/stopped bots get a
  * 404 so the proxy leaks nothing about which bots exist.
@@ -1556,7 +1569,7 @@ export async function handleHostingWebhook(
     entry.mode !== "webhook" ||
     !entry.webhookPort ||
     !entry.webhookPath ||
-    entry.webhookSecret !== secret
+    !secretsMatch(entry.webhookSecret, secret)
   ) {
     return new Response("Not found", { status: 404 });
   }

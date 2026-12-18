@@ -301,6 +301,19 @@ describe("hosting manager webhook", () => {
     expect(stopped.status).toBe(503);
   });
 
+  it("rejects a same-length secret that differs in the last character", async () => {
+    await hosting.startHosting(opts("hook-last", { mode: "webhook", webhookSecret: "abcd1234" }));
+    await settle();
+    children[0]!.emit("spawn");
+    await settle();
+    const bad = await hosting.handleHostingWebhook(
+      new Request("https://app.test/x", { method: "POST", body: "{}" }),
+      "hook-last",
+      "abcd1235",
+    );
+    expect(bad.status).toBe(404);
+  });
+
   it("refuses an oversized webhook body", async () => {
     await hosting.startHosting(opts("big", { mode: "webhook" }));
     await settle();
