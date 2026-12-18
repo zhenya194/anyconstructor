@@ -114,6 +114,10 @@ clean: ## remove build output and caches (keeps node_modules and data/)
 clean-all: clean ## also remove node_modules (next run reinstalls)
 	rm -rf node_modules
 
+main:
+	git checkout main
+	git pull origin main
+
 # Targets that need installed dependencies reinstall them when the lockfile
 # changed. Order-only: a fresh stamp never forces the target itself to rebuild.
 dev build build-dev preview typecheck lint format format-check test test-watch test-coverage: | $(NODE_MODULES_STAMP)
