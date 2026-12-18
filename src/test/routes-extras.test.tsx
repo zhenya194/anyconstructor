@@ -592,6 +592,54 @@ describe("marketplace branches", () => {
     expect(await screen.findByText(en.marketplace.empty)).toBeInTheDocument();
   });
 
+  it("sorts templates by rating and by newest first", async () => {
+    const older = {
+      ...builtin,
+      id: "custom:old",
+      name: "Older",
+      rating: 4.8,
+      ratingCount: 3,
+      created_at: "2026-01-01T00:00:00.000Z",
+    };
+    const newer = {
+      ...builtin,
+      id: "custom:new",
+      name: "Newer",
+      rating: 2,
+      ratingCount: 1,
+      created_at: "2026-03-01T00:00:00.000Z",
+    };
+    const top = {
+      ...builtin,
+      id: "custom:top",
+      name: "Top",
+      rating: 4.8,
+      ratingCount: 9,
+      created_at: "2026-02-01T00:00:00.000Z",
+    };
+    vi.mocked(templatesApi.listMarketplaceTemplates).mockResolvedValue([
+      older,
+      newer,
+      top,
+    ] as never);
+    renderPage(MarketplaceRoute.options.component);
+    expect(await screen.findByText("Older")).toBeInTheDocument();
+
+    const names = () =>
+      screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent);
+    expect(names()).toEqual(["Older", "Newer", "Top"]);
+
+    const sort = screen.getByRole("group", { name: en.marketplace.sortLabel });
+    fireEvent.click(within(sort).getByRole("button", { name: en.marketplace.sortRating }));
+    expect(names()).toEqual(["Top", "Older", "Newer"]);
+
+    fireEvent.click(within(sort).getByRole("button", { name: en.marketplace.sortNewest }));
+    expect(names()).toEqual(["Newer", "Top", "Older"]);
+
+    fireEvent.click(within(sort).getByRole("button", { name: en.marketplace.sortDefault }));
+    expect(names()).toEqual(["Older", "Newer", "Top"]);
+  });
+
   it("creates a bot from the dialog and reports creation errors", async () => {
     vi.mocked(templatesApi.listMarketplaceTemplates).mockResolvedValue([builtin] as never);
     vi.mocked(bots.createBotFromPublicTemplate).mockResolvedValue({ id: "b9" } as never);

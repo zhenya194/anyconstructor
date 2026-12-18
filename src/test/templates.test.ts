@@ -23,6 +23,7 @@ import {
   templateFlow,
   templateOutline,
   templateReviewKey,
+  sortMarketplaceTemplates,
 } from "@/lib/templates";
 
 const PLATFORMS: Platform[] = ["telegram", "discord"];
@@ -263,6 +264,35 @@ describe("creation templates", () => {
 });
 
 describe("template guards", () => {
+  it("sorts marketplace templates by rating and by newest", () => {
+    const items = [
+      { id: "old", rating: 4.8, ratingCount: 3, created_at: "2026-01-01T00:00:00.000Z" },
+      { id: "new", rating: 2, ratingCount: 1, created_at: "2026-03-01T00:00:00.000Z" },
+      { id: "top", rating: 4.8, ratingCount: 9, created_at: "2026-02-01T00:00:00.000Z" },
+      { id: "builtin", rating: 0, ratingCount: 0, created_at: "" },
+    ];
+    expect(sortMarketplaceTemplates(items, "default").map((t) => t.id)).toEqual([
+      "old",
+      "new",
+      "top",
+      "builtin",
+    ]);
+    expect(sortMarketplaceTemplates(items, "rating").map((t) => t.id)).toEqual([
+      "top",
+      "old",
+      "new",
+      "builtin",
+    ]);
+    expect(sortMarketplaceTemplates(items, "newest").map((t) => t.id)).toEqual([
+      "new",
+      "top",
+      "old",
+      "builtin",
+    ]);
+    // The input list is not mutated.
+    expect(items.map((t) => t.id)).toEqual(["old", "new", "top", "builtin"]);
+  });
+
   it("recognises categories and statuses", async () => {
     const { isTemplateCategory, parseTemplateStatus } = await import("@/lib/templates");
     expect(isTemplateCategory("commerce")).toBe(true);
