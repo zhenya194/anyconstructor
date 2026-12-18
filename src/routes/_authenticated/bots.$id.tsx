@@ -285,6 +285,11 @@ function Editor() {
     setOverId,
   });
 
+  // Stable handle for the seeding effect: `resetFlow` is re-created on every
+  // render, so it must not be an effect dependency.
+  const resetFlowRef = useRef(resetFlow);
+  resetFlowRef.current = resetFlow;
+
   useEffect(() => {
     // `bot.data` degrades to {} at the type level (pre-existing server-fn
     // serialization quirk), so cast to the real shape here.
@@ -308,11 +313,11 @@ function Editor() {
     // so a Telegram bot never shows Discord-only blocks and vice versa.
     const botPlatform: Platform = data.platform === "discord" ? "discord" : "telegram";
     const seededFlow = filterFlowForPlatform(parseFlow(data.flow), botPlatform);
-    resetFlow(seededFlow);
+    resetFlowRef.current(seededFlow);
     baseFlowRef.current = seededFlow;
     seededRef.current = { id: data.id, signature };
     revisionRef.current = data.updated_at;
-  }, [bot.data]);
+  }, [bot.data, dirtyRef]);
 
   // Keep selId pointing at an existing command: when the selected command was deleted
   // (or none is selected), fall back to the first remaining command (or null) so the
@@ -334,7 +339,7 @@ function Editor() {
     };
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
-  }, []);
+  }, [dirtyRef]);
 
   // `auto` saves are silent (no toast on success) and skip invalid flows instead of nagging.
   async function persistFlow(auto: boolean) {
@@ -520,7 +525,7 @@ function Editor() {
     };
     window.addEventListener("pointermove", onMove);
     return () => window.removeEventListener("pointermove", onMove);
-  }, [id, canEditNow]);
+  }, [id, canEditNow, selRef]);
 
   useEffect(() => {
     if (!canEditNow) return;
