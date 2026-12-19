@@ -26,6 +26,7 @@ import {
   TILE_H,
   TILE_W,
 } from "./constants";
+import { measuredHeight } from "./measured";
 
 /** Pseudo-id of the «Инициализация» card when it acts as a plane obstacle. */
 export const INIT_SECTION_ID = "__init__";
@@ -322,12 +323,30 @@ export function containerSettingsHeight(b: ContainerBlock): number {
  * auto-stacked column of child nodes below it.
  */
 export function blockPixelSize(b: Block | InitBlock, layout: Layout): { w: number; h: number } {
-  if (!isContainerBlock(b)) return { w: TILE_W, h: TILE_H };
+  if (!isContainerBlock(b)) {
+    // A rendered leaf card can grow past its base tile when the editor shows more
+    // controls (e.g. media); fall back to TILE_H until the card has been measured.
+    const measured = measuredHeight(b.id);
+    return { w: TILE_W, h: measured !== undefined && measured > TILE_H ? measured : TILE_H };
+  }
   const inner = stackedPixelSize(b.blocks, layout);
   return {
     w: CARD_PAD * 2 + inner.w,
     h: ADMIN_IF_HEADER_H + containerSettingsHeight(b) + ADMIN_IF_FOOTER_H + NODE_GAP + inner.h,
   };
+}
+
+/** Rendered pixel box of placed items, measured from their real pixel sizes. */
+export function placedPixelExtent(items: PlacedItem[]): { w: number; h: number } {
+  if (items.length === 0) return gridPixelSize({ cols: 1, rows: 1 });
+  let w = 0;
+  let h = 0;
+  for (const it of items) {
+    const px = itemPixelSize(it);
+    w = Math.max(w, it.pos.c * CELL_W + px.w);
+    h = Math.max(h, it.pos.r * CELL_H + px.h);
+  }
+  return { w, h };
 }
 
 export function blockFootprint(b: Block | InitBlock, layout: Layout): Footprint {
@@ -337,8 +356,13 @@ export function blockFootprint(b: Block | InitBlock, layout: Layout): Footprint 
 
 /** Rendered size of a command card on the plane. */
 export function commandPixelSize(cmd: CommandBlock, layout: Layout): { w: number; h: number } {
-  const inner = gridPixelSize(
-    gridExtent(placedItems(cmd.blocks, layout, (x) => blockFootprint(x, layout))),
+  const inner = placedPixelExtent(
+    placedItems(
+      cmd.blocks,
+      layout,
+      (x) => blockFootprint(x, layout),
+      (x) => blockPixelSize(x, layout),
+    ),
   );
   return {
     w: CARD_PAD * 2 + inner.w,
@@ -353,7 +377,14 @@ export function commandFootprint(cmd: CommandBlock, layout: Layout): Footprint {
 
 /** Rendered size of the «Инициализация» card on the plane. */
 export function initSectionPixelSize(init: InitBlock[], layout: Layout): { w: number; h: number } {
-  const inner = gridPixelSize(gridExtent(placedItems(init, layout, () => ({ cw: 1, ch: 1 }))));
+  const inner = placedPixelExtent(
+    placedItems(
+      init,
+      layout,
+      () => ({ cw: 1, ch: 1 }),
+      (x) => blockPixelSize(x, layout),
+    ),
+  );
   return {
     w: CARD_PAD * 2 + inner.w,
     h: INIT_HEADER_H + NODE_GAP + inner.h + CARD_FOOTER_H + CARD_PAD * 2,
@@ -363,6 +394,123 @@ export function initSectionPixelSize(init: InitBlock[], layout: Layout): { w: nu
 export function initSectionFootprint(init: InitBlock[], layout: Layout): Footprint {
   const s = initSectionPixelSize(init, layout);
   return toFootprint(s.w, s.h);
+}
+
+type ReflowBox = { left: number; top: number; right: number; bottom: number };
+type ReflowEntry = {
+  id: string;
+  cell: Cell;
+  px: { w: number; h: number };
+  box: ReflowBox;
+};
+
+function reflowEntry(id: string, cell: Cell, px: { w: number; h: number }): ReflowEntry {
+  const copy = { c: cell.c, r: cell.r };
+  const left = copy.c * CELL_W;
+  const top = copy.r * CELL_H;
+  return { id, cell: copy, px, box: { left, top, right: left + px.w, bottom: top + px.h } };
+}
+
+function reflowOverlap(a: ReflowBox, b: ReflowBox): boolean {
+  return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+}
+
+/** Moves items that overlap a grown item downward, cascading to whatever they hit. */
+function reflowEntries(
+  entries: ReflowEntry[],
+  blockerId: string,
+  onMove: (id: string, cell: Cell) => void,
+): boolean {
+  const blocker = entries.find((e) => e.id === blockerId)!;
+  const seen = new Set([blockerId]);
+  const queue: ReflowEntry[] = [blocker];
+  let changed = false;
+  while (queue.length > 0) {
+    const cur = queue.shift()!;
+    for (const e of entries) {
+      if (seen.has(e.id)) continue;
+      if (!reflowOverlap(cur.box, e.box)) continue;
+      // Items placed above the grown block stay put; only blocks below are pushed.
+      if (e.cell.r < cur.cell.r - 1e-6) continue;
+      const newR = Math.ceil(((cur.box.bottom + TILE_GAP) / CELL_H) * 1000) / 1000;
+      e.cell = { c: e.cell.c, r: newR };
+      const left = e.cell.c * CELL_W;
+      const top = e.cell.r * CELL_H;
+      e.box = { left, top, right: left + e.px.w, bottom: top + e.px.h };
+      onMove(e.id, { ...e.cell });
+      seen.add(e.id);
+      queue.push(e);
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+function blockEntries(items: (Block | InitBlock)[], layout: Layout): ReflowEntry[] {
+  return items.map((b) =>
+    reflowEntry(b.id, layout[b.id] ?? { c: 0, r: 0 }, blockPixelSize(b, layout)),
+  );
+}
+
+function blockListContains(blocks: Block[], id: string): boolean {
+  for (const b of blocks) {
+    if (b.id === id) return true;
+    if (isContainerBlock(b) && blockListContains(b.blocks, id)) return true;
+  }
+  return false;
+}
+
+function planeEntries(f: Flow): ReflowEntry[] {
+  const entries: ReflowEntry[] = [
+    reflowEntry(INIT_SECTION_ID, f.initPos, initSectionPixelSize(f.init, f.layout)),
+  ];
+  for (const c of f.commands) {
+    entries.push(
+      reflowEntry(c.id, f.layout[c.id] ?? { c: 0, r: 0 }, commandPixelSize(c, f.layout)),
+    );
+  }
+  for (const b of f.standaloneBlocks ?? []) {
+    entries.push(reflowEntry(b.id, f.layout[b.id] ?? { c: 0, r: 0 }, blockPixelSize(b, f.layout)));
+  }
+  return entries;
+}
+
+function movePlaneItem(f: Flow, id: string, cell: Cell): void {
+  if (id === INIT_SECTION_ID) f.initPos = cell;
+  else f.layout[id] = cell;
+}
+
+/**
+ * Keeps the canvas readable after a block card measured taller than its tile: every
+ * block below the grown card slides down just enough to clear it, and so does the
+ * parent card on the plane. Returns true when any layout cell changed.
+ */
+export function reflowMeasuredChange(f: Flow, changedId: string): boolean {
+  for (const c of f.commands) {
+    // Nested children are auto-stacked, so their top-level container is the blocker.
+    const top = c.blocks.find((b) => blockListContains([b], changedId));
+    if (!top) continue;
+    const innerChanged = reflowEntries(blockEntries(c.blocks, f.layout), top.id, (id, cell) => {
+      f.layout[id] = cell;
+    });
+    const planeChanged = reflowEntries(planeEntries(f), c.id, (id, cell) =>
+      movePlaneItem(f, id, cell),
+    );
+    return innerChanged || planeChanged;
+  }
+  if (f.init.some((b) => b.id === changedId)) {
+    const innerChanged = reflowEntries(blockEntries(f.init, f.layout), changedId, (id, cell) => {
+      f.layout[id] = cell;
+    });
+    const planeChanged = reflowEntries(planeEntries(f), INIT_SECTION_ID, (id, cell) =>
+      movePlaneItem(f, id, cell),
+    );
+    return innerChanged || planeChanged;
+  }
+  if ((f.standaloneBlocks ?? []).some((b) => b.id === changedId)) {
+    return reflowEntries(planeEntries(f), changedId, (id, cell) => movePlaneItem(f, id, cell));
+  }
+  return false;
 }
 
 /** Keeps item arrays in execution order: reading order of their grid cells. */
