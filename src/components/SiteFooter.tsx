@@ -69,8 +69,8 @@ export function SiteFooter() {
               </Link>
             </li>
             <li>
-              <a href="mailto:support@anyconstructor.app" className="hover:text-primary">
-                support@anyconstructor.app
+              <a href="mailto:test@example.com" className="hover:text-primary">
+                test@example.com
               </a>
             </li>
           </ul>

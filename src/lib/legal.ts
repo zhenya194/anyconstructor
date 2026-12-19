@@ -37,7 +37,7 @@ const en: LegalContent = {
       {
         heading: "1. Who we are",
         paragraphs: [
-          "AnyConstructor is a service for building and hosting Telegram and Discord bots with a visual editor. In this policy, “AnyConstructor”, “we” and “us” refer to the team that operates the service. If you have any questions about this policy, contact us at support@anyconstructor.app.",
+          "AnyConstructor is a service for building and hosting Telegram and Discord bots with a visual editor. In this policy, “AnyConstructor”, “we” and “us” refer to the team that operates the service. If you have any questions about this policy, contact us at test@example.com.",
         ],
       },
       {
@@ -115,7 +115,7 @@ const en: LegalContent = {
       },
       {
         heading: "12. Contact",
-        paragraphs: ["Questions about privacy? Write to support@anyconstructor.app."],
+        paragraphs: ["Questions about privacy? Write to test@example.com."],
       },
     ],
   },
@@ -187,7 +187,7 @@ const en: LegalContent = {
       },
       {
         heading: "10. Contact",
-        paragraphs: ["Questions about these terms? Write to support@anyconstructor.app."],
+        paragraphs: ["Questions about these terms? Write to test@example.com."],
       },
     ],
   },
@@ -204,7 +204,7 @@ const ru: LegalContent = {
       {
         heading: "1. Кто мы",
         paragraphs: [
-          "AnyConstructor — сервис для сборки и хостинга ботов для Telegram и Discord в визуальном редакторе. В этой политике «AnyConstructor», «мы» — команда, которая поддерживает сервис. По любым вопросам о политике пишите на support@anyconstructor.app.",
+          "AnyConstructor — сервис для сборки и хостинга ботов для Telegram и Discord в визуальном редакторе. В этой политике «AnyConstructor», «мы» — команда, которая поддерживает сервис. По любым вопросам о политике пишите на test@example.com.",
         ],
       },
       {
@@ -282,7 +282,7 @@ const ru: LegalContent = {
       },
       {
         heading: "12. Связаться с нами",
-        paragraphs: ["Вопросы о конфиденциальности? Пишите на support@anyconstructor.app."],
+        paragraphs: ["Вопросы о конфиденциальности? Пишите на test@example.com."],
       },
     ],
   },
@@ -354,7 +354,7 @@ const ru: LegalContent = {
       },
       {
         heading: "10. Связаться с нами",
-        paragraphs: ["Вопросы по условиям? Пишите на support@anyconstructor.app."],
+        paragraphs: ["Вопросы по условиям? Пишите на test@example.com."],
       },
     ],
   },
