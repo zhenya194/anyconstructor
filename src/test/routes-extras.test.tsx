@@ -56,6 +56,10 @@ vi.mock("@/lib/auth", () => ({
   signOutEverywhere: vi.fn(),
   updateDisplayName: vi.fn(),
   updateLocale: vi.fn(),
+  getNotificationSettings: vi.fn(async () => ({ botDownEmail: true })),
+  updateNotificationSettings: vi.fn(
+    async (input: { data: { botDownEmail: boolean } }) => input.data,
+  ),
   updatePassword: vi.fn(),
   deleteAccount: vi.fn(),
   exportAccountData: vi.fn(),
@@ -549,6 +553,43 @@ describe("account email change errors", () => {
 
     fireEvent.submit(emailForm);
     expect(auth.confirmEmailChange).not.toHaveBeenCalled();
+  });
+});
+
+describe("account notification settings", () => {
+  it("loads the crash email preference, saves changes and reports errors", async () => {
+    vi.mocked(auth.getNotificationSettings).mockResolvedValueOnce({ botDownEmail: false });
+    renderPage(AccountRoute.options.component);
+
+    const checkbox = await screen.findByRole("checkbox");
+    await waitFor(() => expect(checkbox).not.toBeDisabled());
+    expect(checkbox).not.toBeChecked();
+
+    fireEvent.click(checkbox);
+    await waitFor(() => expect(checkbox).toBeChecked());
+    fireEvent.click(screen.getByRole("button", { name: en.account.saveNotifications }));
+    await waitFor(() =>
+      expect(auth.updateNotificationSettings).toHaveBeenCalledWith({
+        data: { botDownEmail: true },
+      }),
+    );
+    expect(toast.success).toHaveBeenCalledWith(en.account.notificationsSaved);
+
+    vi.mocked(auth.updateNotificationSettings).mockRejectedValueOnce(
+      new Error("appError:generic") as never,
+    );
+    fireEvent.click(screen.getByRole("button", { name: en.account.saveNotifications }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+  });
+
+  it("enables the form when loading the preference fails", async () => {
+    vi.mocked(auth.getNotificationSettings).mockRejectedValueOnce(
+      new Error("appError:generic") as never,
+    );
+    renderPage(AccountRoute.options.component);
+    const checkbox = await screen.findByRole("checkbox");
+    await waitFor(() => expect(checkbox).not.toBeDisabled());
+    expect(checkbox).toBeChecked();
   });
 });
 

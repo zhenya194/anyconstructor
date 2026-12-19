@@ -70,6 +70,10 @@ vi.mock("@/lib/auth", () => ({
   resendEmailChangeCode: vi.fn(),
   updateDisplayName: vi.fn(),
   updateLocale: vi.fn(),
+  getNotificationSettings: vi.fn(async () => ({ botDownEmail: true })),
+  updateNotificationSettings: vi.fn(
+    async (input: { data: { botDownEmail: boolean } }) => input.data,
+  ),
   updatePassword: vi.fn(),
 }));
 

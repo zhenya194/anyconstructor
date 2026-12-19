@@ -7,11 +7,13 @@ import {
   confirmEmailChange,
   deleteAccount,
   exportAccountData,
+  getNotificationSettings,
   requestEmailChange,
   resendEmailChangeCode,
   signOut,
   updateDisplayName,
   updateLocale,
+  updateNotificationSettings,
   updatePassword,
 } from "@/lib/auth";
 import { downloadBlob } from "@/lib/download";
@@ -67,6 +69,9 @@ function AccountPage() {
   const [savingName, setSavingName] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
   const [savingLocale, setSavingLocale] = useState(false);
+  const [botDownEmail, setBotDownEmail] = useState(true);
+  const [notificationsLoaded, setNotificationsLoaded] = useState(false);
+  const [savingNotifications, setSavingNotifications] = useState(false);
   const [savingEmail, setSavingEmail] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -77,8 +82,31 @@ function AccountPage() {
     setSelectedLocale(locale);
   }, [locale]);
 
+  useEffect(() => {
+    let cancelled = false;
+    getNotificationSettings()
+      .then((settings) => {
+        if (cancelled) return;
+        setBotDownEmail(settings.botDownEmail);
+        setNotificationsLoaded(true);
+      })
+      .catch(() => {
+        if (!cancelled) setNotificationsLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // Any in-flight account write locks the others, so a slow request cannot race a second one.
-  const busy = savingName || savingPassword || savingLocale || savingEmail || deleting || exporting;
+  const busy =
+    savingName ||
+    savingPassword ||
+    savingLocale ||
+    savingNotifications ||
+    savingEmail ||
+    deleting ||
+    exporting;
 
   async function submitEmail(e: FormEvent) {
     e.preventDefault();
@@ -186,6 +214,21 @@ function AccountPage() {
       toast.error(localizeServerError(err, t));
     } finally {
       setSavingLocale(false);
+    }
+  }
+
+  async function submitNotifications(e: FormEvent) {
+    e.preventDefault();
+    if (busy || !notificationsLoaded) return;
+    setSavingNotifications(true);
+    try {
+      const settings = await updateNotificationSettings({ data: { botDownEmail } });
+      setBotDownEmail(settings.botDownEmail);
+      toast.success(t.account.notificationsSaved);
+    } catch (err) {
+      toast.error(localizeServerError(err, t));
+    } finally {
+      setSavingNotifications(false);
     }
   }
 
@@ -348,6 +391,33 @@ function AccountPage() {
           </select>
           <button disabled={savingLocale} className={button}>
             {savingLocale ? t.account.saving : t.account.saveLanguage}
+          </button>
+        </form>
+
+        <form
+          id="notifications"
+          onSubmit={submitNotifications}
+          className="mt-6 space-y-3 rounded-2xl border bg-card p-6"
+        >
+          <h2 className="font-semibold">{t.account.notificationsSection}</h2>
+          <p className="text-sm text-muted-foreground">{t.account.notificationsHint}</p>
+          <label className="flex items-start gap-3">
+            <input
+              type="checkbox"
+              checked={botDownEmail}
+              disabled={!notificationsLoaded || savingNotifications}
+              onChange={(e) => setBotDownEmail(e.target.checked)}
+              className="mt-1 h-4 w-4"
+            />
+            <span>
+              <span className="block text-sm font-medium">{t.account.botDownEmailLabel}</span>
+              <span className="mt-0.5 block text-sm text-muted-foreground">
+                {t.account.botDownEmailHint}
+              </span>
+            </span>
+          </label>
+          <button disabled={!notificationsLoaded || savingNotifications} className={button}>
+            {savingNotifications ? t.account.saving : t.account.saveNotifications}
           </button>
         </form>
 
