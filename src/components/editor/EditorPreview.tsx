@@ -20,12 +20,12 @@ export function EditorPreview({
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto p-5">
-      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+      <p className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
         {t.editor.preview}
       </p>
       {flow.init.length > 0 && (
         <div className="mt-3 space-y-2 rounded-2xl border border-orange-500/40 bg-orange-500/[0.04] p-4">
-          <p className="text-xs font-semibold uppercase tracking-wider text-orange-600 dark:text-orange-400">
+          <p className="text-sm font-semibold uppercase tracking-wider text-orange-600 dark:text-orange-400">
             {t.editor.initializationLabel}
           </p>
           {flow.init.map((b) => (
@@ -40,7 +40,7 @@ export function EditorPreview({
           </div>
           <div>
             <p className="text-sm font-semibold">{botName}</p>
-            <p className="text-xs text-muted-foreground">{t.editor.botLabel}</p>
+            <p className="text-sm text-muted-foreground">{t.editor.botLabel}</p>
           </div>
         </div>
         <div className="min-h-48 space-y-2 py-4 text-sm">
@@ -67,7 +67,7 @@ export function EditorPreview({
             <button
               key={c.id}
               onClick={() => onSelect(c.id)}
-              className={`rounded-full border px-3 py-1 text-xs ${preview?.id === c.id ? "border-primary text-primary" : "text-muted-foreground"}`}
+              className={`rounded-full border px-3 py-1 text-sm ${preview?.id === c.id ? "border-primary text-primary" : "text-muted-foreground"}`}
             >
               {c.trigger === "command"
                 ? `/${c.name || "…"}`

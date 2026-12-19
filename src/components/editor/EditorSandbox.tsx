@@ -148,7 +148,7 @@ export function EditorSandbox({
         <select
           value={tester}
           onChange={(e) => setTester(e.target.value)}
-          className="min-w-0 flex-1 rounded-lg border bg-background px-2 py-1.5 text-xs outline-none focus:border-primary"
+          className="min-w-0 flex-1 rounded-lg border bg-background px-2 py-1.5 text-sm outline-none focus:border-primary"
           aria-label={t.editor.sandbox.tester}
         >
           <option value="">{t.editor.sandbox.testerUser}</option>
@@ -194,7 +194,7 @@ export function EditorSandbox({
                   key={i}
                   type="button"
                   onClick={() => send(label)}
-                  className="flex-1 truncate rounded-lg bg-background px-2 py-1.5 text-xs shadow-sm hover:bg-accent"
+                  className="flex-1 truncate rounded-lg bg-background px-2 py-1.5 text-sm shadow-sm hover:bg-accent"
                 >
                   {label}
                 </button>
@@ -202,9 +202,7 @@ export function EditorSandbox({
             </div>
           ))}
           {snap.replyKeyboard.placeholder && (
-            <p className="px-1 text-[11px] text-muted-foreground">
-              {snap.replyKeyboard.placeholder}
-            </p>
+            <p className="px-1 text-sm text-muted-foreground">{snap.replyKeyboard.placeholder}</p>
           )}
         </div>
       )}
@@ -214,13 +212,13 @@ export function EditorSandbox({
         <button
           type="button"
           onClick={() => setInspectorOpen((v) => !v)}
-          className="flex w-full items-center justify-between px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground"
+          className="flex w-full items-center justify-between px-4 py-1.5 text-sm font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground"
         >
           <span className="flex items-center gap-1.5">
             <Variable className="h-3.5 w-3.5" />
             {t.editor.sandbox.stateTitle}
             {vars.length > 0 && (
-              <span className="rounded-full bg-secondary px-1.5 text-[11px]">{vars.length}</span>
+              <span className="rounded-full bg-secondary px-1.5 text-sm">{vars.length}</span>
             )}
           </span>
           <ChevronDown
@@ -228,7 +226,7 @@ export function EditorSandbox({
           />
         </button>
         {inspectorOpen && (
-          <div className="max-h-32 overflow-y-auto px-4 pb-2 font-mono text-[11px]">
+          <div className="max-h-32 overflow-y-auto px-4 pb-2 font-mono text-sm">
             {snap.step && (
               <p className="text-muted-foreground">
                 <span className="text-foreground">{t.editor.sandbox.stepLabel}:</span> {snap.step}
@@ -255,7 +253,7 @@ export function EditorSandbox({
               key={tr.id}
               type="button"
               onClick={() => send(tr.send)}
-              className="shrink-0 rounded-full border px-2.5 py-1 text-[11px] text-muted-foreground hover:border-primary hover:text-primary"
+              className="shrink-0 rounded-full border px-2.5 py-1 text-sm text-muted-foreground hover:border-primary hover:text-primary"
             >
               {tr.label}
             </button>
@@ -309,7 +307,7 @@ function FeedRow({
     return (
       <p
         className={cn(
-          "mx-auto w-fit max-w-[95%] whitespace-pre-wrap text-center text-[11px] leading-snug",
+          "mx-auto w-fit max-w-[95%] whitespace-pre-wrap text-center text-sm leading-snug",
           item.tone === "ok" && "text-green-600 dark:text-green-500",
           item.tone === "warn" && "text-amber-600 dark:text-amber-500",
           item.tone === "error" && "text-red-600 dark:text-red-500",
@@ -337,7 +335,7 @@ function FeedRow({
       )}
       {item.embed && (
         <div
-          className="rounded-r-lg border-l-4 bg-muted/50 p-2 text-xs shadow-xs"
+          className="rounded-r-lg border-l-4 bg-muted/50 p-2 text-sm shadow-xs"
           style={{ borderLeftColor: item.embed.color || "var(--color-primary)" }}
         >
           {item.embed.title && <p className="truncate font-semibold">{item.embed.title}</p>}
@@ -381,7 +379,7 @@ function MediaCard({
         : null;
   const label = t.blocks.media.kinds[media.kind];
   const chip = (
-    <p className="flex w-fit max-w-[85%] items-center gap-1.5 rounded-lg bg-secondary px-2 py-1.5 text-xs text-muted-foreground">
+    <p className="flex w-fit max-w-[85%] items-center gap-1.5 rounded-lg bg-secondary px-2 py-1.5 text-sm text-muted-foreground">
       {media.kind === "audio" ? (
         <Music className="h-3.5 w-3.5 shrink-0" />
       ) : (
@@ -452,7 +450,7 @@ function safeExternalUrl(value: string): string | null {
 
 function InlineButton({ btn, onPress }: { btn: SimButton; onPress: () => void }) {
   const cls =
-    "flex items-center justify-center gap-1 truncate rounded-lg bg-secondary px-2 py-1.5 text-center text-xs text-primary hover:bg-secondary/70";
+    "flex items-center justify-center gap-1 truncate rounded-lg bg-secondary px-2 py-1.5 text-center text-sm text-primary hover:bg-secondary/70";
   if (btn.kind === "url") {
     const href = safeExternalUrl(btn.value);
     if (href) {
@@ -490,7 +488,7 @@ function SelectCard({ select, onPick }: { select: SimSelect; onPick: (index: num
             if (v !== "") onPick(Number(v));
           }}
           aria-label={placeholder}
-          className="w-full appearance-none truncate rounded-lg border bg-card px-2 py-2 pr-8 text-xs text-foreground outline-none focus:border-primary"
+          className="w-full appearance-none truncate rounded-lg border bg-card px-2 py-2 pr-8 text-sm text-foreground outline-none focus:border-primary"
         >
           <option value="">{placeholder}</option>
           {select.options.map((o, i) => (
@@ -502,7 +500,7 @@ function SelectCard({ select, onPick }: { select: SimSelect; onPick: (index: num
         <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
       </div>
       {select.variable && (
-        <p className="mt-1 px-1 text-[11px] text-muted-foreground">
+        <p className="mt-1 px-1 text-sm text-muted-foreground">
           {t.preview.selectVariableNote(select.variable)}
         </p>
       )}
@@ -519,7 +517,7 @@ function PollCard({
 }) {
   return (
     <div className="w-fit min-w-48 max-w-full space-y-1 rounded-2xl rounded-tl-sm bg-bubble p-3">
-      <p className="text-xs font-semibold">
+      <p className="text-sm font-semibold">
         {poll.isQuiz ? "🎯 " : "📊 "}
         {poll.question}
       </p>
@@ -534,7 +532,7 @@ function PollCard({
             disabled={poll.voted !== null}
             onClick={() => onVote(i)}
             className={cn(
-              "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs",
+              "flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm",
               voted
                 ? "bg-primary/15 text-foreground"
                 : isCorrect

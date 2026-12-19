@@ -334,7 +334,7 @@ export function BotDataPanel({ botId, flow, role, active, onSchemaChange }: Prop
               onClick={startCreate}
               title={c.newTable}
               aria-label={c.newTable}
-              className="flex items-center gap-1 rounded-lg border border-primary/60 bg-primary/10 px-2 py-2 text-xs font-semibold text-foreground transition-colors hover:bg-primary/20"
+              className="flex items-center gap-1 rounded-lg border border-primary/60 bg-primary/10 px-2 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-primary/20"
             >
               <Plus className="h-4 w-4" />
               <span className="hidden sm:inline">{c.newTable}</span>
@@ -365,7 +365,7 @@ export function BotDataPanel({ botId, flow, role, active, onSchemaChange }: Prop
             onClick={() => setView(id)}
             aria-pressed={view === id}
             className={cn(
-              "flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors",
+              "flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-semibold transition-colors",
               view === id
                 ? "bg-secondary text-foreground"
                 : "text-muted-foreground hover:text-foreground",
@@ -376,9 +376,7 @@ export function BotDataPanel({ botId, flow, role, active, onSchemaChange }: Prop
           </button>
         ))}
         {!canEdit && (
-          <span className="ml-auto self-center text-[11px] text-muted-foreground">
-            {c.readOnly}
-          </span>
+          <span className="ml-auto self-center text-sm text-muted-foreground">{c.readOnly}</span>
         )}
       </div>
 
@@ -388,7 +386,7 @@ export function BotDataPanel({ botId, flow, role, active, onSchemaChange }: Prop
         <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
           <div className="space-y-2">
             <label className="block">
-              <span className="mb-1 block text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+              <span className="mb-1 block text-sm font-semibold tracking-wide text-muted-foreground uppercase">
                 {c.tableName}
               </span>
               <input
@@ -397,7 +395,7 @@ export function BotDataPanel({ botId, flow, role, active, onSchemaChange }: Prop
                 aria-label={c.tableName}
                 placeholder={c.tableNamePlaceholder}
                 onChange={(e) => patchSchema({ name: e.target.value })}
-                className="w-full rounded-lg border bg-background px-2 py-1.5 font-mono text-xs outline-none focus:border-primary"
+                className="w-full rounded-lg border bg-background px-2 py-1.5 font-mono text-sm outline-none focus:border-primary"
               />
             </label>
             {schema.columns.map((column, i) => (
@@ -413,7 +411,7 @@ export function BotDataPanel({ botId, flow, role, active, onSchemaChange }: Prop
                       ),
                     })
                   }
-                  className="min-w-0 flex-1 rounded-lg border bg-background px-2 py-1.5 font-mono text-xs outline-none focus:border-primary"
+                  className="min-w-0 flex-1 rounded-lg border bg-background px-2 py-1.5 font-mono text-sm outline-none focus:border-primary"
                 />
                 <select
                   value={column.type}
@@ -425,7 +423,7 @@ export function BotDataPanel({ botId, flow, role, active, onSchemaChange }: Prop
                       ),
                     })
                   }
-                  className="rounded-lg border bg-background px-1.5 py-1.5 text-xs outline-none focus:border-primary"
+                  className="rounded-lg border bg-background px-1.5 py-1.5 text-sm outline-none focus:border-primary"
                 >
                   <option value="text">{c.typeText}</option>
                   <option value="integer">{c.typeInteger}</option>
@@ -450,7 +448,7 @@ export function BotDataPanel({ botId, flow, role, active, onSchemaChange }: Prop
                 onClick={() =>
                   patchSchema({ columns: [...schema.columns, { name: "", type: "text" }] })
                 }
-                className="rounded-lg border border-dashed px-2.5 py-1 text-xs text-muted-foreground hover:text-foreground"
+                className="rounded-lg border border-dashed px-2.5 py-1 text-sm text-muted-foreground hover:text-foreground"
               >
                 <Plus className="mr-1 inline h-3 w-3" />
                 {c.addColumn}
@@ -460,7 +458,7 @@ export function BotDataPanel({ botId, flow, role, active, onSchemaChange }: Prop
               <button
                 type="button"
                 onClick={saveSchema}
-                className="flex items-center gap-1 rounded-lg bg-primary px-2.5 py-1.5 text-[11px] font-semibold text-primary-foreground"
+                className="flex items-center gap-1 rounded-lg bg-primary px-2.5 py-1.5 text-sm font-semibold text-primary-foreground"
               >
                 <Check className="h-3.5 w-3.5" />
                 {c.saveTable}
@@ -468,13 +466,13 @@ export function BotDataPanel({ botId, flow, role, active, onSchemaChange }: Prop
               <button
                 type="button"
                 onClick={() => setSchema(null)}
-                className="flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] text-muted-foreground hover:text-foreground"
+                className="flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-sm text-muted-foreground hover:text-foreground"
               >
                 <X className="h-3.5 w-3.5" />
                 {c.cancel}
               </button>
             </div>
-            <p className="text-[11px] leading-snug text-muted-foreground">{c.schemaHint}</p>
+            <p className="text-sm leading-snug text-muted-foreground">{c.schemaHint}</p>
           </div>
         </div>
       ) : view === "users" ? (
@@ -484,24 +482,24 @@ export function BotDataPanel({ botId, flow, role, active, onSchemaChange }: Prop
           ) : (usersQuery.data?.users.length ?? 0) === 0 ? (
             <div className="px-4 py-8 text-center text-sm text-muted-foreground">
               <p>{c.usersEmpty}</p>
-              <p className="mt-1 text-xs">{c.usersHint}</p>
+              <p className="mt-1 text-sm">{c.usersHint}</p>
             </div>
           ) : (
             usersQuery.data?.users.map((group) => (
               <section key={group.table} className="border-b last:border-b-0">
                 <header className="flex items-center justify-between gap-2 bg-secondary/40 px-4 py-2">
-                  <span className="truncate font-mono text-xs font-semibold">{group.table}</span>
-                  <span className="shrink-0 text-[11px] text-muted-foreground">
+                  <span className="truncate font-mono text-sm font-semibold">{group.table}</span>
+                  <span className="shrink-0 text-sm text-muted-foreground">
                     {c.rowCount(group.rows.length)}
                   </span>
                 </header>
                 {group.rows.length === 0 ? (
-                  <p className="px-4 py-3 text-xs text-muted-foreground">{c.emptyRows}</p>
+                  <p className="px-4 py-3 text-sm text-muted-foreground">{c.emptyRows}</p>
                 ) : (
                   group.rows.map((row) => (
                     <div key={row.rowId} className="border-t px-4 py-2">
                       {group.columns.map((column) => (
-                        <div key={column.name} className="flex gap-2 text-xs">
+                        <div key={column.name} className="flex gap-2 text-sm">
                           <span className="w-24 shrink-0 truncate text-muted-foreground">
                             {column.name}
                           </span>
@@ -523,7 +521,7 @@ export function BotDataPanel({ botId, flow, role, active, onSchemaChange }: Prop
         <>
           <div className="flex flex-wrap items-center gap-1 border-b px-3 py-2">
             {names.length === 0 ? (
-              <span className="text-xs text-muted-foreground">{c.emptyTables}</span>
+              <span className="text-sm text-muted-foreground">{c.emptyTables}</span>
             ) : (
               names.map((name) => (
                 <button
@@ -532,7 +530,7 @@ export function BotDataPanel({ botId, flow, role, active, onSchemaChange }: Prop
                   onClick={() => pickTable(name)}
                   aria-pressed={table === name}
                   className={cn(
-                    "flex items-center gap-1 rounded-lg border px-2 py-1 font-mono text-[11px] transition-colors",
+                    "flex items-center gap-1 rounded-lg border px-2 py-1 font-mono text-sm transition-colors",
                     table === name
                       ? "border-primary/60 bg-primary/10 text-foreground"
                       : "text-muted-foreground hover:text-foreground",
@@ -540,7 +538,7 @@ export function BotDataPanel({ botId, flow, role, active, onSchemaChange }: Prop
                 >
                   <span className="max-w-[10rem] truncate">{name}</span>
                   {rowCountOf(name) !== undefined && (
-                    <span className="text-[11px] text-muted-foreground">{rowCountOf(name)}</span>
+                    <span className="text-sm text-muted-foreground">{rowCountOf(name)}</span>
                   )}
                 </button>
               ))
@@ -570,7 +568,7 @@ export function BotDataPanel({ botId, flow, role, active, onSchemaChange }: Prop
           </div>
 
           {!exists && (
-            <div className="border-b bg-secondary/40 px-4 py-2 text-[11px] leading-snug text-muted-foreground">
+            <div className="border-b bg-secondary/40 px-4 py-2 text-sm leading-snug text-muted-foreground">
               <p className="font-semibold text-foreground">{c.notHosted}</p>
               <p className="mt-0.5">{c.notHostedHint}</p>
             </div>
@@ -584,7 +582,7 @@ export function BotDataPanel({ botId, flow, role, active, onSchemaChange }: Prop
             <p className="px-4 py-8 text-center text-sm text-muted-foreground">{c.emptyRows}</p>
           ) : (
             <div className="min-h-0 flex-1 overflow-auto">
-              <table className="w-full border-collapse text-xs">
+              <table className="w-full border-collapse text-sm">
                 <thead className="sticky top-0 z-10 bg-secondary">
                   <tr>
                     {columns.map((column) => (
@@ -593,7 +591,7 @@ export function BotDataPanel({ botId, flow, role, active, onSchemaChange }: Prop
                         className="border-b px-2 py-1.5 text-left font-mono font-semibold whitespace-nowrap"
                       >
                         {column.name}
-                        <span className="ml-1 font-sans text-[9px] font-normal text-muted-foreground">
+                        <span className="ml-1 font-sans text-xs font-normal text-muted-foreground">
                           {column.type}
                         </span>
                       </th>
@@ -675,16 +673,16 @@ export function BotDataPanel({ botId, flow, role, active, onSchemaChange }: Prop
             </div>
           )}
 
-          <div className="flex items-center justify-between gap-2 border-t px-3 py-2 text-[11px] text-muted-foreground">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t px-3 py-2 text-sm text-muted-foreground">
             <span>{total === 0 ? c.rowCount(0) : c.page(pageFrom, pageTo, total)}</span>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {table !== null && (
                 <button
                   type="button"
                   onClick={() => exportTable.mutate()}
                   disabled={exportTable.isPending}
                   title={c.exportCsv}
-                  className="flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold text-foreground hover:bg-secondary disabled:opacity-40"
+                  className="flex items-center gap-1 rounded-lg border px-2 py-1 text-sm font-semibold text-foreground hover:bg-secondary disabled:opacity-40"
                 >
                   <Download
                     className={cn("h-3.5 w-3.5", exportTable.isPending && "animate-pulse")}
@@ -699,7 +697,7 @@ export function BotDataPanel({ botId, flow, role, active, onSchemaChange }: Prop
                     setAdding((v) => !v);
                     setNewValues({});
                   }}
-                  className="flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold text-foreground hover:bg-secondary"
+                  className="flex items-center gap-1 rounded-lg border px-2 py-1 text-sm font-semibold text-foreground hover:bg-secondary"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   {c.addRow}
@@ -735,7 +733,7 @@ export function BotDataPanel({ botId, flow, role, active, onSchemaChange }: Prop
               <div className="grid grid-cols-2 gap-1.5">
                 {columns.map((column) => (
                   <label key={column.name} className="min-w-0">
-                    <span className="block truncate font-mono text-[11px] text-muted-foreground">
+                    <span className="block truncate font-mono text-sm text-muted-foreground">
                       {column.name}
                     </span>
                     <input
@@ -745,7 +743,7 @@ export function BotDataPanel({ botId, flow, role, active, onSchemaChange }: Prop
                       onChange={(e) =>
                         setNewValues((prev) => ({ ...prev, [column.name]: e.target.value }))
                       }
-                      className="w-full min-w-0 rounded border bg-background px-1.5 py-1 text-xs outline-none focus:border-primary"
+                      className="w-full min-w-0 rounded border bg-background px-1.5 py-1 text-sm outline-none focus:border-primary"
                     />
                   </label>
                 ))}
@@ -761,7 +759,7 @@ export function BotDataPanel({ botId, flow, role, active, onSchemaChange }: Prop
                     }
                     addRow.mutate(values);
                   }}
-                  className="flex items-center gap-1 rounded-lg bg-primary px-2.5 py-1 text-[11px] font-semibold text-primary-foreground disabled:opacity-50"
+                  className="flex items-center gap-1 rounded-lg bg-primary px-2.5 py-1 text-sm font-semibold text-primary-foreground disabled:opacity-50"
                 >
                   <Check className="h-3.5 w-3.5" />
                   {c.add}
@@ -772,7 +770,7 @@ export function BotDataPanel({ botId, flow, role, active, onSchemaChange }: Prop
                     setAdding(false);
                     setNewValues({});
                   }}
-                  className="flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] text-muted-foreground hover:text-foreground"
+                  className="flex items-center gap-1 rounded-lg border px-2.5 py-1 text-sm text-muted-foreground hover:text-foreground"
                 >
                   <X className="h-3.5 w-3.5" />
                   {c.cancel}

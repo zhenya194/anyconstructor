@@ -13,7 +13,7 @@ export function FlowChanges({ summary }: { summary: FlowChangeSummary }) {
   if (!summary.hasChanges) return null;
 
   return (
-    <div className="mt-2 space-y-2 text-xs">
+    <div className="mt-2 space-y-2 text-sm">
       <ChangeGroup
         label={t.editor.triggers.command}
         added={summary.commands.added.length}

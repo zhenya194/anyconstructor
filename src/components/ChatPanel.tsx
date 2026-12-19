@@ -176,7 +176,7 @@ export function ChatPanel({ botId, active }: Props) {
 
       {isDirect && !partnerId ? (
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <div className="border-b px-4 py-2 text-xs text-muted-foreground">
+          <div className="border-b px-4 py-2 text-sm text-muted-foreground">
             {t.chat.pickPartner}
           </div>
           {partners.isLoading ? (
@@ -195,13 +195,13 @@ export function ChatPanel({ botId, active }: Props) {
                   onClick={() => setPartnerId(p.id)}
                   className="flex w-full items-center gap-3 border-b px-4 py-2.5 text-left last:border-b-0 hover:bg-secondary"
                 >
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
                     {name[0]?.toUpperCase()}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-medium">{name}</div>
                     {p.display_name && (
-                      <div className="truncate text-xs text-muted-foreground">{p.email}</div>
+                      <div className="truncate text-sm text-muted-foreground">{p.email}</div>
                     )}
                   </div>
                 </button>
@@ -211,7 +211,7 @@ export function ChatPanel({ botId, active }: Props) {
         </div>
       ) : (
         <>
-          <div className="flex items-center gap-2 border-b px-4 py-2 text-xs text-muted-foreground">
+          <div className="flex items-center gap-2 border-b px-4 py-2 text-sm text-muted-foreground">
             {isDirect && activePartner && (
               <button
                 type="button"
@@ -257,7 +257,7 @@ export function ChatPanel({ botId, active }: Props) {
                     className={`flex flex-col ${m.mine ? "items-end" : "items-start"}`}
                   >
                     {!m.mine && tab !== "note" && (
-                      <span className="mb-0.5 px-1 text-xs font-medium text-muted-foreground">
+                      <span className="mb-0.5 px-1 text-sm font-medium text-muted-foreground">
                         {m.author_name}
                       </span>
                     )}
@@ -270,7 +270,7 @@ export function ChatPanel({ botId, active }: Props) {
                     >
                       {m.body}
                     </div>
-                    <span className="mt-0.5 flex items-center gap-1 px-1 text-[11px] text-muted-foreground">
+                    <span className="mt-0.5 flex items-center gap-1 px-1 text-sm text-muted-foreground">
                       {formatTime(m.created_at)}
                       {m.mine && (
                         <button

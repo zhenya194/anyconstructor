@@ -173,7 +173,7 @@ export function VersionsPanel({
         disabled={!canHost}
         title={canHost ? t.editor.versions.host : t.errors.permissionDenied}
         className={cn(
-          "flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors",
+          "flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-sm font-semibold transition-colors",
           canHost ? "hover:bg-secondary" : "cursor-not-allowed opacity-50",
           hosted && "border-emerald-500/60 text-emerald-600",
         )}
@@ -196,12 +196,12 @@ export function VersionsPanel({
             disabled={!canEdit}
             maxLength={30}
             aria-label={t.editor.versions.namePlaceholder}
-            className="min-w-0 flex-1 rounded-lg border bg-background px-2.5 py-1.5 text-xs outline-none focus:border-primary"
+            className="min-w-0 flex-1 rounded-lg border bg-background px-2.5 py-1.5 text-sm outline-none focus:border-primary"
           />
           <button
             type="submit"
             disabled={!canEdit || creating || !name.trim()}
-            className="flex shrink-0 items-center gap-1 rounded-lg bg-primary px-2.5 py-1.5 text-xs font-semibold text-primary-foreground disabled:opacity-50"
+            className="flex shrink-0 items-center gap-1 rounded-lg bg-primary px-2.5 py-1.5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
           >
             {creating ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -228,16 +228,16 @@ export function VersionsPanel({
         </VersionCard>
 
         {versions.isLoading && (
-          <p className="flex items-center gap-1.5 p-2 text-xs text-muted-foreground">
+          <p className="flex items-center gap-1.5 p-2 text-sm text-muted-foreground">
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
             {t.editor.loading}
           </p>
         )}
         {versions.error && (
-          <p className="p-2 text-xs text-destructive">{t.editor.versions.loadError}</p>
+          <p className="p-2 text-sm text-destructive">{t.editor.versions.loadError}</p>
         )}
         {!versions.isLoading && !versions.error && (versions.data?.length ?? 0) === 0 && (
-          <p className="p-2 text-xs text-muted-foreground">{t.editor.versions.empty}</p>
+          <p className="p-2 text-sm text-muted-foreground">{t.editor.versions.empty}</p>
         )}
 
         {versions.data?.map((version) => {
@@ -259,7 +259,7 @@ export function VersionsPanel({
               }
             >
               {loadingId === version.id || !blocks ? (
-                <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+                <p className="mt-2 flex items-center gap-1.5 text-sm text-muted-foreground">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   {t.editor.loading}
                 </p>
@@ -282,7 +282,7 @@ export function VersionsPanel({
             <DialogTitle>{t.editor.versions.restoreTitle}</DialogTitle>
             <DialogDescription>{restoreTarget?.name}</DialogDescription>
           </DialogHeader>
-          <p className="text-xs leading-snug text-muted-foreground">
+          <p className="text-sm leading-snug text-muted-foreground">
             {t.editor.versions.restoreHint}
           </p>
           {restoreTarget && <FlowChanges summary={diffFlows(flow, restoreTarget.flow)} />}
@@ -346,9 +346,9 @@ function VersionCard({
           )}
           <span className="min-w-0">
             <span className="block truncate text-sm font-semibold">{title}</span>
-            <span className="block truncate text-[11px] text-muted-foreground">{meta}</span>
+            <span className="block truncate text-sm text-muted-foreground">{meta}</span>
             {hosted && (
-              <span className="mt-0.5 inline-block rounded-full bg-emerald-500/15 px-1.5 text-[11px] font-semibold text-emerald-600">
+              <span className="mt-0.5 inline-block rounded-full bg-emerald-500/15 px-1.5 text-sm font-semibold text-emerald-600">
                 {t.editor.versions.hosted}
               </span>
             )}
@@ -376,14 +376,14 @@ function FlowBlocks({ flow }: { flow: Flow }) {
   const commandNames = Object.fromEntries(flow.commands.map((c) => [c.id, c.name.trim()]));
 
   if (flow.init.length === 0 && flow.commands.length === 0 && standalone.length === 0) {
-    return <p className="mt-2 text-xs text-muted-foreground">{t.editor.versions.noBlocks}</p>;
+    return <p className="mt-2 text-sm text-muted-foreground">{t.editor.versions.noBlocks}</p>;
   }
 
   return (
-    <div className="mt-2 space-y-2.5 text-xs">
+    <div className="mt-2 space-y-2.5 text-sm">
       {flow.init.length > 0 && (
         <section>
-          <p className="mb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+          <p className="mb-1 text-sm font-semibold tracking-wide text-muted-foreground uppercase">
             {t.editor.versions.init}
           </p>
           <ul className="space-y-1">
@@ -401,7 +401,7 @@ function FlowBlocks({ flow }: { flow: Flow }) {
       )}
       {standalone.length > 0 && (
         <section>
-          <p className="mb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+          <p className="mb-1 text-sm font-semibold tracking-wide text-muted-foreground uppercase">
             {t.editor.versions.standalone}
           </p>
           <ul className="space-y-1">
@@ -439,7 +439,7 @@ function FlowBlocks({ flow }: { flow: Flow }) {
               ))}
             </ul>
           ) : (
-            <p className="mt-0.5 text-[11px] text-muted-foreground">{t.editor.versions.noBlocks}</p>
+            <p className="mt-0.5 text-sm text-muted-foreground">{t.editor.versions.noBlocks}</p>
           )}
         </section>
       ))}

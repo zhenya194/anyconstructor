@@ -115,7 +115,7 @@ export function AiPanel({ botId, active, flow, onApplyFlow, flushPendingChanges 
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-center gap-2 border-b px-4 py-2 text-xs text-muted-foreground">
+      <div className="flex items-center gap-2 border-b px-4 py-2 text-sm text-muted-foreground">
         <Sparkles className="h-3.5 w-3.5 shrink-0" />
         <span className="truncate">{t.ai.hint}</span>
       </div>
@@ -143,7 +143,7 @@ export function AiPanel({ botId, active, flow, onApplyFlow, flushPendingChanges 
                   >
                     {m.content}
                   </div>
-                  <span className="mt-0.5 px-1 text-[11px] text-muted-foreground">
+                  <span className="mt-0.5 px-1 text-sm text-muted-foreground">
                     {formatTime(m.created_at)}
                   </span>
                 </div>
@@ -157,11 +157,11 @@ export function AiPanel({ botId, active, flow, onApplyFlow, flushPendingChanges 
             )}
             {proposal && (
               <div className="self-stretch rounded-xl border border-primary/40 bg-primary/5 p-3">
-                <p className="flex items-center gap-1.5 text-xs font-semibold">
+                <p className="flex items-center gap-1.5 text-sm font-semibold">
                   <Sparkles className="h-3.5 w-3.5 shrink-0" />
                   {t.ai.proposalTitle}
                 </p>
-                <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
+                <p className="mt-0.5 text-sm leading-snug text-muted-foreground">
                   {t.ai.proposalHint}
                 </p>
                 <FlowChanges summary={diffFlows(flow, proposal.flow)} />
@@ -170,7 +170,7 @@ export function AiPanel({ botId, active, flow, onApplyFlow, flushPendingChanges 
                     type="button"
                     onClick={() => void acceptProposal()}
                     disabled={applying}
-                    className="flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground disabled:opacity-50"
+                    className="flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-sm font-semibold text-primary-foreground disabled:opacity-50"
                   >
                     {applying ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -183,7 +183,7 @@ export function AiPanel({ botId, active, flow, onApplyFlow, flushPendingChanges 
                     type="button"
                     onClick={rejectProposal}
                     disabled={applying}
-                    className="flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-semibold hover:bg-secondary disabled:opacity-50"
+                    className="flex items-center gap-1 rounded-full border px-3 py-1.5 text-sm font-semibold hover:bg-secondary disabled:opacity-50"
                   >
                     <X className="h-3.5 w-3.5" />
                     {t.ai.reject}

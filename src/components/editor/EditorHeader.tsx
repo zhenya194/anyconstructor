@@ -136,7 +136,7 @@ export function EditorHeader({
                 )}
               </div>
             )}
-            <p className="text-xs text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               {isDiscord ? "Discord" : "Telegram"} · {t.editor.draft}
               {hostingActive ? (
                 <button

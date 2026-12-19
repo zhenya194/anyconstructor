@@ -207,7 +207,7 @@ export function CollaboratorsPanel({ botId, role, permissions }: Props) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <p className="flex items-center gap-2 border-b px-5 py-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+      <p className="flex items-center gap-2 border-b px-5 py-3 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
         <Users className="h-4 w-4" />
         {t.collab.title}
       </p>
@@ -225,13 +225,13 @@ export function CollaboratorsPanel({ botId, role, permissions }: Props) {
                   key={c.id}
                   className="flex items-center gap-2 border-b px-3 py-2.5 last:border-b-0"
                 >
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
                     {name[0]?.toUpperCase()}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-medium">{name}</div>
                     {c.display_name && (
-                      <div className="truncate text-xs text-muted-foreground">{c.email}</div>
+                      <div className="truncate text-sm text-muted-foreground">{c.email}</div>
                     )}
                   </div>
                   {isOwner && (
@@ -242,7 +242,7 @@ export function CollaboratorsPanel({ botId, role, permissions }: Props) {
                         disabled={update.isPending}
                         aria-label={t.collab.role}
                         title={t.collab.role}
-                        className="shrink-0 rounded-md border bg-background px-1.5 py-1 text-[11px] font-semibold outline-none focus:border-primary disabled:opacity-50"
+                        className="shrink-0 rounded-md border bg-background px-1.5 py-1 text-sm font-semibold outline-none focus:border-primary disabled:opacity-50"
                       >
                         <option value="editor">{t.collab.roleEditor}</option>
                         <option value="viewer">{t.collab.roleViewer}</option>
@@ -286,12 +286,12 @@ export function CollaboratorsPanel({ botId, role, permissions }: Props) {
                   key={inv.id}
                   className="flex items-center gap-2 border-b px-3 py-2.5 last:border-b-0 opacity-80"
                 >
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-dashed border-primary text-xs font-bold text-primary">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-dashed border-primary text-sm font-bold text-primary">
                     {name[0]?.toUpperCase()}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-medium">{name}</div>
-                    <div className="truncate text-xs text-muted-foreground">
+                    <div className="truncate text-sm text-muted-foreground">
                       {inv.role === "viewer" ? t.collab.roleViewer : t.collab.roleEditor}
                       {" · "}
                       {t.collab.expires} {formatDate(inv.expires_at)}
@@ -347,8 +347,8 @@ export function CollaboratorsPanel({ botId, role, permissions }: Props) {
                 onClick={() => setInviteRole(r)}
                 className={
                   inviteRole === r
-                    ? "flex-1 rounded-lg border border-primary bg-primary/10 px-2 py-1.5 text-xs font-semibold text-primary"
-                    : "flex-1 rounded-lg border px-2 py-1.5 text-xs font-semibold text-muted-foreground hover:bg-secondary"
+                    ? "flex-1 rounded-lg border border-primary bg-primary/10 px-2 py-1.5 text-sm font-semibold text-primary"
+                    : "flex-1 rounded-lg border px-2 py-1.5 text-sm font-semibold text-muted-foreground hover:bg-secondary"
                 }
               >
                 {r === "editor" ? t.collab.roleEditor : t.collab.roleViewer}
@@ -359,7 +359,7 @@ export function CollaboratorsPanel({ botId, role, permissions }: Props) {
             {PERMISSION_KEYS.map((key) => (
               <label
                 key={key}
-                className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground"
+                className="flex cursor-pointer items-center gap-2 text-sm text-muted-foreground"
               >
                 <Checkbox
                   checked={inviteRole !== "viewer" && invitePerms[key]}
@@ -370,12 +370,12 @@ export function CollaboratorsPanel({ botId, role, permissions }: Props) {
               </label>
             ))}
           </div>
-          <label className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+          <label className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
             {t.collab.inviteLifetime}
             <select
               value={ttlDays}
               onChange={(e) => setTtlDays(Number(e.target.value))}
-              className="rounded-md border bg-background px-1.5 py-1 text-[11px] outline-none focus:border-primary"
+              className="rounded-md border bg-background px-1.5 py-1 text-sm outline-none focus:border-primary"
             >
               {INVITE_TTL_DAYS.map((days) => (
                 <option key={days} value={days}>
@@ -386,12 +386,12 @@ export function CollaboratorsPanel({ botId, role, permissions }: Props) {
           </label>
         </form>
       ) : (
-        <div className="border-t px-4 py-3 text-xs text-muted-foreground">
+        <div className="border-t px-4 py-3 text-sm text-muted-foreground">
           {role === "viewer" ? t.collab.youAreViewer : t.collab.youAreEditor}
         </div>
       )}
       {isOwner && (
-        <div className="border-t px-4 py-2 text-[11px] text-muted-foreground">
+        <div className="border-t px-4 py-2 text-sm text-muted-foreground">
           {t.collab.youAreOwner}
         </div>
       )}

@@ -84,7 +84,7 @@ export function SecretsPanel({ botId, role, permissions }: Props) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <p className="flex items-center gap-2 border-b px-5 py-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+      <p className="flex items-center gap-2 border-b px-5 py-3 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
         <KeyRound className="h-4 w-4" />
         {t.editor.secrets.title}
       </p>
@@ -105,8 +105,8 @@ export function SecretsPanel({ botId, role, permissions }: Props) {
                 <KeyRound className="h-4 w-4 text-muted-foreground" />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="truncate font-mono text-xs font-semibold">{secret.name}</div>
-                <div className="truncate text-[11px] text-muted-foreground">
+                <div className="truncate font-mono text-sm font-semibold">{secret.name}</div>
+                <div className="truncate text-sm text-muted-foreground">
                   {t.editor.secrets.stored} · {new Date(secret.updated_at).toLocaleDateString()}
                 </div>
               </div>
@@ -145,7 +145,7 @@ export function SecretsPanel({ botId, role, permissions }: Props) {
         <form onSubmit={submit} className="border-t px-3 py-3">
           {editing ? (
             <div className="mb-2 flex items-center justify-between gap-2">
-              <p className="min-w-0 truncate font-mono text-xs text-muted-foreground">
+              <p className="min-w-0 truncate font-mono text-sm text-muted-foreground">
                 <span className="text-foreground">{editing}</span>
               </p>
               <button
@@ -159,7 +159,7 @@ export function SecretsPanel({ botId, role, permissions }: Props) {
               </button>
             </div>
           ) : (
-            <label className="mb-1.5 block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            <label className="mb-1.5 block text-sm font-semibold uppercase tracking-wider text-muted-foreground">
               {t.editor.secrets.nameLabel}
               <input
                 value={name}
@@ -169,11 +169,11 @@ export function SecretsPanel({ botId, role, permissions }: Props) {
                 autoComplete="off"
                 spellCheck={false}
                 maxLength={64}
-                className="mt-1 w-full rounded-lg border bg-background px-3 py-2 font-mono text-xs outline-none focus:border-primary"
+                className="mt-1 w-full rounded-lg border bg-background px-3 py-2 font-mono text-sm outline-none focus:border-primary"
               />
             </label>
           )}
-          <label className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <label className="block text-sm font-semibold uppercase tracking-wider text-muted-foreground">
             {t.editor.secrets.valueLabel}
             <input
               type="password"
@@ -183,7 +183,7 @@ export function SecretsPanel({ botId, role, permissions }: Props) {
               autoComplete="new-password"
               spellCheck={false}
               maxLength={4096}
-              className="mt-1 w-full rounded-lg border bg-background px-3 py-2 text-xs outline-none focus:border-primary"
+              className="mt-1 w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
             />
           </label>
           <button
@@ -196,7 +196,7 @@ export function SecretsPanel({ botId, role, permissions }: Props) {
           </button>
         </form>
       ) : (
-        <div className="border-t px-4 py-3 text-xs text-muted-foreground">
+        <div className="border-t px-4 py-3 text-sm text-muted-foreground">
           {t.errors.permissionDenied}
         </div>
       )}

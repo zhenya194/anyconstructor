@@ -90,8 +90,8 @@ export function SlidingTabs<T extends string>({
             onClick={() => onChange(item.id)}
             aria-pressed={active}
             className={cn(
-              "relative z-10 flex items-center gap-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors",
-              size === "sm" ? "px-2 py-1.5 text-xs" : "px-3 py-1.5 text-sm",
+              "relative z-10 flex items-center gap-1.5 rounded-lg font-semibold whitespace-nowrap text-sm transition-colors",
+              size === "sm" ? "px-2 py-1.5" : "px-3 py-1.5",
               stretch && "min-w-0 flex-1 justify-center",
               active ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground",
             )}

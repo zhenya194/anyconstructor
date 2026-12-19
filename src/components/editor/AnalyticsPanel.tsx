@@ -83,7 +83,7 @@ export function AnalyticsPanel({ botId, active }: { botId: string; active: boole
               aria-pressed={days === value}
               onClick={() => setDays(value)}
               className={cn(
-                "rounded-md px-2 py-1.5 text-xs font-medium transition-colors",
+                "rounded-md px-2 py-1.5 text-sm font-medium transition-colors",
                 days === value
                   ? "bg-primary text-primary-foreground"
                   : "text-muted-foreground hover:bg-secondary hover:text-foreground",
@@ -109,7 +109,7 @@ export function AnalyticsPanel({ botId, active }: { botId: string; active: boole
             {summary.totalEvents === 0 ? (
               <div className="px-4 py-8 text-center">
                 <p className="text-sm text-muted-foreground">{t.analytics.empty}</p>
-                <p className="mt-2 text-xs text-muted-foreground">{t.analytics.emptyHint}</p>
+                <p className="mt-2 text-sm text-muted-foreground">{t.analytics.emptyHint}</p>
               </div>
             ) : (
               <>
@@ -137,11 +137,11 @@ export function AnalyticsPanel({ botId, active }: { botId: string; active: boole
                 </div>
 
                 <section>
-                  <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  <h3 className="mb-1.5 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
                     {t.analytics.topTitle}
                   </h3>
                   {summary.topCommands.length === 0 ? (
-                    <p className="text-xs text-muted-foreground">{t.analytics.noTop}</p>
+                    <p className="text-sm text-muted-foreground">{t.analytics.noTop}</p>
                   ) : (
                     <ul className="space-y-1">
                       {summary.topCommands.map((item) => (
@@ -151,7 +151,7 @@ export function AnalyticsPanel({ botId, active }: { botId: string; active: boole
                         >
                           <span className="min-w-0 truncate font-medium">
                             {item.command || "—"}
-                            <span className="ml-2 text-[11px] font-normal text-muted-foreground">
+                            <span className="ml-2 text-sm font-normal text-muted-foreground">
                               {item.kind}
                             </span>
                           </span>
@@ -163,7 +163,7 @@ export function AnalyticsPanel({ botId, active }: { botId: string; active: boole
                 </section>
 
                 <section>
-                  <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  <h3 className="mb-1.5 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
                     {t.analytics.periodTitle}
                   </h3>
                   <ActivityChart
@@ -178,7 +178,7 @@ export function AnalyticsPanel({ botId, active }: { botId: string; active: boole
             )}
 
             {(summary.firstEventAt || summary.lastEventAt) && (
-              <dl className="space-y-1 border-t pt-3 text-xs">
+              <dl className="space-y-1 border-t pt-3 text-sm">
                 {summary.firstEventAt && (
                   <div className="flex items-baseline justify-between gap-2">
                     <dt className="text-muted-foreground">{t.analytics.firstEvent}</dt>
@@ -207,7 +207,7 @@ function Stat({ icon, value, label }: { icon: React.ReactNode; value: number; la
         <span className="text-muted-foreground">{icon}</span>
         {value}
       </p>
-      <p className="mt-1 truncate text-[11px] text-muted-foreground">{label}</p>
+      <p className="mt-1 truncate text-sm text-muted-foreground">{label}</p>
     </div>
   );
 }
@@ -241,7 +241,7 @@ function ActivityChart({
   return (
     <ChartContainer
       config={{ count: { ...chartConfig["count"], label } }}
-      className="h-40 w-full aspect-auto"
+      className="h-40 w-full aspect-auto text-sm"
       role="img"
       aria-label={days.map((d) => `${d.date}: ${d.count}`).join(", ")}
     >

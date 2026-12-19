@@ -75,10 +75,10 @@ export function EditorPalette({
       className={`flex min-h-0 flex-col border-b lg:border-r lg:border-b-0${readOnly ? " pointer-events-none opacity-60" : ""}`}
     >
       <div className="shrink-0 border-b bg-background p-5 pb-3">
-        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        <p className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
           {t.editor.blocksSidebar}
         </p>
-        <p className="mt-1 text-xs text-muted-foreground">{t.editor.dragHint}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{t.editor.dragHint}</p>
         <div className="relative mt-3">
           <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <input

@@ -332,7 +332,7 @@ export function JournalPanel({ botId, active }: { botId: string; active: boolean
             ) : (
               eventGroups.map((group) => (
                 <section key={group.key}>
-                  <h3 className="sticky top-0 z-10 border-b bg-background/95 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-primary backdrop-blur">
+                  <h3 className="sticky top-0 z-10 border-b bg-background/95 px-4 py-1.5 text-sm font-semibold uppercase tracking-wider text-primary backdrop-blur">
                     {group.label}
                   </h3>
                   {group.rows.map((row) => (
@@ -343,7 +343,7 @@ export function JournalPanel({ botId, active }: { botId: string; active: boolean
             )}
           </div>
 
-          <details className="border-t px-4 py-2 text-xs">
+          <details className="border-t px-4 py-2 text-sm">
             <summary className="flex cursor-pointer select-none items-center gap-1.5 py-1 font-semibold text-muted-foreground">
               <ListFilter className="h-3.5 w-3.5" />
               {t.journal.commandsTitle} · {t.journal.usersTitle} · {participantCount}{" "}
@@ -368,7 +368,7 @@ export function JournalPanel({ botId, active }: { botId: string; active: boolean
       {view === "logs" && (
         <div className="flex min-h-0 flex-1 flex-col">
           <div className="space-y-2 border-b px-3 py-2.5">
-            <div className="flex items-center justify-between gap-2 text-xs">
+            <div className="flex items-center justify-between gap-2 text-sm">
               <span className="flex items-center gap-2">
                 <span className="text-muted-foreground">{t.journal.logsStatus}</span>
                 <HostingBadge status={hostingState?.status} t={t} />
@@ -388,7 +388,7 @@ export function JournalPanel({ botId, active }: { botId: string; active: boolean
                 value={logQuery}
                 onChange={(event) => setLogQuery(event.target.value)}
                 placeholder={t.journal.logsSearch}
-                className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-muted-foreground"
+                className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
               />
             </label>
             <SlidingTabs
@@ -400,7 +400,7 @@ export function JournalPanel({ botId, active }: { botId: string; active: boolean
             />
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto font-mono text-xs">
+          <div className="min-h-0 flex-1 overflow-y-auto font-mono text-sm">
             {!hostingState?.logTail ? (
               <p className="px-4 py-8 text-center font-sans text-sm text-muted-foreground">
                 {hostingState?.status === "stopped" ? t.journal.logsNoHosting : t.journal.logsEmpty}
@@ -419,7 +419,7 @@ export function JournalPanel({ botId, active }: { botId: string; active: boolean
                     line.level === "warn" && "bg-amber-500/5",
                   )}
                 >
-                  <span className="w-8 shrink-0 select-none text-right text-[11px] leading-5 text-muted-foreground/70">
+                  <span className="w-8 shrink-0 select-none text-right text-sm leading-5 text-muted-foreground/70">
                     {index + 1}
                   </span>
                   <span
@@ -441,8 +441,8 @@ export function JournalPanel({ botId, active }: { botId: string; active: boolean
       {view === "errors" && (
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div className="border-b px-4 py-2.5">
-            <p className="text-xs font-semibold">{t.journal.errorsTitle}</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">{t.journal.errorsHint}</p>
+            <p className="text-sm font-semibold">{t.journal.errorsTitle}</p>
+            <p className="mt-0.5 text-sm text-muted-foreground">{t.journal.errorsHint}</p>
           </div>
           {errorItems.length === 0 ? (
             <p className="px-4 py-8 text-center text-sm text-muted-foreground">
@@ -452,21 +452,21 @@ export function JournalPanel({ botId, active }: { botId: string; active: boolean
             errorItems.map((item) => (
               <div key={item.key} className="border-b px-4 py-3 last:border-b-0">
                 <div className="flex items-baseline justify-between gap-2">
-                  <p className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-red-600 dark:text-red-400">
+                  <p className="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-red-600 dark:text-red-400">
                     <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate">{item.title}</span>
                   </p>
                   {item.ts != null && Number.isFinite(item.ts) && (
-                    <time className="shrink-0 text-xs text-muted-foreground">
+                    <time className="shrink-0 text-sm text-muted-foreground">
                       {formatTime(item.ts, locale)}
                     </time>
                   )}
                 </div>
-                <p className="mt-1 whitespace-pre-wrap break-words font-mono text-xs leading-relaxed">
+                <p className="mt-1 whitespace-pre-wrap break-words font-mono text-sm leading-relaxed">
                   {item.detail}
                 </p>
                 {item.actor && (
-                  <p className="mt-1 truncate text-xs text-muted-foreground">{item.actor}</p>
+                  <p className="mt-1 truncate text-sm text-muted-foreground">{item.actor}</p>
                 )}
               </div>
             ))
@@ -488,7 +488,7 @@ function Stat({ value, label, tone }: { value: number; label: string; tone?: "er
       >
         {value}
       </p>
-      <p className="mt-1 truncate text-[11px] text-muted-foreground">{label}</p>
+      <p className="mt-1 truncate text-sm text-muted-foreground">{label}</p>
     </div>
   );
 }
@@ -511,7 +511,7 @@ function HostingBadge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold",
+        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-sm font-semibold",
         status === "running" && "bg-green-500/15 text-green-600 dark:text-green-400",
         status === "starting" && "bg-amber-500/15 text-amber-600 dark:text-amber-400",
         status === "error" && "bg-red-500/15 text-red-600 dark:text-red-400",
@@ -535,12 +535,12 @@ function StatsList({
 }) {
   return (
     <div>
-      <p className="mb-1 text-xs font-semibold text-muted-foreground">{title}</p>
+      <p className="mb-1 text-sm font-semibold text-muted-foreground">{title}</p>
       {items.length === 0 ? (
-        <p className="text-xs text-muted-foreground">{empty}</p>
+        <p className="text-sm text-muted-foreground">{empty}</p>
       ) : (
         items.map((item) => (
-          <p key={item.label} className="flex items-baseline justify-between gap-2 py-0.5 text-xs">
+          <p key={item.label} className="flex items-baseline justify-between gap-2 py-0.5 text-sm">
             <span className="truncate">{item.label}</span>
             <span className="shrink-0 font-semibold tabular-nums">{item.count}</span>
           </p>
@@ -563,12 +563,12 @@ function EventRow({ row, t, locale }: { row: Row; t: Translation; locale: string
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-2">
           <p className={cn("truncate text-sm font-medium", view.toneClass)}>{view.title}</p>
-          <time className="shrink-0 text-xs text-muted-foreground">{time}</time>
+          <time className="shrink-0 text-sm text-muted-foreground">{time}</time>
         </div>
         {view.detail && (
           <p
             className={cn(
-              "mt-0.5 whitespace-pre-wrap break-words text-xs text-muted-foreground",
+              "mt-0.5 whitespace-pre-wrap break-words text-sm text-muted-foreground",
               longDetail && !expanded && "line-clamp-2",
             )}
           >
@@ -579,13 +579,13 @@ function EventRow({ row, t, locale }: { row: Row; t: Translation; locale: string
           <button
             type="button"
             onClick={() => setExpanded((value) => !value)}
-            className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+            className="mt-1 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
           >
             {expanded ? t.journal.collapse : t.journal.expand}
             <ChevronDown className={cn("h-3 w-3 transition-transform", expanded && "rotate-180")} />
           </button>
         )}
-        {view.actor && <p className="mt-1 truncate text-xs text-muted-foreground">{view.actor}</p>}
+        {view.actor && <p className="mt-1 truncate text-sm text-muted-foreground">{view.actor}</p>}
       </div>
     </div>
   );
