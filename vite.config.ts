@@ -33,7 +33,25 @@ export default defineConfig(async ({ command }) => {
   return {
     // Loopback by default, so the dev server is not exposed to the LAN.
     // Set VITE_DEV_HOST=:: (or 0.0.0.0) to expose it on the network deliberately.
-    server: { host: process.env["VITE_DEV_HOST"] ?? "127.0.0.1", port: 8080 },
+    server: {
+      host: process.env["VITE_DEV_HOST"] ?? "127.0.0.1",
+      port: 8080,
+      watch: {
+        // Generated/report artifacts are not application sources. Ignoring
+        // them prevents writes (coverage reports, SQLite DB, build output,
+        // logs) from triggering page reloads for pages such as
+        // coverage/lcov-report/src/routes/**/*.html.
+        ignored: [
+          "**/coverage/**",
+          "**/data/**",
+          "**/.output/**",
+          "**/.wrangler/**",
+          "**/.playwright-cli/**",
+          "**/__pycache__/**",
+          "**/*.log",
+        ],
+      },
+    },
     resolve: {
       // Vite 8 resolves tsconfig `paths` natively via resolve.tsconfigPaths.
       tsconfigPaths: true,
