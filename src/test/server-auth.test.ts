@@ -74,6 +74,8 @@ vi.mock("@/lib/db.server", () => ({
   destroyOtherSessions: vi.fn(),
   updateUserName: vi.fn(),
   updateUserLocale: vi.fn(),
+  getUserBotDownEmail: vi.fn(() => true),
+  updateUserBotDownEmail: vi.fn(),
   createPasswordReset: vi.fn(),
   appBaseUrl: vi.fn(() => "https://app.example.com"),
   findActivePasswordReset: vi.fn(),
@@ -126,6 +128,8 @@ import {
   signUp,
   updateDisplayName,
   updateLocale,
+  getNotificationSettings,
+  updateNotificationSettings,
   updatePassword,
 } from "@/lib/auth";
 
@@ -521,6 +525,22 @@ describe("profile updates", () => {
     expect(await errorCodeOf(updateDisplayName, { name: "n".repeat(81) })).toBe(
       "displayNameTooLong",
     );
+  });
+
+  it("reads and updates the bot crash email preference", async () => {
+    vi.mocked(db.currentSessionUser).mockReturnValue(user as never);
+    vi.mocked(db.getUserBotDownEmail).mockReturnValueOnce(true);
+    await expect(callServerFn(getNotificationSettings)).resolves.toEqual({ botDownEmail: true });
+
+    vi.mocked(db.getUserBotDownEmail).mockReturnValueOnce(false);
+    await expect(
+      callServerFn(updateNotificationSettings, { botDownEmail: false }),
+    ).resolves.toEqual({ botDownEmail: false });
+    expect(db.updateUserBotDownEmail).toHaveBeenCalledWith("u1", false);
+
+    expect(await errorCodeOf(updateNotificationSettings, { botDownEmail: "no" })).toBe("generic");
+    vi.mocked(db.currentSessionUser).mockReturnValue(null);
+    expect(await errorCodeOf(getNotificationSettings)).toBe("unauthorized");
   });
 });
 

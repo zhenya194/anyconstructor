@@ -472,6 +472,32 @@ export const updateLocale = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export type NotificationSettings = {
+  /** Send an email when a hosted bot stops with an error. */
+  botDownEmail: boolean;
+};
+
+export const getNotificationSettings = createServerFn({ method: "POST" }).handler(
+  async (): Promise<NotificationSettings> => {
+    const db = await import("./db.server");
+    const user = requireUser(db.currentSessionUser());
+    return { botDownEmail: db.getUserBotDownEmail(user.id) };
+  },
+);
+
+export const updateNotificationSettings = createServerFn({ method: "POST" })
+  .validator((input: unknown): NotificationSettings => {
+    const value = (input as { botDownEmail?: unknown } | null)?.botDownEmail;
+    if (typeof value !== "boolean") throw appError("generic");
+    return { botDownEmail: value };
+  })
+  .handler(async ({ data }): Promise<NotificationSettings> => {
+    const db = await import("./db.server");
+    const user = requireUser(db.currentSessionUser());
+    db.updateUserBotDownEmail(user.id, data.botDownEmail);
+    return { botDownEmail: db.getUserBotDownEmail(user.id) };
+  });
+
 export type EmailChangeChallenge = {
   /** Unguessable id of the pending change; sent back together with the code. */
   challengeId: string;
