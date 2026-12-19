@@ -1,15 +1,16 @@
-import type { DragEvent, ReactNode } from "react";
+import { useSyncExternalStore, type DragEvent, type ReactNode } from "react";
 import {
   CELL_H,
   CELL_W,
   NODE_GAP,
   blockFootprint,
   blockPixelSize,
-  gridExtent,
-  gridPixelSize,
+  measuredVersion,
   placedItems,
+  placedPixelExtent,
   stackedBlocks,
   stackedPixelSize,
+  subscribeMeasured,
   type Block,
   type InitBlock,
   type Layout,
@@ -90,6 +91,8 @@ export function TileGrid({
   connectorLines?: boolean;
 }) {
   const { dropTarget } = useEditor();
+  // Re-render when a block card reports a new natural height.
+  useSyncExternalStore(subscribeMeasured, measuredVersion);
   const active = sameDropTarget(target, dropTarget);
   // Always reserve the connector gap for a block grid: the card math (commandPixelSize /
   // blockPixelSize) includes it, and drop cells are measured against the tile lattice, so an
@@ -97,9 +100,16 @@ export function TileGrid({
   // dropped into an empty card lands a gap below the pointer.
   const gap = connectors ? NODE_GAP : 0;
   const drawConnectors = connectorLines ?? connectors;
-  const placed = stack ? null : placedItems(items, layout, (x) => blockFootprint(x, layout));
+  const placed = stack
+    ? null
+    : placedItems(
+        items,
+        layout,
+        (x) => blockFootprint(x, layout),
+        (x) => blockPixelSize(x, layout),
+      );
   const stacked = stack ? stackedBlocks(items, layout) : null;
-  const size = stack ? stackedPixelSize(items, layout) : gridPixelSize(gridExtent(placed ?? []));
+  const size = stack ? stackedPixelSize(items, layout) : placedPixelExtent(placed ?? []);
   const tiles = items.map((it, i) => {
     const box = blockPixelSize(it, layout);
     const pos = stacked

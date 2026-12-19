@@ -1,5 +1,5 @@
-import { useLayoutEffect, useState, type RefObject } from "react";
-import type { Connection, Flow } from "@/lib/flow";
+import { useLayoutEffect, useState, useSyncExternalStore, type RefObject } from "react";
+import { measuredVersion, subscribeMeasured, type Connection, type Flow } from "@/lib/flow";
 import {
   getCurvedPath,
   getCurveMidpoint,
@@ -33,6 +33,7 @@ export function ConnectionCurves({
   // Ports move when cards are dragged, nested containers expand or the view changes.
   // Measure after every commit so strips always attach to the ports' current spots.
   const [strips, setStrips] = useState<{ id: string; from: Point; to: Point }[]>([]);
+  const version = useSyncExternalStore(subscribeMeasured, measuredVersion);
 
   useLayoutEffect(() => {
     const plane = planeRef.current;
@@ -58,7 +59,7 @@ export function ConnectionCurves({
       );
       return same ? prev : next;
     });
-  }, [connections, flow, viewScale, planeRef]);
+  }, [connections, flow, viewScale, planeRef, version]);
 
   return (
     <>

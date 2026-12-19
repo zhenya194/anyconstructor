@@ -1,10 +1,18 @@
-import type {
-  ReactNode,
-  MouseEvent as ReactMouseEvent,
-  PointerEvent as ReactPointerEvent,
+import {
+  useLayoutEffect,
+  useRef,
+  type ReactNode,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
 } from "react";
 import { Copy, GripVertical, Trash2 } from "lucide-react";
-import { CARD_PAD, isContainerBlock, type Block, type InitBlock } from "@/lib/flow";
+import {
+  CARD_PAD,
+  isContainerBlock,
+  setMeasuredHeight,
+  type Block,
+  type InitBlock,
+} from "@/lib/flow";
 import { blockTone } from "./meta";
 import { IconBtn } from "./IconBtn";
 import { useEditor } from "./EditorContext";
@@ -67,6 +75,33 @@ export function BlockCard({
   // Another collaborator's selection of this block, drawn as their colored ring.
   const remoteColor = selected ? undefined : remoteSelections[b.id];
   const unpacked = isContainerBlock(b);
+  const headerRef = useRef<HTMLDivElement | null>(null);
+  const contentRef = useRef<HTMLDivElement | null>(null);
+  const measureRef = useRef<() => void>(() => {});
+  // Leaf cards grow with their content instead of scrolling inside a fixed tile.
+  // Report the natural card height so the grid can reserve enough room below it.
+  useLayoutEffect(() => {
+    if (unpacked) return;
+    const header = headerRef.current;
+    const content = contentRef.current;
+    if (!header || !content) return;
+    const measure = () => {
+      const headerH = header.getBoundingClientRect().height;
+      if (headerH <= 0) return;
+      const contentH = content.getBoundingClientRect().height;
+      setMeasuredHeight(b.id, headerH + contentH + 24 + 2);
+    };
+    measureRef.current = measure;
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(header);
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, [b.id, unpacked]);
+  useLayoutEffect(() => {
+    measureRef.current();
+  });
   const onSelect = (e: ReactMouseEvent<HTMLDivElement>) => {
     // Never steal clicks from form controls or buttons inside the tile body.
     if (
@@ -96,7 +131,11 @@ export function BlockCard({
     startBlockDrag(e.nativeEvent, dragPayload);
   };
   const headerRow = (
-    <div className="flex min-h-14 cursor-grab items-center gap-2 border-b px-3 py-2 active:cursor-grabbing">
+    <div
+      ref={headerRef}
+      data-block-header=""
+      className="flex min-h-14 min-w-0 cursor-grab items-center gap-2 border-b px-3 py-2 active:cursor-grabbing"
+    >
       <span
         data-drag-handle
         title="Перетащите / Drag to move"
@@ -117,7 +156,7 @@ export function BlockCard({
       >
         {icon}
       </span>
-      <span className="truncate text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+      <span className="min-w-0 truncate text-xs font-semibold uppercase tracking-wider text-muted-foreground">
         {label}
       </span>
       <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full border px-1 text-[10px] text-muted-foreground">
@@ -161,14 +200,22 @@ export function BlockCard({
         data-drag-root={dragPayload ? "" : undefined}
         onPointerDown={onPointerDown}
         onClick={onSelect}
-        className={`relative flex flex-col rounded-xl border bg-background ${
+        className={`relative flex min-w-0 flex-col rounded-xl border bg-background ${
           selected ? "ring-2 ring-primary border-primary" : ""
         }`}
-        style={{ width, height, boxShadow: remoteColor ? `0 0 0 2px ${remoteColor}` : undefined }}
+        style={{
+          width,
+          minHeight: height,
+          boxShadow: remoteColor ? `0 0 0 2px ${remoteColor}` : undefined,
+        }}
       >
         {portNodes}
         {headerRow}
-        <div className="flex-1 overflow-y-auto p-3">{body}</div>
+        <div className="min-w-0 flex-1 overflow-x-hidden p-3">
+          <div ref={contentRef} data-block-content="" className="min-w-0">
+            {body}
+          </div>
+        </div>
       </div>
     );
   }

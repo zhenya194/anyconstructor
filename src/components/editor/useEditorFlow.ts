@@ -25,9 +25,12 @@ import {
   initSectionPixelSize,
   INIT_SECTION_ID,
   isInitBlockType,
+  measuredHeights,
   newBlock,
   newInitBlock,
+  reflowMeasuredChange,
   snapshotBlocks,
+  subscribeMeasured,
   syncFlowOrder,
   triggerSupportedOn,
   uid,
@@ -101,6 +104,8 @@ export function useEditorFlow({
     initPos: { c: 0, r: 0 },
   });
   const [dirty, setDirty] = useState(false);
+  // Bumped when a card measures a new height so the editor re-renders with fresh sizes.
+  const [, setMeasureTick] = useState(0);
 
   // Undo history: snapshots of the flow taken before each change. Rapid edits that
   // carry the same non-empty coalesce tag (e.g. "block:<id>" for typing bursts) share
@@ -165,6 +170,32 @@ export function useEditorFlow({
     dirtyRef.current = true;
     setDirty(true);
   }
+
+  // Cards report their natural height after render; push blocks below a grown card down
+  // and re-render so card, command and plane geometry use the measured size.
+  useEffect(() => {
+    const seen = new Map<string, number>();
+    const sync = () => {
+      const current = measuredHeights();
+      const changed: string[] = [];
+      for (const [id, h] of current) if (seen.get(id) !== h) changed.push(id);
+      seen.clear();
+      for (const [id, h] of current) seen.set(id, h);
+      if (changed.length === 0) return;
+      const draft = structuredClone(flowRef.current);
+      let moved = false;
+      for (const id of changed) {
+        if (reflowMeasuredChange(draft, id)) moved = true;
+      }
+      if (moved) update(() => draft, { skipUndo: true });
+      else setMeasureTick((v) => v + 1);
+    };
+    const unsubscribe = subscribeMeasured(sync);
+    sync();
+    return unsubscribe;
+    // Runs once: update reads the latest flow through flowRef, so it must not resubscribe.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   /** Drops selected ids that no longer exist in the flow (after deletes, undos, prunes). */
   function pruneSelection(f: Flow) {

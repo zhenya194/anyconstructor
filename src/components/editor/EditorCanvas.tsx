@@ -2,6 +2,7 @@
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type Dispatch,
   type DragEvent,
   type PointerEvent as ReactPointerEvent,
@@ -30,7 +31,9 @@ import {
   INIT_HEADER_H,
   initSectionFootprint,
   initSectionPixelSize,
+  measuredVersion,
   MAX_TRIGGER_TEXT,
+  subscribeMeasured,
   normalizeCommand,
   type Block,
   type BlockType,
@@ -116,6 +119,7 @@ export function EditorCanvas({
 }) {
   const { t } = useTranslation();
   const { dropTarget, selectedIds, clearSelection, replaceSelection, startBlockDrag } = useEditor();
+  useSyncExternalStore(subscribeMeasured, measuredVersion);
   const INIT_META = getInitMeta(t);
   const BLOCK_META = getBlockMeta(t);
   const BLOCK_GROUP_LABELS = getBlockGroupLabels(t);
