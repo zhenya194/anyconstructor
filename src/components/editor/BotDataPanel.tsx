@@ -36,6 +36,7 @@ import {
   type DbColumn,
   type DbColumnType,
   type DbSchemaChange,
+  type DbTable,
   type Flow,
 } from "@/lib/flow";
 import type { BotRole } from "@/lib/roles";
@@ -59,6 +60,9 @@ type View = "tables" | "users";
 
 /** The table form: a new table ("create") or the declared columns of an existing one ("edit"). */
 type SchemaDraft = { mode: "create" | "edit"; from: string; name: string; columns: DbColumn[] };
+
+/** SQLite identifiers accepted by the schema form (normalizeDbName turns a leading digit into `_`). */
+const DB_IDENTIFIER_RE = /^[A-Za-z0-9_]+$/;
 
 /**
  * «Данные» sidebar tab: the SQLite tables of the hosted bot.
@@ -247,16 +251,25 @@ export function BotDataPanel({ botId, flow, role, active, onSchemaChange }: Prop
 
   function saveSchema() {
     if (!schema || !onSchemaChange) return;
-    const table = {
-      name: normalizeDbName(schema.name),
-      columns: schema.columns
-        .map((col) => ({ name: normalizeDbName(col.name), type: col.type }))
-        .filter((col): col is DbColumn => col.name.length > 0),
-    };
-    if (!table.name || table.columns.length === 0) {
+    const rawName = schema.name.trim();
+    const rawColumns = schema.columns
+      .map((col) => ({ name: col.name.trim(), type: col.type }))
+      .filter((col) => col.name.length > 0);
+    if (!rawName || rawColumns.length === 0) {
       toast.error(c.schemaInvalid);
       return;
     }
+    if (
+      !DB_IDENTIFIER_RE.test(rawName) ||
+      rawColumns.some((col) => !DB_IDENTIFIER_RE.test(col.name))
+    ) {
+      toast.error(c.schemaInvalidIdentifiers);
+      return;
+    }
+    const table: DbTable = {
+      name: normalizeDbName(rawName),
+      columns: rawColumns.map((col) => ({ name: normalizeDbName(col.name), type: col.type })),
+    };
     const change: DbSchemaChange =
       schema.mode === "create"
         ? { kind: "create", table }

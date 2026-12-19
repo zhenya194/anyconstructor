@@ -55,6 +55,7 @@ export type BotDataCopy = {
   tableDeleted: (name: string) => string;
   tableSaveFailed: string;
   schemaInvalid: string;
+  schemaInvalidIdentifiers: string;
   schemaHint: string;
 };
 
@@ -110,8 +111,9 @@ const EN: BotDataCopy = {
   tableDeleted: (name) => `Table «${name}» deleted`,
   tableSaveFailed: "Could not change the table",
   schemaInvalid: "Give the table a name and at least one named column",
+  schemaInvalidIdentifiers: "Table and column names may contain only Latin letters, digits and «_»",
   schemaHint:
-    "The tables come from the «Database» init block. Changes are saved with the project, and the bot creates the tables at its next start.",
+    "The tables come from the «Database» init block. Changes are saved with the project, and the bot creates the tables at its next start. Use Latin letters, digits and «_» for table and column names.",
 };
 
 const RU: BotDataCopy = {
@@ -166,8 +168,10 @@ const RU: BotDataCopy = {
   tableDeleted: (name) => `Таблица «${name}» удалена`,
   tableSaveFailed: "Не удалось изменить таблицу",
   schemaInvalid: "Укажите имя таблицы и хотя бы один именованный столбец",
+  schemaInvalidIdentifiers:
+    "В именах таблицы и столбцов допустимы только латинские буквы, цифры и «_»",
   schemaHint:
-    "Таблицы задаёт блок «Инициализация: База данных». Изменения сохраняются вместе с проектом, а таблицы бот создаёт при следующем запуске.",
+    "Таблицы задаёт блок «Инициализация: База данных». Изменения сохраняются вместе с проектом, а таблицы бот создаёт при следующем запуске. В именах таблицы и столбцов используйте латинские буквы, цифры и «_».",
 };
 
 export function botDataCopy(locale: Locale | string | null | undefined): BotDataCopy {

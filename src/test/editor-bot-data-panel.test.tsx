@@ -239,6 +239,21 @@ describe("BotDataPanel", () => {
     expect(toast.error).toHaveBeenCalledWith("Give the table a name and at least one named column");
   });
 
+  it("explains that Cyrillic table and column names are not allowed", async () => {
+    const onSchemaChange = vi.fn(() => true);
+    renderPanel("owner", onSchemaChange);
+    fireEvent.click(await screen.findByRole("button", { name: "New table" }));
+    fireEvent.change(screen.getByLabelText("Table name"), { target: { value: "вееопоаое" } });
+    fireEvent.change(screen.getByLabelText("Column 1"), { target: { value: "врапрв" } });
+    fireEvent.click(screen.getByRole("button", { name: /Add column/ }));
+    fireEvent.change(screen.getByLabelText("Column 2"), { target: { value: "оеап" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save table" }));
+    expect(onSchemaChange).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith(
+      "Table and column names may contain only Latin letters, digits and «_»",
+    );
+  });
+
   it("edits the selected table schema", async () => {
     const onSchemaChange = vi.fn(() => true);
     renderPanel("owner", onSchemaChange);
