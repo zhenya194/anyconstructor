@@ -129,7 +129,7 @@ describe("email server", () => {
 
     await email.sendEmail({ to: "a@test", subject: "Hi", text: "Body" });
     expect(hoisted.sendMail).toHaveBeenCalledWith(
-      expect.objectContaining({ from: "AnyConstructor <no-reply@anyconstructor.local>" }),
+      expect.objectContaining({ from: "AnyConstructor <test@example.com>" }),
     );
   });
 
