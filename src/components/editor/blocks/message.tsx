@@ -115,10 +115,12 @@ export function MediaEditor({
     }
   };
   return (
-    <div className="space-y-2 rounded-lg border bg-card p-2">
-      <div className="flex items-center gap-1">
+    <div className="min-w-0 space-y-2 rounded-lg border bg-card p-2">
+      <div className="flex min-w-0 items-center gap-1">
         <ImagePlus className="h-4 w-4 shrink-0 text-muted-foreground" />
-        <span className="text-xs text-muted-foreground">{t.blocks.media.kind}</span>
+        <span className="min-w-0 truncate text-xs text-muted-foreground">
+          {t.blocks.media.kind}
+        </span>
         <div className="ml-auto flex items-center gap-1">
           <Select
             value={media.kind}
@@ -128,7 +130,7 @@ export function MediaEditor({
               })
             }
           >
-            <SelectTrigger className="w-32 text-xs">
+            <SelectTrigger className="w-28 shrink-0 text-xs">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -193,18 +195,18 @@ export function MediaEditor({
       )}
       {media.source === "file" && (
         <div className="space-y-1">
-          <div className="flex items-center gap-1">
+          <div className="flex min-w-0 items-center gap-1">
             <button
               type="button"
               disabled={busy}
               onClick={() => fileRef.current?.click()}
-              className="flex items-center gap-1.5 rounded-lg border border-dashed px-3 py-1.5 text-sm text-primary disabled:opacity-50"
+              className="flex shrink-0 items-center gap-1.5 rounded-lg border border-dashed px-3 py-1.5 text-sm text-primary disabled:opacity-50"
             >
               <Upload className="h-4 w-4" />{" "}
               {busy ? t.blocks.media.uploading : t.blocks.media.chooseFile}
             </button>
             {media.file && (
-              <span className="truncate text-xs text-muted-foreground">
+              <span className="min-w-0 truncate text-xs text-muted-foreground">
                 {t.blocks.media.fileAttached}: {media.name || media.file}
               </span>
             )}
@@ -260,10 +262,12 @@ export function MessageEditor({ b, upd }: BlockEditorProps<MessageBlock>) {
           })
         }
       />
-      <div className="space-y-2 rounded-lg border bg-card p-2">
-        <div className="flex items-center gap-1.5">
-          <span className="text-xs text-muted-foreground">{t.blocks.message.recipientsLabel}</span>
-          <div className="ml-auto">
+      <div className="min-w-0 space-y-2 rounded-lg border bg-card p-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <span className="min-w-0 truncate text-xs text-muted-foreground">
+            {t.blocks.message.recipientsLabel}
+          </span>
+          <div className="ml-auto min-w-0 max-w-full">
             <Select
               value={b.recipients === "all" ? "all" : "current"}
               onValueChange={(v) =>
@@ -281,7 +285,7 @@ export function MessageEditor({ b, upd }: BlockEditorProps<MessageBlock>) {
                 })
               }
             >
-              <SelectTrigger className="w-56 text-xs">
+              <SelectTrigger className="w-44 max-w-full text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -293,7 +297,7 @@ export function MessageEditor({ b, upd }: BlockEditorProps<MessageBlock>) {
         </div>
         {b.recipients === "all" && (
           <>
-            <div className="flex gap-2">
+            <div className="flex min-w-0 gap-2">
               <input
                 value={b.broadcastTable ?? ""}
                 placeholder={t.blocks.message.broadcastTablePlaceholder}
@@ -320,11 +324,13 @@ export function MessageEditor({ b, upd }: BlockEditorProps<MessageBlock>) {
           </>
         )}
       </div>
-      <div className="space-y-2 rounded-lg border bg-card p-2">
-        <div className="flex items-center gap-1">
+      <div className="min-w-0 space-y-2 rounded-lg border bg-card p-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-1">
           <Clock className="h-4 w-4 shrink-0 text-muted-foreground" />
-          <span className="text-xs text-muted-foreground">{t.blocks.message.scheduleLabel}</span>
-          <div className="ml-auto">
+          <span className="min-w-0 truncate text-xs text-muted-foreground">
+            {t.blocks.message.scheduleLabel}
+          </span>
+          <div className="ml-auto min-w-0 max-w-full">
             <Select
               value={b.schedule?.kind ?? "none"}
               onValueChange={(v) =>
@@ -354,7 +360,7 @@ export function MessageEditor({ b, upd }: BlockEditorProps<MessageBlock>) {
                 })
               }
             >
-              <SelectTrigger className="w-44 text-xs">
+              <SelectTrigger className="w-40 max-w-full text-xs">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -386,7 +392,7 @@ export function MessageEditor({ b, upd }: BlockEditorProps<MessageBlock>) {
                     })
                   }
                 >
-                  <SelectTrigger className="w-40 text-xs">
+                  <SelectTrigger className="w-40 max-w-full text-xs">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -466,12 +472,12 @@ export function ButtonsEditor({ b, upd }: BlockEditorProps<ButtonsBlock>) {
       />
       <div className="space-y-2">
         {b.buttons.map((btn, i) => (
-          <div key={i} className="space-y-1 rounded-lg border bg-card p-2">
-            <div className="flex items-center gap-1">
+          <div key={i} className="min-w-0 space-y-1 rounded-lg border bg-card p-2">
+            <div className="flex min-w-0 items-center gap-1">
               <input
                 value={btn.label}
                 placeholder={t.blocks.message.buttonTextPlaceholder}
-                className="w-full bg-transparent px-2 py-1.5 text-sm outline-none"
+                className="w-full min-w-0 bg-transparent px-2 py-1.5 text-sm outline-none"
                 onChange={(e) =>
                   upd((x) => {
                     if (x.type === "buttons") x.buttons[i]!.label = e.target.value;
@@ -489,7 +495,7 @@ export function ButtonsEditor({ b, upd }: BlockEditorProps<ButtonsBlock>) {
                 <X className="h-3.5 w-3.5" />
               </IconBtn>
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex min-w-0 items-center gap-1">
               <Select
                 value={btn.kind}
                 onValueChange={(v) =>
@@ -498,7 +504,7 @@ export function ButtonsEditor({ b, upd }: BlockEditorProps<ButtonsBlock>) {
                   })
                 }
               >
-                <SelectTrigger className="w-28 text-xs">
+                <SelectTrigger className="w-28 shrink-0 text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

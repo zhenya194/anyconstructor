@@ -29,12 +29,12 @@ export function PollEditor({ b, upd }: BlockEditorProps<PollBlock>) {
         {b.options.map((opt, i) => (
           <div
             key={i}
-            className="flex items-center rounded-lg border bg-card pr-1 focus-within:border-primary"
+            className="flex min-w-0 items-center rounded-lg border bg-card pr-1 focus-within:border-primary"
           >
             <input
               value={opt}
               placeholder={t.blocks.poll.optionPlaceholder(i + 1)}
-              className="w-full bg-transparent px-3 py-1.5 text-sm outline-none"
+              className="w-full min-w-0 bg-transparent px-3 py-1.5 text-sm outline-none"
               onChange={(e) =>
                 upd((x) => {
                   if (x.type === "poll") x.options[i] = e.target.value;
@@ -97,7 +97,7 @@ export function QuizEditor({ b, upd }: BlockEditorProps<QuizBlock>) {
         {b.options.map((opt, i) => (
           <div
             key={i}
-            className="flex items-center gap-1 rounded-lg border bg-card pr-1 focus-within:border-primary"
+            className="flex min-w-0 items-center gap-1 rounded-lg border bg-card pr-1 focus-within:border-primary"
           >
             <input
               type="radio"
@@ -114,7 +114,7 @@ export function QuizEditor({ b, upd }: BlockEditorProps<QuizBlock>) {
             <input
               value={opt}
               placeholder={t.blocks.poll.optionPlaceholder(i + 1)}
-              className="w-full bg-transparent px-2 py-1.5 text-sm outline-none"
+              className="w-full min-w-0 bg-transparent px-2 py-1.5 text-sm outline-none"
               onChange={(e) =>
                 upd((x) => {
                   if (x.type === "quiz") x.options[i] = e.target.value;

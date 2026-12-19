@@ -54,7 +54,7 @@ export function EmbedEditor({ b, upd }: BlockEditorProps<EmbedBlock>) {
       </div>
       <div>
         <p className="text-xs font-medium text-muted-foreground">{t.blocks.discord.embedColor}</p>
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2">
           <input
             type="color"
             value={b.color || "#5865f2"}
@@ -63,7 +63,7 @@ export function EmbedEditor({ b, upd }: BlockEditorProps<EmbedBlock>) {
                 if (x.type === "embed") x.color = normalizeHexColor(e.target.value);
               })
             }
-            className="h-9 w-10 cursor-pointer rounded border bg-transparent p-0.5"
+            className="h-9 w-10 shrink-0 cursor-pointer rounded border bg-transparent p-0.5"
           />
           <input
             value={b.color}
@@ -120,11 +120,11 @@ export function SelectMenuEditor({ b, upd }: BlockEditorProps<SelectMenuBlock>) 
           {t.blocks.selectMenu.optionsLabel(MAX_SELECT_OPTIONS)}
         </p>
         {b.options.map((opt, i) => (
-          <div key={i} className="flex items-center gap-1">
+          <div key={i} className="flex min-w-0 items-center gap-1">
             <input
               value={opt}
               placeholder={t.blocks.poll.optionPlaceholder(i + 1)}
-              className="w-full bg-transparent px-2 py-1.5 text-sm outline-none rounded-lg border focus:border-primary"
+              className="w-full min-w-0 rounded-lg border bg-transparent px-2 py-1.5 text-sm outline-none focus:border-primary"
               onChange={(e) =>
                 upd((x) => {
                   if (x.type === "select_menu") x.options[i] = e.target.value;

@@ -231,7 +231,7 @@ export function HttpRequestEditor({ b, upd }: BlockEditorProps<HttpRequestBlock>
   return (
     <div className="space-y-2">
       {!preset ? (
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2">
           <Select
             value={b.method}
             onValueChange={(v) =>
@@ -240,7 +240,7 @@ export function HttpRequestEditor({ b, upd }: BlockEditorProps<HttpRequestBlock>
               })
             }
           >
-            <SelectTrigger className="w-24">
+            <SelectTrigger className="w-24 shrink-0">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -341,11 +341,11 @@ export function HttpRequestEditor({ b, upd }: BlockEditorProps<HttpRequestBlock>
           )}
           <label className="block text-xs text-muted-foreground">{hr.headersLabel}</label>
           {headers.map((h, index) => (
-            <div key={index} className="flex items-center gap-2">
+            <div key={index} className="flex min-w-0 items-center gap-2">
               <input
                 value={h.name}
                 placeholder={hr.headerNamePlaceholder}
-                className={`${field} w-32 text-xs`}
+                className="w-24 min-w-0 shrink-0 rounded-lg border bg-card px-2 py-2 text-xs outline-none focus:border-primary"
                 onChange={(e) => setHeader(index, "name", e.target.value)}
               />
               <input
@@ -357,7 +357,7 @@ export function HttpRequestEditor({ b, upd }: BlockEditorProps<HttpRequestBlock>
               <button
                 type="button"
                 aria-label={hr.removeHeader}
-                className="text-muted-foreground"
+                className="shrink-0 text-muted-foreground"
                 onClick={() =>
                   upd((x) => {
                     if (x.type === "http_request")
@@ -408,7 +408,7 @@ export function GotoEditor({ b, upd }: BlockEditorProps<GotoBlock>) {
           value={b.command}
           placeholder={t.blocks.goto.commandPlaceholder}
           maxLength={32}
-          className="w-full bg-transparent px-1 py-2 text-sm outline-none"
+          className="w-full min-w-0 bg-transparent px-1 py-2 text-sm outline-none"
           onChange={(e) =>
             upd((x) => {
               if (x.type === "goto") x.command = normalizeCommand(e.target.value);
@@ -424,7 +424,7 @@ export function GotoEditor({ b, upd }: BlockEditorProps<GotoBlock>) {
 export function DelayEditor({ b, upd }: BlockEditorProps<DelayBlock>) {
   const { t } = useTranslation();
   return (
-    <label className="flex items-center gap-2 text-sm">
+    <label className="flex flex-wrap items-center gap-2 text-sm">
       {t.blocks.delay.wait}
       <input
         type="number"

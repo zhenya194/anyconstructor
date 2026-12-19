@@ -2,7 +2,7 @@ import type { Block, InitBlock } from "@/lib/flow";
 
 /** Input classes shared by the block editors' text fields. */
 export const field =
-  "w-full rounded-lg border bg-card px-3 py-2 text-sm outline-none focus:border-primary";
+  "w-full min-w-0 rounded-lg border bg-card px-3 py-2 text-sm outline-none focus:border-primary";
 
 /** How a block editor persists changes: mutate the shared flow copy. */
 export type BlockEditorUpd = (fn: (x: Block | InitBlock) => void) => void;

@@ -21,12 +21,12 @@ export function AdminEditor({ b, upd }: BlockEditorProps<AdminBlock>) {
           key={ai}
           className="space-y-2 rounded-lg border border-orange-500/40 bg-orange-500/[0.06] p-2"
         >
-          <div className="flex items-center gap-1">
+          <div className="flex min-w-0 items-center gap-1">
             <input
               value={a.userId}
               placeholder={t.blocks.admin.userIdPlaceholder}
               inputMode="numeric"
-              className="w-full rounded-md border bg-background px-2 py-1.5 text-sm outline-none focus:border-orange-500"
+              className="w-full min-w-0 rounded-md border bg-background px-2 py-1.5 text-sm outline-none focus:border-orange-500"
               onChange={(e) =>
                 upd((x) => {
                   if (x.type === "admin") x.admins[ai]!.userId = normalizeUserId(e.target.value);
@@ -94,9 +94,9 @@ export function AdminEditor({ b, upd }: BlockEditorProps<AdminBlock>) {
 export function AdminIfEditor({ b, upd }: BlockEditorProps<AdminIfBlock>) {
   const { t } = useTranslation();
   return (
-    <div className="flex items-center px-3" style={{ height: ADMIN_IF_SETTINGS_H }}>
-      <label className="flex items-center gap-2 text-xs text-muted-foreground">
-        {t.blocks.admin.requiresPerm}
+    <div className="flex min-w-0 items-center px-3" style={{ height: ADMIN_IF_SETTINGS_H }}>
+      <label className="flex min-w-0 flex-1 items-center gap-2 text-xs text-muted-foreground">
+        <span className="min-w-0 truncate">{t.blocks.admin.requiresPerm}</span>
         <select
           value={b.permission}
           onChange={(e) =>
@@ -104,7 +104,7 @@ export function AdminIfEditor({ b, upd }: BlockEditorProps<AdminIfBlock>) {
               if (x.type === "admin_if") x.permission = e.target.value as AdminPermission;
             })
           }
-          className="rounded-md border bg-background px-2 py-1 text-sm outline-none focus:border-orange-500"
+          className="min-w-0 flex-1 rounded-md border bg-background px-2 py-1 text-sm outline-none focus:border-orange-500"
         >
           {ADMIN_PERMISSION_KEYS.map((key) => (
             <option key={key} value={key}>
