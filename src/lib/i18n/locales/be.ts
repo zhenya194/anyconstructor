@@ -767,6 +767,12 @@ export const be: Translation = {
     languageHint: "Мова інтэрфейсу праграмы.",
     saveLanguage: "Захаваць мову",
     languageSaved: "Мова захавана",
+    notificationsSection: "Апавяшчэнні",
+    notificationsHint: "Якія лісты дасылаць на вашу пошту.",
+    botDownEmailLabel: "Ліст пра падзенне бота",
+    botDownEmailHint: "Паведамляць на пошту, калі бот на хасцінгу спыніўся з памылкай.",
+    saveNotifications: "Захаваць апавяшчэнні",
+    notificationsSaved: "Налады апавяшчэнняў захаваны",
     dangerZone: "Небяспечная зона",
     dangerHint: "Выдаленне акаўнта незваротнае: боты, шаблоны, пошта і сесіі знікнуць назаўсёды.",
     deleteAccount: "Выдаліць акаўнт",
@@ -816,8 +822,8 @@ export const be: Translation = {
     inviteBody: (inviterName, botName) =>
       `${inviterName} запрасіў вас далучыцца да праекта-бота «${botName}» на AnyConstructor як суаўтар. Націсніце кнопку ніжэй, каб прыняць запрашэнне.`,
     botDownSubject: (botName) => `Бот «${botName}» спыніўся`,
-    botDownBody: (botName, reason, link) =>
-      `Бот «${botName}» на AnyConstructor нечакана спыніўся.\n\nПрычына:\n${reason}\n\nАдкрыйце праект, каб прагледзець журнал і зноў запусціць бота:\n${link}`,
+    botDownBody: (botName, reason, link, settingsLink) =>
+      `Бот «${botName}» на AnyConstructor нечакана спыніўся.\n\nПрычына:\n${reason}\n\nАдкрыйце праект, каб прагледзець журнал і зноў запусціць бота:\n${link}\n\nАдключыць такія лісты можна ў наладах апавяшчэнняў:\n${settingsLink}`,
   },
   mail: {
     title: "Пошта",

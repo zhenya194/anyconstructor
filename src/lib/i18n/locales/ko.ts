@@ -761,6 +761,12 @@ export const ko: Translation = {
     languageHint: "애플리케이션 인터페이스 언어입니다.",
     saveLanguage: "언어 저장",
     languageSaved: "언어가 저장되었습니다",
+    notificationsSection: "알림",
+    notificationsHint: "내 주소로 보낼 이메일 종류입니다.",
+    botDownEmailLabel: "봇 중지 이메일",
+    botDownEmailHint: "호스팅된 봇이 오류로 중지되면 이메일로 알립니다.",
+    saveNotifications: "알림 저장",
+    notificationsSaved: "알림 설정이 저장되었습니다",
     dangerZone: "위험 구역",
     dangerHint: "계정 삭제는 영구적입니다: 봇, 템플릿, 메일, 세션이 영원히 사라집니다.",
     deleteAccount: "계정 삭제",
@@ -809,8 +815,8 @@ export const ko: Translation = {
     inviteBody: (inviterName, botName) =>
       `${inviterName}님이 AnyConstructor의 프로젝트 봇 “${botName}”에 공동 작성자로 초대했습니다. 초대를 수락하려면 아래 버튼을 클릭하세요.`,
     botDownSubject: (botName) => `봇 “${botName}”이(가) 중지되었습니다`,
-    botDownBody: (botName, reason, link) =>
-      `AnyConstructor의 봇 “${botName}”이(가) 예기치 않게 중지되었습니다.\n\n이유:\n${reason}\n\n프로젝트를 열어 로그를 확인하고 봇을 다시 시작하세요:\n${link}`,
+    botDownBody: (botName, reason, link, settingsLink) =>
+      `AnyConstructor의 봇 “${botName}”이(가) 예기치 않게 중지되었습니다.\n\n이유:\n${reason}\n\n프로젝트를 열어 로그를 확인하고 봇을 다시 시작하세요:\n${link}\n\n이 이메일은 알림 설정에서 끌 수 있습니다:\n${settingsLink}`,
   },
   mail: {
     title: "메일",

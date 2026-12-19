@@ -265,6 +265,12 @@ export interface Translation {
     languageHint: string;
     saveLanguage: string;
     languageSaved: string;
+    notificationsSection: string;
+    notificationsHint: string;
+    botDownEmailLabel: string;
+    botDownEmailHint: string;
+    saveNotifications: string;
+    notificationsSaved: string;
     dangerZone: string;
     dangerHint: string;
     deleteAccount: string;
@@ -308,7 +314,7 @@ export interface Translation {
     inviteSubject: string;
     inviteBody: (inviterName: string, botName: string) => string;
     botDownSubject: (botName: string) => string;
-    botDownBody: (botName: string, reason: string, link: string) => string;
+    botDownBody: (botName: string, reason: string, link: string, settingsLink: string) => string;
   };
   mail: {
     title: string;

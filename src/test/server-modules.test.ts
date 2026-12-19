@@ -99,6 +99,28 @@ describe("hosting mail copy", () => {
     expect(hostingMail(undefined, "unhealthy", "Helper", "detail", "link").text).toContain(
       "detail",
     );
+    expect(hostingMail(undefined, "unhealthy", "Helper", "detail", "link").text).not.toContain(
+      "notification settings",
+    );
+
+    const withSettings = hostingMail(
+      "en",
+      "unhealthy",
+      "Helper",
+      "boom",
+      "https://a.test/bot",
+      "https://a.test/account#notifications",
+    );
+    expect(withSettings.text).toContain("https://a.test/account#notifications");
+    const ruWithSettings = hostingMail(
+      "ru",
+      "recovered",
+      "Помощник",
+      "boom",
+      "https://a.test/bot",
+      "https://a.test/account#notifications",
+    );
+    expect(ruWithSettings.text).toContain("Отключить такие письма");
   });
 });
 

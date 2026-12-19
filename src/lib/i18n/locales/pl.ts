@@ -778,6 +778,12 @@ export const pl: Translation = {
     languageHint: "Język interfejsu aplikacji.",
     saveLanguage: "Zapisz język",
     languageSaved: "Język zapisany",
+    notificationsSection: "Powiadomienia",
+    notificationsHint: "Które e-maile wysyłamy na Twój adres.",
+    botDownEmailLabel: "E-mail o awarii bota",
+    botDownEmailHint: "Wysyłaj e-mail, gdy hostowany bot zatrzyma się z błędem.",
+    saveNotifications: "Zapisz powiadomienia",
+    notificationsSaved: "Ustawienia powiadomień zapisane",
     dangerZone: "Strefa niebezpieczna",
     dangerHint:
       "Usunięcie konta jest nieodwracalne: boty, szablony, poczta i sesje znikną na zawsze.",
@@ -828,8 +834,8 @@ export const pl: Translation = {
     inviteBody: (inviterName, botName) =>
       `${inviterName} zaprosił Cię do projektu-bota „${botName}” w AnyConstructor jako współautora. Kliknij przycisk poniżej, aby przyjąć zaproszenie.`,
     botDownSubject: (botName) => `Bot „${botName}” zatrzymał się`,
-    botDownBody: (botName, reason, link) =>
-      `Bot „${botName}” w AnyConstructor zatrzymał się niespodziewanie.\n\nPowód:\n${reason}\n\nOtwórz projekt, aby przejrzeć log i uruchomić bota ponownie:\n${link}`,
+    botDownBody: (botName, reason, link, settingsLink) =>
+      `Bot „${botName}” w AnyConstructor zatrzymał się niespodziewanie.\n\nPowód:\n${reason}\n\nOtwórz projekt, aby przejrzeć log i uruchomić bota ponownie:\n${link}\n\nTe e-maile możesz wyłączyć w ustawieniach powiadomień:\n${settingsLink}`,
   },
   mail: {
     title: "Poczta",

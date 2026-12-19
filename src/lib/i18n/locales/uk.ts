@@ -774,6 +774,12 @@ export const uk: Translation = {
     languageHint: "Мова інтерфейсу застосунку.",
     saveLanguage: "Зберегти мову",
     languageSaved: "Мову збережено",
+    notificationsSection: "Сповіщення",
+    notificationsHint: "Які листи надсилати на вашу пошту.",
+    botDownEmailLabel: "Лист про падіння бота",
+    botDownEmailHint: "Повідомляти на пошту, коли бот на хостингу зупинився з помилкою.",
+    saveNotifications: "Зберегти сповіщення",
+    notificationsSaved: "Налаштування сповіщень збережено",
     dangerZone: "Небезпечна зона",
     dangerHint: "Видалення акаунту незворотне: боти, шаблони, листи та сесії зникнуть назавжди.",
     deleteAccount: "Видалити акаунт",
@@ -823,8 +829,8 @@ export const uk: Translation = {
     inviteBody: (inviterName, botName) =>
       `${inviterName} запросив(-ла) вас приєднатися до проєкту-бота «${botName}» у AnyConstructor як співавтор. Натисніть кнопку нижче, щоб прийняти запрошення.`,
     botDownSubject: (botName) => `Бот «${botName}» зупинився`,
-    botDownBody: (botName, reason, link) =>
-      `Бот «${botName}» на AnyConstructor несподівано зупинився.\n\nПричина:\n${reason}\n\nВідкрийте проєкт, щоб переглянути журнал і запустити бота знову:\n${link}`,
+    botDownBody: (botName, reason, link, settingsLink) =>
+      `Бот «${botName}» на AnyConstructor несподівано зупинився.\n\nПричина:\n${reason}\n\nВідкрийте проєкт, щоб переглянути журнал і запустити бота знову:\n${link}\n\nВимкнути такі листи можна в налаштуваннях сповіщень:\n${settingsLink}`,
   },
   mail: {
     title: "Пошта",

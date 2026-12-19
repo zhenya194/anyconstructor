@@ -777,6 +777,12 @@ export const tr: Translation = {
     languageHint: "Uygulama arayüzü dili.",
     saveLanguage: "Dili kaydet",
     languageSaved: "Dil kaydedildi",
+    notificationsSection: "Bildirimler",
+    notificationsHint: "Adresinize hangi e-postaları gönderiyoruz.",
+    botDownEmailLabel: "Bot çökme e-postası",
+    botDownEmailHint: "Barındırılan bot hata ile durduğunda e-posta gönder.",
+    saveNotifications: "Bildirimleri kaydet",
+    notificationsSaved: "Bildirim ayarları kaydedildi",
     dangerZone: "Tehlikeli bölge",
     dangerHint:
       "Hesabınızı silmek kalıcıdır: botlar, şablonlar, postalar ve oturumlar sonsuza kadar silinir.",
@@ -827,8 +833,8 @@ export const tr: Translation = {
     inviteBody: (inviterName, botName) =>
       `${inviterName} sizi AnyConstructor'da “${botName}” proje-botuna ortak yazar olarak katılmaya davet etti. Daveti kabul etmek için aşağıdaki düğmeye tıklayın.`,
     botDownSubject: (botName) => `“${botName}” botu durdu`,
-    botDownBody: (botName, reason, link) =>
-      `AnyConstructor'daki “${botName}” botu beklenmedik şekilde durdu.\n\nNeden:\n${reason}\n\nGünlüğü incelemek ve botu yeniden başlatmak için projeyi açın:\n${link}`,
+    botDownBody: (botName, reason, link, settingsLink) =>
+      `AnyConstructor'daki “${botName}” botu beklenmedik şekilde durdu.\n\nNeden:\n${reason}\n\nGünlüğü incelemek ve botu yeniden başlatmak için projeyi açın:\n${link}\n\nBu e-postaları bildirim ayarlarından kapatabilirsiniz:\n${settingsLink}`,
   },
   mail: {
     title: "Posta",

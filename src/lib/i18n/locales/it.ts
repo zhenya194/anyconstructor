@@ -779,6 +779,12 @@ export const it: Translation = {
     languageHint: "Lingua dell'interfaccia dell'applicazione.",
     saveLanguage: "Salva lingua",
     languageSaved: "Lingua salvata",
+    notificationsSection: "Notifiche",
+    notificationsHint: "Quali email inviamo al tuo indirizzo.",
+    botDownEmailLabel: "Email per arresto del bot",
+    botDownEmailHint: "Avvisami via email quando un bot ospitato si ferma con un errore.",
+    saveNotifications: "Salva notifiche",
+    notificationsSaved: "Impostazioni delle notifiche salvate",
     dangerZone: "Zona pericolosa",
     dangerHint:
       "Eliminare l'account è definitivo: bot, modelli, messaggi e sessioni spariranno per sempre.",
@@ -829,8 +835,8 @@ export const it: Translation = {
     inviteBody: (inviterName, botName) =>
       `${inviterName} ti ha invitato a partecipare al progetto-bot «${botName}» su AnyConstructor come coautore. Clicca il pulsante qui sotto per accettare l'invito.`,
     botDownSubject: (botName) => `Il bot «${botName}» si è fermato`,
-    botDownBody: (botName, reason, link) =>
-      `Il bot «${botName}» su AnyConstructor si è fermato inaspettatamente.\n\nMotivo:\n${reason}\n\nApri il progetto per consultare il log e avviare di nuovo il bot:\n${link}`,
+    botDownBody: (botName, reason, link, settingsLink) =>
+      `Il bot «${botName}» su AnyConstructor si è fermato inaspettatamente.\n\nMotivo:\n${reason}\n\nApri il progetto per consultare il log e avviare di nuovo il bot:\n${link}\n\nPuoi disattivare queste email nelle impostazioni delle notifiche:\n${settingsLink}`,
   },
   mail: {
     title: "Posta",

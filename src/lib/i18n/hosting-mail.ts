@@ -9,37 +9,49 @@ export type HostingMailKind = "unhealthy" | "recovered";
 
 type Copy = {
   subject: (bot: string) => string;
-  body: (bot: string, detail: string, link: string) => string;
+  body: (bot: string, detail: string, link: string, settingsLink: string) => string;
 };
 
 const EN: Record<HostingMailKind, Copy> = {
   unhealthy: {
     subject: (bot) => `Bot "${bot}" is not responding`,
-    body: (bot, detail, link) =>
+    body: (bot, detail, link, settingsLink) =>
       `The health check for bot "${bot}" kept failing, so hosting is restarting it.\n\n` +
       `Last error:\n${detail}\n\nBot page: ${link}\n\n` +
-      `If restarts do not help, open the bot page and check its logs.`,
+      `If restarts do not help, open the bot page and check its logs.` +
+      (settingsLink
+        ? `\n\nYou can turn off these emails in your notification settings:\n${settingsLink}`
+        : ""),
   },
   recovered: {
     subject: (bot) => `Bot "${bot}" is running again`,
-    body: (bot, _detail, link) =>
+    body: (bot, _detail, link, settingsLink) =>
       `The health check for bot "${bot}" is passing again — the bot is back online.\n\n` +
-      `Bot page: ${link}`,
+      `Bot page: ${link}` +
+      (settingsLink
+        ? `\n\nYou can turn off these emails in your notification settings:\n${settingsLink}`
+        : ""),
   },
 };
 
 const RU: Record<HostingMailKind, Copy> = {
   unhealthy: {
     subject: (bot) => `Бот «${bot}» не отвечает`,
-    body: (bot, detail, link) =>
+    body: (bot, detail, link, settingsLink) =>
       `Проверка работоспособности бота «${bot}» несколько раз подряд завершилась ошибкой — хостинг перезапускает его.\n\n` +
       `Последняя ошибка:\n${detail}\n\nСтраница бота: ${link}\n\n` +
-      `Если перезапуски не помогают, откройте страницу бота и посмотрите логи.`,
+      `Если перезапуски не помогают, откройте страницу бота и посмотрите логи.` +
+      (settingsLink
+        ? `\n\nОтключить такие письма можно в настройках уведомлений:\n${settingsLink}`
+        : ""),
   },
   recovered: {
     subject: (bot) => `Бот «${bot}» снова работает`,
-    body: (bot, _detail, link) =>
-      `Проверка работоспособности бота «${bot}» снова проходит — бот онлайн.\n\nСтраница бота: ${link}`,
+    body: (bot, _detail, link, settingsLink) =>
+      `Проверка работоспособности бота «${bot}» снова проходит — бот онлайн.\n\nСтраница бота: ${link}` +
+      (settingsLink
+        ? `\n\nОтключить такие письма можно в настройках уведомлений:\n${settingsLink}`
+        : ""),
   },
 };
 
@@ -49,8 +61,12 @@ export function hostingMail(
   botName: string,
   detail: string,
   link: string,
+  settingsLink = "",
 ): { subject: string; text: string } {
   const table = locale === "ru" ? RU : EN;
   const copy = table[kind];
-  return { subject: copy.subject(botName), text: copy.body(botName, detail || "—", link) };
+  return {
+    subject: copy.subject(botName),
+    text: copy.body(botName, detail || "—", link, settingsLink),
+  };
 }

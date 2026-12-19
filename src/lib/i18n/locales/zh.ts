@@ -746,6 +746,12 @@ export const zh: Translation = {
     languageHint: "应用界面语言。",
     saveLanguage: "保存语言",
     languageSaved: "语言已保存",
+    notificationsSection: "通知",
+    notificationsHint: "向您的地址发送哪些邮件。",
+    botDownEmailLabel: "机器人崩溃邮件",
+    botDownEmailHint: "托管的机器人因错误停止时发送邮件。",
+    saveNotifications: "保存通知设置",
+    notificationsSaved: "通知设置已保存",
     dangerZone: "危险区域",
     dangerHint: "删除账户后无法恢复：机器人、模板、邮件和会话将永久删除。",
     deleteAccount: "删除账户",
@@ -794,8 +800,8 @@ export const zh: Translation = {
     inviteBody: (inviterName, botName) =>
       `${inviterName} 邀请你作为协作者加入 AnyConstructor 上的机器人项目「${botName}」。点击下方按钮接受邀请。`,
     botDownSubject: (botName) => `机器人「${botName}」已停止`,
-    botDownBody: (botName, reason, link) =>
-      `AnyConstructor 上的机器人「${botName}」意外停止。\n\n原因：\n${reason}\n\n打开项目查看日志并重启机器人：\n${link}`,
+    botDownBody: (botName, reason, link, settingsLink) =>
+      `AnyConstructor 上的机器人「${botName}」意外停止。\n\n原因：\n${reason}\n\n打开项目查看日志并重启机器人：\n${link}\n\n您可以在通知设置中关闭这些邮件：\n${settingsLink}`,
   },
   mail: {
     title: "邮件",

@@ -769,6 +769,12 @@ export const en: Translation = {
     languageHint: "Application interface language.",
     saveLanguage: "Save language",
     languageSaved: "Language saved",
+    notificationsSection: "Notifications",
+    notificationsHint: "Which emails we send to your address.",
+    botDownEmailLabel: "Bot crash email",
+    botDownEmailHint: "Email me when a hosted bot stops with an error.",
+    saveNotifications: "Save notifications",
+    notificationsSaved: "Notification settings saved",
     dangerZone: "Danger zone",
     dangerHint:
       "Deleting your account is permanent: bots, templates, mail and sessions will be gone forever.",
@@ -819,8 +825,8 @@ export const en: Translation = {
     inviteBody: (inviterName, botName) =>
       `${inviterName} invited you to join the project-bot “${botName}” on AnyConstructor as a co-author. Click the button below to accept the invitation.`,
     botDownSubject: (botName) => `The bot “${botName}” stopped`,
-    botDownBody: (botName, reason, link) =>
-      `The bot “${botName}” on AnyConstructor stopped unexpectedly.\n\nReason:\n${reason}\n\nOpen the project to review the log and start the bot again:\n${link}`,
+    botDownBody: (botName, reason, link, settingsLink) =>
+      `The bot “${botName}” on AnyConstructor stopped unexpectedly.\n\nReason:\n${reason}\n\nOpen the project to review the log and start the bot again:\n${link}\n\nYou can turn off these emails in your notification settings:\n${settingsLink}`,
   },
   mail: {
     title: "Mail",

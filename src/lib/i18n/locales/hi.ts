@@ -771,6 +771,12 @@ export const hi: Translation = {
     languageHint: "एप्लिकेशन इंटरफ़ेस की भाषा।",
     saveLanguage: "भाषा सहेजें",
     languageSaved: "भाषा सहेजी गई",
+    notificationsSection: "सूचनाएँ",
+    notificationsHint: "आपके पते पर कौन से ईमेल भेजे जाते हैं।",
+    botDownEmailLabel: "बॉट क्रैश ईमेल",
+    botDownEmailHint: "होस्ट किया गया बॉट त्रुटि के साथ रुकने पर ईमेल भेजें।",
+    saveNotifications: "सूचनाएँ सहेजें",
+    notificationsSaved: "सूचना सेटिंग्स सहेजी गईं",
     dangerZone: "खतरे का क्षेत्र",
     dangerHint: "खाता हटाना स्थायी है: बॉट, टेम्पलेट, मेल और सत्र हमेशा के लिए चले जाएँगे।",
     deleteAccount: "खाता हटाएँ",
@@ -820,8 +826,8 @@ export const hi: Translation = {
     inviteBody: (inviterName, botName) =>
       `${inviterName} ने आपको AnyConstructor पर प्रोजेक्ट-बॉट “${botName}” में सह-लेखक के रूप में आमंत्रित किया है। आमंत्रण स्वीकार करने के लिए नीचे बटन पर क्लिक करें।`,
     botDownSubject: (botName) => `बॉट “${botName}” रुक गया`,
-    botDownBody: (botName, reason, link) =>
-      `AnyConstructor पर बॉट “${botName}” अचानक रुक गया।\n\nकारण:\n${reason}\n\nलॉग देखने और बॉट फिर शुरू करने के लिए प्रोजेक्ट खोलें:\n${link}`,
+    botDownBody: (botName, reason, link, settingsLink) =>
+      `AnyConstructor पर बॉट “${botName}” अचानक रुक गया।\n\nकारण:\n${reason}\n\nलॉग देखने और बॉट फिर शुरू करने के लिए प्रोजेक्ट खोलें:\n${link}\n\nआप इन ईमेल को नोटिफिकेशन सेटिंग्स में बंद कर सकते हैं:\n${settingsLink}`,
   },
   mail: {
     title: "मेल",

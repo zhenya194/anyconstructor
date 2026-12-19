@@ -787,6 +787,12 @@ export const fr: Translation = {
     languageHint: "Langue de l'interface de l'application.",
     saveLanguage: "Enregistrer la langue",
     languageSaved: "Langue enregistrée",
+    notificationsSection: "Notifications",
+    notificationsHint: "Quels e-mails nous envoyons à votre adresse.",
+    botDownEmailLabel: "E-mail en cas de plantage du bot",
+    botDownEmailHint: "M'envoyer un e-mail lorsqu'un bot hébergé s'arrête avec une erreur.",
+    saveNotifications: "Enregistrer les notifications",
+    notificationsSaved: "Paramètres de notification enregistrés",
     dangerZone: "Zone dangereuse",
     dangerHint:
       "La suppression du compte est définitive : bots, modèles, messages et sessions disparaîtront pour toujours.",
@@ -838,8 +844,8 @@ export const fr: Translation = {
     inviteBody: (inviterName, botName) =>
       `${inviterName} vous a invité à rejoindre le projet-bot « ${botName} » sur AnyConstructor en tant que coauteur. Cliquez sur le bouton ci-dessous pour accepter l'invitation.`,
     botDownSubject: (botName) => `Le bot « ${botName} » s'est arrêté`,
-    botDownBody: (botName, reason, link) =>
-      `Le bot « ${botName} » sur AnyConstructor s'est arrêté de manière inattendue.\n\nRaison :\n${reason}\n\nOuvrez le projet pour consulter le journal et relancer le bot :\n${link}`,
+    botDownBody: (botName, reason, link, settingsLink) =>
+      `Le bot « ${botName} » sur AnyConstructor s'est arrêté de manière inattendue.\n\nRaison :\n${reason}\n\nOuvrez le projet pour consulter le journal et relancer le bot :\n${link}\n\nVous pouvez désactiver ces e-mails dans les paramètres de notification :\n${settingsLink}`,
   },
   mail: {
     title: "Courrier",

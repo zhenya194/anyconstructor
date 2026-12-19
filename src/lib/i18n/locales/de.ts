@@ -794,6 +794,12 @@ export const de: Translation = {
     languageHint: "Sprache der Anwendungsoberfläche.",
     saveLanguage: "Sprache speichern",
     languageSaved: "Sprache gespeichert",
+    notificationsSection: "Benachrichtigungen",
+    notificationsHint: "Welche E-Mails wir an Ihre Adresse senden.",
+    botDownEmailLabel: "E-Mail bei Bot-Absturz",
+    botDownEmailHint: "E-Mail senden, wenn ein gehosteter Bot mit einem Fehler stoppt.",
+    saveNotifications: "Benachrichtigungen speichern",
+    notificationsSaved: "Benachrichtigungseinstellungen gespeichert",
     dangerZone: "Gefahrenzone",
     dangerHint:
       "Das Löschen des Kontos ist endgültig: Bots, Vorlagen, Nachrichten und Sitzungen verschwinden für immer.",
@@ -845,8 +851,8 @@ export const de: Translation = {
     inviteBody: (inviterName, botName) =>
       `${inviterName} hat Sie eingeladen, dem Projekt-Bot „${botName}“ auf AnyConstructor als Mitautor beizutreten. Klicken Sie auf die Schaltfläche unten, um die Einladung anzunehmen.`,
     botDownSubject: (botName) => `Bot „${botName}“ wurde angehalten`,
-    botDownBody: (botName, reason, link) =>
-      `Der Bot „${botName}“ auf AnyConstructor wurde unerwartet beendet.\n\nGrund:\n${reason}\n\nÖffnen Sie das Projekt, um das Protokoll zu prüfen und den Bot neu zu starten:\n${link}`,
+    botDownBody: (botName, reason, link, settingsLink) =>
+      `Der Bot „${botName}“ auf AnyConstructor wurde unerwartet beendet.\n\nGrund:\n${reason}\n\nÖffnen Sie das Projekt, um das Protokoll zu prüfen und den Bot neu zu starten:\n${link}\n\nSie können diese E-Mails in Ihren Benachrichtigungseinstellungen deaktivieren:\n${settingsLink}`,
   },
   mail: {
     title: "Posteingang",

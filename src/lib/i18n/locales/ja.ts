@@ -773,6 +773,12 @@ export const ja: Translation = {
     languageHint: "アプリの表示言語です。",
     saveLanguage: "言語を保存",
     languageSaved: "言語を保存しました",
+    notificationsSection: "通知",
+    notificationsHint: "あなたのアドレスに送るメールの種類です。",
+    botDownEmailLabel: "ボット停止メール",
+    botDownEmailHint: "ホスト中のボットがエラーで停止したときにメールで通知します。",
+    saveNotifications: "通知を保存",
+    notificationsSaved: "通知設定を保存しました",
     dangerZone: "危険な操作",
     dangerHint:
       "アカウントの削除は取り消せません。ボット、テンプレート、メール、セッションは完全に削除されます。",
@@ -824,8 +830,8 @@ export const ja: Translation = {
     inviteBody: (inviterName, botName) =>
       `${inviterName} さんが AnyConstructor のボットプロジェクト「${botName}」に共同編集者として招待しています。下のボタンを押して招待を承認してください。`,
     botDownSubject: (botName) => `ボット「${botName}」が停止しました`,
-    botDownBody: (botName, reason, link) =>
-      `AnyConstructor のボット「${botName}」が予期せず停止しました。\n\n理由：\n${reason}\n\nプロジェクトを開いてログを確認し、ボットを再起動してください：\n${link}`,
+    botDownBody: (botName, reason, link, settingsLink) =>
+      `AnyConstructor のボット「${botName}」が予期せず停止しました。\n\n理由：\n${reason}\n\nプロジェクトを開いてログを確認し、ボットを再起動してください：\n${link}\n\nこれらのメールは通知設定でオフにできます：\n${settingsLink}`,
   },
   mail: {
     title: "メール",

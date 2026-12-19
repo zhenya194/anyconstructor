@@ -768,6 +768,12 @@ export const ru: Translation = {
     languageHint: "Язык интерфейса приложения.",
     saveLanguage: "Сохранить язык",
     languageSaved: "Язык сохранён",
+    notificationsSection: "Уведомления",
+    notificationsHint: "Какие письма присылать на вашу почту.",
+    botDownEmailLabel: "Письмо о падении бота",
+    botDownEmailHint: "Сообщать на почту, когда бот на хостинге остановился с ошибкой.",
+    saveNotifications: "Сохранить уведомления",
+    notificationsSaved: "Настройки уведомлений сохранены",
     dangerZone: "Опасная зона",
     dangerHint: "Удаление аккаунта необратимо: боты, шаблоны, письма и сессии исчезнут навсегда.",
     deleteAccount: "Удалить аккаунт",
@@ -817,8 +823,8 @@ export const ru: Translation = {
     inviteBody: (inviterName, botName) =>
       `${inviterName} пригласил(а) вас присоединиться к проекту-боту «${botName}» в AnyConstructor в качестве соавтора. Нажмите кнопку ниже, чтобы принять приглашение.`,
     botDownSubject: (botName) => `Бот «${botName}» остановился`,
-    botDownBody: (botName, reason, link) =>
-      `Бот «${botName}» на AnyConstructor неожиданно остановился.\n\nПричина:\n${reason}\n\nОткройте проект, чтобы посмотреть логи и запустить бота снова:\n${link}`,
+    botDownBody: (botName, reason, link, settingsLink) =>
+      `Бот «${botName}» на AnyConstructor неожиданно остановился.\n\nПричина:\n${reason}\n\nОткройте проект, чтобы посмотреть логи и запустить бота снова:\n${link}\n\nОтключить такие письма можно в настройках уведомлений:\n${settingsLink}`,
   },
   mail: {
     title: "Почта",
