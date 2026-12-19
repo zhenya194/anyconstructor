@@ -165,6 +165,16 @@ describe("users, passwords and administrator directory", () => {
     expect(db.getUserLocale("missing")).toBeNull();
   });
 
+  it("defaults bot crash emails to on and stores the user preference", () => {
+    const user = db.createUser(uniqueEmail("notify"), "password-123", null);
+    expect(db.getUserBotDownEmail(user.id)).toBe(true);
+    db.updateUserBotDownEmail(user.id, false);
+    expect(db.getUserBotDownEmail(user.id)).toBe(false);
+    db.updateUserBotDownEmail(user.id, true);
+    expect(db.getUserBotDownEmail(user.id)).toBe(true);
+    expect(db.getUserBotDownEmail("missing")).toBe(true);
+  });
+
   it("deletes accounts and reports missing ones", () => {
     const user = makeUser();
     db.deleteUserAccount(user.id);

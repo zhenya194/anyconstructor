@@ -482,6 +482,9 @@ const MIGRATIONS: string[] = [
   CREATE INDEX IF NOT EXISTS idx_template_reviews_template
     ON template_reviews(template_id, updated_at);
   `,
+  `
+  ALTER TABLE users ADD COLUMN notify_bot_down INTEGER NOT NULL DEFAULT 1;
+  `,
 ];
 
 /**
@@ -875,6 +878,17 @@ export function updateUserName(userId: string, displayName: string | null): void
 
 export function updateUserLocale(userId: string, locale: string | null): void {
   db.prepare("UPDATE users SET locale = ? WHERE id = ?").run(locale, userId);
+}
+
+/** Email alert preference for bot crashes; enabled by default. */
+export function getUserBotDownEmail(userId: string): boolean {
+  const row = db.prepare("SELECT notify_bot_down FROM users WHERE id = ?").get(userId) as
+    { notify_bot_down: number } | undefined;
+  return row ? row.notify_bot_down !== 0 : true;
+}
+
+export function updateUserBotDownEmail(userId: string, enabled: boolean): void {
+  db.prepare("UPDATE users SET notify_bot_down = ? WHERE id = ?").run(enabled ? 1 : 0, userId);
 }
 
 export function getUserLocale(userId: string): string | null {
