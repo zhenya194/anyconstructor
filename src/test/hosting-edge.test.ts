@@ -18,6 +18,7 @@ const hoisted = vi.hoisted(() => ({
       email: "a@b.test",
     })),
     getUserLocale: vi.fn<(id: string) => string>(() => "en"),
+    getUserBotDownEmail: vi.fn<(id: string) => boolean>(() => true),
     getBotHosting: vi.fn(),
     readBotHostingLogTail: vi.fn(() => ""),
     deleteBotHostingLogs: vi.fn(),
@@ -259,6 +260,7 @@ beforeEach(async () => {
   hoisted.mediaAssetsForFlow.mockResolvedValue({ files: {}, missing: [] });
   hoisted.db.getUserById.mockReturnValue({ id: "u1", email: "a@b.test" });
   hoisted.db.getUserLocale.mockReturnValue("en");
+  hoisted.db.getUserBotDownEmail.mockReturnValue(true);
   hoisted.db.listBotHostings.mockReturnValue([]);
   hoisted.db.getBotHosting.mockReturnValue(null);
   hoisted.db.readBotHostingLogTail.mockReturnValue("");

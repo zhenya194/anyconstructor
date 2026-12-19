@@ -361,21 +361,24 @@ async function notifyBotDown(
     const { mailStrings } = await import("./i18n/server-mail");
     const mails = mailStrings(storedContentLocale(db.getUserLocale(user.id)));
     const path = `/bots/${botId}`;
+    const settingsPath = "/account#notifications";
     const detail = reason.trim().slice(-1200) || "—";
     const subject = mails.botDownSubject(entry.botName);
     db.createMail(
       entry.userId,
       subject,
-      mails.botDownBody(entry.botName, detail, path),
+      mails.botDownBody(entry.botName, detail, path, settingsPath),
       "hosting",
       JSON.stringify({ botId }),
     );
+    if (!db.getUserBotDownEmail(user.id)) return;
     if (!claimAlertEmailSlot(botId)) return;
     const { sendEmail } = await import("./email.server");
+    const base = appBaseUrlSafe();
     await sendEmail({
       to: user.email,
       subject,
-      text: mails.botDownBody(entry.botName, detail, `${appBaseUrlSafe()}${path}`),
+      text: mails.botDownBody(entry.botName, detail, `${base}${path}`, `${base}${settingsPath}`),
     });
   } catch (err) {
     log.error("Failed to notify the owner about a stopped bot", { err, botId });
@@ -403,14 +406,17 @@ async function notifyHealth(
     const { storedContentLocale } = await import("./server-locale.server");
     const { hostingMail } = await import("./i18n/hosting-mail");
     const path = `/bots/${botId}`;
+    const base = appBaseUrlSafe();
     const mail = hostingMail(
       storedContentLocale(db.getUserLocale(user.id)),
       kind,
       entry.botName,
       reason.slice(-1200),
-      `${appBaseUrlSafe()}${path}`,
+      `${base}${path}`,
+      `${base}/account#notifications`,
     );
     db.createMail(entry.userId, mail.subject, mail.text, "hosting", JSON.stringify({ botId }));
+    if (!db.getUserBotDownEmail(user.id)) return;
     if (!claimAlertEmailSlot(botId)) return;
     const { sendEmail } = await import("./email.server");
     await sendEmail({ to: user.email, subject: mail.subject, text: mail.text });

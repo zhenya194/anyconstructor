@@ -16,6 +16,7 @@ const hoisted = vi.hoisted(() => ({
     createMail: vi.fn(),
     getUserById: vi.fn(() => ({ id: "u1", email: "a@b.test" })),
     getUserLocale: vi.fn(() => "en"),
+    getUserBotDownEmail: vi.fn(() => true),
     getBotHosting: vi.fn(),
     readBotHostingLogTail: vi.fn(() => ""),
     deleteBotHostingLogs: vi.fn(),
