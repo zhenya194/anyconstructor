@@ -86,9 +86,14 @@ export function BlockCard({
     const content = contentRef.current;
     if (!header || !content) return;
     const measure = () => {
-      const headerH = header.getBoundingClientRect().height;
+      // `offsetHeight` is the card's layout height in plane coordinates. Never use
+      // `getBoundingClientRect()` here: the canvas is zoomed with a CSS transform, so
+      // the rect shrinks when zoomed out and grows when zoomed in. Feeding those scaled
+      // numbers back into the flow made block geometry zoom-dependent and made the
+      // reflow push blocks below a card down every time the canvas was zoomed in.
+      const headerH = header.offsetHeight;
       if (headerH <= 0) return;
-      const contentH = content.getBoundingClientRect().height;
+      const contentH = content.offsetHeight;
       setMeasuredHeight(b.id, headerH + contentH + 24 + 2);
     };
     measureRef.current = measure;
