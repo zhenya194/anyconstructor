@@ -92,6 +92,7 @@ export function duplicateFlowBlocks(f: Flow, ids: Iterable<string>): string[] {
         f.layout[id] ?? centerCell(taken),
         blockFootprint(clone, f.layout),
         clone.id,
+        { allowNegative: true },
       );
       f.standaloneBlocks!.push(clone);
       newIds.push(clone.id);

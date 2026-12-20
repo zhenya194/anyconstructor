@@ -14,6 +14,7 @@ import {
   blockFootprint,
   blockSupportedOn,
   clampCell,
+  clampPlaneCell,
   collectBlockIds,
   extractBlockDeep,
   findBlockDeep,
@@ -475,7 +476,9 @@ export function useEditorFlow({
             c.id,
             commandPixelSize(c, f.layout),
           )
-        : findFreeCell(taken, viewCenterCell(), commandFootprint(c, f.layout), c.id);
+        : findFreeCell(taken, viewCenterCell(), commandFootprint(c, f.layout), c.id, {
+            allowNegative: true,
+          });
       f.commands.push(c);
     });
     setSelId(c.id);
@@ -505,8 +508,8 @@ export function useEditorFlow({
         // A click-added standalone block appears where the user is looking, not in the
         // geometric middle of everything already on the plane (which may be off-screen).
         f.layout[block.id] = opts?.cell
-          ? clampCell(opts.cell)
-          : findFreeCell(taken, viewCenterCell(), size, block.id);
+          ? clampPlaneCell(opts.cell)
+          : findFreeCell(taken, viewCenterCell(), size, block.id, { allowNegative: true });
       });
       return;
     }
@@ -630,7 +633,7 @@ export function useEditorFlow({
           f.standaloneBlocks = f.standaloneBlocks ?? [];
           f.standaloneBlocks.push(moving);
           // The release cell wins: a block dragged out of a command stays under the pointer.
-          f.layout[bid] = clampCell(planeCell);
+          f.layout[bid] = clampPlaneCell(planeCell);
         });
         return;
       }
@@ -647,7 +650,7 @@ export function useEditorFlow({
         update((f) => {
           const b = (f.standaloneBlocks ?? []).find((x) => x.id === bid);
           if (!b) return;
-          f.layout[bid] = clampCell(planeCell);
+          f.layout[bid] = clampPlaneCell(planeCell);
         });
         return;
       }

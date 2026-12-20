@@ -51,6 +51,7 @@ import {
   blockFootprint,
   blockPixelSize,
   clampCell,
+  clampPlaneCell,
   commandFootprint,
   commandPixelSize,
   findDropCell,
@@ -835,8 +836,7 @@ function toCell(raw: unknown): Cell | null {
   const r = o["r"];
   if (typeof c !== "number" || typeof r !== "number") return null;
   if (!Number.isFinite(c) || !Number.isFinite(r)) return null;
-  const clamp = (n: number) => Math.min(1024, Math.max(0, Math.round(n * 1000) / 1000));
-  return { c: clamp(c), r: clamp(r) };
+  return clampPlaneCell({ c, r });
 }
 
 function toLayout(raw: unknown): Layout {
@@ -862,6 +862,7 @@ function placeList<T extends { id: string }>(
   taken: PlacedItem[],
   pxOf: (x: T) => { w: number; h: number },
   exact = false,
+  plane = false,
 ): void {
   for (const it of items) {
     const size = sizeOf(it);
@@ -870,7 +871,9 @@ function placeList<T extends { id: string }>(
     const pos = !saved
       ? firstFreeCell(taken, size)
       : exact
-        ? clampCell(saved)
+        ? plane
+          ? clampPlaneCell(saved)
+          : clampCell(saved)
         : findDropCell(taken, saved, size, undefined, px);
     layout[it.id] = pos;
     taken.push({ id: it.id, pos, size, px });
@@ -934,6 +937,7 @@ function normalizeLayout(f: Flow): void {
     (b) => blockFootprint(b, f.layout),
     taken,
     (b) => blockPixelSize(b, f.layout),
+    true,
     true,
   );
 

@@ -12,6 +12,13 @@ export const ADMIN_PERMISSION_KEYS = [
 
 export const DB_COLUMN_TYPES: readonly DbColumnType[] = ["text", "integer", "real"];
 
+/**
+ * Finite canvas bounds in cells. The plane extends on both sides of the origin, so blocks
+ * can be placed left/up of (0, 0) too, while the canvas stays bounded.
+ */
+export const CANVAS_MIN_CELL = -1024;
+export const CANVAS_MAX_CELL = 1024;
+
 /** Leaf block tile size in plane px. */
 export const TILE_W = 320;
 export const TILE_H = 380;

@@ -13,6 +13,8 @@ import {
   ADMIN_IF_FOOTER_H,
   ADMIN_IF_HEADER_H,
   ADMIN_IF_SETTINGS_H,
+  CANVAS_MAX_CELL,
+  CANVAS_MIN_CELL,
   CARD_FOOTER_H,
   CARD_HEADER_H,
   CARD_PAD,
@@ -54,8 +56,10 @@ function fits(
   selfId: string | undefined,
   cell: Cell,
   size: Footprint,
+  minCell = 0,
 ): boolean {
-  if (cell.c < 0 || cell.r < 0) return false;
+  if (cell.c < minCell || cell.r < minCell) return false;
+  if (cell.c > CANVAS_MAX_CELL || cell.r > CANVAS_MAX_CELL) return false;
   const probe = { pos: cell, size };
   for (const it of taken) {
     if (selfId !== undefined && it.id === selfId) continue;
@@ -64,10 +68,20 @@ function fits(
   return true;
 }
 
-/** A cell kept inside the canvas: dropped items stay under the pointer, never off the top/left. */
+/** A cell inside a card grid: stays under the pointer, never off the grid's top/left. */
 export function clampCell(cell: Cell): Cell {
   const round = (n: number) => Math.round(n * 1000) / 1000;
   return { c: Math.max(0, round(cell.c)), r: Math.max(0, round(cell.r)) };
+}
+
+/**
+ * A cell on the plane: keeps the exact drop position inside the finite canvas, which
+ * covers negative coordinates as well as positive ones.
+ */
+export function clampPlaneCell(cell: Cell): Cell {
+  const round = (n: number) => Math.round(n * 1000) / 1000;
+  const clamp = (n: number) => Math.min(CANVAS_MAX_CELL, Math.max(CANVAS_MIN_CELL, round(n)));
+  return { c: clamp(cell.c), r: clamp(cell.r) };
 }
 
 /**
@@ -107,16 +121,21 @@ function maxUsedRow(taken: Iterable<PlacedItem>): number {
   return maxRow;
 }
 
-/** Nearest cell to `want` where `size` fits: the cell itself, else the closest free one. */
+/**
+ * Nearest cell to `want` where `size` fits: the cell itself, else the closest free one.
+ * Grids keep cells at zero or above by default; plane items may also go negative.
+ */
 export function findFreeCell(
   taken: Iterable<PlacedItem>,
   want: Cell,
   size: Footprint,
   selfId?: string,
+  opts: { allowNegative?: boolean } = {},
 ): Cell {
   // Materialized once: the ring search probes the same list over and over.
   const items = [...taken];
-  if (fits(items, selfId, want, size)) return want;
+  const minCell = opts.allowNegative ? CANVAS_MIN_CELL : 0;
+  if (fits(items, selfId, want, size, minCell)) return want;
   const dist2 = (x: Cell) => (x.c - want.c) ** 2 + (x.r - want.r) ** 2;
   for (let d = 1; d < 4096; d++) {
     const ring: Cell[] = [];
@@ -130,7 +149,7 @@ export function findFreeCell(
     }
     ring.sort((a, b) => dist2(a) - dist2(b));
     for (const cell of ring) {
-      if (fits(items, selfId, cell, size)) return cell;
+      if (fits(items, selfId, cell, size, minCell)) return cell;
     }
   }
   // No free cell within reach: drop onto a fresh row below everything placed so far.
@@ -188,8 +207,11 @@ export function findDropCell(
   px?: { w: number; h: number },
 ): Cell {
   const items = [...taken];
-  const cell = { c: Math.max(0, want.c), r: Math.max(0, want.r) };
-  if (fits(items, selfId, cell, size)) return cell;
+  const cell = {
+    c: Math.min(CANVAS_MAX_CELL, Math.max(CANVAS_MIN_CELL, want.c)),
+    r: Math.min(CANVAS_MAX_CELL, Math.max(CANVAS_MIN_CELL, want.r)),
+  };
+  if (fits(items, selfId, cell, size, CANVAS_MIN_CELL)) return cell;
   const dropW = px?.w ?? size.cw * CELL_W - TILE_GAP;
   const dropH = px?.h ?? size.ch * CELL_H - TILE_GAP;
   if (!coversItem(items, selfId, cell, dropW, dropH)) return cell;
@@ -208,10 +230,11 @@ export function findDropCell(
   }
   const dist2 = (x: Cell) => ((x.c - want.c) * CELL_W) ** 2 + ((x.r - want.r) * CELL_H) ** 2;
   const nearest = candidates
-    .filter((x) => x.c >= 0 && x.r >= 0)
+    .filter((x) => x.c >= CANVAS_MIN_CELL && x.r >= CANVAS_MIN_CELL)
+    .filter((x) => x.c <= CANVAS_MAX_CELL && x.r <= CANVAS_MAX_CELL)
     .filter((x) => !coversItem(items, selfId, x, dropW, dropH))
     .sort((a, b) => dist2(a) - dist2(b))[0];
-  return nearest ?? findFreeCell(items, cell, size, selfId);
+  return nearest ?? findFreeCell(items, cell, size, selfId, { allowNegative: true });
 }
 
 /** First free cell in reading order — auto-layout for items without a saved cell. */
@@ -253,6 +276,28 @@ export function gridExtent(items: Iterable<{ pos: Cell; size: Footprint }>): {
     rows = Math.max(rows, it.pos.r + it.size.ch);
   }
   return { cols, rows };
+}
+
+/** Bounding box of a plane holding `items`, in cells: origin plus size. */
+export function gridBounds(items: Iterable<{ pos: Cell; size: Footprint }>): {
+  minC: number;
+  minR: number;
+  cols: number;
+  rows: number;
+} {
+  let minC = 0;
+  let minR = 0;
+  let maxC = 1;
+  let maxR = 1;
+  for (const it of items) {
+    const c = Number.isFinite(it.pos.c) ? it.pos.c : 0;
+    const r = Number.isFinite(it.pos.r) ? it.pos.r : 0;
+    minC = Math.min(minC, Math.floor(c));
+    minR = Math.min(minR, Math.floor(r));
+    maxC = Math.max(maxC, Math.ceil(c + it.size.cw));
+    maxR = Math.max(maxR, Math.ceil(r + it.size.ch));
+  }
+  return { minC, minR, cols: maxC - minC, rows: maxR - minR };
 }
 
 /**
