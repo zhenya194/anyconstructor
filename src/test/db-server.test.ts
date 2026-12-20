@@ -1494,3 +1494,88 @@ describe("account data export", () => {
     expect(() => db.exportUserData("missing-user")).toThrow("accountNotFound");
   });
 });
+
+function withRawDb<T>(fn: (raw: DatabaseSync) => T): T {
+  const raw = new DatabaseSync(process.env["ANYCONSTRUCTOR_DB_PATH"]!);
+  try {
+    return fn(raw);
+  } finally {
+    raw.close();
+  }
+}
+
+describe("db layer fallback branches", () => {
+  it("skips audit logging for an unchanged flow and stores blank simulation subjects as null", () => {
+    const owner = makeUser("Auditor");
+    const bot = makeBot(owner.id);
+    db.updateBotFlow(owner.id, bot.id, makeFlow("same"));
+    db.updateBotFlow(owner.id, bot.id, makeFlow("same"));
+    const flowEntries = db.listBotAudit(bot.id).filter((row) => row.action === "flow_updated");
+    expect(flowEntries).toHaveLength(1);
+    db.recordSimulationRun(owner.id, bot.id, "   ");
+    const entry = db.listBotAudit(bot.id).find((row) => row.action === "simulation_run");
+    expect(entry).toMatchObject({ subject: null });
+  });
+
+  it("builds an https base url from forwarded headers", () => {
+    serverMock.headers.set("host", "app.example.test");
+    serverMock.headers.set("x-forwarded-proto", "https, http");
+    expect(db.appBaseUrl()).toBe("https://app.example.test");
+  });
+
+  it("reads templates with non-array features and odd flows", () => {
+    const owner = makeUser("Odd Templates");
+    const priv = db.createUserTemplate(
+      owner.id,
+      "Odd",
+      "telegram",
+      makeFlow("cmd"),
+      "private",
+      "desc",
+      ["one"],
+    );
+    withRawDb((raw) => {
+      raw
+        .prepare("UPDATE bot_templates SET features = ?, flow = ? WHERE id = ?")
+        .run("{}", JSON.stringify({ commands: {} }), priv.id);
+    });
+    const listed = db.listUserTemplates(owner.id).find((row) => row.id === priv.id);
+    expect(listed).toMatchObject({ description: "desc", features: [], commandCount: 0 });
+    expect(db.getUserTemplate(owner.id, priv.id)).toMatchObject({ description: "desc" });
+  });
+
+  it("reads reviews with a missing author name", () => {
+    const author = makeUser("Author2");
+    const reviewer = makeUser("Reviewer2");
+    const template = db.createUserTemplate(
+      author.id,
+      "Rev2",
+      "telegram",
+      makeFlow("cmd"),
+      "public",
+    );
+    db.setTemplateStatus(template.id, "approved");
+    db.upsertTemplateReview(reviewer.id, template.id, 4, "Nice");
+    withRawDb((raw) => {
+      raw.prepare("UPDATE users SET display_name = NULL WHERE id = ?").run(reviewer.id);
+    });
+    const reviews = db.listTemplateReviews(template.id).reviews;
+    expect(reviews[0]).toMatchObject({ authorName: "", comment: "Nice" });
+  });
+
+  it("falls back to the invite expiry when expires_at is null", () => {
+    const owner = makeUser("Inviter2");
+    const invited = makeUser("Invited2");
+    const bot = makeBot(owner.id);
+    const { token } = db.createInvite(bot.id, invited.email, owner.id, {
+      role: "editor",
+      permissions: { host: true, secrets: false, invite: false, data: false, publish: false },
+      ttlDays: 7,
+    });
+    withRawDb((raw) => {
+      raw.prepare("UPDATE bot_invites SET expires_at = NULL WHERE token = ?").run(token);
+    });
+    const pending = db.listPendingInvites(bot.id).find((row) => row.email === invited.email);
+    expect(pending?.expires_at).toBeTruthy();
+  });
+});

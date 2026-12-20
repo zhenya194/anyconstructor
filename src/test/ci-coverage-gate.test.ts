@@ -23,9 +23,9 @@ function threshold(metric: "statements" | "lines" | "functions" | "branches"): n
 describe("CI coverage gate", () => {
   it("enforces the agreed global coverage thresholds", () => {
     expect(vitestConfig).not.toContain("perFile: true");
-    expect(threshold("statements")).toBe(95);
-    expect(threshold("lines")).toBe(95);
-    expect(threshold("functions")).toBe(95);
+    expect(threshold("statements")).toBe(98);
+    expect(threshold("lines")).toBe(98);
+    expect(threshold("functions")).toBe(98);
     expect(threshold("branches")).toBe(95);
   });
 
@@ -44,8 +44,8 @@ describe("CI coverage gate", () => {
     expect(ciWorkflow).not.toMatch(/^\s*- run: npm test\s*$/m);
   });
 
-  it("targets 95% project coverage in Codecov", () => {
-    expect(codecovConfig).toContain("target: 95%");
+  it("targets 98% project coverage in Codecov", () => {
+    expect(codecovConfig).toContain("target: 98%");
     expect(codecovConfig).toContain("threshold: 0%");
   });
 });

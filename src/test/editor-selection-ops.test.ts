@@ -97,4 +97,44 @@ describe("editor selection operations", () => {
     const blockOnly = snapshotBlocks(flow, new Set(["m1"]));
     expect(insertClipboardItems(parseFlow({}), blockOnly, null)).toEqual([]);
   });
+
+  it("duplicates blocks that already have a saved layout cell", () => {
+    const flow = baseFlow();
+    flow.layout["i1"] = { c: 3, r: 4 };
+    flow.layout["s1"] = { c: 5, r: 6 };
+    flow.layout["m1"] = { c: 7, r: 8 };
+    const newIds = duplicateFlowBlocks(flow, ["i1", "s1", "m1"]);
+    expect(newIds.length).toBe(3);
+    expect(flow.layout["i1"]).toEqual({ c: 3, r: 4 });
+  });
+
+  it("handles flows without standaloneBlocks or connections", () => {
+    const makeRaw = (withStandalone = false) =>
+      ({
+        commands: [
+          {
+            id: "c1",
+            trigger: "command",
+            name: "start",
+            description: "",
+            blocks: [{ id: "m1", type: "message", text: "Hi" }],
+          },
+        ],
+        init: [{ id: "i1", type: "db_init", tables: [] }],
+        layout: {},
+        ...(withStandalone ? { standaloneBlocks: [{ id: "s1", type: "delay", seconds: 1 }] } : {}),
+      }) as never;
+
+    const initOnly = makeRaw();
+    deleteFlowBlocks(initOnly, ["i1"]);
+    expect((initOnly as { init: unknown[] }).init).toEqual([]);
+
+    const cmdOnly = makeRaw();
+    deleteFlowBlocks(cmdOnly, ["m1"]);
+    expect((cmdOnly as { commands: { blocks: unknown[] }[] }).commands[0]!.blocks).toEqual([]);
+
+    const standalone = makeRaw(true);
+    deleteFlowBlocks(standalone, ["s1"]);
+    expect((standalone as { standaloneBlocks: unknown[] }).standaloneBlocks).toEqual([]);
+  });
 });

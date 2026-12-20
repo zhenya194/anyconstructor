@@ -220,6 +220,20 @@ describe("resolveHttpRequest", () => {
     expect(r.url).toBe("https://api.openai.com/v1/chat/completions");
   });
 
+  it("builds a preset request when presetFields is missing", () => {
+    const preset = {
+      id: "h",
+      type: "http_request",
+      method: "GET",
+      url: "",
+      body: "",
+      variable: "",
+      preset: "notion",
+    } as never;
+    const resolved = resolveHttpRequest(preset);
+    expect(resolved.method).toBe("POST");
+  });
+
   it("falls back to manual fields for an unknown preset kind", () => {
     const r = resolveHttpRequest(httpBlock({ preset: "nope" as never }));
     expect(r.url).toBe("https://api.example.com");

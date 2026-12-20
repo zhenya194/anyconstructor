@@ -135,3 +135,17 @@ describe("filterFlowForPlatform", () => {
     expect(filtered.commands.some((c) => c.trigger === "callback")).toBe(true);
   });
 });
+
+describe("flow export metadata defaults", () => {
+  it("serializes without any metadata and accepts invalid platform values", () => {
+    const flow = parseFlow({
+      commands: [{ id: "c1", trigger: "command", name: "start", blocks: [] }],
+    });
+    const text = serializeFlowFile(flow, {});
+    expect(text).toContain("bot");
+    const parsed = parseFlowFile(
+      JSON.stringify({ format: "anyconstructor.flow", version: 1, flow, platform: "other" }),
+    );
+    expect(parsed.ok).toBe(true);
+  });
+});

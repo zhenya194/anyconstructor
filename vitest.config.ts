@@ -32,12 +32,13 @@ export default defineConfig({
         "src/routeTree.gen.ts",
       ],
       // CI gate (see .github/workflows/ci.yml, which runs test:coverage):
-      // global thresholds across every counted source file, pinned at 95%
-      // on every metric.
+      // global thresholds across every counted source file: 98% for
+      // statements, lines and functions; branches stay at 95% because many
+      // remaining branches are defensive guards that tests cannot reach.
       thresholds: {
-        statements: 95,
-        lines: 95,
-        functions: 95,
+        statements: 98,
+        lines: 98,
+        functions: 98,
         branches: 95,
       },
     },

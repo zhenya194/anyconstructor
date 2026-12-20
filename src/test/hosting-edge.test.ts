@@ -1408,3 +1408,58 @@ describe("hosting edges: reconcile", () => {
     expect(hoisted.db.saveBotHosting).not.toHaveBeenCalled();
   });
 });
+
+describe("hosting edges: extra branches", () => {
+  it("handles concurrent log rotation and missing old log files", async () => {
+    const child = await startAndSpawn("rotate-false");
+    hoisted.existsSync.mockImplementation(
+      (file: string) => !path.basename(file).startsWith("hosting.log"),
+    );
+    const stream = streams.at(-1)!;
+    stream.bytesWritten = 20_000_000;
+    child.stdout!.emit("data", Buffer.from("one\n"));
+    child.stdout!.emit("data", Buffer.from("two\n"));
+    await settle();
+    await settle();
+    expect(hoisted.renameSync).not.toHaveBeenCalled();
+  });
+
+  it("does not reopen a log when stop starts while rotation is still closing", async () => {
+    const child = await startAndSpawn("rotate-stop-mid");
+    const stream = streams.at(-1)!;
+    let finish: (() => void) | undefined;
+    stream.end = (cb?: () => void) => {
+      finish = cb;
+    };
+    stream.bytesWritten = 20_000_000;
+    child.stdout!.emit("data", Buffer.from("trigger\n"));
+    await hosting.stopHosting("rotate-stop-mid");
+    finish?.();
+    await settle();
+    expect(hoisted.log.error).not.toHaveBeenCalledWith(
+      "Failed to rotate hosting log",
+      expect.anything(),
+    );
+  });
+
+  it("flushes when one chunk contains more lines than the batch limit", async () => {
+    const child = await startAndSpawn("big-batch");
+    hoisted.db.appendBotHostingLogs.mockClear();
+    child.stdout!.emit("data", Buffer.from("line\n".repeat(205)));
+    await settle();
+    expect(hoisted.db.appendBotHostingLogs).toHaveBeenCalled();
+  });
+
+  it("skips orphan handling when a stored pid is not a hosted bot", async () => {
+    setPlatform("aix");
+    const fresh = await freshHosting();
+    hoisted.db.listBotHostings.mockReturnValue([
+      { bot_id: "dead", user_id: "u1", desired_running: 1, status: "stopped", pid: 4321 },
+    ] as never);
+    await fresh.reconcileHosting();
+    expect(hoisted.log.info).not.toHaveBeenCalledWith(
+      "Killing orphaned bot process",
+      expect.anything(),
+    );
+  });
+});

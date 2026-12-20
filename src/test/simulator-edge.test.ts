@@ -429,3 +429,104 @@ describe("simulator edge: http blocks", () => {
     expect(texts).not.toContain("undefined");
   });
 });
+
+describe("simulator edge: extra branches", () => {
+  it("stores an ask answer into the named variable", async () => {
+    const flow = makeFlow([
+      cmd("ask", "command", [
+        { id: bid(), type: "ask", text: "Name?", variable: "name" },
+        { id: bid(), type: "message", text: "Hi {name}" },
+      ]),
+    ]);
+    const engine = fresh(flow);
+    await engine.sendText(flow, "/ask");
+    await engine.sendText(flow, "Bob");
+    expect(engine.getSnapshot().vars["name"]).toBe("Bob");
+  });
+
+  it("warns for a broadcast table that does not exist", async () => {
+    const flow = makeFlow([
+      cmd("broadcast", "command", [
+        {
+          id: bid(),
+          type: "message",
+          text: "all",
+          recipients: "all",
+          broadcastTable: "missing",
+        },
+      ]),
+    ]);
+    const engine = fresh(flow);
+    await engine.sendText(flow, "/broadcast");
+    expect(textOf(notes(engine)).length).toBeGreaterThan(0);
+  });
+
+  it("skips text when a select menu has no options and no text", async () => {
+    const flow = makeFlow([
+      cmd("menu", "command", [
+        {
+          id: bid(),
+          type: "select_menu",
+          text: "",
+          placeholder: "",
+          options: [],
+          variable: "",
+        },
+      ]),
+    ]);
+    const engine = fresh(flow);
+    await engine.sendText(flow, "/menu");
+    expect(bots(engine).length).toBe(0);
+  });
+
+  it("reads the first declared column when the table has no auto id", async () => {
+    const flow = makeFlow(
+      [
+        cmd("ins", "command", [
+          {
+            id: bid(),
+            type: "db_insert",
+            table: "t",
+            values: [{ column: "name", value: "Ann" }],
+          },
+        ]),
+        cmd("get", "command", [
+          {
+            id: bid(),
+            type: "db_get",
+            table: "t",
+            column: "",
+            conditions: [{ column: "name", value: "Ann" }],
+            variable: "first",
+          },
+        ]),
+      ],
+      [
+        {
+          id: bid(),
+          type: "db_init",
+          tables: [
+            {
+              name: "t",
+              autoId: false,
+              columns: [{ name: "name", type: "text" }],
+            } as never,
+          ],
+        },
+      ],
+    );
+    const engine = fresh(flow);
+    await engine.sendText(flow, "/ins");
+    await engine.sendText(flow, "/get");
+    expect(engine.getSnapshot().vars["first"]).toBeTruthy();
+  });
+
+  it("warns when set_role has no role on Discord", async () => {
+    const flow = makeFlow([
+      cmd("role", "command", [{ id: bid(), type: "set_role", action: "give", roleId: "  " }]),
+    ]);
+    const engine = fresh(flow, "discord");
+    await engine.sendText(flow, "/role");
+    expect(textOf(notes(engine)).length).toBeGreaterThan(0);
+  });
+});

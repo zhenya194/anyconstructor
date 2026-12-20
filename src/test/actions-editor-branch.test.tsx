@@ -153,4 +153,110 @@ describe("action editors: branch variants", () => {
     httpWrong.unmount();
     expect(true).toBe(true);
   });
+
+  it("handles delete target, edit media removal and HTTP presets and headers", () => {
+    // Delete target user on a real block.
+    const delState = { block: { id: "d", type: "delete_message", target: "bot_last" } as never };
+    const del = wrap(
+      <DeleteMessageEditor cid="c1" b={delState.block} upd={(fn) => fn(delState.block)} />,
+    );
+    choose(del.container, 0, "User's message");
+    del.unmount();
+
+    // Edit message with media: remove it and update it.
+    const editState = {
+      block: {
+        id: "e",
+        type: "edit_message",
+        text: "hi",
+        media: {
+          kind: "photo",
+          source: "url",
+          url: "https://x/a.png",
+          fileId: "",
+          file: "",
+          name: "",
+        },
+      } as never,
+    };
+    const edit = wrap(
+      <EditMessageEditor cid="c1" b={editState.block} upd={(fn) => fn(editState.block)} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Remove/ }));
+    edit.unmount();
+
+    // HTTP preset: choose OpenAI, edit fields, switch to Google Sheets, then manual.
+    const http = wrap(<HttpHarness />);
+    choose(http.container, 1, "OpenAI (GPT)");
+    choose(http.container, 1, "gpt-4o");
+    fireEvent.change(screen.getByPlaceholderText(/Prompt for the model/), {
+      target: { value: "hello" },
+    });
+    fireEvent.change(screen.getByPlaceholderText(/Secret name with the API key/), {
+      target: { value: "KEY" },
+    });
+    choose(http.container, 0, "Google Sheets");
+    fireEvent.change(screen.getByPlaceholderText(/Spreadsheet ID/), {
+      target: { value: "sheet1" },
+    });
+    fireEvent.change(screen.getByPlaceholderText(/Values — one per line/), {
+      target: { value: "a" },
+    });
+    choose(http.container, 0, "Manual (method, URL, body)");
+    http.unmount();
+
+    // HTTP with existing headers: edit, remove and add a header.
+    const headersState = {
+      block: {
+        id: "h",
+        type: "http_request",
+        method: "GET",
+        url: "",
+        body: "",
+        variable: "",
+        headers: [{ name: "a", value: "b" }],
+      } as never,
+    };
+    const withHeaders = wrap(
+      <HttpRequestEditor cid="c1" b={headersState.block} upd={(fn) => fn(headersState.block)} />,
+    );
+    fireEvent.change(screen.getByPlaceholderText(/Header name/), { target: { value: "x" } });
+    fireEvent.change(screen.getByPlaceholderText(/Value, may use/), { target: { value: "y" } });
+    fireEvent.click(screen.getByRole("button", { name: /Remove header/ }));
+    fireEvent.click(screen.getByRole("button", { name: /\+ Header/ }));
+    withHeaders.unmount();
+
+    // Removing a header when the block has no headers uses the empty fallback.
+    const noHeaders = {
+      block: {
+        id: "h",
+        type: "http_request",
+        method: "GET",
+        url: "",
+        body: "",
+        variable: "",
+        headers: undefined,
+      } as never,
+    };
+    const fallback = wrap(
+      <HttpRequestEditor
+        cid="c1"
+        b={
+          {
+            id: "h",
+            type: "http_request",
+            method: "GET",
+            url: "",
+            body: "",
+            variable: "",
+            headers: [{ name: "a", value: "b" }],
+          } as never
+        }
+        upd={(fn) => fn(noHeaders.block)}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Remove header/ }));
+    fireEvent.click(screen.getByRole("button", { name: /\+ Header/ }));
+    fallback.unmount();
+  });
 });

@@ -130,6 +130,51 @@ describe("editor geometry", () => {
     plane.remove();
   });
 
+  it("skips non-grid elements, missing ids and far pointers, and accepts init grids", () => {
+    const plane = document.createElement("div");
+    const other = document.createElement("div");
+    other.dataset["dropKind"] = "plane";
+    plane.appendChild(other);
+    const noCid = document.createElement("div");
+    noCid.dataset["dropKind"] = "cmd";
+    plane.appendChild(noCid);
+    vi.spyOn(noCid, "getBoundingClientRect").mockReturnValue(rect(0, 0, 100, 100));
+    expect(dropZoneAt(plane, 10, 10)).toBeNull();
+    expect(dropZoneAt(plane, 500, 500)).toBeNull();
+    noCid.remove();
+
+    const init = document.createElement("div");
+    init.dataset["dropKind"] = "init";
+    const grid = document.createElement("div");
+    grid.dataset["grid"] = "";
+    init.appendChild(grid);
+    plane.appendChild(init);
+    vi.spyOn(init, "getBoundingClientRect").mockReturnValue(rect(0, 0, 100, 100));
+    expect(dropZoneAt(plane, 10, 10)).toEqual({ target: { kind: "init" }, gridEl: grid });
+
+    // A chosen cmd container without a cid resolves to null.
+    const orphan = document.createElement("div");
+    orphan.dataset["dropKind"] = "cmd";
+    const orphanGrid = document.createElement("div");
+    orphanGrid.dataset["grid"] = "";
+    orphan.appendChild(orphanGrid);
+    plane.appendChild(orphan);
+    vi.spyOn(orphan, "getBoundingClientRect").mockReturnValue(rect(0, 0, 100, 100));
+    init.remove();
+    expect(dropZoneAt(plane, 10, 10)).toBeNull();
+    plane.remove();
+  });
+
+  it("treats a command with missing blocks as an empty list", () => {
+    const raw = {
+      commands: [{ id: "c1", trigger: "command", name: "start" }],
+      init: [],
+      layout: {},
+    } as never;
+    expect(blockItems(raw, "c1", null).list).toBeUndefined();
+    expect(blockItems(raw, "c1", null).taken).toEqual([]);
+  });
+
   it("resolves plane, init and per-command placed items from the flow", () => {
     const flow = parseFlow({
       commands: [
