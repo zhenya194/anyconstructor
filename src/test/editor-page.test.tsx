@@ -565,6 +565,31 @@ describe("bot editor page: header actions", () => {
     expect(botsApi.renameBot).not.toHaveBeenCalled();
   });
 
+  it("autosaves shortly after a block is added without a manual save", async () => {
+    renderPage();
+    await screen.findAllByText("Alpha");
+
+    fireEvent.click(within(palette()).getByRole("button", { name: en.editor.blockMeta.message }));
+    await waitFor(() => expect(botsApi.saveBotFlow).toHaveBeenCalled(), { timeout: 3000 });
+    const arg = vi.mocked(botsApi.saveBotFlow).mock.calls.at(-1)![0] as {
+      data: { flow: Flow };
+    };
+    expect(arg.data.flow.commands[0]!.blocks.some((b) => b.type === "message")).toBe(true);
+    expect(toast.success).not.toHaveBeenCalledWith(en.editor.saved);
+  });
+
+  it("autosaves shortly after a block value changes", async () => {
+    renderPage();
+    await screen.findAllByText("Alpha");
+
+    fireEvent.change(screen.getByDisplayValue("start"), { target: { value: "renamed" } });
+    await waitFor(() => expect(botsApi.saveBotFlow).toHaveBeenCalled(), { timeout: 3000 });
+    const arg = vi.mocked(botsApi.saveBotFlow).mock.calls.at(-1)![0] as {
+      data: { flow: Flow };
+    };
+    expect(arg.data.flow.commands[0]!.name).toBe("renamed");
+  });
+
   it("saves the flow and reports validation problems", async () => {
     renderPage();
     await screen.findAllByText("Alpha");
