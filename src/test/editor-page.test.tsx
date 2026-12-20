@@ -1314,6 +1314,32 @@ describe("bot editor page: pointer drag precision", () => {
     expect(flow.layout["m1"]!.r).toBeCloseTo(1.5 - 10 / CELL_H - NODE_GAP / CELL_H, 3);
   });
 
+  it("moves a block upward with the same sub-cell precision when the canvas is zoomed out", async () => {
+    const { container } = renderPage();
+    await screen.findAllByText("Alpha");
+    const { rects, block, grid, gridLeft, gridTop } = zoomedScenario(container);
+    const scale = 0.5;
+    // Put the card lower in a taller grid so the drag has to travel upward across rows.
+    rects.set(grid, gridLeft, gridTop, 2 * CELL_W * scale, 4 * CELL_H * scale);
+    const blockLeft = gridLeft + 0.25 * CELL_W * scale;
+    const blockTop = gridTop + (2.75 * CELL_H + NODE_GAP) * scale;
+    rects.set(block, blockLeft, blockTop, 320 * scale, 380 * scale);
+
+    const grabX = 10 * scale;
+    const grabY = 10 * scale;
+    const targetX = gridLeft + 0.6 * CELL_W * scale;
+    const targetY = gridTop + (0.35 * CELL_H + NODE_GAP) * scale;
+    dragPointer(block, [blockLeft + grabX, blockTop + grabY], [targetX, targetY]);
+
+    fireEvent.click(screen.getByRole("button", { name: en.editor.save }));
+    const flow = await lastSavedFlow();
+    // An upward drag must not be clamped or reflowed downward: it lands under the pointer
+    // with the same sub-cell precision as a downward drag.
+    expect(flow.layout["m1"]!.c).toBeCloseTo(0.6 - 10 / CELL_W, 3);
+    expect(flow.layout["m1"]!.r).toBeCloseTo(0.35 - 10 / CELL_H, 3);
+    expect(flow.layout["m1"]!.r).toBeLessThan(0.35);
+  });
+
   it("keeps a block in its card when the pointer lets go just beside it", async () => {
     const { container } = renderPage();
     await screen.findAllByText("Alpha");
