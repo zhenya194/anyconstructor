@@ -60,6 +60,9 @@ import { planeItems } from "@/components/editor/editor-geometry";
 import { useEditorFlow } from "@/components/editor/useEditorFlow";
 import type { VersionHostTarget } from "@/components/editor/VersionsPanel";
 
+// Delay after the last edit before an autosave starts.
+const AUTOSAVE_DEBOUNCE_MS = 600;
+
 export const Route = createFileRoute("/_authenticated/bots/$id")({
   head: () => ({
     meta: [
@@ -144,6 +147,7 @@ function Editor() {
   // three-way merge applied when a collaborator saves concurrently.
   const baseFlowRef = useRef<Flow | null>(null);
   const autoSavingRef = useRef(false);
+  const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastAutoErrorRef = useRef<string | null>(null);
   const [selId, setSelId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
@@ -350,7 +354,12 @@ function Editor() {
       return;
     }
     if (auto) {
-      if (autoSavingRef.current || !dirtyRef.current) return;
+      if (!dirtyRef.current) return;
+      if (autoSavingRef.current) {
+        // A save is already running; retry once it has had time to finish.
+        scheduleAutoSave();
+        return;
+      }
       autoSavingRef.current = true;
     } else {
       setSaving(true);
@@ -447,11 +456,30 @@ function Editor() {
     clearSelection();
   }
 
-  // Autosave every 15 seconds while there are unsaved changes.
+  // Autosave after every edit (new block, changed value, move, undo, ...) and keep a
+  // slow periodic retry while changes stay unsaved (for example after a failed save).
   const persistFlowRef = useRef(persistFlow);
   persistFlowRef.current = persistFlow;
+  function scheduleAutoSave() {
+    if (autoSaveTimerRef.current !== null) clearTimeout(autoSaveTimerRef.current);
+    autoSaveTimerRef.current = setTimeout(() => {
+      autoSaveTimerRef.current = null;
+      void persistFlowRef.current(true);
+    }, AUTOSAVE_DEBOUNCE_MS);
+  }
   // Saves pending editor changes so the AI assistant starts from what is on screen.
   const flushPendingChanges = () => persistFlowRef.current(true);
+  useEffect(() => {
+    if (!dirty) return;
+    scheduleAutoSave();
+    return () => {
+      if (autoSaveTimerRef.current !== null) {
+        clearTimeout(autoSaveTimerRef.current);
+        autoSaveTimerRef.current = null;
+      }
+    };
+    // Runs on every flow change so a burst of edits coalesces into one save.
+  }, [flow, dirty]);
   useEffect(() => {
     const interval = setInterval(() => void persistFlowRef.current(true), 15_000);
     return () => clearInterval(interval);
