@@ -497,27 +497,13 @@ describe("BlockCard auto height", () => {
     expect(scroller).toBeNull();
   });
 
-  it("reports the measured natural height to the flow store", () => {
-    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+  it("reports the measured natural height of the unscaled card layout", () => {
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (
       this: HTMLElement,
     ) {
-      const h =
-        this.dataset?.["blockHeader"] !== undefined
-          ? 57
-          : this.dataset?.["blockContent"] !== undefined
-            ? 520
-            : 0;
-      return {
-        x: 0,
-        y: 0,
-        top: 0,
-        left: 0,
-        right: 320,
-        bottom: h,
-        width: 320,
-        height: h,
-        toJSON: () => ({}),
-      } as DOMRect;
+      if (this.dataset?.["blockHeader"] !== undefined) return 57;
+      if (this.dataset?.["blockContent"] !== undefined) return 520;
+      return 0;
     });
     render(
       <LocaleProvider initialLocale="en">
@@ -537,6 +523,68 @@ describe("BlockCard auto height", () => {
     );
     // header 57 + content 520 + body padding 24 + card border 2
     expect(measuredHeight("m1")).toBe(603);
+  });
+
+  it("ignores the canvas zoom transform when measuring card height", () => {
+    let zoom = 1;
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this.dataset?.["blockHeader"] !== undefined) return 57;
+      if (this.dataset?.["blockContent"] !== undefined) return 200;
+      return 0;
+    });
+    // A CSS-scaled canvas shrinks getBoundingClientRect at 0.35 zoom and grows it at
+    // 2.5 zoom. Measurement must stay in layout pixels either way.
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const natural =
+        this.dataset?.["blockHeader"] !== undefined
+          ? 57
+          : this.dataset?.["blockContent"] !== undefined
+            ? 200
+            : 0;
+      const h = natural * zoom;
+      return {
+        x: 0,
+        y: 0,
+        top: 0,
+        left: 0,
+        right: 320 * zoom,
+        bottom: h,
+        width: 320 * zoom,
+        height: h,
+        toJSON: () => ({}),
+      } as DOMRect;
+    });
+    const tree = (
+      <LocaleProvider initialLocale="en">
+        <EditorContext.Provider value={ctx}>
+          <BlockCard
+            b={block}
+            order={1}
+            onDelete={() => {}}
+            width={320}
+            height={380}
+            body={<div>content</div>}
+            label="Message"
+            icon={null}
+          />
+        </EditorContext.Provider>
+      </LocaleProvider>
+    );
+    const { rerender } = render(tree);
+    // header 57 + content 200 + body padding 24 + card border 2
+    expect(measuredHeight("m1")).toBe(283);
+    const version = measuredVersion();
+
+    for (const nextZoom of [0.35, 0.5, 1.5, 2.5]) {
+      zoom = nextZoom;
+      rerender(tree);
+      expect(measuredHeight("m1")).toBe(283);
+      expect(measuredVersion()).toBe(version);
+    }
   });
 
   it("skips measurement when the layout has no real sizes (jsdom)", () => {
