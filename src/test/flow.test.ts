@@ -10,11 +10,13 @@ import {
   CARD_PAD,
   clampCell,
   clampDelay,
+  clampPlaneCell,
   clampPollOptionCount,
   clampQuizCorrect,
   findDropCell,
   findFreeCell,
   firstFreeCell,
+  gridBounds,
   initBlockSupportedOn,
   isFreeCell,
   MAX_STEP_NAME,
@@ -606,6 +608,35 @@ describe("parseFlow", () => {
     expect(flow.layout["s1"]).toEqual({ c: 6.5, r: 3.2 });
   });
 
+  it("keeps plane items placed left/above the origin across a save", () => {
+    const flow = parseFlow({
+      initPos: { c: -2.5, r: -1 },
+      layout: { s1: { c: -4.25, r: -0.5 }, c1: { c: -1, r: -3 } },
+      standaloneBlocks: [{ id: "s1", type: "message", text: "hi" }],
+      commands: [{ id: "c1", name: "start", description: "", blocks: [] }],
+    });
+    expect(flow.initPos).toEqual({ c: -2.5, r: -1 });
+    expect(flow.layout["s1"]).toEqual({ c: -4.25, r: -0.5 });
+    expect(flow.layout["c1"]).toEqual({ c: -1, r: -3 });
+  });
+
+  it("clamps saved plane cells to the finite canvas and keeps grid cells non-negative", () => {
+    const flow = parseFlow({
+      initPos: { c: -5000, r: 5000 },
+      layout: { b1: { c: -1.5, r: -2 } },
+      commands: [
+        {
+          id: "c1",
+          name: "start",
+          description: "",
+          blocks: [{ id: "b1", type: "message", text: "a" }],
+        },
+      ],
+    });
+    expect(flow.initPos).toEqual(clampPlaneCell({ c: -5000, r: 5000 }));
+    expect(flow.layout["b1"]).toEqual({ c: 0, r: 0 });
+  });
+
   it("keeps a saved card that only grazes a neighbour instead of snapping it", () => {
     const flow = parseFlow({
       initPos: { c: 20, r: 20 },
@@ -726,8 +757,13 @@ describe("grid placement", () => {
       c: 0.2,
       r: 0.2,
     });
-    // Outside the lattice is clamped, not pushed to a far free cell.
-    expect(findDropCell([], { c: -1, r: -1 }, { cw: 1, ch: 1 })).toEqual({ c: 0, r: 0 });
+    // The plane covers negative cells, so a drop left/above the origin stays there.
+    expect(findDropCell([], { c: -1, r: -1 }, { cw: 1, ch: 1 })).toEqual({ c: -1, r: -1 });
+    // Only the finite canvas bounds clamp the drop.
+    expect(findDropCell([], { c: -5000, r: 5000 }, { cw: 1, ch: 1 })).toEqual({
+      c: -1024,
+      r: 1024,
+    });
   });
 
   it("findDropCell keeps a drop in the empty pixels beside a wide card", () => {
@@ -785,9 +821,36 @@ describe("grid placement", () => {
     expect(firstFreeCell(taken, { cw: 1, ch: 1 })).toEqual({ c: 0, r: 256 });
   });
 
-  it("clampCell keeps the exact drop position but never goes off the canvas", () => {
+  it("clampCell keeps the exact drop position but never goes off the grid", () => {
     expect(clampCell({ c: 1.2345, r: 0.5 })).toEqual({ c: 1.235, r: 0.5 });
     expect(clampCell({ c: -2, r: -0.4 })).toEqual({ c: 0, r: 0 });
+  });
+
+  it("clampPlaneCell keeps negative cells and clamps only to the finite canvas", () => {
+    expect(clampPlaneCell({ c: -2, r: -0.4 })).toEqual({ c: -2, r: -0.4 });
+    expect(clampPlaneCell({ c: 1.2345, r: -3.4567 })).toEqual({ c: 1.235, r: -3.457 });
+    expect(clampPlaneCell({ c: -5000, r: 5000 })).toEqual({ c: -1024, r: 1024 });
+  });
+
+  it("findFreeCell can use negative plane cells when allowed", () => {
+    const taken: PlacedItem[] = [
+      { id: "a", pos: { c: -1, r: -1 }, size: { cw: 1, ch: 1 }, px: { w: TILE_W, h: TILE_H } },
+    ];
+    expect(
+      findFreeCell(taken, { c: -1, r: -1 }, { cw: 1, ch: 1 }, undefined, {
+        allowNegative: true,
+      }),
+    ).not.toEqual({ c: -1, r: -1 });
+    // Grid placement still never goes negative.
+    expect(findFreeCell(taken, { c: -1, r: -1 }, { cw: 1, ch: 1 })).toEqual({ c: 0, r: 0 });
+  });
+
+  it("gridBounds includes negative plane items in the origin and size", () => {
+    const bounds = gridBounds([
+      { pos: { c: -2.5, r: -1.2 }, size: { cw: 1, ch: 1 } },
+      { pos: { c: 1, r: 2 }, size: { cw: 2, ch: 1 } },
+    ]);
+    expect(bounds).toEqual({ minC: -3, minR: -2, cols: 6, rows: 5 });
   });
 
   it("findFreeCell respects multi-cell footprints and never leaves the lattice", () => {

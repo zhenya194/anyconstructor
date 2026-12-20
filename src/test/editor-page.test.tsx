@@ -1340,6 +1340,29 @@ describe("bot editor page: pointer drag precision", () => {
     expect(flow.layout["m1"]!.r).toBeLessThan(0.35);
   });
 
+  it("moves a block left/above the canvas origin where the plane extends", async () => {
+    const { container } = renderPage();
+    await screen.findAllByText("Alpha");
+    const rects = stubRects();
+    const plane = container.querySelector('[data-drop-kind="plane"]')!;
+    const block = container.querySelector('[data-block-id="s1"]')!;
+    // The plane starts away from the screen corner (panned): releasing left/up of its
+    // origin must place the block on negative plane cells instead of clamping to 0.
+    rects.set(plane, 600, 600, 4000, 4100);
+    rects.set(block, 900, 700, 320, 380);
+    dragPointer(block, [910, 710], [200, 200]);
+
+    await waitFor(() => expect(plane.getAttribute("data-origin-c")).toBe("-2"));
+    expect(plane.getAttribute("data-origin-r")).toBe("-2");
+
+    fireEvent.click(screen.getByRole("button", { name: en.editor.save }));
+    const flow = await lastSavedFlow();
+    expect(flow.layout["s1"]!.c).toBeCloseTo((200 - 10 - 600) / CELL_W, 3);
+    expect(flow.layout["s1"]!.r).toBeCloseTo((200 - 10 - 600) / CELL_H, 3);
+    expect(flow.layout["s1"]!.c).toBeLessThan(0);
+    expect(flow.layout["s1"]!.r).toBeLessThan(0);
+  });
+
   it("keeps a block in its card when the pointer lets go just beside it", async () => {
     const { container } = renderPage();
     await screen.findAllByText("Alpha");

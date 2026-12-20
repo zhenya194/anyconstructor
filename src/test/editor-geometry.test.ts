@@ -51,6 +51,20 @@ describe("editor geometry", () => {
     vi.spyOn(el, "getBoundingClientRect").mockReturnValue(rect(10, 20));
     expect(cellAt(el, 10 + CELL_W * 1.2, 20 + CELL_H * 2.3, 1)).toEqual({ c: 1, r: 2 });
     expect(cellAt(el, 10 + CELL_W * 1.2, 20 + CELL_H * 2.3, 2)).toEqual({ c: 0, r: 1 });
+    // A card grid clamps to its own top-left; the plane allows negative cells.
+    expect(cellAt(el, -100, -100, 1)).toEqual({ c: 0, r: 0 });
+    el.dataset["dropKind"] = "plane";
+    expect(cellAt(el, -100, -100, 1)).toEqual({ c: -1, r: -1 });
+  });
+
+  it("adds the plane origin to cells read from a shifted plane", () => {
+    const el = document.createElement("div");
+    el.dataset["dropKind"] = "plane";
+    el.dataset["originC"] = "-3";
+    el.dataset["originR"] = "-2";
+    vi.spyOn(el, "getBoundingClientRect").mockReturnValue(rect(100, 50));
+    expect(cellAt(el, 100 + CELL_W * 1.2, 50 + CELL_H * 2.3, 1)).toEqual({ c: -2, r: 0 });
+    expect(dropCellAt(el, 100 + CELL_W * 2, 50 + CELL_H * 3, 1)).toEqual({ c: -1, r: 1 });
   });
 
   it("keeps the sub-cell offset for dropped items", () => {
