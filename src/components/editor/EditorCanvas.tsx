@@ -88,6 +88,7 @@ export function EditorCanvas({
   setOverId,
   platform,
   planeSize,
+  planeOrigin = { c: 0, r: 0 },
   remotePeers,
   readOnly = false,
 }: {
@@ -112,6 +113,8 @@ export function EditorCanvas({
   setOverId: Dispatch<SetStateAction<string | null>>;
   platform: Platform;
   planeSize: { w: number; h: number };
+  /** Top-left lattice cell covered by the plane (negative when items sit left/above 0,0). */
+  planeOrigin?: { c: number; r: number };
   /** Collaborators in the room; their cursors are drawn on the plane. */
   remotePeers: PresenceUser[];
   /** Viewers get a non-interactive, dimmed canvas. */
@@ -541,9 +544,16 @@ export function EditorCanvas({
         <div
           ref={planeRef}
           data-grid
+          data-origin-c={planeOrigin.c}
+          data-origin-r={planeOrigin.r}
           {...dropTargetDataset({ kind: "plane" })}
-          className="relative cursor-default"
-          style={{ width: planeSize.w, height: planeSize.h }}
+          className="absolute cursor-default"
+          style={{
+            left: planeOrigin.c * CELL_W,
+            top: planeOrigin.r * CELL_H,
+            width: planeSize.w,
+            height: planeSize.h,
+          }}
         >
           {remotePeers
             .filter((p) => p.pointer)
@@ -586,8 +596,8 @@ export function EditorCanvas({
             }}
             className="absolute p-6"
             style={{
-              left: flow.initPos.c * CELL_W,
-              top: flow.initPos.r * CELL_H,
+              left: (flow.initPos.c - planeOrigin.c) * CELL_W,
+              top: (flow.initPos.r - planeOrigin.r) * CELL_H,
               width: initSize.w,
             }}
           >
@@ -680,8 +690,8 @@ export function EditorCanvas({
               data-card
               className="absolute rounded-2xl border border-dashed p-10 text-center text-muted-foreground"
               style={{
-                left: (flow.initPos.c + initFp.cw) * CELL_W,
-                top: flow.initPos.r * CELL_H,
+                left: (flow.initPos.c + initFp.cw - planeOrigin.c) * CELL_W,
+                top: (flow.initPos.r - planeOrigin.r) * CELL_H,
                 width: 520,
               }}
             >
@@ -717,8 +727,8 @@ export function EditorCanvas({
                 }
                 className="absolute p-6"
                 style={{
-                  left: cPos.c * CELL_W,
-                  top: cPos.r * CELL_H,
+                  left: (cPos.c - planeOrigin.c) * CELL_W,
+                  top: (cPos.r - planeOrigin.r) * CELL_H,
                   width: cSize.w,
                 }}
               >
@@ -935,7 +945,10 @@ export function EditorCanvas({
               <div
                 key={b.id}
                 className="absolute"
-                style={{ left: cPos.c * CELL_W, top: cPos.r * CELL_H }}
+                style={{
+                  left: (cPos.c - planeOrigin.c) * CELL_W,
+                  top: (cPos.r - planeOrigin.r) * CELL_H,
+                }}
               >
                 <BlockCard
                   b={b}

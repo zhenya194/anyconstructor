@@ -31,6 +31,13 @@ export function placementCell(taken: PlacedItem[], drop: Cell | undefined, size:
   return drop ? clampCell(drop) : appendCell(taken, size);
 }
 
+/** Lattice origin of a plane element (0 for card grids). */
+function cellOrigin(el: HTMLElement): Cell {
+  const c = Number(el.dataset["originC"]);
+  const r = Number(el.dataset["originR"]);
+  return { c: Number.isFinite(c) ? c : 0, r: Number.isFinite(r) ? r : 0 };
+}
+
 /** Cell under a screen point for the given grid element. */
 export function cellAt(
   el: HTMLElement | null,
@@ -40,10 +47,12 @@ export function cellAt(
 ): Cell {
   if (!el) return { c: 0, r: 0 };
   const rect = el.getBoundingClientRect();
-  return {
-    c: Math.max(0, Math.round((clientX - rect.left) / scale / CELL_W - 0.5)),
-    r: Math.max(0, Math.round((clientY - rect.top) / scale / CELL_H - 0.5)),
-  };
+  const origin = cellOrigin(el);
+  const c = Math.round((clientX - rect.left) / scale / CELL_W - 0.5) + origin.c;
+  const r = Math.round((clientY - rect.top) / scale / CELL_H - 0.5) + origin.r;
+  // A card grid starts at its own top-left; the plane extends into negative cells too.
+  if (el.dataset["dropKind"] === "plane") return { c, r };
+  return { c: Math.max(0, c), r: Math.max(0, r) };
 }
 
 /**
@@ -61,12 +70,14 @@ export function dropCellAt(
 ): Cell | null {
   if (!el) return null;
   const rect = el.getBoundingClientRect();
+  const origin = cellOrigin(el);
   const thousandth = (n: number) => Math.round(n * 1000) / 1000;
   // Client coordinates are screen px, the lattice offset is layout px: scale it too.
   const latticeTop = (opts.latticeTop ?? 0) / CELL_H;
   return {
-    c: thousandth((clientX - (opts.grabX ?? 0) - rect.left) / scale / CELL_W),
-    r: thousandth((clientY - (opts.grabY ?? 0) - rect.top) / scale / CELL_H - latticeTop),
+    c: thousandth((clientX - (opts.grabX ?? 0) - rect.left) / scale / CELL_W) + origin.c,
+    r:
+      thousandth((clientY - (opts.grabY ?? 0) - rect.top) / scale / CELL_H - latticeTop) + origin.r,
   };
 }
 

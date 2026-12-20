@@ -34,7 +34,7 @@ import { mergeFlows } from "@/lib/flow/merge";
 import {
   filterFlowForPlatform,
   flowSecretRefs,
-  gridExtent,
+  gridBounds,
   gridPixelSize,
   parseFlow,
   type Flow,
@@ -800,7 +800,9 @@ function Editor() {
     : t.editor.hosting.statusStopped;
 
   // Grid geometry of the plane, straight from the flow (no DOM measuring).
-  const planeSize = gridPixelSize(gridExtent(planeItems(flow)));
+  const planeBox = gridBounds(planeItems(flow));
+  const planeSize = gridPixelSize(planeBox);
+  const planeOrigin = { c: planeBox.minC, r: planeBox.minR };
 
   const templatePreview = templateOutline(flow);
 
@@ -903,6 +905,7 @@ function Editor() {
             setOverId={setOverId}
             platform={botView.platform}
             planeSize={planeSize}
+            planeOrigin={planeOrigin}
             remotePeers={peers}
             readOnly={!canEdit}
           />
