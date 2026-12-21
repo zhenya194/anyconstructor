@@ -2,8 +2,9 @@
 // Reach it via dynamic import inside server-fn handlers — a top-level import
 // would drag Node APIs into the client.
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { writeFileSecure } from "./secure-fs.server";
 
 const DATA_DIR = path.resolve(process.cwd(), "data");
 const KEY_FILE = path.join(DATA_DIR, ".secret-key");
@@ -30,7 +31,7 @@ function keyBytes(): Buffer {
   }
   mkdirSync(DATA_DIR, { recursive: true });
   const generated = randomBytes(32);
-  writeFileSync(KEY_FILE, generated.toString("hex"), { mode: 0o600 });
+  writeFileSecure(KEY_FILE, generated.toString("hex"), 0o600);
   return generated;
 }
 
