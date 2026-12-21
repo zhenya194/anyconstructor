@@ -41,6 +41,7 @@ import {
   MAX_USER_ID,
   MAX_VARIABLE_NAME,
   MAX_STEP_NAME,
+  MAX_TRIGGER_TEXT,
   MEDIA_KINDS,
   MEDIA_SOURCE_KINDS,
   MIN_POLL_OPTIONS,
@@ -1002,7 +1003,8 @@ export function parseFlow(raw: unknown, labels: NewBlockLabels = DEFAULT_NEW_BLO
           } else {
             // Message/callback triggers are free-form text; line breaks would break the
             // generated F.text == / F.data == comparisons, so collapse them to one space.
-            name = rawName.trim().replace(/[\r\n]+/g, " ");
+            // The editor caps these names at MAX_TRIGGER_TEXT; enforce the same cap here.
+            name = clampText(rawName.replace(/[\r\n]+/g, " "), MAX_TRIGGER_TEXT);
           }
           return {
             id: typeof c.id === "string" ? c.id : uid(),

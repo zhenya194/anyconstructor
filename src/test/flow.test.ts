@@ -405,6 +405,21 @@ describe("parseFlow", () => {
       ],
     });
     expect(cbFlow.commands[0]).toMatchObject({ trigger: "callback", name: "pay now" });
+    // Long trigger texts are capped like the editor input does (256 chars).
+    const longFlow = parseFlow({
+      commands: [
+        { id: "c1", trigger: "message", name: "x".repeat(400), description: "", blocks: [] },
+        {
+          id: "c2",
+          trigger: "callback",
+          name: `  ${"y".repeat(400)}  `,
+          description: "",
+          blocks: [],
+        },
+      ],
+    });
+    expect(longFlow.commands[0]!.name).toHaveLength(256);
+    expect(longFlow.commands[1]!.name).toHaveLength(256);
   });
 
   it("resolves commands_menu entries to command ids and keeps dead ones", () => {
