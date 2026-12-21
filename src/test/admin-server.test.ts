@@ -25,6 +25,8 @@ vi.mock("@/lib/db.server", () => ({
   currentSessionUser: vi.fn(),
   listTemplatesForReview: vi.fn(() => []),
   setTemplateStatus: vi.fn(() => true),
+  listTemplateReviewsForAdmin: vi.fn(() => []),
+  deleteTemplateReviewById: vi.fn(() => true),
   listBotHostingOverview: vi.fn(() => []),
   listRecentHostingAlerts: vi.fn(() => []),
   countAdminUsers: vi.fn(() => 0),
@@ -50,14 +52,17 @@ import * as db from "@/lib/db.server";
 import { getAppSettings } from "@/lib/app-settings.server";
 import { removeHosting } from "@/lib/hosting.server";
 import {
+  deleteReviewComment,
   getAdminUser,
   getHostingAdminData,
   listAdminUsers,
+  listReviewComments,
   listTemplateReviews,
   reviewTemplate,
   saveHostingSettings,
   setUserBan,
   setUserBotQuota,
+  type AdminTemplateReviewItem,
   type AdminUserDetail,
   type AdminUserList,
   type HostingAdminData,
@@ -153,6 +158,53 @@ describe("reviewTemplate", () => {
     expect(await errorCodeOf(reviewTemplate, { id: "missing", decision: "approve" })).toBe(
       "templateNotFound",
     );
+  });
+});
+
+const reviewComment: AdminTemplateReviewItem = {
+  id: "r1",
+  templateId: "builtin:quiz",
+  templateName: null,
+  authorEmail: "user@example.com",
+  authorName: "User",
+  rating: 5,
+  comment: "Great",
+  createdAt: "2026-01-01",
+  updatedAt: "2026-01-02",
+};
+
+describe("listReviewComments", () => {
+  it("requires an administrator", async () => {
+    vi.mocked(db.currentSessionUser).mockReturnValue(null);
+    expect(await errorCodeOf(listReviewComments)).toBe("unauthorized");
+
+    vi.mocked(db.currentSessionUser).mockReturnValue(viewer as never);
+    expect(await errorCodeOf(listReviewComments)).toBe("adminOnly");
+  });
+
+  it("returns every marketplace review", async () => {
+    vi.mocked(db.listTemplateReviewsForAdmin).mockReturnValue([reviewComment]);
+    expect(await callServerFn(listReviewComments)).toEqual([reviewComment]);
+  });
+});
+
+describe("deleteReviewComment", () => {
+  it("requires an administrator", async () => {
+    vi.mocked(db.currentSessionUser).mockReturnValue(viewer as never);
+    expect(await errorCodeOf(deleteReviewComment, { id: "r1" })).toBe("adminOnly");
+  });
+
+  it("validates the id", async () => {
+    expect(await errorCodeOf(deleteReviewComment, { id: "  " })).toBe("invalidTemplateId");
+  });
+
+  it("deletes any review and reports a missing one", async () => {
+    vi.mocked(db.deleteTemplateReviewById).mockReturnValueOnce(true);
+    expect(await callServerFn(deleteReviewComment, { id: " r1 " })).toEqual({ ok: true });
+    expect(db.deleteTemplateReviewById).toHaveBeenCalledWith("r1");
+
+    vi.mocked(db.deleteTemplateReviewById).mockReturnValueOnce(false);
+    expect(await errorCodeOf(deleteReviewComment, { id: "missing" })).toBe("messageNotFound");
   });
 });
 

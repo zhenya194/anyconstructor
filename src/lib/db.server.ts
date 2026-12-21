@@ -2216,6 +2216,61 @@ export function deleteTemplateReview(userId: string, templateId: string): boolea
   return Number(result.changes) > 0;
 }
 
+export type AdminTemplateReviewItem = {
+  id: string;
+  templateId: string;
+  templateName: string | null;
+  authorEmail: string;
+  authorName: string;
+  rating: number;
+  comment: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+type AdminTemplateReviewRow = {
+  id: string;
+  template_id: string;
+  template_name: string | null;
+  author_email: string;
+  display_name: string | null;
+  rating: number;
+  comment: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+/** Every marketplace review, newest first, for administrator moderation. */
+export function listTemplateReviewsForAdmin(): AdminTemplateReviewItem[] {
+  const rows = db
+    .prepare(
+      `SELECT r.id, r.template_id, t.name AS template_name, u.email AS author_email,
+              u.display_name, r.rating, r.comment, r.created_at, r.updated_at
+       FROM template_reviews r
+       JOIN users u ON u.id = r.user_id
+       LEFT JOIN bot_templates t ON t.id = r.template_id
+       ORDER BY r.updated_at DESC`,
+    )
+    .all() as AdminTemplateReviewRow[];
+  return rows.map((row) => ({
+    id: row.id,
+    templateId: row.template_id,
+    templateName: row.template_name,
+    authorEmail: row.author_email,
+    authorName: row.display_name?.trim() ?? "",
+    rating: row.rating,
+    comment: row.comment ?? "",
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  }));
+}
+
+/** Removes any review by its id (administrator moderation). */
+export function deleteTemplateReviewById(id: string): boolean {
+  const result = db.prepare("DELETE FROM template_reviews WHERE id = ?").run(id);
+  return Number(result.changes) > 0;
+}
+
 // ---------------------------------------------------------------------------
 // Template moderation (administrator review)
 // ---------------------------------------------------------------------------

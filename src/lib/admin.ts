@@ -2,7 +2,12 @@ import { createServerFn } from "@tanstack/react-start";
 import { appError } from "./errors";
 import { createLogger } from "./logger";
 import type { AppSettings } from "./app-settings";
-import type { AdminUserBotRow, AdminUserRow, TemplateReview } from "./db.server";
+import type {
+  AdminTemplateReviewItem,
+  AdminUserBotRow,
+  AdminUserRow,
+  TemplateReview,
+} from "./db.server";
 import type { TemplateStatus } from "./templates";
 import {
   ADMIN_USERS_PAGE_SIZE,
@@ -16,7 +21,7 @@ import {
 
 const log = createLogger({ component: "admin" });
 
-export type { TemplateReview };
+export type { AdminTemplateReviewItem, TemplateReview };
 export type { AdminUser, AdminUserBot, AdminUserDetail, AdminUserList } from "./user-admin";
 
 export type HostingMonitorRow = {
@@ -85,6 +90,27 @@ export const reviewTemplate = createServerFn({ method: "POST" })
     const status: TemplateStatus = data.decision === "approve" ? "approved" : "rejected";
     if (!db.setTemplateStatus(data.id, status)) throw appError("templateNotFound");
     return { ok: true, status };
+  });
+
+/** Every marketplace review, newest first, for moderation. */
+export const listReviewComments = createServerFn({ method: "POST" }).handler(
+  async (): Promise<AdminTemplateReviewItem[]> => {
+    const { db } = await requireAdmin();
+    return db.listTemplateReviewsForAdmin();
+  },
+);
+
+/** Deletes any marketplace review by id. */
+export const deleteReviewComment = createServerFn({ method: "POST" })
+  .validator((input: unknown): { id: string } => {
+    const id = (input as { id?: unknown } | null)?.id;
+    if (typeof id !== "string" || !id.trim()) throw appError("invalidTemplateId");
+    return { id: id.trim() };
+  })
+  .handler(async ({ data }): Promise<{ ok: true }> => {
+    const { db } = await requireAdmin();
+    if (!db.deleteTemplateReviewById(data.id)) throw appError("messageNotFound");
+    return { ok: true };
   });
 
 /** Hosting settings, every hosted bot and the newest alerts for the admin panel. */

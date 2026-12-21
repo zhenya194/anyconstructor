@@ -814,6 +814,42 @@ describe("templates and moderation", () => {
     db.deleteUserTemplate(author.id, templateId);
     expect(db.listTemplateReviews(templateId).count).toBe(0);
   });
+
+  it("lists every review for administrators and deletes any by id", () => {
+    const alice = makeUser("Alice");
+    const bob = makeUser("Bob");
+    const template = db.createUserTemplate(
+      alice.id,
+      "Admin reviewed",
+      "telegram",
+      makeFlow("adminrev"),
+      "public",
+    );
+    db.setTemplateStatus(template.id, "approved");
+    db.upsertTemplateReview(alice.id, template.id, 5, "Public name");
+    db.upsertTemplateReview(bob.id, "builtin:quiz", 3, "Builtin review");
+
+    const all = db.listTemplateReviewsForAdmin();
+    const custom = all.find((item) => item.templateId === template.id);
+    const builtin = all.find((item) => item.templateId === "builtin:quiz");
+    expect(custom).toMatchObject({
+      templateName: "Admin reviewed",
+      authorEmail: alice.email,
+      authorName: "Alice",
+      rating: 5,
+      comment: "Public name",
+    });
+    expect(builtin).toMatchObject({
+      templateName: null,
+      authorEmail: bob.email,
+      rating: 3,
+      comment: "Builtin review",
+    });
+
+    expect(db.deleteTemplateReviewById(custom!.id)).toBe(true);
+    expect(db.deleteTemplateReviewById(custom!.id)).toBe(false);
+    expect(db.listTemplateReviewsForAdmin().map((item) => item.id)).not.toContain(custom!.id);
+  });
 });
 
 describe("collaborator invites", () => {
