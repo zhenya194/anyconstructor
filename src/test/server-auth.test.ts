@@ -253,6 +253,27 @@ describe("sign up", () => {
     });
   });
 
+  it("maps a duplicate-email race on insert to the generic signup failure", async () => {
+    vi.mocked(db.findUserByEmail).mockReturnValue(undefined as never);
+    vi.mocked(db.createUser).mockImplementation(() => {
+      throw new Error("UNIQUE constraint failed: users.email");
+    });
+    expect(
+      await errorCodeOf(signUp, { email: "race@example.com", password: "123456", agree: true }),
+    ).toBe("signUpFailed");
+    expect(db.createEmailCode).not.toHaveBeenCalled();
+  });
+
+  it("rethrows unrelated database failures during signup", async () => {
+    vi.mocked(db.findUserByEmail).mockReturnValue(undefined as never);
+    vi.mocked(db.createUser).mockImplementation(() => {
+      throw new Error("disk I/O error");
+    });
+    await expect(
+      callServerFn(signUp, { email: "boom@example.com", password: "123456", agree: true }),
+    ).rejects.toThrow("disk I/O error");
+  });
+
   it("rolls the fresh account back when the code cannot be delivered", async () => {
     vi.mocked(db.findUserByEmail).mockReturnValue(undefined as never);
     vi.mocked(db.createUser).mockReturnValue(user as never);
@@ -410,6 +431,16 @@ describe("resend, sign out and sessions", () => {
       ok: true,
       devCode: "654321",
     });
+  });
+
+  it("refuses to resend a code to a blocked account", async () => {
+    vi.mocked(db.refreshEmailCode).mockReturnValue({ userId: "u1", code: "654321" } as never);
+    vi.mocked(db.getUserById).mockReturnValue(user as never);
+    vi.mocked(db.isUserBanned).mockReturnValue(true);
+    expect(await errorCodeOf(resendEmailCode, { challengeId: "a".repeat(48) })).toBe(
+      "accountBanned",
+    );
+    expect(sendEmail).not.toHaveBeenCalled();
   });
 
   it("reports an expired or unknown challenge", async () => {
@@ -714,6 +745,19 @@ describe("email change", () => {
     } as never);
     vi.mocked(db.getUserById).mockReturnValue(null as never);
     expect(await errorCodeOf(resendEmailChangeCode, { challengeId })).toBe("verificationExpired");
+  });
+
+  it("refuses to resend an email-change code to a blocked account", async () => {
+    vi.mocked(db.refreshEmailChangeCode).mockReturnValue({
+      userId: "u1",
+      newEmail: "new@example.com",
+      code: "XYZ789",
+      expiresAt: "",
+    } as never);
+    vi.mocked(db.getUserById).mockReturnValue(user as never);
+    vi.mocked(db.isUserBanned).mockReturnValue(true);
+    expect(await errorCodeOf(resendEmailChangeCode, { challengeId })).toBe("accountBanned");
+    expect(sendEmail).not.toHaveBeenCalled();
   });
 
   it("resends the code to the new address", async () => {

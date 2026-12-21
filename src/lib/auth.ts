@@ -193,7 +193,17 @@ export const signUp = createServerFn({ method: "POST" })
       }
       throw appError("signUpFailed");
     }
-    const user = db.createUser(data.email, data.password, data.name || null);
+    let user: SessionUser;
+    try {
+      user = db.createUser(data.email, data.password, data.name || null);
+    } catch (err) {
+      // Another signup for the same mailbox won the race after our lookup; the
+      // UNIQUE constraint must look like any other generic signup failure.
+      if (err instanceof Error && /UNIQUE constraint failed.*users\.email/i.test(err.message)) {
+        throw appError("signUpFailed");
+      }
+      throw err;
+    }
     const { userContentLocale } = await import("./server-locale.server");
     const { mailStrings } = await import("./i18n/server-mail");
     const mails = mailStrings(userContentLocale(db.getUserLocale(user.id)));
@@ -319,6 +329,8 @@ export const resendEmailCode = createServerFn({ method: "POST" })
     if (!refreshed) throw appError("verificationExpired");
     const user = db.getUserById(refreshed.userId);
     if (!user) throw appError("verificationExpired");
+    // A blocked account must not receive fresh sign-in codes either.
+    if (db.isUserBanned(user.id)) throw appError("accountBanned");
     const devCode = await deliverConfirmationCode(user.email, refreshed.code, user.locale);
     return { ok: true, devCode };
   });
@@ -610,6 +622,8 @@ export const resendEmailChangeCode = createServerFn({ method: "POST" })
     if (!refreshed) throw appError("verificationExpired");
     const user = db.getUserById(refreshed.userId);
     if (!user) throw appError("verificationExpired");
+    // A blocked account must not receive fresh email-change codes either.
+    if (db.isUserBanned(user.id)) throw appError("accountBanned");
     const devCode = await deliverEmailChangeCode(
       refreshed.newEmail,
       refreshed.code,
