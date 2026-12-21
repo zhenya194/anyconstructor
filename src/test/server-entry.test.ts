@@ -221,6 +221,30 @@ describe("server entry: media", () => {
     expect(res.status).toBe(413);
   });
 
+  it("refuses a chunked upload without content-length once it passes the cap", async () => {
+    const chunk = new Uint8Array(1024 * 1024);
+    let chunks = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        chunks += 1;
+        controller.enqueue(chunk);
+        // The handler must cancel the stream once the cap is crossed.
+        if (chunks > 300) controller.close();
+      },
+    });
+    const request = new Request("http://localhost/api/bots/b1/media", {
+      method: "POST",
+      headers: { cookie: "session=abc", "content-type": "multipart/form-data; boundary=x" },
+      body: stream,
+      duplex: "half",
+    } as RequestInit);
+    const res = await server.fetch(request, {}, {});
+    expect(res.status).toBe(413);
+    expect(await res.json()).toEqual({ error: "appError:mediaTooLarge" });
+    expect(hoisted.storeBotMedia).not.toHaveBeenCalled();
+    expect(chunks).toBeLessThanOrEqual(205);
+  });
+
   it("rejects an upload without a file", async () => {
     const form = new FormData();
     form.set("kind", "image");

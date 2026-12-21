@@ -245,6 +245,39 @@ function mediaErrorResponse(status: number, body: string | null): Response {
   return new Response(body, { status, headers });
 }
 
+/**
+ * Reads a request body without buffering past `max` bytes. A chunked upload has
+ * no declared content-length, so `request.formData()` would buffer an unbounded
+ * body in memory before the upload size check could run.
+ */
+async function readBoundedBody(request: Request, max: number): Promise<Uint8Array | null> {
+  if (!request.body) return new Uint8Array(0);
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > max) {
+        await reader.cancel().catch(() => {});
+        return null;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const out = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return out;
+}
+
 async function handleMediaRequest(request: Request): Promise<Response | null> {
   const match = MEDIA_API_RE.exec(new URL(request.url).pathname);
   if (!match) return null;
@@ -262,11 +295,24 @@ async function handleMediaRequest(request: Request): Promise<Response | null> {
       // `formData()` buffers the whole multipart body in memory, so an oversized
       // upload must be refused from its declared length before parsing. The
       // small allowance covers the multipart envelope around the file.
+      const uploadLimit = MAX_MEDIA_UPLOAD_BYTES + 1024 * 1024;
       const declared = Number(request.headers.get("content-length") ?? "");
-      if (Number.isFinite(declared) && declared > MAX_MEDIA_UPLOAD_BYTES + 1024 * 1024) {
+      if (Number.isFinite(declared) && declared > uploadLimit) {
         return mediaErrorResponse(413, JSON.stringify({ error: "appError:mediaTooLarge" }));
       }
-      const form = await request.formData();
+      let form: FormData;
+      if (request.body) {
+        const body = await readBoundedBody(request, uploadLimit);
+        if (!body) {
+          return mediaErrorResponse(413, JSON.stringify({ error: "appError:mediaTooLarge" }));
+        }
+        const contentType = request.headers.get("content-type");
+        const init: RequestInit = { method: "POST", body: body as BodyInit };
+        if (contentType) init.headers = { "content-type": contentType };
+        form = await new Request("http://localhost/", init).formData();
+      } else {
+        form = await request.formData();
+      }
       const file = form.get("file");
       const kindRaw = form.get("kind");
       const kind = typeof kindRaw === "string" ? kindRaw : "document";
