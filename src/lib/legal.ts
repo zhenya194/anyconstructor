@@ -17,7 +17,7 @@ export interface LegalDocument {
  * date; the server compares it with the last announced version and notifies
  * every account by in-app mail and email when it changes.
  */
-export const LEGAL_VERSION = "2026-11-21";
+export const LEGAL_VERSION = "2026-12-21";
 
 export interface LegalContent {
   privacy: LegalDocument;
@@ -27,7 +27,7 @@ export interface LegalContent {
 }
 
 const en: LegalContent = {
-  lastUpdated: "Last updated: November 21, 2026",
+  lastUpdated: "Last updated: December 21, 2026",
   backHome: "Back to home",
   privacy: {
     title: "Privacy Policy",
@@ -49,6 +49,7 @@ const en: LegalContent = {
           "Technical data: session identifiers, sign-in times, IP address and coarse device/browser information used to secure your account.",
           "Usage data: events inside the editor (saving a flow, running a simulation, inviting a collaborator) that we store to show you the project journal and to diagnose errors.",
           "Support data: messages you send us, including in-app mail and chat.",
+          "Marketplace reviews: the rating, comment, your display name and the dates you publish on a template page.",
         ],
       },
       {
@@ -85,7 +86,7 @@ const en: LegalContent = {
       {
         heading: "7. Storage and deletion",
         paragraphs: [
-          "Data is stored for as long as your account exists. You can delete individual bots, templates and messages at any time. You can permanently delete your account in the account settings page; this removes your profile and the bots, templates, secrets, sessions and personal mail associated with it. Some backups may retain copies for a short period before being overwritten.",
+          "Data is stored for as long as your account exists. You can delete individual bots, templates, messages and your own reviews at any time. We may also remove any review that violates the Terms of Use. You can permanently delete your account in the account settings page; this removes your profile and the bots, templates, secrets, sessions and personal mail associated with it. Some backups may retain copies for a short period before being overwritten.",
           "We keep minimal records required by law (for example payment receipts) for the period the law requires.",
         ],
       },
@@ -153,6 +154,7 @@ const en: LegalContent = {
         paragraphs: [
           "You own the scenarios, texts, templates and other content you create. You grant us a limited license to store, process and transmit that content only to operate the service for you and, for templates you publish publicly, to show and let others copy them from the marketplace.",
           "You are responsible for the content and for having the rights to use it.",
+          "Reviews and comments you post on marketplace templates are public and appear right away. You are responsible for what you write. We may remove any review at any time without notice if it is unlawful, abusive, spam or otherwise violates these terms.",
         ],
       },
       {
@@ -194,7 +196,7 @@ const en: LegalContent = {
 };
 
 const ru: LegalContent = {
-  lastUpdated: "Последнее обновление: 21 ноября 2026",
+  lastUpdated: "Последнее обновление: 21 декабря 2026",
   backHome: "На главную",
   privacy: {
     title: "Политика конфиденциальности",
@@ -216,6 +218,7 @@ const ru: LegalContent = {
           "Технические данные: идентификаторы сессий, время входа, IP-адрес и общие сведения об устройстве и браузере — они нужны для защиты аккаунта.",
           "Данные об использовании: события в редакторе (сохранение сценария, запуск симуляции, приглашение коллеги), которые хранятся, чтобы показывать журнал проекта и находить ошибки.",
           "Данные обращений: сообщения, которые вы нам пишете, в том числе во внутренней почте и чате.",
+          "Отзывы в маркетплейсе: оценка, комментарий, отображаемое имя и даты, которые вы публикуете на странице шаблона.",
         ],
       },
       {
@@ -252,7 +255,7 @@ const ru: LegalContent = {
       {
         heading: "7. Хранение и удаление",
         paragraphs: [
-          "Данные хранятся, пока существует ваш аккаунт. Отдельных ботов, шаблоны и сообщения можно удалить в любой момент. Аккаунт можно безвозвратно удалить в настройках — вместе с ним удаляются профиль, боты, шаблоны, секреты, сессии и личная почта. Копии могут оставаться в резервных копиях непродолжительное время, пока не будут перезаписаны.",
+          "Данные хранятся, пока существует ваш аккаунт. Отдельных ботов, шаблоны, сообщения и собственные отзывы можно удалить в любой момент. Мы также можем удалить любой отзыв, нарушающий условия использования. Аккаунт можно безвозвратно удалить в настройках — вместе с ним удаляются профиль, боты, шаблоны, секреты, сессии и личная почта. Копии могут оставаться в резервных копиях непродолжительное время, пока не будут перезаписаны.",
           "Минимальные записи, которые требует закон (например, платёжные квитанции), хранятся установленный законом срок.",
         ],
       },
@@ -320,6 +323,7 @@ const ru: LegalContent = {
         paragraphs: [
           "Сценарии, тексты, шаблоны и другой созданный вами контент принадлежат вам. Вы предоставляете нам ограниченную лицензию на хранение, обработку и передачу этого контента только для работы сервиса в ваших интересах, а для шаблонов, опубликованных публично, — чтобы показывать их и разрешать другим копировать из маркетплейса.",
           "Вы отвечаете за контент и за наличие прав на его использование.",
+          "Отзывы и комментарии к шаблонам маркетплейса публичны и появляются сразу. Вы сами отвечаете за то, что пишете. Мы можем удалить любой отзыв в любой момент без предупреждения, если он незаконен, оскорбителен, является спамом или иначе нарушает эти условия.",
         ],
       },
       {
