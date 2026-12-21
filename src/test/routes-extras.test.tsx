@@ -94,6 +94,8 @@ vi.mock("@/lib/admin", () => ({
   listTemplateReviews: vi.fn(),
   reviewTemplate: vi.fn(),
   saveHostingSettings: vi.fn(),
+  listReviewComments: vi.fn(async () => []),
+  deleteReviewComment: vi.fn(async () => ({ ok: true })),
 }));
 
 import { toast } from "sonner";
@@ -1020,6 +1022,57 @@ describe("admin extra states", () => {
         data: { ...settingsFixture, ai: { provider: "claude", model: "claude-opus-4-1" } },
       }),
     );
+  });
+
+  it("lists marketplace reviews and lets the administrator delete one", async () => {
+    vi.mocked(adminApi.getHostingAdminData).mockResolvedValue({
+      settings: settingsFixture,
+      hostings: [],
+      alerts: [],
+    } as never);
+    vi.mocked(adminApi.listTemplateReviews).mockResolvedValue([] as never);
+    vi.mocked(adminApi.listReviewComments).mockResolvedValue([
+      {
+        id: "r1",
+        templateId: "custom:9",
+        templateName: "Review flow",
+        authorEmail: "author@example.com",
+        authorName: "Ada",
+        rating: 4,
+        comment: "Very useful",
+        createdAt: "2026-01-01",
+        updatedAt: "2026-01-02",
+      },
+      {
+        id: "r2",
+        templateId: "builtin:quiz",
+        templateName: null,
+        authorEmail: "bob@example.com",
+        authorName: "",
+        rating: 2,
+        comment: "",
+        createdAt: "2026-01-01",
+        updatedAt: "2026-01-03",
+      },
+    ] as never);
+
+    renderPage(AdminRoute.options.component);
+
+    expect(await screen.findByText("Very useful")).toBeInTheDocument();
+    expect(screen.getByText(/builtin:quiz/)).toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getAllByRole("button", { name: reviewCopy("en").admin.reviewDelete })[0]!,
+    );
+    await waitFor(() =>
+      expect(adminApi.deleteReviewComment).toHaveBeenCalledWith({ data: { id: "r1" } }),
+    );
+
+    vi.mocked(adminApi.deleteReviewComment).mockRejectedValueOnce(new Error("boom"));
+    fireEvent.click(
+      screen.getAllByRole("button", { name: reviewCopy("en").admin.reviewDelete })[0]!,
+    );
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(en.errors.generic));
   });
 
   it("redirects non-admins in beforeLoad", () => {

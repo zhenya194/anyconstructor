@@ -29,6 +29,11 @@ export type ReviewCopy = {
     loading: string;
     back: string;
     hint: string;
+    reviewsTitle: string;
+    reviewsHint: string;
+    reviewsEmpty: string;
+    reviewDelete: string;
+    reviewDeleted: string;
   };
 };
 
@@ -54,6 +59,11 @@ export const REVIEW_COPY: Record<Locale, ReviewCopy> = {
       loading: "Загрузка…",
       back: "← К проектам",
       hint: "Публичные шаблоны скрыты из маркетплейса, пока администратор их не одобрит.",
+      reviewsTitle: "Отзывы",
+      reviewsHint: "Отзывы публикуются сразу. Удалите любой отзыв, который нарушает правила.",
+      reviewsEmpty: "Отзывов пока нет.",
+      reviewDelete: "Удалить отзыв",
+      reviewDeleted: "Отзыв удалён",
     },
   },
   en: {
@@ -77,6 +87,11 @@ export const REVIEW_COPY: Record<Locale, ReviewCopy> = {
       loading: "Loading…",
       back: "← Projects",
       hint: "Public templates stay hidden from the marketplace until an administrator approves them.",
+      reviewsTitle: "Reviews",
+      reviewsHint: "Reviews appear right away. Delete any review that breaks the rules.",
+      reviewsEmpty: "No reviews yet.",
+      reviewDelete: "Delete review",
+      reviewDeleted: "Review deleted",
     },
   },
   de: {
@@ -101,6 +116,12 @@ export const REVIEW_COPY: Record<Locale, ReviewCopy> = {
       loading: "Wird geladen…",
       back: "← Projekte",
       hint: "Öffentliche Vorlagen bleiben im Marktplatz verborgen, bis ein Administrator sie freigibt.",
+      reviewsTitle: "Bewertungen",
+      reviewsHint:
+        "Bewertungen erscheinen sofort. Löschen Sie jede Bewertung, die gegen die Regeln verstößt.",
+      reviewsEmpty: "Noch keine Bewertungen.",
+      reviewDelete: "Bewertung löschen",
+      reviewDeleted: "Bewertung gelöscht",
     },
   },
   es: {
@@ -125,6 +146,12 @@ export const REVIEW_COPY: Record<Locale, ReviewCopy> = {
       loading: "Cargando…",
       back: "← Proyectos",
       hint: "Las plantillas públicas permanecen ocultas en el marketplace hasta que un administrador las apruebe.",
+      reviewsTitle: "Reseñas",
+      reviewsHint:
+        "Las reseñas aparecen de inmediato. Elimina cualquier reseña que rompa las reglas.",
+      reviewsEmpty: "Aún no hay reseñas.",
+      reviewDelete: "Eliminar reseña",
+      reviewDeleted: "Reseña eliminada",
     },
   },
   fr: {
@@ -149,6 +176,12 @@ export const REVIEW_COPY: Record<Locale, ReviewCopy> = {
       loading: "Chargement…",
       back: "← Projets",
       hint: "Les modèles publics restent masqués dans la marketplace jusqu'à leur approbation par un administrateur.",
+      reviewsTitle: "Avis",
+      reviewsHint:
+        "Les avis sont publiés immédiatement. Supprimez tout avis qui enfreint les règles.",
+      reviewsEmpty: "Aucun avis pour le moment.",
+      reviewDelete: "Supprimer l'avis",
+      reviewDeleted: "Avis supprimé",
     },
   },
   it: {
@@ -173,6 +206,12 @@ export const REVIEW_COPY: Record<Locale, ReviewCopy> = {
       loading: "Caricamento…",
       back: "← Progetti",
       hint: "I modelli pubblici restano nascosti nel marketplace finché un amministratore non li approva.",
+      reviewsTitle: "Recensioni",
+      reviewsHint:
+        "Le recensioni compaiono subito. Elimina qualsiasi recensione che violi le regole.",
+      reviewsEmpty: "Nessuna recensione ancora.",
+      reviewDelete: "Elimina recensione",
+      reviewDeleted: "Recensione eliminata",
     },
   },
   pt: {
@@ -196,6 +235,11 @@ export const REVIEW_COPY: Record<Locale, ReviewCopy> = {
       loading: "Carregando…",
       back: "← Projetos",
       hint: "Modelos públicos ficam ocultos no marketplace até um administrador aprová-los.",
+      reviewsTitle: "Avaliações",
+      reviewsHint: "As avaliações aparecem na hora. Exclua qualquer avaliação que viole as regras.",
+      reviewsEmpty: "Ainda não há avaliações.",
+      reviewDelete: "Excluir avaliação",
+      reviewDeleted: "Avaliação excluída",
     },
   },
   uk: {
@@ -219,6 +263,11 @@ export const REVIEW_COPY: Record<Locale, ReviewCopy> = {
       loading: "Завантаження…",
       back: "← До проєктів",
       hint: "Публічні шаблони приховані з маркетплейсу, доки адміністратор їх не схвалить.",
+      reviewsTitle: "Відгуки",
+      reviewsHint: "Відгуки публікуються одразу. Видаліть будь-який відгук, що порушує правила.",
+      reviewsEmpty: "Відгуків ще немає.",
+      reviewDelete: "Видалити відгук",
+      reviewDeleted: "Відгук видалено",
     },
   },
   be: {
@@ -242,6 +291,11 @@ export const REVIEW_COPY: Record<Locale, ReviewCopy> = {
       loading: "Загрузка…",
       back: "← Да праектаў",
       hint: "Публічныя шаблоны схаваныя з маркетплейсу, пакуль адміністратар іх не ўхваліць.",
+      reviewsTitle: "Водгукі",
+      reviewsHint: "Водгукі публікуюцца адразу. Выдаліце любы водгук, які парушае правілы.",
+      reviewsEmpty: "Водгукаў пакуль няма.",
+      reviewDelete: "Выдаліць водгук",
+      reviewDeleted: "Водгук выдалены",
     },
   },
   zh: {
@@ -265,6 +319,11 @@ export const REVIEW_COPY: Record<Locale, ReviewCopy> = {
       loading: "加载中…",
       back: "← 项目",
       hint: "公开模板在管理员通过之前不会显示在市场。",
+      reviewsTitle: "评价",
+      reviewsHint: "评价会立即公开。请删除任何违反规则的评价。",
+      reviewsEmpty: "还没有评价。",
+      reviewDelete: "删除评价",
+      reviewDeleted: "评价已删除",
     },
   },
   ja: {
@@ -288,6 +347,11 @@ export const REVIEW_COPY: Record<Locale, ReviewCopy> = {
       loading: "読み込み中…",
       back: "← プロジェクト",
       hint: "公開テンプレートは管理者が承認するまでマーケットプレイスに表示されません。",
+      reviewsTitle: "レビュー",
+      reviewsHint: "レビューはすぐに公開されます。ルールに違反するレビューは削除してください。",
+      reviewsEmpty: "レビューはまだありません。",
+      reviewDelete: "レビューを削除",
+      reviewDeleted: "レビューを削除しました",
     },
   },
   ko: {
@@ -311,6 +375,11 @@ export const REVIEW_COPY: Record<Locale, ReviewCopy> = {
       loading: "불러오는 중…",
       back: "← 프로젝트",
       hint: "공개 템플릿은 관리자가 승인하기 전까지 마켓플레이스에 표시되지 않습니다.",
+      reviewsTitle: "리뷰",
+      reviewsHint: "리뷰는 즉시 게시됩니다. 규칙을 위반한 리뷰는 삭제하세요.",
+      reviewsEmpty: "아직 리뷰가 없습니다.",
+      reviewDelete: "리뷰 삭제",
+      reviewDeleted: "리뷰가 삭제되었습니다",
     },
   },
   hi: {
@@ -334,6 +403,11 @@ export const REVIEW_COPY: Record<Locale, ReviewCopy> = {
       loading: "लोड हो रहा है…",
       back: "← प्रोजेक्ट",
       hint: "सार्वजनिक टेम्पलेट व्यवस्थापक के स्वीकृत करने तक मार्केटप्लेस में छिपे रहते हैं।",
+      reviewsTitle: "समीक्षाएँ",
+      reviewsHint: "समीक्षाएँ तुरंत दिखती हैं। नियम तोड़ने वाली कोई भी समीक्षा हटाएँ।",
+      reviewsEmpty: "अभी कोई समीक्षा नहीं।",
+      reviewDelete: "समीक्षा हटाएँ",
+      reviewDeleted: "समीक्षा हटाई गई",
     },
   },
   tr: {
@@ -357,6 +431,11 @@ export const REVIEW_COPY: Record<Locale, ReviewCopy> = {
       loading: "Yükleniyor…",
       back: "← Projeler",
       hint: "Herkese açık şablonlar, yönetici onaylayana kadar pazaryerinde gizli kalır.",
+      reviewsTitle: "İncelemeler",
+      reviewsHint: "İncelemeler hemen yayınlanır. Kuralları ihlal eden her incelemeyi silin.",
+      reviewsEmpty: "Henüz inceleme yok.",
+      reviewDelete: "İncelemeyi sil",
+      reviewDeleted: "İnceleme silindi",
     },
   },
   pl: {
@@ -380,6 +459,11 @@ export const REVIEW_COPY: Record<Locale, ReviewCopy> = {
       loading: "Ładowanie…",
       back: "← Projekty",
       hint: "Publiczne szablony pozostają ukryte w marketplace, dopóki administrator ich nie zatwierdzi.",
+      reviewsTitle: "Opinie",
+      reviewsHint: "Opinie pojawiają się od razu. Usuń każdą opinię, która łamie zasady.",
+      reviewsEmpty: "Brak opinii.",
+      reviewDelete: "Usuń opinię",
+      reviewDeleted: "Opinia usunięta",
     },
   },
 };

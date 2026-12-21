@@ -104,6 +104,8 @@ vi.mock("@/lib/admin", () => ({
   listTemplateReviews: vi.fn(),
   reviewTemplate: vi.fn(),
   saveHostingSettings: vi.fn(),
+  listReviewComments: vi.fn(async () => []),
+  deleteReviewComment: vi.fn(async () => ({ ok: true })),
 }));
 
 import { toast } from "sonner";

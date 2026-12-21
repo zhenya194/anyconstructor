@@ -4,10 +4,13 @@ import { useState } from "react";
 import { Check, X } from "lucide-react";
 import { toast } from "sonner";
 import {
+  deleteReviewComment,
   getHostingAdminData,
+  listReviewComments,
   listTemplateReviews,
   reviewTemplate,
   saveHostingSettings,
+  type AdminTemplateReviewItem,
   type TemplateReview,
 } from "@/lib/admin";
 import type { AppSettings } from "@/lib/app-settings";
@@ -282,9 +285,53 @@ function AdminPanel() {
     onError: () => toast.error(t.errors.generic),
   });
 
+  const reviewComments = useQuery({
+    queryKey: ["admin-review-comments"],
+    queryFn: () => listReviewComments(),
+  });
+
+  const deleteComment = useMutation({
+    mutationFn: (id: string) => deleteReviewComment({ data: { id } }),
+    onSuccess: () => {
+      toast.success(copy.admin.reviewDeleted);
+      qc.invalidateQueries({ queryKey: ["admin-review-comments"] });
+      qc.invalidateQueries({ queryKey: ["marketplace-templates"] });
+    },
+    onError: () => toast.error(t.errors.generic),
+  });
+
   const list = templates.data ?? [];
   const pending = list.filter((template) => template.status === "pending");
   const reviewed = list.filter((template) => template.status !== "pending");
+
+  function renderReviewComment(item: AdminTemplateReviewItem) {
+    return (
+      <article key={item.id} className="rounded-xl border bg-background p-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="font-semibold">{item.authorName || item.authorEmail}</span>
+              <span className="text-muted-foreground">{item.authorEmail}</span>
+              <span className="text-xs text-muted-foreground">{item.updatedAt.slice(0, 10)}</span>
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {item.templateName ?? item.templateId} · {item.rating} / 5
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => deleteComment.mutate(item.id)}
+            disabled={deleteComment.isPending}
+            className="inline-flex items-center gap-1 rounded-full border border-destructive/40 px-3 py-1.5 text-sm font-semibold text-destructive hover:bg-secondary disabled:opacity-40"
+          >
+            <X className="h-4 w-4" />
+            {copy.admin.reviewDelete}
+          </button>
+        </div>
+        {item.comment && <p className="mt-2 whitespace-pre-line text-sm">{item.comment}</p>}
+      </article>
+    );
+  }
 
   function renderCard(template: TemplateReview) {
     return (
@@ -403,6 +450,19 @@ function AdminPanel() {
         <p className="mt-4 rounded-xl border bg-card p-3 text-sm text-muted-foreground">
           {copy.admin.hint}
         </p>
+
+        <section className="mt-8 rounded-2xl border bg-card p-5">
+          <h2 className="text-xl font-bold">{copy.admin.reviewsTitle}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{copy.admin.reviewsHint}</p>
+          {reviewComments.data && reviewComments.data.length === 0 && (
+            <p className="mt-4 text-sm text-muted-foreground">{copy.admin.reviewsEmpty}</p>
+          )}
+          {(reviewComments.data ?? []).length > 0 && (
+            <div className="mt-4 space-y-3">
+              {(reviewComments.data ?? []).map(renderReviewComment)}
+            </div>
+          )}
+        </section>
 
         <AdminUsersPanel currentUserId={user.id} copy={userText} />
 
