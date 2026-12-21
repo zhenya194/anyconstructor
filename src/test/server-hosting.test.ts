@@ -190,6 +190,34 @@ describe("startBotHosting", () => {
     );
   });
 
+  it("refuses to store a new token secret past the per-bot cap", async () => {
+    vi.mocked(db.listBotSecrets).mockReturnValue(
+      Array.from({ length: 50 }, (_, i) => ({ name: `S${i}` })) as never,
+    );
+    expect(
+      await errorCodeOf(startBotHosting, {
+        botId: "b1",
+        flow: { commands: [] },
+        token: "123456789:abcdefghijk",
+      }),
+    ).toBe("tooManySecrets");
+    expect(db.upsertBotSecret).not.toHaveBeenCalled();
+    expect(manager.startHosting).not.toHaveBeenCalled();
+  });
+
+  it("updates an existing token secret even when the cap is reached", async () => {
+    vi.mocked(db.listBotSecrets).mockReturnValue([
+      { name: "BOT_TOKEN" },
+      ...Array.from({ length: 49 }, (_, i) => ({ name: `S${i}` })),
+    ] as never);
+    await callServerFn(startBotHosting, {
+      botId: "b1",
+      flow: { commands: [] },
+      token: "123456789:abcdefghijk",
+    });
+    expect(db.upsertBotSecret).toHaveBeenCalledWith("b1", "BOT_TOKEN", "123456789:abcdefghijk");
+  });
+
   it("reuses a stored token from the candidate secrets", async () => {
     vi.mocked(db.getBotSecretValues).mockReturnValue({
       TELEGRAM_TOKEN: "  987654321:zyxwvutsrq  ",

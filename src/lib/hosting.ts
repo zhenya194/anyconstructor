@@ -6,7 +6,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { appError } from "./errors";
 import { checkFlowSize } from "./bots";
-import { parseFlow, flowSecretRefs, type Flow } from "./flow";
+import { MAX_SECRETS_PER_BOT, parseFlow, flowSecretRefs, type Flow } from "./flow";
 import { HOSTING_START_LIMIT } from "./auth-rate";
 import { assertHostedBotQuota } from "./user-admin";
 
@@ -227,8 +227,16 @@ export const startBotHosting = createServerFn({ method: "POST" })
     const candidates = hostingTokenCandidates(platform);
 
     // A token entered in the dialog is stored as a regular encrypted secret, so
-    // later starts reuse it and the download dialog can see it too.
-    if (data.token) db.upsertBotSecret(bot.id, tokenName, data.token);
+    // later starts reuse it and the download dialog can see it too. The same
+    // per-bot cap as saveBotSecret applies here: a new token secret must not
+    // sneak past the limit.
+    if (data.token) {
+      const secrets = db.listBotSecrets(bot.id);
+      if (!secrets.some((s) => s.name === tokenName) && secrets.length >= MAX_SECRETS_PER_BOT) {
+        throw appError("tooManySecrets", MAX_SECRETS_PER_BOT);
+      }
+      db.upsertBotSecret(bot.id, tokenName, data.token);
+    }
 
     // Resolve token: explicit param -> stored encrypted secrets.
     let token = data.token;
