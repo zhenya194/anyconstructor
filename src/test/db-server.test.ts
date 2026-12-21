@@ -1151,6 +1151,11 @@ describe("resilience guards and transaction rollbacks", () => {
     const bot = makeBot(owner.id);
     const raw = rawDb();
     try {
+      raw.prepare("UPDATE bots SET flow = ? WHERE id = ?").run("{not-json", bot.id);
+      // A corrupted flow must not break access checks or bot deletion.
+      expect(db.getBot(owner.id, bot.id)?.flow.commands).toEqual([]);
+      expect(db.requireBotOwner(owner.id, bot.id).id).toBe(bot.id);
+
       raw
         .prepare(
           "INSERT INTO bot_versions (id, bot_id, name, flow, created_by, created_at) VALUES (?, ?, ?, ?, NULL, ?)",

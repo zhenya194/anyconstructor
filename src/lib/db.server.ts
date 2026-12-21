@@ -30,6 +30,7 @@ import type {
 } from "./analytics-events";
 import { nextRateDecision, type RateLimitRule, type RateState } from "./auth-rate";
 import { appError } from "./errors";
+import { createLogger } from "./logger";
 import { decryptSecret, encryptSecret } from "./secrets-crypto.server";
 import type { SessionInfo, SessionUser } from "./auth";
 import type { Bot, BotSummary } from "./bots";
@@ -47,7 +48,7 @@ import type { TemplateStatus, TemplateVisibility } from "./templates";
 import { assertBotQuota, userSearchPattern } from "./user-admin";
 import { defaultBotQuota } from "./user-limits.server";
 import type { HostingStatus } from "./hosting";
-import { parseFlow } from "./flow";
+import { parseFlow, type Flow } from "./flow";
 import { isResetTokenActive, PASSWORD_RESET_TTL_MS } from "./password-reset";
 import {
   createVerificationCode,
@@ -1516,6 +1517,23 @@ export function clearMails(userId: string): void {
   db.prepare("DELETE FROM mails WHERE user_id = ?").run(userId);
 }
 
+const log = createLogger({ component: "db" });
+const EMPTY_FLOW: Flow = { commands: [], init: [], layout: {}, initPos: { c: 0, r: 0 } };
+
+/**
+ * Parses a stored bot flow. A corrupted or unparseable row must not brick the
+ * bot (every access check goes through getBot, including deleteBot): log it and
+ * behave like an empty flow, matching how corrupt templates are handled.
+ */
+function parseStoredFlow(raw: string, botId: string): Flow {
+  try {
+    return parseFlow(JSON.parse(raw) as unknown);
+  } catch (err) {
+    log.error("Stored bot flow is unreadable; using an empty flow", { err, botId });
+    return structuredClone(EMPTY_FLOW);
+  }
+}
+
 function toBot(row: BotRow, role: BotRole = "owner", permissions?: BotPermissions | null): Bot {
   return {
     id: row.id,
@@ -1523,7 +1541,7 @@ function toBot(row: BotRow, role: BotRole = "owner", permissions?: BotPermission
     name: row.name,
     platform: row.platform,
     username: row.username,
-    flow: parseFlow(JSON.parse(row.flow) as unknown),
+    flow: parseStoredFlow(row.flow, row.id),
     is_active: row.is_active === 1,
     created_at: row.created_at,
     updated_at: row.updated_at,
