@@ -681,6 +681,7 @@ describe("Template detail page", () => {
       platform: "telegram",
       description: "A quiz bot",
       features: ["Fast setup"],
+      author: "",
       outline: {
         commands: [
           { trigger: "command", name: "start", description: "Begin", blocks: ["message"] },
@@ -959,6 +960,7 @@ describe("marketplace ratings and reviews", () => {
     platform: "telegram",
     description: "A quiz bot",
     features: [],
+    author: "",
     outline: { commands: [], init: [], standalone: [] },
   };
 

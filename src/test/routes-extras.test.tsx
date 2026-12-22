@@ -752,6 +752,29 @@ describe("template detail branches", () => {
     expect(routerState.navigate).toHaveBeenCalledWith({ to: "/auth" });
   });
 
+  it("shows the author of a public template", async () => {
+    routerState.params = { id: "custom:authored" };
+    routerState.context = { user: null };
+    vi.mocked(templatesApi.getPublicTemplateDetails).mockResolvedValue(
+      details({ id: "custom:authored", name: "Authored", author: "Alice" }) as never,
+    );
+    renderPage(TemplateRoute.options.component);
+
+    expect(await screen.findByText(en.marketplace.authorBy("Alice"))).toBeInTheDocument();
+  });
+
+  it("hides the author line when a template has no author", async () => {
+    routerState.params = { id: "builtin:quiz" };
+    routerState.context = { user: null };
+    vi.mocked(templatesApi.getPublicTemplateDetails).mockResolvedValue(details() as never);
+    renderPage(TemplateRoute.options.component);
+
+    expect(
+      await screen.findByRole("button", { name: en.marketplace.useTemplate }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/^by /)).not.toBeInTheDocument();
+  });
+
   it("creates a bot from a template and reports failures", async () => {
     routerState.params = { id: "custom:1" };
     routerState.context = { user };

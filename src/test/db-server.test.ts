@@ -671,6 +671,9 @@ describe("templates and moderation", () => {
     expect(db.setTemplateStatus(publicTemplate.id, "approved")).toBe(true);
     expect(db.listPublicTemplates().map((row) => row.id)).toEqual([publicTemplate.id]);
     expect(db.getPublicTemplate(publicTemplate.id)).toMatchObject({ name: "Public" });
+    // The public page shows who published the template.
+    expect(db.getPublicTemplate(publicTemplate.id)?.author).toBe("Template Author");
+    expect(db.getUserTemplate(user.id, privateTemplate.id)?.author).toBe("Template Author");
 
     const rejected = db.createUserTemplate(
       user.id,
@@ -685,6 +688,19 @@ describe("templates and moderation", () => {
 
     expect(db.deleteUserTemplate(user.id, rejected.id)).toBe(true);
     expect(db.deleteUserTemplate(user.id, rejected.id)).toBe(false);
+  });
+
+  it("falls back to the e-mail when the template author has no display name", () => {
+    const author = makeUser("");
+    const template = db.createUserTemplate(
+      author.id,
+      "Nameless",
+      "telegram",
+      makeFlow("cmd"),
+      "public",
+    );
+    expect(db.setTemplateStatus(template.id, "approved")).toBe(true);
+    expect(db.getPublicTemplate(template.id)?.author).toBe(author.email);
   });
 
   it("updates a saved template and re-enters moderation when public", () => {

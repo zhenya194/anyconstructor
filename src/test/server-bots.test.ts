@@ -802,13 +802,22 @@ describe("user templates", () => {
       platform: "discord",
       description: "Desc",
       features: ["f"],
+      author: "Owner",
       flow: { commands: [] },
     } as never);
-    const result = await callServerFn<{ name: string; platform: string }>(
+    const result = await callServerFn<{ name: string; platform: string; author: string }>(
       getPublicTemplateDetails,
       { id: "p1", platform: "discord" },
     );
-    expect(result).toMatchObject({ name: "Public", platform: "discord" });
+    expect(result).toMatchObject({ name: "Public", platform: "discord", author: "Owner" });
+  });
+
+  it("sends an empty author for a built-in template", async () => {
+    const result = await callServerFn<{ author: string }>(getPublicTemplateDetails, {
+      id: "builtin:quiz",
+      platform: "telegram",
+    });
+    expect(result.author).toBe("");
   });
 
   it("copies a built-in marketplace template into the user's templates", async () => {
