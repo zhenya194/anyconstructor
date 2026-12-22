@@ -744,6 +744,7 @@ export const tr: Translation = {
     reviewDeleted: "Değerlendirme silindi",
     signInToReview: "Değerlendirme bırakmak için giriş yapın.",
     anonymousAuthor: "Kullanıcı",
+    authorBy: (name) => `Yazar: ${name}`,
   },
   account: {
     emailSection: "E-posta",

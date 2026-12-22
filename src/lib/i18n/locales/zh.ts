@@ -714,6 +714,7 @@ export const zh: Translation = {
     reviewDeleted: "评价已删除",
     signInToReview: "登录后即可留下评价。",
     anonymousAuthor: "用户",
+    authorBy: (name) => `作者：${name}`,
   },
   account: {
     emailSection: "邮箱",

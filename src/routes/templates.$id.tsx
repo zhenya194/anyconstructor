@@ -173,6 +173,11 @@ function TemplatePage() {
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="min-w-0">
                   <h1 className="text-3xl font-bold md:text-4xl">{title}</h1>
+                  {data.author && (
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      {t.marketplace.authorBy(data.author)}
+                    </p>
+                  )}
                   <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs">
                     <PlatformBadges platforms={platforms} />
                     <span className="rounded-md bg-emerald-500/10 px-1.5 py-0.5 font-medium text-emerald-600 dark:text-emerald-400">

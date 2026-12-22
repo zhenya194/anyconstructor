@@ -743,6 +743,7 @@ export const es: Translation = {
     reviewDeleted: "Reseña eliminada",
     signInToReview: "Inicia sesión para dejar una reseña.",
     anonymousAuthor: "Usuario",
+    authorBy: (name) => `Por ${name}`,
   },
   account: {
     emailSection: "Email",

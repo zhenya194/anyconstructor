@@ -734,6 +734,7 @@ export const be: Translation = {
     reviewDeleted: "Водгук выдалены",
     signInToReview: "Увайдзіце, каб пакінуць водгук.",
     anonymousAuthor: "Карыстальнік",
+    authorBy: (name) => `Аўтар: ${name}`,
   },
   account: {
     emailSection: "Email",

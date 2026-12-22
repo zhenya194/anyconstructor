@@ -760,6 +760,7 @@ export const de: Translation = {
     reviewDeleted: "Rezension gelöscht",
     signInToReview: "Melden Sie sich an, um eine Rezension zu schreiben.",
     anonymousAuthor: "Benutzer",
+    authorBy: (name) => `von ${name}`,
   },
   account: {
     emailSection: "E-Mail",

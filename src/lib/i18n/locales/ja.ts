@@ -740,6 +740,7 @@ export const ja: Translation = {
     reviewDeleted: "レビューを削除しました",
     signInToReview: "レビューするにはサインインしてください。",
     anonymousAuthor: "ユーザー",
+    authorBy: (name) => `作成者: ${name}`,
   },
   account: {
     emailSection: "メールアドレス",

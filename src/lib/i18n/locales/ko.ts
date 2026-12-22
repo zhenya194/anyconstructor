@@ -728,6 +728,7 @@ export const ko: Translation = {
     reviewDeleted: "리뷰가 삭제되었습니다",
     signInToReview: "리뷰를 남기려면 로그인하세요.",
     anonymousAuthor: "사용자",
+    authorBy: (name) => `작성자: ${name}`,
   },
   account: {
     emailSection: "이메일",

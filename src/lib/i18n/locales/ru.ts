@@ -735,6 +735,7 @@ export const ru: Translation = {
     reviewDeleted: "Отзыв удалён",
     signInToReview: "Войдите, чтобы оставить отзыв.",
     anonymousAuthor: "Пользователь",
+    authorBy: (name) => `Автор: ${name}`,
   },
   account: {
     emailSection: "Email",

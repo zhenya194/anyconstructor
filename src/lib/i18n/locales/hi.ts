@@ -738,6 +738,7 @@ export const hi: Translation = {
     reviewDeleted: "समीक्षा हटा दी गई",
     signInToReview: "समीक्षा देने के लिए साइन इन करें।",
     anonymousAuthor: "उपयोगकर्ता",
+    authorBy: (name) => `लेखक: ${name}`,
   },
   account: {
     emailSection: "ईमेल",

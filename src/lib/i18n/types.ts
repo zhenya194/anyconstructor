@@ -232,6 +232,8 @@ export interface Translation {
     signInToReview: string;
     /** Author name shown when the account has no display name. */
     anonymousAuthor: string;
+    /** Line under a template title with the name of its author. */
+    authorBy: (name: string) => string;
   };
   account: {
     pageTitle: string;

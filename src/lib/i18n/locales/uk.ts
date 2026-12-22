@@ -741,6 +741,7 @@ export const uk: Translation = {
     reviewDeleted: "Відгук видалено",
     signInToReview: "Увійдіть, щоб залишити відгук.",
     anonymousAuthor: "Користувач",
+    authorBy: (name) => `Автор: ${name}`,
   },
   account: {
     emailSection: "Email",
