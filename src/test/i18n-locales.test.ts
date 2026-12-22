@@ -96,6 +96,22 @@ describe("locale catalog", () => {
     }
   });
 
+  it("keeps message block copy free of parenthetical notes", () => {
+    for (const { code } of LOCALES) {
+      for (const [path, leaf] of leaves(TRANSLATIONS[code])) {
+        if (!path.startsWith("blocks.message.") && !path.startsWith("blocks.media.")) continue;
+        if (typeof leaf === "string") {
+          expect(leaf, `${code}.${path}`).not.toMatch(/[()（）]/);
+          continue;
+        }
+        for (const args of ARG_SETS) {
+          const out = (leaf as (...a: unknown[]) => string)(...args);
+          expect(out, `${code}.${path}(${args.join(", ")})`).not.toMatch(/[()（）]/);
+        }
+      }
+    }
+  });
+
   it("pluralizes countable labels for every locale", () => {
     for (const { code } of LOCALES) {
       const t = TRANSLATIONS[code];

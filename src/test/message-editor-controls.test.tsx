@@ -142,11 +142,15 @@ describe("MediaEditor", () => {
         initial={media({ source: "file", kind: "sticker", file: "m1", name: "s.png" })}
       />,
     );
-    expect(screen.getByText(/Max size: 512 KB/)).toBeInTheDocument();
+    expect(screen.getByText("Max size: 512 KB")).toBeInTheDocument();
     expect(screen.getByText(/s\.png/)).toBeInTheDocument();
 
+    chooseOption(container, 0, "GIF / animation");
+    expect(screen.getByText("Max size: 16 MB")).toBeInTheDocument();
+    expect(screen.getByText("Max size: 16 MB").textContent).not.toMatch(/[()]/);
+
     chooseOption(container, 0, "Video");
-    expect(screen.getByText(/Max size: 200 MB/)).toBeInTheDocument();
+    expect(screen.getByText("Max size: 200 MB")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Upload file/ })).toBeInTheDocument();
   });
 
@@ -218,7 +222,7 @@ describe("MessageEditor recipients and schedule", () => {
     fireEvent.change(table, { target: { value: "users-table" } });
     expect(table).toHaveValue("userstable");
 
-    const column = screen.getByPlaceholderText("ID column (empty = id)");
+    const column = screen.getByPlaceholderText("ID column, empty = id");
     fireEvent.change(column, { target: { value: "chat-id" } });
     expect(column).toHaveValue("chatid");
 
@@ -282,7 +286,7 @@ describe("MessageEditor recipients and schedule", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Remove" }));
     fireEvent.change(screen.getByPlaceholderText("Table, e.g. users"), { target: { value: "u" } });
-    fireEvent.change(screen.getByPlaceholderText("ID column (empty = id)"), {
+    fireEvent.change(screen.getByPlaceholderText("ID column, empty = id"), {
       target: { value: "c" },
     });
     fireEvent.change(screen.getByDisplayValue("09:00"), { target: { value: "10:00" } });
@@ -297,7 +301,7 @@ describe("MessageEditor recipients and schedule", () => {
     delete intervalRaw["broadcastColumn"];
     const interval = wrap(<MessageEditor cid="c1" b={intervalRaw as never} upd={wrongUpd} />);
     expect(screen.getByPlaceholderText("Table, e.g. users")).toHaveValue("");
-    expect(screen.getByPlaceholderText("ID column (empty = id)")).toHaveValue("");
+    expect(screen.getByPlaceholderText("ID column, empty = id")).toHaveValue("");
     fireEvent.change(screen.getByDisplayValue("30"), { target: { value: "5" } });
     chooseOption(interval.container, 1, "Every day");
     interval.unmount();
