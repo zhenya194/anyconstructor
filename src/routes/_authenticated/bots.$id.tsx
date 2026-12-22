@@ -56,7 +56,12 @@ import { TemplateDialog } from "@/components/editor/TemplateDialog";
 import { HostingDialog } from "@/components/editor/HostingDialog";
 import { HostConfirmDialog } from "@/components/editor/HostConfirmDialog";
 import { DownloadDialog } from "@/components/editor/DownloadDialog";
-import { planeItems } from "@/components/editor/editor-geometry";
+import {
+  blocksFocus,
+  isFocusOutsideView,
+  planeItems,
+  viewCentredOn,
+} from "@/components/editor/editor-geometry";
 import { useEditorFlow } from "@/components/editor/useEditorFlow";
 import type { VersionHostTarget } from "@/components/editor/VersionsPanel";
 
@@ -242,6 +247,14 @@ function Editor() {
 
   function endPan(e: ReactPointerEvent<HTMLElement>) {
     if (panRef.current?.id === e.pointerId) panRef.current = null;
+  }
+
+  /** Moves the camera back to the densest block cluster (or the init card as a fallback). */
+  function returnToBlocks() {
+    const rect = viewportRef.current?.getBoundingClientRect();
+    const viewport = { w: rect?.width ?? 0, h: rect?.height ?? 0 };
+    const focus = blocksFocus(flowRef.current);
+    setView((v) => ({ ...v, ...viewCentredOn(focus, v.scale, viewport) }));
   }
 
   const platform: Platform =
@@ -831,6 +844,13 @@ function Editor() {
   const planeBox = gridBounds(planeItems(flow));
   const planeSize = gridPixelSize(planeBox);
   const planeOrigin = { c: planeBox.minC, r: planeBox.minR };
+  // The button shows only when the camera moved far enough to lose the blocks.
+  const focusPoint = blocksFocus(flow);
+  const viewportRect = viewportRef.current?.getBoundingClientRect();
+  const showReturnToBlocks = isFocusOutsideView(focusPoint, view, {
+    w: viewportRect?.width ?? 0,
+    h: viewportRect?.height ?? 0,
+  });
 
   const templatePreview = templateOutline(flow);
 
@@ -936,6 +956,8 @@ function Editor() {
             planeOrigin={planeOrigin}
             remotePeers={peers}
             readOnly={!canEdit}
+            showReturnToBlocks={showReturnToBlocks}
+            onReturnToBlocks={returnToBlocks}
           />
 
           <EditorSidebar

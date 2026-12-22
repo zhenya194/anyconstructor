@@ -17,6 +17,7 @@ import {
   type Cell,
   type Flow,
   type Footprint,
+  type InitBlock,
   type PlacedItem,
 } from "@/lib/flow";
 import { sameDropTarget, type DropTarget } from "./constants";
@@ -234,4 +235,91 @@ export function initItems(f: Flow): PlacedItem[] {
     (x) => blockFootprint(x, f.layout),
     (x) => blockPixelSize(x, f.layout),
   );
+}
+
+export type FocusPoint = { x: number; y: number };
+export type CanvasView = { x: number; y: number; scale: number };
+
+/** Number of blocks in a list, including blocks nested inside container blocks. */
+function countBlocks(list: (Block | InitBlock)[]): number {
+  let n = 0;
+  for (const b of list) {
+    n += 1;
+    const inner = nestedBlocks(b);
+    if (inner) n += countBlocks(inner);
+  }
+  return n;
+}
+
+/** Plane pixel centre of an item at `pos` with rendered size `px`. */
+function itemCentre(pos: Cell, px: { w: number; h: number }): FocusPoint {
+  return { x: pos.c * CELL_W + px.w / 2, y: pos.r * CELL_H + px.h / 2 };
+}
+
+/** Distance (plane px) within which another plane item belongs to the same cluster. */
+const FOCUS_CLUSTER_RADIUS = 2 * CELL_W;
+
+/**
+ * Point the «back to blocks» button returns to: the plane item cluster that holds
+ * the most blocks (a command counts its nested blocks too). If the blocks are too
+ * scattered to form a cluster of at least two items, the init section is the fallback.
+ */
+export function blocksFocus(f: Flow): FocusPoint {
+  const initPx = initSectionPixelSize(f.init, f.layout);
+  const init = itemCentre(f.initPos, initPx);
+  const points: (FocusPoint & { weight: number })[] = [
+    { ...init, weight: 1 + countBlocks(f.init) },
+  ];
+  for (const c of f.commands) {
+    const pos = f.layout[c.id] ?? { c: 0, r: 0 };
+    points.push({
+      ...itemCentre(pos, commandPixelSize(c, f.layout)),
+      weight: 1 + countBlocks(c.blocks),
+    });
+  }
+  for (const b of f.standaloneBlocks ?? []) {
+    const pos = f.layout[b.id] ?? { c: 0, r: 0 };
+    points.push({
+      ...itemCentre(pos, blockPixelSize(b, f.layout)),
+      weight: 1 + countBlocks([b]),
+    });
+  }
+  let best: FocusPoint = init;
+  let bestWeight = 0;
+  for (const p of points) {
+    let weight = 0;
+    let count = 0;
+    for (const q of points) {
+      if (Math.hypot(p.x - q.x, p.y - q.y) <= FOCUS_CLUSTER_RADIUS) {
+        weight += q.weight;
+        count += 1;
+      }
+    }
+    if (count >= 2 && weight > bestWeight) {
+      bestWeight = weight;
+      best = { x: p.x, y: p.y };
+    }
+  }
+  return best;
+}
+
+/** True when the focus point sits outside the visible canvas rectangle. */
+export function isFocusOutsideView(
+  focus: FocusPoint,
+  view: CanvasView,
+  viewport: { w: number; h: number },
+): boolean {
+  if (viewport.w <= 0 || viewport.h <= 0) return false;
+  const sx = focus.x * view.scale + view.x;
+  const sy = focus.y * view.scale + view.y;
+  return sx < 0 || sx > viewport.w || sy < 0 || sy > viewport.h;
+}
+
+/** Camera position that puts the focus point in the middle of the viewport. */
+export function viewCentredOn(
+  focus: FocusPoint,
+  scale: number,
+  viewport: { w: number; h: number },
+): { x: number; y: number } {
+  return { x: viewport.w / 2 - focus.x * scale, y: viewport.h / 2 - focus.y * scale };
 }

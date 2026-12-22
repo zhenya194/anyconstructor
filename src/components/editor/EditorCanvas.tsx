@@ -9,7 +9,7 @@
   type RefObject,
   type SetStateAction,
 } from "react";
-import { ChevronDown, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, Crosshair, Plus, Trash2 } from "lucide-react";
 import { useTranslation } from "@/lib/i18n";
 import {
   DropdownMenu,
@@ -91,6 +91,8 @@ export function EditorCanvas({
   planeOrigin = { c: 0, r: 0 },
   remotePeers,
   readOnly = false,
+  showReturnToBlocks = false,
+  onReturnToBlocks,
 }: {
   flow: Flow;
   previewId: string | undefined;
@@ -119,6 +121,9 @@ export function EditorCanvas({
   remotePeers: PresenceUser[];
   /** Viewers get a non-interactive, dimmed canvas. */
   readOnly?: boolean;
+  /** Show the floating «back to blocks» button (the camera is far from the blocks). */
+  showReturnToBlocks?: boolean | undefined;
+  onReturnToBlocks?: (() => void) | undefined;
 }) {
   const { t } = useTranslation();
   const { dropTarget, selectedIds, clearSelection, replaceSelection, startBlockDrag } = useEditor();
@@ -1006,6 +1011,20 @@ export function EditorCanvas({
             height: Math.abs(marquee.y1 - marquee.y0),
           }}
         />
+      )}
+      {showReturnToBlocks && onReturnToBlocks && (
+        <button
+          type="button"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            onReturnToBlocks();
+          }}
+          className="pointer-events-auto absolute right-4 top-4 z-30 flex items-center gap-1.5 rounded-lg border bg-card px-3 py-1.5 text-sm font-medium shadow-md hover:bg-secondary"
+        >
+          <Crosshair className="h-4 w-4" />
+          {t.editor.returnToBlocks}
+        </button>
       )}
     </main>
   );
