@@ -75,6 +75,8 @@ function renderCanvas(
     context?: Partial<EditorContextValue>;
     platform?: "telegram" | "discord";
     readOnly?: boolean;
+    showReturnToBlocks?: boolean;
+    onReturnToBlocks?: () => void;
   } = {},
 ) {
   const flow = options.flow ?? makeFlow();
@@ -115,6 +117,8 @@ function renderCanvas(
           planeSize={{ w: 2000, h: 2000 }}
           remotePeers={[]}
           readOnly={options.readOnly ?? false}
+          showReturnToBlocks={options.showReturnToBlocks}
+          onReturnToBlocks={options.onReturnToBlocks}
         />
       </EditorContext.Provider>
     </LocaleProvider>,
@@ -256,6 +260,20 @@ describe("EditorCanvas block actions", () => {
     fireEvent.click(card);
     expect(setSelId).toHaveBeenCalledWith("c1");
     expect(clearSelection).toHaveBeenCalled();
+  });
+
+  it("shows the return-to-blocks button only when requested and calls its handler", () => {
+    const onReturnToBlocks = vi.fn();
+    const hidden = renderCanvas();
+    expect(screen.queryByRole("button", { name: en.editor.returnToBlocks })).toBeNull();
+    hidden.unmount();
+
+    const shown = renderCanvas({ showReturnToBlocks: true, onReturnToBlocks });
+    const button = screen.getByRole("button", { name: en.editor.returnToBlocks });
+    fireEvent.pointerDown(button, { button: 0 });
+    fireEvent.click(button);
+    expect(onReturnToBlocks).toHaveBeenCalledTimes(1);
+    expect(shown.container).toBeDefined();
   });
 });
 

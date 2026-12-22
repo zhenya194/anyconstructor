@@ -71,6 +71,7 @@ import * as botsApi from "@/lib/bots";
 import * as hostingApi from "@/lib/hosting";
 import * as templatesApi from "@/lib/user-templates";
 import { Route } from "@/routes/_authenticated/bots.$id";
+import { blocksFocus } from "@/components/editor/editor-geometry";
 
 // The full editor mounts every sidebar panel; under coverage a single test can
 // need more than the 5s default on slower machines.
@@ -326,6 +327,36 @@ describe("editor page: selection keyboard shortcuts", () => {
     fireEvent.pointerDown(viewport, { button: 0, pointerId: 10, clientX: 10, clientY: 10 });
     fireEvent.pointerUp(viewport, { pointerId: 10 });
     expect(container.innerHTML).not.toBe("");
+  });
+
+  it("shows the return-to-blocks button after panning far and re-centres the camera", async () => {
+    const { container } = await openEditor();
+    const viewport = container.querySelector("main")!;
+    vi.spyOn(viewport, "getBoundingClientRect").mockReturnValue({
+      width: 1000,
+      height: 700,
+      left: 0,
+      top: 0,
+      right: 1000,
+      bottom: 700,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    } as DOMRect);
+
+    fireEvent.pointerDown(viewport, { button: 1, pointerId: 20, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(viewport, { pointerId: 20, clientX: 5000, clientY: 5000 });
+    fireEvent.pointerUp(viewport, { pointerId: 20 });
+
+    const button = screen.getByRole("button", { name: en.editor.returnToBlocks });
+    fireEvent.click(button);
+
+    const focus = blocksFocus(flow);
+    const transformed = container.querySelector('main > div[style*="transform"]') as HTMLElement;
+    expect(transformed.style.transform).toContain(
+      `translate(${500 - focus.x}px, ${350 - focus.y}px)`,
+    );
+    expect(screen.queryByRole("button", { name: en.editor.returnToBlocks })).toBeNull();
   });
 
   it("resizes the right sidebar by dragging its grip", async () => {

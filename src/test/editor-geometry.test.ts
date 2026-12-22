@@ -5,19 +5,24 @@ import {
   CELL_H,
   CELL_W,
   clampCell,
+  commandPixelSize,
+  initSectionPixelSize,
   parseFlow,
   type PlacedItem,
 } from "@/lib/flow";
 import {
+  blocksFocus,
   blockItems,
   cellAt,
   centerCell,
   dropCellAt,
   dropZoneAt,
   initItems,
+  isFocusOutsideView,
   latticeTopOf,
   placementCell,
   planeItems,
+  viewCentredOn,
 } from "@/components/editor/editor-geometry";
 
 function rect(left: number, top: number, width = 400, height = 400): DOMRect {
@@ -196,5 +201,82 @@ describe("editor geometry", () => {
     expect(blockItems(flow, "c1", "missing")).toEqual({ list: null, taken: [] });
     const block = flow.commands[0]!.blocks[0]!;
     expect(blockFootprint(block, flow.layout).cw).toBeGreaterThan(0);
+  });
+
+  it("finds the densest block cluster for the camera return point", () => {
+    const flow = parseFlow({
+      layout: { c1: { c: 10, r: 10 }, c2: { c: 11, r: 10 } },
+      init: [],
+      commands: [
+        {
+          id: "c1",
+          trigger: "command",
+          name: "start",
+          blocks: [
+            { id: "m1", type: "message", text: "Hi" },
+            {
+              id: "a1",
+              type: "admin_if",
+              permission: "stats",
+              blocks: [{ id: "n1", type: "delay", seconds: 1 }],
+            },
+          ],
+        },
+        {
+          id: "c2",
+          trigger: "message",
+          name: "hello",
+          blocks: [{ id: "m2", type: "message", text: "Hello" }],
+        },
+      ],
+    });
+    const px = commandPixelSize(flow.commands[0]!, flow.layout);
+    // c1 and c2 form one cluster (6 blocks together), far from the init card at 0,0.
+    expect(blocksFocus(flow)).toEqual({ x: 10 * CELL_W + px.w / 2, y: 10 * CELL_H + px.h / 2 });
+  });
+
+  it("falls back to the init card when the blocks are scattered", () => {
+    const flow = parseFlow({
+      layout: {
+        c1: { c: 10, r: 10 },
+        c2: { c: 30, r: 30 },
+        s1: { c: 50, r: 50 },
+      },
+      init: [],
+      commands: [
+        { id: "c1", trigger: "command", name: "start", blocks: [] },
+        { id: "c2", trigger: "message", name: "hello", blocks: [] },
+      ],
+      standaloneBlocks: [{ id: "s1", type: "message", text: "Loose" }],
+    });
+    const initPx = initSectionPixelSize(flow.init, flow.layout);
+    expect(blocksFocus(flow)).toEqual({ x: initPx.w / 2, y: initPx.h / 2 });
+  });
+
+  it("uses the plane origin for items without a saved layout cell", () => {
+    const flow = parseFlow({
+      layout: {},
+      init: [],
+      commands: [{ id: "c1", trigger: "command", name: "start", blocks: [] }],
+      standaloneBlocks: [{ id: "s1", type: "message", text: "Loose" }],
+    });
+    const focus = blocksFocus(flow);
+    expect(Number.isFinite(focus.x)).toBe(true);
+    expect(Number.isFinite(focus.y)).toBe(true);
+  });
+
+  it("detects whether the focus point is outside the visible canvas", () => {
+    const view = { x: 0, y: 0, scale: 1 };
+    const viewport = { w: 800, h: 600 };
+    expect(isFocusOutsideView({ x: 100, y: 100 }, view, { w: 0, h: 0 })).toBe(false);
+    expect(isFocusOutsideView({ x: 100, y: 100 }, view, viewport)).toBe(false);
+    expect(isFocusOutsideView({ x: 0, y: 100 }, { ...view, x: -10 }, viewport)).toBe(true);
+    expect(isFocusOutsideView({ x: 1000, y: 100 }, view, viewport)).toBe(true);
+    expect(isFocusOutsideView({ x: 100, y: 0 }, { ...view, y: -5 }, viewport)).toBe(true);
+    expect(isFocusOutsideView({ x: 100, y: 700 }, view, viewport)).toBe(true);
+  });
+
+  it("centres a view on a focus point", () => {
+    expect(viewCentredOn({ x: 100, y: 50 }, 2, { w: 800, h: 600 })).toEqual({ x: 200, y: 200 });
   });
 });
