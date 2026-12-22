@@ -1092,6 +1092,7 @@ export const ko: Translation = {
     preview: "미리보기",
     resizePanel: "끌어서 패널 크기 조정",
     initializationLabel: "초기화",
+    returnToBlocks: "블록으로 돌아가기",
     initSubtitle: "일반 봇 설정 — 명령에 묶이지 않고 작동합니다.",
     dragInitHint: "왼쪽 목록에서 «관리자», «메뉴 명령», «데이터베이스»를 여기로 끌어다 놓으세요.",
     dragCmdHint: "왼쪽 목록에서 «명령», «메시지 반응», «콜백 버튼»을 여기로 끌어다 놓으세요.",

@@ -1130,6 +1130,7 @@ export const pt: Translation = {
     preview: "Pré-visualização",
     resizePanel: "Arraste para redimensionar o painel",
     initializationLabel: "Inicialização",
+    returnToBlocks: "Voltar aos blocos",
     initSubtitle: "Configurações gerais do bot — funcionam sem estar ligadas a um comando.",
     dragInitHint:
       "Arraste «Admin», «Comandos do menu» ou «Banco de dados» da lista à esquerda para cá.",

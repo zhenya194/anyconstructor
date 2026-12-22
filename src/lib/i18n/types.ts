@@ -1049,6 +1049,7 @@ export interface Translation {
     /** Tooltip on the drag handle that resizes the right sidebar. */
     resizePanel: string;
     initializationLabel: string;
+    returnToBlocks: string;
     initSubtitle: string;
     dragInitHint: string;
     dragCmdHint: string;

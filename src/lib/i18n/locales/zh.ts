@@ -1074,6 +1074,7 @@ export const zh: Translation = {
     preview: "预览",
     resizePanel: "拖动以调整面板大小",
     initializationLabel: "初始化",
+    returnToBlocks: "返回块",
     initSubtitle: "机器人通用设置——无需绑定到特定命令。",
     dragInitHint: "从左侧列表拖入「管理员」、「菜单命令」或「数据库」。",
     dragCmdHint: "从左侧列表拖入「命令」、「消息回应」或「回调按钮」。",

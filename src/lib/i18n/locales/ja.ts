@@ -1109,6 +1109,7 @@ export const ja: Translation = {
     preview: "プレビュー",
     resizePanel: "ドラッグしてパネルのサイズを変更",
     initializationLabel: "初期化",
+    returnToBlocks: "ブロックに戻る",
     initSubtitle: "ボットの共通設定。コマンドに紐づかずに動作します。",
     dragInitHint:
       "左のリストから「管理者」「メニューのコマンド」「データベース」をここにドラッグしてください。",

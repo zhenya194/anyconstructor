@@ -1132,6 +1132,7 @@ export const de: Translation = {
     preview: "Vorschau",
     resizePanel: "Ziehen, um die Breite des Panels zu ändern",
     initializationLabel: "Initialisierung",
+    returnToBlocks: "Zurück zu den Blöcken",
     initSubtitle: "Allgemeine Bot-Einstellungen — funktionieren ohne Befehlsbindung.",
     dragInitHint:
       "Ziehen Sie «Admin», «Menübefehle» oder «Datenbank» hierher aus der linken Liste.",

@@ -1111,6 +1111,7 @@ export const pl: Translation = {
     preview: "Podgląd",
     resizePanel: "Przeciągnij, aby zmienić rozmiar panelu",
     initializationLabel: "Inicjalizacja",
+    returnToBlocks: "Wróć do bloków",
     initSubtitle: "Ogólne ustawienia bota — działają bez powiązania z komendą.",
     dragInitHint:
       "Przeciągnij tutaj «Administrator», «Komendy w menu» lub «Baza danych» z listy po lewej.",

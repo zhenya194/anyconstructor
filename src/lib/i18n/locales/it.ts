@@ -1115,6 +1115,7 @@ export const it: Translation = {
     preview: "Anteprima",
     resizePanel: "Trascina per ridimensionare il pannello",
     initializationLabel: "Inizializzazione",
+    returnToBlocks: "Torna ai blocchi",
     initSubtitle: "Impostazioni generali del bot — valgono a prescindere da un comando.",
     dragInitHint: "Trascina qui «Admin», «Comandi del menu» o «Database» dall'elenco a sinistra.",
     dragCmdHint:

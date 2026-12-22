@@ -1109,6 +1109,7 @@ export const tr: Translation = {
     preview: "Önizleme",
     resizePanel: "Paneli yeniden boyutlandırmak için sürükleyin",
     initializationLabel: "Başlangıç",
+    returnToBlocks: "Bloklara dön",
     initSubtitle: "Genel bot ayarları — bir komuta bağlı olmadan çalışır.",
     dragInitHint:
       "«Yönetici», «Menü komutları» veya «Veritabanı» bloklarını soldaki listeden buraya sürükleyin.",

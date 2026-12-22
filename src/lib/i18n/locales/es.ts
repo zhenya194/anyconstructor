@@ -1111,6 +1111,7 @@ export const es: Translation = {
     preview: "Vista previa",
     resizePanel: "Arrastra para cambiar el ancho del panel",
     initializationLabel: "Inicialización",
+    returnToBlocks: "Volver a los bloques",
     initSubtitle: "Configuración general del bot — funciona sin estar vinculado a un comando.",
     dragInitHint:
       "Arrastra «Admin», «Comandos de menú» o «Base de datos» aquí desde la lista izquierda.",
