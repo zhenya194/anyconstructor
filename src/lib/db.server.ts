@@ -1990,13 +1990,20 @@ export type TemplateFlowRecord = {
   platform: string;
   description: string;
   features: string[];
+  /** Display name of the template author; null when the account is gone. */
+  author: string | null;
   flow: unknown;
 };
 
 export function getUserTemplate(userId: string, id: string): TemplateFlowRecord | null {
   const row = db
-    .prepare("SELECT * FROM bot_templates WHERE id = ? AND user_id = ?")
-    .get(id, userId) as TemplateRow | undefined;
+    .prepare(
+      `SELECT t.*, COALESCE(NULLIF(u.display_name, ''), u.email) AS author
+       FROM bot_templates t
+       LEFT JOIN users u ON u.id = t.user_id
+       WHERE t.id = ? AND t.user_id = ?`,
+    )
+    .get(id, userId) as (TemplateRow & { author: string | null }) | undefined;
   if (!row) return null;
   let flow: unknown = { commands: [], init: [] };
   try {
@@ -2010,6 +2017,7 @@ export function getUserTemplate(userId: string, id: string): TemplateFlowRecord 
     platform: row.platform,
     description: row.description ?? "",
     features: parseStoredFeatures(row.features),
+    author: row.author,
     flow,
   };
 }
@@ -2110,9 +2118,12 @@ export function listPublicTemplates(): SavedTemplate[] {
 export function getPublicTemplate(id: string): TemplateFlowRecord | null {
   const row = db
     .prepare(
-      "SELECT * FROM bot_templates WHERE id = ? AND visibility = 'public' AND status = 'approved'",
+      `SELECT t.*, COALESCE(NULLIF(u.display_name, ''), u.email) AS author
+       FROM bot_templates t
+       LEFT JOIN users u ON u.id = t.user_id
+       WHERE t.id = ? AND t.visibility = 'public' AND t.status = 'approved'`,
     )
-    .get(id) as TemplateRow | undefined;
+    .get(id) as (TemplateRow & { author: string | null }) | undefined;
   if (!row) return null;
   let flow: unknown = { commands: [], init: [] };
   try {
@@ -2126,6 +2137,7 @@ export function getPublicTemplate(id: string): TemplateFlowRecord | null {
     platform: row.platform,
     description: row.description ?? "",
     features: parseStoredFeatures(row.features),
+    author: row.author,
     flow,
   };
 }

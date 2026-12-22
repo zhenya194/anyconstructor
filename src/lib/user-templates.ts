@@ -187,6 +187,8 @@ export type PublicTemplateDetails = {
   platform: string;
   description: string;
   features: string[];
+  /** Display name of the template author; empty for built-in templates. */
+  author: string;
   outline: TemplateOutline;
 };
 
@@ -208,6 +210,7 @@ export const getPublicTemplateDetails = createServerFn({ method: "POST" })
         platform,
         description: meta.description,
         features: [],
+        author: "",
         outline: templateOutline(parseFlow(templateFlow(builtin.template, platform, locale))),
       };
     }
@@ -220,6 +223,7 @@ export const getPublicTemplateDetails = createServerFn({ method: "POST" })
       platform: data.platform,
       description: template.description,
       features: template.features,
+      author: template.author ?? "",
       outline: templateOutline(filterFlowForPlatform(parseFlow(template.flow), data.platform)),
     };
   });
