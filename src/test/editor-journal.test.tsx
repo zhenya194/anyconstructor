@@ -9,11 +9,11 @@ vi.mock("@/lib/audit-api", () => ({
 
 vi.mock("@/lib/hosting", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/hosting")>();
-  return { ...actual, getBotHosting: vi.fn() };
+  return { ...actual, getBotHosting: vi.fn(), getBotHostingHistory: vi.fn() };
 });
 
 import { listBotAudit } from "@/lib/audit-api";
-import { getBotHosting } from "@/lib/hosting";
+import { getBotHosting, getBotHostingHistory } from "@/lib/hosting";
 import { LocaleProvider } from "@/lib/i18n";
 import { JournalPanel } from "@/components/editor/JournalPanel";
 import { clearJournalEvents, recordJournalEvent } from "@/lib/simulator/journal";
@@ -70,6 +70,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   clearJournalEvents("b1");
   vi.mocked(listBotAudit).mockResolvedValue([] as never);
+  vi.mocked(getBotHostingHistory).mockResolvedValue({ samples: [] } as never);
   vi.mocked(getBotHosting).mockResolvedValue({
     status: "running",
     versionId: null,
@@ -444,6 +445,69 @@ describe("JournalPanel", () => {
       expect(await screen.findByText("INFO line")).toBeInTheDocument();
       view.unmount();
     }
+  });
+});
+
+describe("JournalPanel status view", () => {
+  function openStatus() {
+    const views = screen.getByRole("group", { name: "Journal" });
+    fireEvent.click(within(views).getByRole("button", { name: /Status/ }));
+  }
+
+  it("shows the loading state while history is pending", async () => {
+    vi.mocked(getBotHostingHistory).mockReturnValue(new Promise(() => {}) as never);
+    wrap(<JournalPanel botId="b1" active />);
+    openStatus();
+    expect(await screen.findByText("Loading…")).toBeInTheDocument();
+  });
+
+  it("shows the empty state when there is no history", async () => {
+    wrap(<JournalPanel botId="b1" active />);
+    openStatus();
+    expect(
+      await screen.findByText("No status history yet — start the bot to collect it"),
+    ).toBeInTheDocument();
+  });
+
+  it("shows a dash when samples have no usable timestamps", async () => {
+    vi.mocked(getBotHostingHistory).mockResolvedValue({
+      samples: [{ status: "running", healthOk: true, createdAt: "bad" }],
+    } as never);
+    wrap(<JournalPanel botId="b1" active />);
+    openStatus();
+    expect(await screen.findByText("—")).toBeInTheDocument();
+  });
+
+  it("renders the uptime percentage, chart and range toggle", async () => {
+    const now = Date.now();
+    vi.mocked(getBotHostingHistory).mockResolvedValue({
+      samples: [
+        {
+          status: "running",
+          healthOk: true,
+          createdAt: new Date(now - 3 * 3_600_000).toISOString(),
+        },
+        { status: "stopped", healthOk: null, createdAt: new Date(now - 30 * 60_000).toISOString() },
+      ],
+    } as never);
+    wrap(<JournalPanel botId="b1" active />);
+    openStatus();
+
+    expect(await screen.findByText("Bot availability")).toBeInTheDocument();
+    expect(await screen.findByText("Uptime")).toBeInTheDocument();
+    expect(screen.getByText(/^\d+\.\d%$/)).toBeInTheDocument();
+    const chart = screen.getByRole("img", { name: "Bot status chart" });
+    expect(chart.children).toHaveLength(24);
+    expect(chart.querySelector("[title*='Up']")).not.toBeNull();
+    expect(chart.querySelector("[title*='Down']")).not.toBeNull();
+    expect(screen.getByText("Up")).toBeInTheDocument();
+    expect(screen.getByText("Degraded")).toBeInTheDocument();
+    expect(screen.getByText("Down")).toBeInTheDocument();
+    expect(screen.getByText("No data")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "7 days" }));
+    expect(screen.getAllByText("7 days").length).toBeGreaterThan(0);
+    expect(screen.getByRole("img", { name: "Bot status chart" }).children).toHaveLength(28);
   });
 });
 

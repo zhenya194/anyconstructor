@@ -462,6 +462,18 @@ export interface Translation {
     viewEvents: string;
     viewLogs: string;
     viewErrors: string;
+    /** Bot availability history: uptime percentage and status chart. */
+    viewStatus: string;
+    statusTitle: string;
+    statusEmpty: string;
+    statusUptime: string;
+    statusRange24h: string;
+    statusRange7d: string;
+    statusChartLabel: string;
+    statusUp: string;
+    statusDegraded: string;
+    statusDown: string;
+    statusUnknown: string;
     logsTitle: string;
     logsSubtitle: string;
     logsEmpty: string;

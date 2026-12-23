@@ -58,6 +58,7 @@ vi.mock("@/lib/bots", () => ({
 
 vi.mock("@/lib/hosting", () => ({
   getBotHosting: vi.fn(),
+  getBotHostingHistory: vi.fn(async () => ({ samples: [] })),
   startBotHosting: vi.fn(),
   stopBotHosting: vi.fn(),
 }));

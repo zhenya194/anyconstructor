@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
+  Activity,
   AlertTriangle,
   Boxes,
   ChevronDown,
@@ -23,7 +24,8 @@ import {
 } from "lucide-react";
 import type { BotAuditRecord, FlowChangeSummary } from "@/lib/audit";
 import { listBotAudit } from "@/lib/audit-api";
-import { getBotHosting } from "@/lib/hosting";
+import { getBotHosting, getBotHostingHistory } from "@/lib/hosting";
+import { buildUptimeSummary, type UptimeLevel, type UptimeRange } from "@/lib/hosting-uptime";
 import { useTranslation, type Translation } from "@/lib/i18n";
 import { parseJournalLog, type JournalLogLevel } from "@/lib/journal/logs";
 import {
@@ -38,12 +40,19 @@ import { SlidingTabs } from "@/components/SlidingTabs";
 import { getBlockMeta, getInitMeta } from "./meta";
 
 type Filter = "all" | "audit" | "runs" | "errors";
-type View = "events" | "logs" | "errors";
+type View = "events" | "logs" | "errors" | "status";
 type LogFilter = "all" | "error" | "warn" | "info";
 type Row = { key: string; ts: number; audit?: BotAuditRecord; sim?: SimJournalEvent };
 type ErrorItem = { key: string; ts: number | null; title: string; detail: string; actor?: string };
 
 const EMPTY_AUDIT: BotAuditRecord[] = [];
+
+const LEVEL_CLASS: Record<UptimeLevel, string> = {
+  up: "bg-green-500",
+  degraded: "bg-amber-500",
+  down: "bg-red-500",
+  unknown: "bg-muted",
+};
 
 const TONE_CLASS: Record<SimJournalTone, string> = {
   error: "text-red-600 dark:text-red-500",
@@ -70,6 +79,7 @@ export function JournalPanel({ botId, active }: { botId: string; active: boolean
   const [filter, setFilter] = useState<Filter>("all");
   const [logFilter, setLogFilter] = useState<LogFilter>("all");
   const [logQuery, setLogQuery] = useState("");
+  const [range, setRange] = useState<UptimeRange>("24h");
 
   const audit = useQuery({
     queryKey: ["bot-audit", botId],
@@ -84,6 +94,13 @@ export function JournalPanel({ botId, active }: { botId: string; active: boolean
     refetchInterval: active ? 5_000 : false,
   });
 
+  const history = useQuery({
+    queryKey: ["bot-hosting-history", botId],
+    queryFn: () => getBotHostingHistory({ data: { botId } }),
+    enabled: active,
+    refetchInterval: active ? 30_000 : false,
+  });
+
   const subscribe = useCallback(
     (listener: () => void) => subscribeJournalEvents(botId, listener),
     [botId],
@@ -94,11 +111,13 @@ export function JournalPanel({ botId, active }: { botId: string; active: boolean
   // Picking the tab should show fresh activity even if the hidden pane mounted long ago.
   const refetchAudit = audit.refetch;
   const refetchHosting = hosting.refetch;
+  const refetchHistory = history.refetch;
   useEffect(() => {
     if (!active) return;
     void refetchAudit();
     void refetchHosting();
-  }, [active, refetchAudit, refetchHosting]);
+    void refetchHistory();
+  }, [active, refetchAudit, refetchHosting, refetchHistory]);
 
   const auditList = audit.data ?? EMPTY_AUDIT;
   const hostingState = hosting.data;
@@ -106,6 +125,12 @@ export function JournalPanel({ botId, active }: { botId: string; active: boolean
     () => parseJournalLog(hostingState?.logTail ?? ""),
     [hostingState?.logTail],
   );
+  const uptime = useMemo(
+    () =>
+      buildUptimeSummary(history.data?.samples ?? [], range, history.dataUpdatedAt || Date.now()),
+    [history.data, history.dataUpdatedAt, range],
+  );
+  const uptimeLabel = uptime.totalMs > 0 ? `${uptime.uptimePercent.toFixed(1)}%` : "—";
   const logErrorLines = useMemo(
     () => logLines.filter((line) => line.level === "error"),
     [logLines],
@@ -243,6 +268,11 @@ export function JournalPanel({ botId, active }: { botId: string; active: boolean
     { id: "events", label: t.journal.viewEvents, icon: ScrollText },
     { id: "logs", label: t.journal.viewLogs, icon: Terminal },
     { id: "errors", label: t.journal.viewErrors, icon: AlertTriangle, count: errorCount },
+    { id: "status", label: t.journal.viewStatus, icon: Activity },
+  ];
+  const rangeTabs: { id: UptimeRange; label: string }[] = [
+    { id: "24h", label: t.journal.statusRange24h },
+    { id: "7d", label: t.journal.statusRange7d },
   ];
   const logFilters: { id: LogFilter; label: string }[] = [
     { id: "all", label: t.journal.logsLevelAll },
@@ -281,13 +311,17 @@ export function JournalPanel({ botId, active }: { botId: string; active: boolean
           onClick={() => {
             void audit.refetch();
             void hosting.refetch();
+            void history.refetch();
           }}
           title={t.journal.refresh}
           aria-label={t.journal.refresh}
           className="shrink-0 rounded-lg border p-2 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
         >
           <RefreshCw
-            className={cn("h-4 w-4", (audit.isFetching || hosting.isFetching) && "animate-spin")}
+            className={cn(
+              "h-4 w-4",
+              (audit.isFetching || hosting.isFetching || history.isFetching) && "animate-spin",
+            )}
           />
         </button>
       </div>
@@ -435,6 +469,70 @@ export function JournalPanel({ botId, active }: { botId: string; active: boolean
               ))
             )}
           </div>
+        </div>
+      )}
+
+      {view === "status" && (
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="border-b px-4 py-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm font-semibold">{t.journal.statusTitle}</p>
+              <HostingBadge status={hostingState?.status} t={t} />
+            </div>
+          </div>
+          {history.isLoading && !history.data ? (
+            <p className="px-4 py-8 text-center text-sm text-muted-foreground">
+              {t.journal.loading}
+            </p>
+          ) : (history.data?.samples.length ?? 0) === 0 ? (
+            <p className="px-4 py-8 text-center text-sm text-muted-foreground">
+              {t.journal.statusEmpty}
+            </p>
+          ) : (
+            <div className="space-y-4 px-4 py-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="text-2xl font-bold leading-none tabular-nums">{uptimeLabel}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">{t.journal.statusUptime}</p>
+                </div>
+                <SlidingTabs
+                  size="sm"
+                  items={rangeTabs}
+                  value={range}
+                  onChange={setRange}
+                  ariaLabel={t.journal.statusUptime}
+                />
+              </div>
+              <div
+                role="img"
+                aria-label={t.journal.statusChartLabel}
+                className="flex h-16 items-end gap-px"
+              >
+                {uptime.buckets.map((bucket) => (
+                  <div
+                    key={bucket.start}
+                    title={`${bucketLabel(bucket.start, range, locale)} · ${levelLabel(bucket.level, t)}`}
+                    className={cn(
+                      "flex-1 rounded-sm",
+                      LEVEL_CLASS[bucket.level],
+                      bucket.level === "unknown" ? "h-1/3" : "h-full",
+                    )}
+                  />
+                ))}
+              </div>
+              <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                <span>{range === "24h" ? t.journal.statusRange24h : t.journal.statusRange7d}</span>
+                <span className="flex flex-wrap items-center gap-2">
+                  {(["up", "degraded", "down", "unknown"] as const).map((level) => (
+                    <span key={level} className="flex items-center gap-1">
+                      <span className={cn("h-2 w-2 rounded-full", LEVEL_CLASS[level])} />
+                      {levelLabel(level, t)}
+                    </span>
+                  ))}
+                </span>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -594,6 +692,26 @@ function EventRow({ row, t, locale }: { row: Row; t: Translation; locale: string
 function formatTime(ts: number, locale: string): string {
   if (!Number.isFinite(ts)) return "";
   return new Date(ts).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
+}
+
+function bucketLabel(start: number, range: UptimeRange, locale: string): string {
+  const date = new Date(start);
+  return range === "24h"
+    ? date.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })
+    : date.toLocaleDateString(locale, { day: "numeric", month: "short" });
+}
+
+function levelLabel(level: UptimeLevel, t: Translation): string {
+  switch (level) {
+    case "up":
+      return t.journal.statusUp;
+    case "degraded":
+      return t.journal.statusDegraded;
+    case "down":
+      return t.journal.statusDown;
+    default:
+      return t.journal.statusUnknown;
+  }
 }
 
 function dayLabel(ts: number, locale: string, t: Translation): string {
