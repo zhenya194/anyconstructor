@@ -9,6 +9,7 @@ import { checkFlowSize } from "./bots";
 import { MAX_SECRETS_PER_BOT, parseFlow, flowSecretRefs, type Flow } from "./flow";
 import { HOSTING_START_LIMIT } from "./auth-rate";
 import { assertHostedBotQuota } from "./user-admin";
+import { HOSTING_SAMPLE_RETENTION_MS, type HostingSample } from "./hosting-uptime";
 
 export type HostingStatus = "stopped" | "starting" | "running" | "error";
 
@@ -182,6 +183,11 @@ function withVersionName(
   };
 }
 
+/** Uptime history returned for the journal status view. */
+export type HostingHistory = {
+  samples: HostingSample[];
+};
+
 export const getBotHosting = createServerFn({ method: "POST" })
   .validator(parseBotId)
   .handler(async ({ data }): Promise<HostingState> => {
@@ -212,6 +218,26 @@ export const getBotHosting = createServerFn({ method: "POST" })
       lastError: null,
       alerts: [],
       health: { ...full.health, error: null },
+    };
+  });
+
+export const getBotHostingHistory = createServerFn({ method: "POST" })
+  .validator(parseBotId)
+  .handler(async ({ data }): Promise<HostingHistory> => {
+    const db = await import("./db.server");
+    const user = db.currentSessionUser();
+    if (!user) throw appError("unauthorized");
+    // Any collaborator with access to the bot may read its status history:
+    // snapshots contain no secrets or error text, only the runtime state.
+    db.requireBotAccess(user.id, data.botId);
+    const since = new Date(Date.now() - HOSTING_SAMPLE_RETENTION_MS).toISOString();
+    const rows = db.listBotHostingSamples(data.botId, since);
+    return {
+      samples: rows.map((row) => ({
+        status: row.status as HostingStatus,
+        healthOk: row.health_ok === null ? null : row.health_ok === 1,
+        createdAt: row.created_at,
+      })),
     };
   });
 

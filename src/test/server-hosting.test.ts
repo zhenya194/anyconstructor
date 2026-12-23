@@ -26,6 +26,7 @@ vi.mock("@/lib/db.server", () => ({
   requireBotAccess: vi.fn(),
   requireBotCapability: vi.fn(),
   listBotHostingAlerts: vi.fn(() => []),
+  listBotHostingSamples: vi.fn(() => []),
   getBotVersionName: vi.fn(() => null),
   listBotSecrets: vi.fn(() => []),
   upsertBotSecret: vi.fn(),
@@ -45,7 +46,12 @@ vi.mock("@/lib/hosting.server", () => ({
 
 import * as db from "@/lib/db.server";
 import * as manager from "@/lib/hosting.server";
-import { getBotHosting, startBotHosting, stopBotHosting } from "@/lib/hosting";
+import {
+  getBotHosting,
+  getBotHostingHistory,
+  startBotHosting,
+  stopBotHosting,
+} from "@/lib/hosting";
 import { parseFlow } from "@/lib/flow";
 
 const user = {
@@ -90,6 +96,7 @@ beforeEach(() => {
   } as never);
   vi.mocked(db.requireBotCapability).mockReturnValue({ bot, role: "owner" } as never);
   vi.mocked(db.listBotHostingAlerts).mockReturnValue([] as never);
+  vi.mocked(db.listBotHostingSamples).mockReturnValue([] as never);
   vi.mocked(db.listBotSecrets).mockReturnValue([] as never);
   vi.mocked(db.getBotSecretValues).mockReturnValue({} as never);
   vi.mocked(manager.readHostingState).mockResolvedValue(runtime as never);
@@ -167,6 +174,32 @@ describe("getBotHosting", () => {
     expect(await errorCodeOf(getBotHosting, { botId: "" })).toBe("invalidBotId");
     vi.mocked(db.currentSessionUser).mockReturnValue(null);
     expect(await errorCodeOf(getBotHosting, { botId: "b1" })).toBe("unauthorized");
+  });
+});
+
+describe("getBotHostingHistory", () => {
+  it("maps stored snapshots into the client shape", async () => {
+    vi.mocked(db.listBotHostingSamples).mockReturnValue([
+      { bot_id: "b1", status: "running", health_ok: 1, created_at: "2026-01-01T00:00:00.000Z" },
+      { bot_id: "b1", status: "stopped", health_ok: null, created_at: "2026-01-01T01:00:00.000Z" },
+      { bot_id: "b1", status: "running", health_ok: 0, created_at: "2026-01-01T02:00:00.000Z" },
+    ] as never);
+
+    const result = await callServerFn<{ samples: unknown[] }>(getBotHostingHistory, {
+      botId: "b1",
+    });
+    expect(result.samples).toEqual([
+      { status: "running", healthOk: true, createdAt: "2026-01-01T00:00:00.000Z" },
+      { status: "stopped", healthOk: null, createdAt: "2026-01-01T01:00:00.000Z" },
+      { status: "running", healthOk: false, createdAt: "2026-01-01T02:00:00.000Z" },
+    ]);
+    expect(db.listBotHostingSamples).toHaveBeenCalledWith("b1", expect.any(String));
+  });
+
+  it("rejects a bad bot id and a signed-out session", async () => {
+    expect(await errorCodeOf(getBotHostingHistory, { botId: "" })).toBe("invalidBotId");
+    vi.mocked(db.currentSessionUser).mockReturnValue(null);
+    expect(await errorCodeOf(getBotHostingHistory, { botId: "b1" })).toBe("unauthorized");
   });
 });
 
