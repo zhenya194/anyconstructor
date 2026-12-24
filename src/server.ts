@@ -60,16 +60,20 @@ async function getServerEntry(): Promise<ServerEntry> {
  */
 function applySecurityHeaders(response: Response, request: Request): Response {
   const headers = new Headers(response.headers);
+  // Public widget pages may be framed by customer sites; every other page keeps
+  // the strict same-origin framing policy.
+  const embeddable = /^\/embed\/[^/]+\/?$/.test(new URL(request.url).pathname);
   // Endpoints such as media downloads set a stricter, purpose-built policy
   // (sandboxed, default-src 'none'); never weaken it with the app-wide one.
   if (!headers.has("Content-Security-Policy")) {
+    const connectSrc = embeddable ? "'self' https: http:" : "'self'";
     headers.set(
       "Content-Security-Policy",
-      "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+      `default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src ${connectSrc}; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors ${embeddable ? "*" : "'none'"}`,
     );
   }
   headers.set("X-Content-Type-Options", "nosniff");
-  headers.set("X-Frame-Options", "DENY");
+  if (!embeddable) headers.set("X-Frame-Options", "DENY");
   headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
   if (request.url.startsWith("https:")) {

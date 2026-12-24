@@ -22,4 +22,11 @@ describe("App routing", () => {
 
     expect(matches.at(-1)?.routeId).toBe("/_authenticated/sessions");
   });
+
+  it("matches the public widget embed and preview pages", () => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+
+    expect(router.matchRoutes("/embed/b1").at(-1)?.routeId).toBe("/embed/$id");
+    expect(router.matchRoutes("/preview/b1").at(-1)?.routeId).toBe("/preview/$id");
+  });
 });

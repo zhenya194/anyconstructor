@@ -99,6 +99,21 @@ describe("server entry: security headers", () => {
     expect(res.headers.get("Strict-Transport-Security")).toContain("max-age=");
   });
 
+  it("allows customer sites to frame only the public widget", async () => {
+    hoisted.serverFetch.mockResolvedValue(new Response("widget", { status: 200 }));
+    const widget = await server.fetch(req("/embed/b1"), {}, {});
+    expect(widget.headers.get("Content-Security-Policy")).toContain("frame-ancestors *");
+    expect(widget.headers.get("Content-Security-Policy")).toContain(
+      "connect-src 'self' https: http:",
+    );
+    expect(widget.headers.get("X-Frame-Options")).toBeNull();
+
+    hoisted.serverFetch.mockResolvedValue(new Response("page", { status: 200 }));
+    const page = await server.fetch(req("/dashboard"), {}, {});
+    expect(page.headers.get("Content-Security-Policy")).toContain("frame-ancestors 'none'");
+    expect(page.headers.get("X-Frame-Options")).toBe("DENY");
+  });
+
   it("keeps a stricter endpoint CSP instead of replacing it", async () => {
     hoisted.getBotMedia.mockReturnValue({ id: "m1", mime: "image/png", ext: ".png" });
     hoisted.readBotMediaBytes.mockReturnValue(new Uint8Array([1, 2, 3]));

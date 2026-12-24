@@ -19,6 +19,8 @@ import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedSessionsRouteImport } from './routes/_authenticated/sessions'
+import { Route as EmbedIdRouteImport } from './routes/embed.$id'
+import { Route as PreviewIdRouteImport } from './routes/preview.$id'
 import { Route as ResetPasswordTokenRouteImport } from './routes/reset-password.$token'
 import { Route as TemplatesIdRouteImport } from './routes/templates.$id'
 import { Route as AuthenticatedBotsIdRouteImport } from './routes/_authenticated/bots.$id'
@@ -73,6 +75,16 @@ const AuthenticatedSessionsRoute = AuthenticatedSessionsRouteImport.update({
   path: '/sessions',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const EmbedIdRoute = EmbedIdRouteImport.update({
+  id: '/embed/$id',
+  path: '/embed/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PreviewIdRoute = PreviewIdRouteImport.update({
+  id: '/preview/$id',
+  path: '/preview/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ResetPasswordTokenRoute = ResetPasswordTokenRouteImport.update({
   id: '/reset-password/$token',
   path: '/reset-password/$token',
@@ -105,6 +117,8 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AuthenticatedAdminRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/sessions': typeof AuthenticatedSessionsRoute
+  '/embed/$id': typeof EmbedIdRoute
+  '/preview/$id': typeof PreviewIdRoute
   '/reset-password/$token': typeof ResetPasswordTokenRoute
   '/templates/$id': typeof TemplatesIdRoute
   '/bots/$id': typeof AuthenticatedBotsIdRoute
@@ -120,6 +134,8 @@ export interface FileRoutesByTo {
   '/admin': typeof AuthenticatedAdminRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/sessions': typeof AuthenticatedSessionsRoute
+  '/embed/$id': typeof EmbedIdRoute
+  '/preview/$id': typeof PreviewIdRoute
   '/reset-password/$token': typeof ResetPasswordTokenRoute
   '/templates/$id': typeof TemplatesIdRoute
   '/bots/$id': typeof AuthenticatedBotsIdRoute
@@ -137,6 +153,8 @@ export interface FileRoutesById {
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/sessions': typeof AuthenticatedSessionsRoute
+  '/embed/$id': typeof EmbedIdRoute
+  '/preview/$id': typeof PreviewIdRoute
   '/reset-password/$token': typeof ResetPasswordTokenRoute
   '/templates/$id': typeof TemplatesIdRoute
   '/_authenticated/bots/$id': typeof AuthenticatedBotsIdRoute
@@ -154,6 +172,8 @@ export interface FileRouteTypes {
     | '/admin'
     | '/dashboard'
     | '/sessions'
+    | '/embed/$id'
+    | '/preview/$id'
     | '/reset-password/$token'
     | '/templates/$id'
     | '/bots/$id'
@@ -169,6 +189,8 @@ export interface FileRouteTypes {
     | '/admin'
     | '/dashboard'
     | '/sessions'
+    | '/embed/$id'
+    | '/preview/$id'
     | '/reset-password/$token'
     | '/templates/$id'
     | '/bots/$id'
@@ -185,6 +207,8 @@ export interface FileRouteTypes {
     | '/_authenticated/admin'
     | '/_authenticated/dashboard'
     | '/_authenticated/sessions'
+    | '/embed/$id'
+    | '/preview/$id'
     | '/reset-password/$token'
     | '/templates/$id'
     | '/_authenticated/bots/$id'
@@ -198,6 +222,8 @@ export interface RootRouteChildren {
   MarketplaceRoute: typeof MarketplaceRoute
   PrivacyRoute: typeof PrivacyRoute
   TermsRoute: typeof TermsRoute
+  EmbedIdRoute: typeof EmbedIdRoute
+  PreviewIdRoute: typeof PreviewIdRoute
   ResetPasswordTokenRoute: typeof ResetPasswordTokenRoute
   TemplatesIdRoute: typeof TemplatesIdRoute
 }
@@ -274,6 +300,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSessionsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/embed/$id': {
+      id: '/embed/$id'
+      path: '/embed/$id'
+      fullPath: '/embed/$id'
+      preLoaderRoute: typeof EmbedIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/preview/$id': {
+      id: '/preview/$id'
+      path: '/preview/$id'
+      fullPath: '/preview/$id'
+      preLoaderRoute: typeof PreviewIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reset-password/$token': {
       id: '/reset-password/$token'
       path: '/reset-password/$token'
@@ -333,6 +373,8 @@ const rootRouteChildren: RootRouteChildren = {
   MarketplaceRoute: MarketplaceRoute,
   PrivacyRoute: PrivacyRoute,
   TermsRoute: TermsRoute,
+  EmbedIdRoute: EmbedIdRoute,
+  PreviewIdRoute: PreviewIdRoute,
   ResetPasswordTokenRoute: ResetPasswordTokenRoute,
   TemplatesIdRoute: TemplatesIdRoute,
 }
