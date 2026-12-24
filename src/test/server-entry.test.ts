@@ -224,6 +224,25 @@ describe("server entry: media", () => {
     expect(await res.json()).toEqual({ error: "appError:unauthorized" });
   });
 
+  it("lets the public widget read uploaded media without a session", async () => {
+    hoisted.sessionUserFromToken.mockReturnValue(null);
+    hoisted.getBotMedia.mockReturnValue({ id: "m1", mime: "image/png", ext: ".png" });
+    hoisted.readBotMediaBytes.mockReturnValue(new Uint8Array([1, 2, 3]));
+
+    const widget = await server.fetch(
+      new Request("http://localhost/api/bots/b1/media/m1?widget=1"),
+      {},
+      {},
+    );
+    expect(widget.status).toBe(200);
+    expect(widget.headers.get("Content-Type")).toBe("image/png");
+    expect(widget.headers.get("Content-Security-Policy")).toBe("default-src 'none'; sandbox");
+    expect(hoisted.requireBotAccess).not.toHaveBeenCalled();
+
+    const locked = await server.fetch(new Request("http://localhost/api/bots/b1/media/m1"), {}, {});
+    expect(locked.status).toBe(401);
+  });
+
   it("refuses a declared upload that is too large before parsing it", async () => {
     const res = await server.fetch(
       req("/api/bots/b1/media", {

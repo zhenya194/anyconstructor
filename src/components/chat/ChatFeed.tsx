@@ -9,12 +9,15 @@ export function FeedRow({
   onVote,
   onPickSelect,
   botId,
+  publicMedia = false,
 }: {
   item: FeedItem;
   onPressButton: (index: number) => void;
   onVote: (index: number) => void;
   onPickSelect: (index: number) => void;
   botId: string;
+  /** Read uploaded assets through the public widget endpoint instead of a session. */
+  publicMedia?: boolean;
 }) {
   if (item.kind === "user") {
     return (
@@ -44,7 +47,7 @@ export function FeedRow({
     "relative w-fit max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-tl-sm bg-bubble px-3 py-2";
   return (
     <div className="max-w-[85%] space-y-1">
-      {item.media && <MediaCard media={item.media} botId={botId} />}
+      {item.media && <MediaCard media={item.media} botId={botId} publicMedia={publicMedia} />}
       {item.text && (
         <p className={bubble}>
           {item.pinned && (
@@ -85,9 +88,11 @@ export function FeedRow({
 function MediaCard({
   media,
   botId,
+  publicMedia = false,
 }: {
   media: Extract<FeedItem, { kind: "bot" }>["media"];
   botId: string;
+  publicMedia?: boolean;
 }) {
   const { t } = useTranslation();
   if (!media) return null;
@@ -95,7 +100,7 @@ function MediaCard({
     media.source === "url"
       ? safeExternalUrl(media.url)
       : media.source === "file"
-        ? `/api/bots/${botId}/media/${media.file}`
+        ? `/api/bots/${botId}/media/${media.file}${publicMedia ? "?widget=1" : ""}`
         : null;
   const label = t.blocks.media.kinds[media.kind];
   const chip = (

@@ -165,4 +165,41 @@ describe("WidgetChat", () => {
     expect(screen.getByRole("link", { name: widgetCopy("ru").badge })).toBeInTheDocument();
     expect(screen.getByPlaceholderText(widgetCopy("ru").placeholder)).toBeInTheDocument();
   });
+
+  it("loads uploaded media through the public widget endpoint", async () => {
+    const mediaFlow = parseFlow({
+      commands: [
+        {
+          id: "c1",
+          trigger: "command",
+          name: "photo",
+          description: "",
+          blocks: [
+            {
+              id: "m1",
+              type: "message",
+              text: "Photo",
+              media: {
+                kind: "photo",
+                source: "file",
+                url: "",
+                fileId: "",
+                file: "asset1",
+                name: "cat.png",
+              },
+            },
+          ],
+        },
+      ],
+    });
+    const { container } = renderWidget({ flow: mediaFlow });
+    fireEvent.click(screen.getByRole("button", { name: "/photo" }));
+
+    await waitFor(() =>
+      expect(container.querySelector("img")?.getAttribute("src")).toBe(
+        "/api/bots/b1/media/asset1?widget=1",
+      ),
+    );
+    expect(screen.getByText("Photo")).toBeInTheDocument();
+  });
 });

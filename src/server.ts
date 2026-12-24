@@ -235,10 +235,10 @@ const HOSTING_WEBHOOK_RE = /^\/api\/hosting\/webhook\/([A-Za-z0-9_-]+)\/([A-Za-z
 
 // Uploaded media for the «Сообщение» block. The editor uploads a file here
 // (multipart `file` + `kind`) and embeds/previews it via the GET endpoint.
-// Both require the session cookie; uploads additionally need the `edit`
-// capability, reads are open to anyone with bot access. Errors carry the
-// same `appError:<code>` wire format the server fns use, so the client can
-// localize them.
+// Uploads require the session cookie and the `edit` capability; reads are open
+// to anyone with bot access, and the public widget reads with `?widget=1`.
+// Errors carry the same `appError:<code>` wire format the server fns use, so
+// the client can localize them.
 const MEDIA_API_RE = /^\/api\/bots\/([A-Za-z0-9_-]+)\/media(?:\/([A-Za-z0-9_-]+))?\/?$/;
 
 function mediaErrorResponse(status: number, body: string | null): Response {
@@ -283,7 +283,8 @@ async function readBoundedBody(request: Request, max: number): Promise<Uint8Arra
 }
 
 async function handleMediaRequest(request: Request): Promise<Response | null> {
-  const match = MEDIA_API_RE.exec(new URL(request.url).pathname);
+  const url = new URL(request.url);
+  const match = MEDIA_API_RE.exec(url.pathname);
   if (!match) return null;
   const botId = match[1]!;
   const assetId = match[2];
@@ -291,11 +292,17 @@ async function handleMediaRequest(request: Request): Promise<Response | null> {
   const db = await import("./lib/db.server");
   const media = await import("./lib/media.server");
   const user = db.sessionUserFromToken(cookieFromHeader(request.headers.get("cookie"), "session"));
-  if (!user) return mediaErrorResponse(401, JSON.stringify({ error: "appError:unauthorized" }));
+  // Asset ids come from the public flow, so the embeddable widget may read them
+  // without a session. Uploads and deletes still require a signed-in user.
+  const widgetRead =
+    request.method === "GET" && !!assetId && url.searchParams.get("widget") === "1";
+  if (!user && !widgetRead) {
+    return mediaErrorResponse(401, JSON.stringify({ error: "appError:unauthorized" }));
+  }
 
   try {
     if (request.method === "POST" && !assetId) {
-      db.requireBotCapability(user.id, botId, "edit");
+      db.requireBotCapability(user!.id, botId, "edit");
       // `formData()` buffers the whole multipart body in memory, so an oversized
       // upload must be refused from its declared length before parsing. The
       // small allowance covers the multipart envelope around the file.
@@ -336,7 +343,7 @@ async function handleMediaRequest(request: Request): Promise<Response | null> {
       );
     }
     if (request.method === "GET" && assetId) {
-      db.requireBotAccess(user.id, botId);
+      if (user) db.requireBotAccess(user.id, botId);
       const record = await media.getBotMedia(botId, assetId);
       const bytes = record ? media.readBotMediaBytes(record) : null;
       if (!record || !bytes) {
@@ -360,7 +367,7 @@ async function handleMediaRequest(request: Request): Promise<Response | null> {
       });
     }
     if (request.method === "DELETE" && assetId) {
-      db.requireBotCapability(user.id, botId, "edit");
+      db.requireBotCapability(user!.id, botId, "edit");
       const removed = await media.deleteBotMedia(botId, assetId);
       return mediaErrorResponse(
         removed ? 200 : 404,

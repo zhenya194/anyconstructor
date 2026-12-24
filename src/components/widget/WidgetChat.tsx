@@ -125,6 +125,7 @@ export function WidgetChat({
             onVote={(i) => engine.votePoll(item.id, i)}
             onPickSelect={(i) => engine.pressSelect(item.id, i)}
             botId={botId}
+            publicMedia
           />
         ))}
         {snap.typing && <TypingDots />}
