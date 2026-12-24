@@ -25,6 +25,8 @@ import { templateOutline } from "@/lib/templates";
 import { localizeServerError, useTranslation } from "@/lib/i18n";
 import { reviewCopy } from "@/lib/i18n/review-copy";
 import { hostingCopy } from "@/lib/i18n/hosting-copy";
+import { widgetCopy } from "@/lib/i18n/widget-copy";
+import { copyText, widgetEmbedSnippet } from "@/lib/widget";
 import { parseAppError } from "@/lib/errors";
 import { effectivePermissions, type BotPermissions, type BotRole } from "@/lib/roles";
 import { hashString } from "@/lib/utils";
@@ -89,6 +91,7 @@ function Editor() {
   const { t, locale } = useTranslation();
   const review = reviewCopy(locale);
   const hostingText = hostingCopy(locale);
+  const widgetText = widgetCopy(locale);
   const bot = useQuery({
     queryKey: ["bot", id],
     queryFn: () => getBot({ data: { id } }),
@@ -864,6 +867,15 @@ function Editor() {
     }
   }
 
+  async function copyEmbedCode() {
+    try {
+      await copyText(widgetEmbedSnippet(window.location.origin, id, locale));
+      toast.success(widgetText.copied);
+    } catch {
+      toast.error(widgetText.copyFailed);
+    }
+  }
+
   const editorContext: EditorContextValue = {
     flow,
     bot: botView,
@@ -890,6 +902,9 @@ function Editor() {
       <div className="flex min-h-screen flex-col lg:h-screen lg:overflow-hidden">
         <EditorHeader
           t={t}
+          widget={widgetText}
+          previewHref={`/preview/${encodeURIComponent(id)}`}
+          onCopyEmbed={() => void copyEmbedCode()}
           botView={botView}
           canEdit={canEdit}
           canHost={canHost}

@@ -2,8 +2,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { toast } from "sonner";
 import { LocaleProvider } from "@/lib/i18n";
 import { en } from "@/lib/i18n/locales/en";
+import { widgetCopy } from "@/lib/i18n/widget-copy";
 import { parseFlow } from "@/lib/flow";
 
 const routerState = vi.hoisted(() => ({
@@ -163,5 +165,35 @@ describe("Bot editor page", () => {
     vi.mocked(botsApi.getBot).mockResolvedValue(null as never);
     renderEditor();
     expect(await screen.findByText(en.editor.botNotFound)).toBeInTheDocument();
+  });
+
+  it("copies the iframe embed HTML and links to the preview", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    renderEditor();
+    await screen.findAllByText("Alpha");
+
+    const copy = widgetCopy("en");
+    fireEvent.click(screen.getByRole("button", { name: copy.embed }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    const snippet = writeText.mock.calls[0]![0] as string;
+    expect(snippet).toContain("<iframe ");
+    expect(snippet).toContain("/embed/b1?locale=en");
+    expect(snippet).toContain("</iframe>");
+    expect(toast.success).toHaveBeenCalledWith(copy.copied);
+
+    const open = screen.getByRole("link", { name: copy.open });
+    expect(open).toHaveAttribute("href", "/preview/b1");
+    expect(open).toHaveAttribute("target", "_blank");
+  });
+
+  it("reports a failed embed copy instead of crashing", async () => {
+    const writeText = vi.fn().mockRejectedValue(new Error("clipboard blocked"));
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    renderEditor();
+    await screen.findAllByText("Alpha");
+
+    fireEvent.click(screen.getByRole("button", { name: widgetCopy("en").embed }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(widgetCopy("en").copyFailed));
   });
 });

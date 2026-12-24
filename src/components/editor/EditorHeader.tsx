@@ -1,6 +1,17 @@
 import { Link } from "@tanstack/react-router";
 import type { FormEvent, RefObject } from "react";
-import { Check, Download, Loader2, MoreHorizontal, Pencil, Rocket, Square, X } from "lucide-react";
+import {
+  Check,
+  Code,
+  Download,
+  ExternalLink,
+  Loader2,
+  MoreHorizontal,
+  Pencil,
+  Rocket,
+  Square,
+  X,
+} from "lucide-react";
 import { MailButton } from "@/components/MailButton";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import {
@@ -13,11 +24,15 @@ import {
 } from "@/components/ui/dropdown-menu";
 import type { HostingState } from "@/lib/hosting";
 import type { Translation } from "@/lib/i18n";
+import type { WidgetCopy } from "@/lib/i18n/widget-copy";
 import type { PresenceUser } from "@/lib/realtime/protocol";
 import type { EditorBot } from "./EditorContext";
 
 type Props = {
   t: Translation;
+  widget: WidgetCopy;
+  previewHref: string;
+  onCopyEmbed: () => void;
   botView: EditorBot;
   canEdit: boolean;
   canHost: boolean;
@@ -49,6 +64,9 @@ type Props = {
 
 export function EditorHeader({
   t,
+  widget,
+  previewHref,
+  onCopyEmbed,
   botView,
   canEdit,
   canHost,
@@ -221,6 +239,25 @@ export function EditorHeader({
               )}
             </div>
           )}
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={onCopyEmbed}
+              className="flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold hover:bg-secondary"
+            >
+              <Code className="h-4 w-4" />
+              {widget.embed}
+            </button>
+            <a
+              href={previewHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold hover:bg-secondary"
+            >
+              <ExternalLink className="h-4 w-4" />
+              {widget.open}
+            </a>
+          </div>
           <button
             type="button"
             onClick={onOpenDownload}
