@@ -438,6 +438,9 @@ describe("bots, versions and the audit trail", () => {
     expect(db.listBots(owner.id).map((row) => row.id)).toContain(bot.id);
     expect(db.getBot(owner.id, bot.id)?.id).toBe(bot.id);
     expect(db.getBot(owner.id, "missing")).toBeNull();
+    // The public widget runtime resolves a bot by id without a user session.
+    expect(db.getBotForWidget(bot.id)?.id).toBe(bot.id);
+    expect(db.getBotForWidget("missing")).toBeNull();
     expect(db.requireBotOwner(owner.id, bot.id).id).toBe(bot.id);
     expect(() => db.requireBotOwner(owner.id, "missing")).toThrow(/appError:botNotFound/);
 
