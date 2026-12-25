@@ -411,6 +411,9 @@ export function EditorCanvas({
   /** Cards (commands, the init card) are dragged by any of their non-interactive parts. */
   const startCardDrag = (e: ReactPointerEvent<HTMLElement>, payload: string) => {
     if (e.button !== 0) return;
+    // Card menus are portaled into <body> but bubble through the React tree: a press on
+    // a menu item is not a press on the card and must not drag it.
+    if (!e.currentTarget.contains(e.target as Node)) return;
     if (
       (e.target as HTMLElement).closest(
         'input, textarea, select, button, a, [contenteditable="true"], [data-port], [data-block-id]',
@@ -449,6 +452,11 @@ export function EditorCanvas({
   };
 
   const onMainPointerDown = (e: ReactPointerEvent<HTMLElement>) => {
+    // Portaled overlays (card menus, dialogs) bubble their events through the React tree
+    // with a DOM node outside <main>. Capturing the pointer here for such a press would
+    // retarget the release to <main>, so the browser would dispatch the click on <body>
+    // and the overlay's own button would never react.
+    if (!e.currentTarget.contains(e.target as Node)) return;
     startPan(e);
     if (e.button !== 0 || !isEmptyPlaneTarget(e.target)) return;
     // A press on the empty canvas drops any pending «click another port» strip.
@@ -597,6 +605,7 @@ export function EditorCanvas({
               })
             }
             onClick={(e) => {
+              if (!e.currentTarget.contains(e.target as Node)) return;
               if (!isInteractiveTarget(e.target)) clearSelection();
             }}
             className="absolute p-6"
@@ -715,6 +724,7 @@ export function EditorCanvas({
                 onPointerDown={(e) => startCardDrag(e, `movecard:${c.id}`)}
                 {...dropTargetDataset({ kind: "cmd", cid: c.id, parentId: null })}
                 onClick={(e) => {
+                  if (!e.currentTarget.contains(e.target as Node)) return;
                   setSelId(c.id);
                   if (!isInteractiveTarget(e.target)) clearSelection();
                 }}

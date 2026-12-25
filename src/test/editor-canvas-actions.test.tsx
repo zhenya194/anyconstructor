@@ -240,6 +240,65 @@ describe("EditorCanvas block actions", () => {
     expect(addBlock).toHaveBeenCalledWith("fsm_set", { cid: "c1" });
   });
 
+  it("does not start a canvas drag, marquee or pointer capture from an init card menu item", async () => {
+    // Regression: the «+ Блок» menu is portaled into <body>, but its pointerdown still
+    // bubbled through the React tree to the init card and <main>. The press started a
+    // card drag and captured the pointer on <main>, so the browser delivered the release
+    // there and dispatched the click on <body>: «Администратор» and the other items did
+    // nothing in a real browser.
+    const startBlockDrag = vi.fn();
+    const { container, addInit } = renderCanvas({ context: { startBlockDrag } });
+    const main = container.querySelector("main") as HTMLElement;
+    const setPointerCapture = vi.fn();
+    main.setPointerCapture = setPointerCapture;
+
+    const initCard = container.querySelector("[data-card]") as HTMLElement;
+    const trigger = within(initCard).getAllByRole("button", {
+      name: new RegExp(en.editor.block),
+    })[0]!;
+    fireEvent.pointerDown(trigger, { button: 0, pointerType: "mouse" });
+    fireEvent.click(trigger);
+    const menu = await screen.findByRole("menu");
+    const item = within(menu).getByText(en.editor.initMeta.admin);
+
+    fireEvent.pointerDown(item, { button: 0, pointerType: "mouse" });
+    expect(startBlockDrag).not.toHaveBeenCalled();
+    expect(setPointerCapture).not.toHaveBeenCalled();
+    expect(container.querySelector(".fixed.z-40")).toBeNull();
+
+    fireEvent.pointerUp(item, { button: 0, pointerType: "mouse" });
+    fireEvent.click(item);
+    expect(addInit).toHaveBeenCalledWith("admin");
+  });
+
+  it("does not start a canvas drag or marquee from a command card menu item", async () => {
+    const startBlockDrag = vi.fn();
+    const { container, addBlock } = renderCanvas({ context: { startBlockDrag } });
+    const main = container.querySelector("main") as HTMLElement;
+    const setPointerCapture = vi.fn();
+    main.setPointerCapture = setPointerCapture;
+
+    const card = container.querySelector('[data-card-id="c1"]') as HTMLElement;
+    const trigger = within(card).getAllByRole("button", {
+      name: new RegExp(en.editor.block),
+    })[0]!;
+    fireEvent.pointerDown(trigger, { button: 0, pointerType: "mouse" });
+    fireEvent.click(trigger);
+    const menu = await screen.findByRole("menu");
+    const item = within(menu)
+      .getAllByRole("menuitem")
+      .find((el) => el.textContent?.trim() === en.editor.blockMeta.fsm_set)!;
+
+    fireEvent.pointerDown(item, { button: 0, pointerType: "mouse" });
+    expect(startBlockDrag).not.toHaveBeenCalled();
+    expect(setPointerCapture).not.toHaveBeenCalled();
+    expect(container.querySelector(".fixed.z-40")).toBeNull();
+
+    fireEvent.pointerUp(item, { button: 0, pointerType: "mouse" });
+    fireEvent.click(item);
+    expect(addBlock).toHaveBeenCalledWith("fsm_set", { cid: "c1" });
+  });
+
   it("updates the command name and description", () => {
     const { container, updateCmd } = renderCanvas();
     fireEvent.change(screen.getByDisplayValue("start"), { target: { value: "help" } });
@@ -507,6 +566,31 @@ describe("EditorCanvas nested containers", () => {
       .find((el) => el.textContent?.trim() === en.editor.blockMeta.fsm_set)!;
     fireEvent.click(item);
     expect(addBlock).toHaveBeenCalledWith("fsm_set", { cid: "c1", parentId: "a1" });
+  });
+
+  it("does not start a block drag or clear the selection from a container menu item", async () => {
+    const startBlockDrag = vi.fn();
+    const clearSelection = vi.fn();
+    const addBlock = vi.fn();
+    const { container } = renderCanvas({
+      context: { startBlockDrag, clearSelection, addBlock },
+    });
+    const card = block(container, "a1");
+    const trigger = within(card).getAllByRole("button", { name: new RegExp(en.editor.block) })[0]!;
+    fireEvent.pointerDown(trigger, { button: 0, pointerType: "mouse" });
+    fireEvent.click(trigger);
+    const menu = await screen.findByRole("menu");
+    const item = within(menu)
+      .getAllByRole("menuitem")
+      .find((el) => el.textContent?.trim() === en.editor.blockMeta.message)!;
+
+    fireEvent.pointerDown(item, { button: 0, pointerType: "mouse" });
+    expect(startBlockDrag).not.toHaveBeenCalled();
+
+    fireEvent.pointerUp(item, { button: 0, pointerType: "mouse" });
+    fireEvent.click(item);
+    expect(addBlock).toHaveBeenCalledWith("message", { cid: "c1", parentId: "a1" });
+    expect(clearSelection).not.toHaveBeenCalled();
   });
 
   it("removes a nested block from its container when deleted", () => {

@@ -108,6 +108,9 @@ export function BlockCard({
     measureRef.current();
   });
   const onSelect = (e: ReactMouseEvent<HTMLDivElement>) => {
+    // Menus rendered inside the tile are portaled into <body>: their clicks still bubble
+    // here through the React tree, but they are not clicks on the tile.
+    if (!e.currentTarget.contains(e.target as Node)) return;
     // Never steal clicks from form controls or buttons inside the tile body.
     if (
       (e.target as HTMLElement).closest(
@@ -126,6 +129,8 @@ export function BlockCard({
     toggleSelect(b.id, e.ctrlKey || e.metaKey);
   };
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    // Same for presses on portaled overlays: the item's DOM node lives outside the tile.
+    if (!e.currentTarget.contains(e.target as Node)) return;
     if ((e.target as HTMLElement).closest(NON_DRAG_TARGET)) return;
     // Children of a container are auto-stacked and drag nothing on their own: let the press
     // bubble up so the container card they belong to follows the cursor.
