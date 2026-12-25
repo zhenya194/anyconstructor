@@ -60,7 +60,7 @@ import { HostConfirmDialog } from "@/components/editor/HostConfirmDialog";
 import { DownloadDialog } from "@/components/editor/DownloadDialog";
 import {
   blocksFocus,
-  isFocusOutsideView,
+  isFocusFarFromCamera,
   planeItems,
   viewCentredOn,
 } from "@/components/editor/editor-geometry";
@@ -232,6 +232,12 @@ function Editor() {
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
+  }, [bot.data]);
+
+  // The viewport rect is read during render, so paint once more after the canvas mounts.
+  const [, setCanvasTick] = useState(0);
+  useEffect(() => {
+    if (viewportRef.current) setCanvasTick((n) => n + 1);
   }, [bot.data]);
 
   function startPan(e: ReactPointerEvent<HTMLElement>) {
@@ -847,10 +853,10 @@ function Editor() {
   const planeBox = gridBounds(planeItems(flow));
   const planeSize = gridPixelSize(planeBox);
   const planeOrigin = { c: planeBox.minC, r: planeBox.minR };
-  // The button shows only when the camera moved far enough to lose the blocks.
+  // The button shows once the blocks are far from the camera (out of the middle of the view).
   const focusPoint = blocksFocus(flow);
   const viewportRect = viewportRef.current?.getBoundingClientRect();
-  const showReturnToBlocks = isFocusOutsideView(focusPoint, view, {
+  const showReturnToBlocks = isFocusFarFromCamera(focusPoint, view, {
     w: viewportRect?.width ?? 0,
     h: viewportRect?.height ?? 0,
   });
