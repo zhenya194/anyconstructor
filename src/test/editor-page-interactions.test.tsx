@@ -360,6 +360,35 @@ describe("editor page: selection keyboard shortcuts", () => {
     expect(screen.queryByRole("button", { name: en.editor.returnToBlocks })).toBeNull();
   });
 
+  it("shows the return-to-blocks button when the blocks move away from the camera centre", async () => {
+    const { container } = await openEditor();
+    const viewport = container.querySelector("main")!;
+    vi.spyOn(viewport, "getBoundingClientRect").mockReturnValue({
+      width: 1000,
+      height: 700,
+      left: 0,
+      top: 0,
+      right: 1000,
+      bottom: 700,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    } as DOMRect);
+
+    // Bring the blocks to the middle of the view first: the button hides.
+    fireEvent.pointerDown(viewport, { button: 1, pointerId: 30, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(viewport, { pointerId: 30, clientX: 5000, clientY: 5000 });
+    fireEvent.pointerUp(viewport, { pointerId: 30 });
+    fireEvent.click(screen.getByRole("button", { name: en.editor.returnToBlocks }));
+    expect(screen.queryByRole("button", { name: en.editor.returnToBlocks })).toBeNull();
+
+    // Pan by a quarter of the viewport: the blocks stay on screen but are far from the camera.
+    fireEvent.pointerDown(viewport, { button: 1, pointerId: 31, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(viewport, { pointerId: 31, clientX: 10, clientY: 200 });
+    fireEvent.pointerUp(viewport, { pointerId: 31 });
+    expect(screen.getByRole("button", { name: en.editor.returnToBlocks })).toBeTruthy();
+  });
+
   it("resizes the right sidebar by dragging its grip", async () => {
     const { container } = await openEditor();
     const grip = container.querySelector(".cursor-col-resize");
