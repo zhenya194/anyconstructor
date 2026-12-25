@@ -303,8 +303,17 @@ export function blocksFocus(f: Flow): FocusPoint {
   return best;
 }
 
-/** True when the focus point sits outside the visible canvas rectangle. */
-export function isFocusOutsideView(
+/**
+ * Share of the viewport, centred on the camera, in which the block cluster still
+ * counts as near the camera. The button shows once the focus point leaves it.
+ */
+const FOCUS_NEAR_SHARE = 0.5;
+
+/**
+ * True when the blocks are far from the camera: the focus point left the middle
+ * `FOCUS_NEAR_SHARE` of the viewport (which includes the area past its edge).
+ */
+export function isFocusFarFromCamera(
   focus: FocusPoint,
   view: CanvasView,
   viewport: { w: number; h: number },
@@ -312,7 +321,9 @@ export function isFocusOutsideView(
   if (viewport.w <= 0 || viewport.h <= 0) return false;
   const sx = focus.x * view.scale + view.x;
   const sy = focus.y * view.scale + view.y;
-  return sx < 0 || sx > viewport.w || sy < 0 || sy > viewport.h;
+  const padX = (viewport.w * (1 - FOCUS_NEAR_SHARE)) / 2;
+  const padY = (viewport.h * (1 - FOCUS_NEAR_SHARE)) / 2;
+  return sx < padX || sx > viewport.w - padX || sy < padY || sy > viewport.h - padY;
 }
 
 /** Camera position that puts the focus point in the middle of the viewport. */
