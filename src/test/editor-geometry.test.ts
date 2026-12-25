@@ -18,7 +18,7 @@ import {
   dropCellAt,
   dropZoneAt,
   initItems,
-  isFocusOutsideView,
+  isFocusFarFromCamera,
   latticeTopOf,
   placementCell,
   planeItems,
@@ -265,15 +265,22 @@ describe("editor geometry", () => {
     expect(Number.isFinite(focus.y)).toBe(true);
   });
 
-  it("detects whether the focus point is outside the visible canvas", () => {
+  it("detects whether the blocks are far from the camera", () => {
     const view = { x: 0, y: 0, scale: 1 };
     const viewport = { w: 800, h: 600 };
-    expect(isFocusOutsideView({ x: 100, y: 100 }, view, { w: 0, h: 0 })).toBe(false);
-    expect(isFocusOutsideView({ x: 100, y: 100 }, view, viewport)).toBe(false);
-    expect(isFocusOutsideView({ x: 0, y: 100 }, { ...view, x: -10 }, viewport)).toBe(true);
-    expect(isFocusOutsideView({ x: 1000, y: 100 }, view, viewport)).toBe(true);
-    expect(isFocusOutsideView({ x: 100, y: 0 }, { ...view, y: -5 }, viewport)).toBe(true);
-    expect(isFocusOutsideView({ x: 100, y: 700 }, view, viewport)).toBe(true);
+    // Zero-sized viewport: nothing to measure yet.
+    expect(isFocusFarFromCamera({ x: 100, y: 100 }, view, { w: 0, h: 0 })).toBe(false);
+    // Near the camera: inside the middle half of the viewport.
+    expect(isFocusFarFromCamera({ x: 400, y: 300 }, view, viewport)).toBe(false);
+    expect(isFocusFarFromCamera({ x: 210, y: 160 }, view, viewport)).toBe(false);
+    // Far from the camera while the focus point is still on screen.
+    expect(isFocusFarFromCamera({ x: 190, y: 300 }, view, viewport)).toBe(true);
+    expect(isFocusFarFromCamera({ x: 610, y: 300 }, view, viewport)).toBe(true);
+    expect(isFocusFarFromCamera({ x: 400, y: 140 }, view, viewport)).toBe(true);
+    expect(isFocusFarFromCamera({ x: 400, y: 460 }, view, viewport)).toBe(true);
+    // The camera moved away: the focus point is off screen.
+    expect(isFocusFarFromCamera({ x: 400, y: 300 }, { ...view, x: -900 }, viewport)).toBe(true);
+    expect(isFocusFarFromCamera({ x: 400, y: 300 }, { ...view, y: -700 }, viewport)).toBe(true);
   });
 
   it("centres a view on a focus point", () => {
