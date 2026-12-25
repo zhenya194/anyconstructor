@@ -1478,8 +1478,10 @@ describe("bot editor page: pointer drag precision", () => {
     });
     fireEvent.pointerMove(window, { pointerId: 1, clientX: gridLeft + 60, clientY: gridTop + 40 });
 
-    const ghost = document.querySelector("[data-drag-ghost]");
+    const ghost = document.querySelector<HTMLElement>("[data-drag-ghost]");
     expect(ghost).not.toBeNull();
+    // The dragged copy carries no drop shadow: it painted a long shadow under blocks.
+    expect(ghost!.style.boxShadow).toBe("");
     expect((block as HTMLElement).style.transform).toBe("");
     expect((block as HTMLElement).style.opacity).toBe("0.35");
 
