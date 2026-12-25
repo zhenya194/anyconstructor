@@ -186,7 +186,6 @@ export function useBlockDrag({ planeRef, scale, applyDrop }: Options) {
         transition: "none",
         transformOrigin: "0 0",
         willChange: "transform",
-        boxShadow: "0 12px 32px rgb(0 0 0 / 0.25)",
       });
       document.body.appendChild(clone);
       return clone;
