@@ -42,9 +42,10 @@ export const publishEditorPresence = createServerFn({ method: "POST" })
     const db = await import("./db.server");
     const user = db.currentSessionUser();
     if (!user) throw appError("unauthorized");
-    db.requireBotAccess(user.id, data.botId);
-    const bus = await import("./realtime/bus.server");
+    const access = db.requireBotAccess(user.id, data.botId);
     // Read-only collaborators have nothing to point at.
+    if (access.role === "viewer") return { ok: true };
+    const bus = await import("./realtime/bus.server");
     for (const peer of bus.updateCursor(data.botId, user.id, data.selection, data.pointer)) {
       bus.broadcast(data.botId, { type: "cursor", botId: data.botId, peer });
     }
