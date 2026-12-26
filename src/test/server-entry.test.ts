@@ -243,6 +243,20 @@ describe("server entry: media", () => {
     expect(locked.status).toBe(401);
   });
 
+  it("lets a signed-in non-collaborator read widget media", async () => {
+    hoisted.getBotMedia.mockReturnValue({ id: "m1", mime: "image/png", ext: ".png" });
+    hoisted.readBotMediaBytes.mockReturnValue(new Uint8Array([1, 2, 3]));
+    const res = await server.fetch(
+      new Request("http://localhost/api/bots/b1/media/m1?widget=1", {
+        headers: { cookie: "session=abc" },
+      }),
+      {},
+      {},
+    );
+    expect(res.status).toBe(200);
+    expect(hoisted.requireBotAccess).not.toHaveBeenCalled();
+  });
+
   it("refuses a declared upload that is too large before parsing it", async () => {
     const res = await server.fetch(
       req("/api/bots/b1/media", {

@@ -343,7 +343,10 @@ async function handleMediaRequest(request: Request): Promise<Response | null> {
       );
     }
     if (request.method === "GET" && assetId) {
-      if (user) db.requireBotAccess(user.id, botId);
+      // The public widget endpoint stays readable for signed-in visitors too:
+      // a customer-site visitor who happens to have an AnyConstructor session
+      // must not lose the bot's media because they are not a collaborator.
+      if (user && !widgetRead) db.requireBotAccess(user.id, botId);
       const record = await media.getBotMedia(botId, assetId);
       const bytes = record ? media.readBotMediaBytes(record) : null;
       if (!record || !bytes) {
