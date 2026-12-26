@@ -983,6 +983,19 @@ describe("editor presence", () => {
     expect(vi.mocked(updateCursor).mock.calls[0]![3]).toBeNull();
   });
 
+  it("ignores presence from read-only viewers", async () => {
+    vi.mocked(db.requireBotAccess).mockReturnValue({
+      bot,
+      role: "viewer",
+      permissions: { host: false, secrets: false, invite: false, data: false, publish: false },
+    } as never);
+    await expect(
+      callServerFn(publishEditorPresence, { botId: "b1", selection: ["a"], pointer: null }),
+    ).resolves.toEqual({ ok: true });
+    expect(updateCursor).not.toHaveBeenCalled();
+    expect(broadcast).not.toHaveBeenCalled();
+  });
+
   it("validates the bot id and the session", async () => {
     expect(await errorCodeOf(publishEditorPresence, { botId: "" })).toBe("invalidBotId");
     vi.mocked(db.currentSessionUser).mockReturnValue(null);
