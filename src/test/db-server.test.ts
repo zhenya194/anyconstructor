@@ -325,6 +325,19 @@ describe("email confirmation codes and address changes", () => {
     expect(db.findUserByEmail(first.email)?.id).toBe(first.id);
   });
 
+  it("refuses to move a blocked account to a new address", () => {
+    const user = makeUser();
+    const target = uniqueEmail("banned-target");
+    const challenge = db.createEmailChange(user.id, target);
+    db.setUserBanned(user.id, true, "abuse");
+    expect(db.confirmEmailChange(challenge.challengeId, challenge.code)).toEqual({
+      ok: false,
+      reason: "banned",
+    });
+    expect(db.findUserByEmail(user.email)?.id).toBe(user.id);
+    expect(db.findUserByEmail(target)?.id).toBeUndefined();
+  });
+
   it("derives the public base URL from config, headers and fallbacks", () => {
     vi.stubEnv("APP_BASE_URL", "https://bot.example.test/");
     expect(db.appBaseUrl()).toBe("https://bot.example.test");

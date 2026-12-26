@@ -572,7 +572,13 @@ export const confirmEmailChange = createServerFn({ method: "POST" })
     if (!isValidVerificationCode(code)) throw appError("invalidVerificationCode");
     const result = db.confirmEmailChange(data.challengeId, code);
     if (!result.ok) {
-      throw appError(result.reason === "taken" ? "emailTaken" : "invalidVerificationCode");
+      throw appError(
+        result.reason === "taken"
+          ? "emailTaken"
+          : result.reason === "banned"
+            ? "accountBanned"
+            : "invalidVerificationCode",
+      );
     }
     const user = db.getUserById(result.userId);
     if (!user) throw appError("invalidVerificationCode");
