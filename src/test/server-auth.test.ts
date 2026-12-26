@@ -715,6 +715,10 @@ describe("email change", () => {
     expect(await errorCodeOf(confirmEmailChange, { challengeId, code: "ABC123" })).toBe(
       "emailTaken",
     );
+    vi.mocked(db.confirmEmailChange).mockReturnValue({ ok: false, reason: "banned" } as never);
+    expect(await errorCodeOf(confirmEmailChange, { challengeId, code: "ABC123" })).toBe(
+      "accountBanned",
+    );
     expect(await errorCodeOf(confirmEmailChange, { challengeId, code: "bad" })).toBe(
       "invalidVerificationCode",
     );
