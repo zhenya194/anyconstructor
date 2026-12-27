@@ -249,6 +249,36 @@ describe("Dashboard page", () => {
     renderPage(DashboardRoute.options.component);
     expect(await screen.findByText(en.dashboard.noBots)).toBeInTheDocument();
   });
+
+  it("colors the Telegram switch pill blue and the Discord switch pill purple", async () => {
+    vi.mocked(bots.listBots).mockResolvedValue([bot("b1", "Alpha"), bot("b2", "Beta", "discord")]);
+    vi.mocked(templatesApi.listUserTemplates).mockResolvedValue([]);
+
+    renderPage(DashboardRoute.options.component);
+    await screen.findByText("Alpha");
+
+    const formGroup = screen.getByRole("group", {
+      name: en.dashboard.botNamePlaceholder,
+    });
+    const formPill = () => formGroup.querySelector("span[aria-hidden]")!;
+    expect(formPill()).toHaveClass("bg-sky-500");
+
+    fireEvent.click(within(formGroup).getByRole("button", { name: "Discord" }));
+    expect(formPill()).toHaveClass("bg-violet-500");
+
+    fireEvent.click(within(formGroup).getByRole("button", { name: "Telegram" }));
+    expect(formPill()).toHaveClass("bg-sky-500");
+
+    const filterGroup = screen.getByRole("group", { name: en.dashboard.filterAll });
+    const filterPill = () => filterGroup.querySelector("span[aria-hidden]")!;
+    expect(filterPill()).toHaveClass("bg-primary");
+
+    fireEvent.click(within(filterGroup).getByRole("button", { name: /Discord/ }));
+    expect(filterPill()).toHaveClass("bg-violet-500");
+
+    fireEvent.click(within(filterGroup).getByRole("button", { name: /Telegram/ }));
+    expect(filterPill()).toHaveClass("bg-sky-500");
+  });
 });
 
 describe("Auth page", () => {
