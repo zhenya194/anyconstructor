@@ -8,6 +8,8 @@ export type SlidingTabItem<T extends string> = {
   icon?: ReactNode;
   /** Optional counter badge shown after the label (dashboard filters). */
   count?: number;
+  /** Optional pill background when this option is active (defaults to the primary color). */
+  pillClassName?: string;
 };
 
 /**
@@ -64,6 +66,9 @@ export function SlidingTabs<T extends string>({
     return () => observer.disconnect();
   }, [measure, signature]);
 
+  const activePillClassName = items.find((item) => item.id === value)?.pillClassName;
+  const activeForeground = activePillClassName ? "text-white" : "text-primary-foreground";
+
   return (
     <div
       className={cn("relative flex rounded-xl border p-1", className)}
@@ -73,7 +78,8 @@ export function SlidingTabs<T extends string>({
       <span
         aria-hidden
         className={cn(
-          "pointer-events-none absolute bottom-1 top-1 z-0 rounded-lg bg-primary shadow-xs transition-all duration-300 ease-out",
+          "pointer-events-none absolute bottom-1 top-1 z-0 rounded-lg shadow-xs transition-all duration-300 ease-out",
+          activePillClassName ?? "bg-primary",
           value === null && "opacity-0",
         )}
         style={{ left: pill.left, width: pill.width }}
@@ -93,7 +99,7 @@ export function SlidingTabs<T extends string>({
               "relative z-10 flex items-center gap-1.5 rounded-lg font-semibold whitespace-nowrap text-sm transition-colors",
               size === "sm" ? "px-2 py-1.5" : "px-3 py-1.5",
               stretch && "min-w-0 flex-1 justify-center",
-              active ? "text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+              active ? activeForeground : "text-muted-foreground hover:text-foreground",
             )}
           >
             {item.icon && <span className="flex shrink-0 items-center">{item.icon}</span>}
@@ -103,7 +109,9 @@ export function SlidingTabs<T extends string>({
                 className={cn(
                   "rounded-full px-1.5 py-0.5 text-xs",
                   active
-                    ? "bg-primary-foreground/20 text-primary-foreground"
+                    ? activePillClassName
+                      ? "bg-white/20 text-white"
+                      : "bg-primary-foreground/20 text-primary-foreground"
                     : "bg-muted text-muted-foreground",
                 )}
               >
