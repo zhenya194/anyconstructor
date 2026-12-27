@@ -273,8 +273,8 @@ function Dashboard() {
             />
             <SlidingTabs
               items={[
-                { id: "telegram", label: "Telegram" },
-                { id: "discord", label: "Discord" },
+                { id: "telegram", label: "Telegram", pillClassName: "bg-sky-500" },
+                { id: "discord", label: "Discord", pillClassName: "bg-violet-500" },
               ]}
               value={kind}
               onChange={setKind}
@@ -520,8 +520,18 @@ function Dashboard() {
                 className="shrink-0 bg-card"
                 items={[
                   { id: "all", label: t.dashboard.filterAll, count: counts.all },
-                  { id: "telegram", label: t.dashboard.filterTelegram, count: counts.telegram },
-                  { id: "discord", label: t.dashboard.filterDiscord, count: counts.discord },
+                  {
+                    id: "telegram",
+                    label: t.dashboard.filterTelegram,
+                    count: counts.telegram,
+                    pillClassName: "bg-sky-500",
+                  },
+                  {
+                    id: "discord",
+                    label: t.dashboard.filterDiscord,
+                    count: counts.discord,
+                    pillClassName: "bg-violet-500",
+                  },
                 ]}
                 value={filter}
                 onChange={setFilter}
