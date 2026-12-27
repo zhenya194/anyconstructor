@@ -9,6 +9,30 @@ const items = [
 ];
 
 describe("SlidingTabs", () => {
+  it("uses the active option pill color and white text when given", () => {
+    const colored = [
+      { id: "a", label: "A", pillClassName: "bg-sky-500" },
+      { id: "b", label: "B", pillClassName: "bg-violet-500", count: 3 },
+    ];
+    const { rerender } = render(<SlidingTabs items={colored} value="a" onChange={() => {}} />);
+    const pill = () => document.querySelector("span[aria-hidden]")!;
+    expect(pill()).toHaveClass("bg-sky-500");
+    expect(pill()).not.toHaveClass("bg-primary");
+    expect(document.querySelectorAll("button")[0]).toHaveClass("text-white");
+
+    rerender(<SlidingTabs items={colored} value="b" onChange={() => {}} />);
+    expect(pill()).toHaveClass("bg-violet-500");
+    const count = document.querySelectorAll("button")[1]!.querySelector("span.rounded-full")!;
+    expect(count).toHaveClass("bg-white/20", "text-white");
+  });
+
+  it("falls back to the primary pill and foreground when no color is given", () => {
+    render(<SlidingTabs items={items} value="a" onChange={() => {}} />);
+    const pill = document.querySelector("span[aria-hidden]")!;
+    expect(pill).toHaveClass("bg-primary");
+    expect(document.querySelectorAll("button")[0]).toHaveClass("text-primary-foreground");
+  });
+
   it("skips measuring a value whose button is not rendered", () => {
     expect(() =>
       render(<SlidingTabs items={items} value={"missing" as never} onChange={() => {}} />),
