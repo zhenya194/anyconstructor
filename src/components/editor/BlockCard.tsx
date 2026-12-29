@@ -166,10 +166,10 @@ export function BlockCard({
       >
         {icon}
       </span>
-      <span className="min-w-0 truncate text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+      <span className="min-w-0 truncate text-sm font-semibold uppercase tracking-wider text-muted-foreground">
         {label}
       </span>
-      <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full border px-1 text-[10px] text-muted-foreground">
+      <span className="ml-auto flex h-6 min-w-6 items-center justify-center rounded-full border px-1.5 text-xs text-muted-foreground">
         {order}
       </span>
       <IconBtn

@@ -27,14 +27,14 @@ export function FsmSetEditor({ b, upd }: BlockEditorProps<FsmSetBlock>) {
           })
         }
       />
-      <p className="text-xs text-muted-foreground">{t.blocks.fsm.setHint}</p>
+      <p className="text-sm text-muted-foreground">{t.blocks.fsm.setHint}</p>
     </div>
   );
 }
 
 export function FsmResetEditor(_props: BlockEditorProps<FsmResetBlock>) {
   const { t } = useTranslation();
-  return <p className="text-xs text-muted-foreground">{t.blocks.fsm.resetHint}</p>;
+  return <p className="text-sm text-muted-foreground">{t.blocks.fsm.resetHint}</p>;
 }
 
 export function FsmIfEditor({ b, upd }: BlockEditorProps<FsmIfBlock>) {
@@ -75,7 +75,7 @@ export function FsmListenEditor({ b, upd }: BlockEditorProps<FsmListenBlock>) {
         }
       />
       <label className="block space-y-1">
-        <span className="text-xs font-medium text-muted-foreground">
+        <span className="text-sm font-medium text-muted-foreground">
           {t.blocks.fsm.variableLabel}
         </span>
         <input

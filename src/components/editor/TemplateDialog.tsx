@@ -125,28 +125,28 @@ export function TemplateDialog({
               </button>
             ))}
           </div>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             {templateVisibility === "public"
               ? t.editor.templatePublicHint
               : t.editor.templatePrivateHint}
           </p>
           {templateVisibility === "public" && (
-            <p className="text-xs text-muted-foreground">{review.reviewNote}</p>
+            <p className="text-sm text-muted-foreground">{review.reviewNote}</p>
           )}
         </div>
         <div className="space-y-2">
           <div>
             <p className="text-sm font-semibold">{t.editor.templateAutoOutline}</p>
-            <p className="text-xs text-muted-foreground">{t.editor.templateAutoOutlineHint}</p>
+            <p className="text-sm text-muted-foreground">{t.editor.templateAutoOutlineHint}</p>
           </div>
           <div className="max-h-48 space-y-2 overflow-y-auto rounded-xl border bg-muted/40 p-3">
             {templatePreview.commands.length === 0 &&
               templatePreview.init.length === 0 &&
               templatePreview.standalone.length === 0 && (
-                <p className="text-xs text-muted-foreground">{t.marketplace.noBlocks}</p>
+                <p className="text-sm text-muted-foreground">{t.marketplace.noBlocks}</p>
               )}
             {templatePreview.commands.map((command, index) => (
-              <div key={index} className="text-xs">
+              <div key={index} className="text-sm">
                 <p className="font-semibold">
                   {triggerMeta(command.trigger).label}: {command.name || "—"}
                 </p>
@@ -160,7 +160,7 @@ export function TemplateDialog({
               </div>
             ))}
             {templatePreview.init.length > 0 && (
-              <div className="text-xs">
+              <div className="text-sm">
                 <p className="font-semibold">{t.marketplace.initTitle}</p>
                 <p className="mt-0.5 text-muted-foreground">
                   {templatePreview.init
@@ -170,7 +170,7 @@ export function TemplateDialog({
               </div>
             )}
             {templatePreview.standalone.length > 0 && (
-              <div className="text-xs">
+              <div className="text-sm">
                 <p className="font-semibold">{t.marketplace.blocksTitle}</p>
                 <p className="mt-0.5 text-muted-foreground">
                   {templatePreview.standalone

@@ -61,7 +61,7 @@ export function DownloadDialog({
         </div>
         {flowSecretCount > 0 ? (
           canManageSecrets ? (
-            <label className="flex cursor-pointer items-start gap-2 rounded-xl border p-3 text-xs">
+            <label className="flex cursor-pointer items-start gap-2 rounded-xl border p-3 text-sm">
               <input
                 type="checkbox"
                 className="accent-primary mt-0.5"
@@ -76,10 +76,10 @@ export function DownloadDialog({
               </span>
             </label>
           ) : (
-            <p className="text-xs text-muted-foreground">{t.editor.secrets.ownerOnly}</p>
+            <p className="text-sm text-muted-foreground">{t.editor.secrets.ownerOnly}</p>
           )
         ) : (
-          <p className="text-xs text-muted-foreground">{t.editor.noSecretsInFlow}</p>
+          <p className="text-sm text-muted-foreground">{t.editor.noSecretsInFlow}</p>
         )}
         <DialogFooter className="gap-2">
           <button

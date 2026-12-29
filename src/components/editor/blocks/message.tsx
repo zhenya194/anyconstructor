@@ -118,7 +118,7 @@ export function MediaEditor({
     <div className="min-w-0 space-y-2 rounded-lg border bg-card p-2">
       <div className="flex min-w-0 items-center gap-1">
         <ImagePlus className="h-4 w-4 shrink-0 text-muted-foreground" />
-        <span className="min-w-0 truncate text-xs text-muted-foreground">
+        <span className="min-w-0 truncate text-sm text-muted-foreground">
           {t.blocks.media.kind}
         </span>
         <div className="ml-auto flex items-center gap-1">
@@ -130,7 +130,7 @@ export function MediaEditor({
               })
             }
           >
-            <SelectTrigger className="w-28 shrink-0 text-xs">
+            <SelectTrigger className="w-28 shrink-0 text-sm">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -154,7 +154,7 @@ export function MediaEditor({
           })
         }
       >
-        <SelectTrigger className="w-full text-xs">
+        <SelectTrigger className="w-full text-sm">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -206,12 +206,12 @@ export function MediaEditor({
               {busy ? t.blocks.media.uploading : t.blocks.media.chooseFile}
             </button>
             {media.file && (
-              <span className="min-w-0 truncate text-xs text-muted-foreground">
+              <span className="min-w-0 truncate text-sm text-muted-foreground">
                 {t.blocks.media.fileAttached}: {media.name || media.file}
               </span>
             )}
           </div>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             {t.blocks.media.limitHint(mediaLimitLabel(limit))}
           </p>
           <input
@@ -225,7 +225,7 @@ export function MediaEditor({
           />
         </div>
       )}
-      {error && <p className="text-xs text-red-600 dark:text-red-400">{error}</p>}
+      {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
     </div>
   );
 }
@@ -264,7 +264,7 @@ export function MessageEditor({ b, upd }: BlockEditorProps<MessageBlock>) {
       />
       <div className="min-w-0 space-y-2 rounded-lg border bg-card p-2">
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          <span className="min-w-0 truncate text-xs text-muted-foreground">
+          <span className="min-w-0 truncate text-sm text-muted-foreground">
             {t.blocks.message.recipientsLabel}
           </span>
           <div className="ml-auto min-w-0 max-w-full">
@@ -285,7 +285,7 @@ export function MessageEditor({ b, upd }: BlockEditorProps<MessageBlock>) {
                 })
               }
             >
-              <SelectTrigger className="w-44 max-w-full text-xs">
+              <SelectTrigger className="w-44 max-w-full text-sm">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -301,7 +301,7 @@ export function MessageEditor({ b, upd }: BlockEditorProps<MessageBlock>) {
               <input
                 value={b.broadcastTable ?? ""}
                 placeholder={t.blocks.message.broadcastTablePlaceholder}
-                className={`${field} text-xs`}
+                className={`${field} text-sm`}
                 onChange={(e) =>
                   upd((x) => {
                     if (x.type === "message") x.broadcastTable = normalizeDbName(e.target.value);
@@ -311,7 +311,7 @@ export function MessageEditor({ b, upd }: BlockEditorProps<MessageBlock>) {
               <input
                 value={b.broadcastColumn ?? ""}
                 placeholder={t.blocks.message.broadcastColumnPlaceholder}
-                className={`${field} text-xs`}
+                className={`${field} text-sm`}
                 onChange={(e) =>
                   upd((x) => {
                     if (x.type === "message")
@@ -320,14 +320,14 @@ export function MessageEditor({ b, upd }: BlockEditorProps<MessageBlock>) {
                 }
               />
             </div>
-            <p className="text-xs text-muted-foreground">{t.blocks.message.broadcastHint}</p>
+            <p className="text-sm text-muted-foreground">{t.blocks.message.broadcastHint}</p>
           </>
         )}
       </div>
       <div className="min-w-0 space-y-2 rounded-lg border bg-card p-2">
         <div className="flex min-w-0 flex-wrap items-center gap-1">
           <Clock className="h-4 w-4 shrink-0 text-muted-foreground" />
-          <span className="min-w-0 truncate text-xs text-muted-foreground">
+          <span className="min-w-0 truncate text-sm text-muted-foreground">
             {t.blocks.message.scheduleLabel}
           </span>
           <div className="ml-auto min-w-0 max-w-full">
@@ -360,7 +360,7 @@ export function MessageEditor({ b, upd }: BlockEditorProps<MessageBlock>) {
                 })
               }
             >
-              <SelectTrigger className="w-40 max-w-full text-xs">
+              <SelectTrigger className="w-40 max-w-full text-sm">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -376,7 +376,7 @@ export function MessageEditor({ b, upd }: BlockEditorProps<MessageBlock>) {
           <div className="flex flex-wrap items-center gap-2">
             {b.schedule.kind === "weekly" && (
               <>
-                <span className="text-xs text-muted-foreground">
+                <span className="text-sm text-muted-foreground">
                   {t.blocks.message.scheduleWeekdayLabel}
                 </span>
                 <Select
@@ -392,7 +392,7 @@ export function MessageEditor({ b, upd }: BlockEditorProps<MessageBlock>) {
                     })
                   }
                 >
-                  <SelectTrigger className="w-40 max-w-full text-xs">
+                  <SelectTrigger className="w-40 max-w-full text-sm">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -405,13 +405,13 @@ export function MessageEditor({ b, upd }: BlockEditorProps<MessageBlock>) {
                 </Select>
               </>
             )}
-            <span className="text-xs text-muted-foreground">
+            <span className="text-sm text-muted-foreground">
               {t.blocks.message.scheduleTimeLabel}
             </span>
             <input
               type="time"
               value={b.schedule.time}
-              className="rounded-lg border bg-background px-2 py-1.5 text-xs outline-none focus:border-primary"
+              className="rounded-lg border bg-background px-2 py-1.5 text-sm outline-none focus:border-primary"
               onChange={(e) =>
                 upd((x) => {
                   if (x.type !== "message" || !x.schedule || x.schedule.kind === "interval") return;
@@ -430,7 +430,7 @@ export function MessageEditor({ b, upd }: BlockEditorProps<MessageBlock>) {
               min={1}
               max={10080}
               value={b.schedule.everyMinutes}
-              className="w-24 rounded-lg border bg-background px-2 py-1.5 text-xs outline-none focus:border-primary"
+              className="w-24 rounded-lg border bg-background px-2 py-1.5 text-sm outline-none focus:border-primary"
               onChange={(e) =>
                 upd((x) => {
                   if (x.type !== "message" || x.schedule?.kind !== "interval") return;
@@ -442,13 +442,13 @@ export function MessageEditor({ b, upd }: BlockEditorProps<MessageBlock>) {
                 })
               }
             />
-            <span className="text-xs text-muted-foreground">
+            <span className="text-sm text-muted-foreground">
               {t.blocks.message.scheduleEveryMinutesLabel}
             </span>
           </div>
         )}
         {b.schedule && (
-          <p className="text-xs text-muted-foreground">{t.blocks.message.scheduleHint}</p>
+          <p className="text-sm text-muted-foreground">{t.blocks.message.scheduleHint}</p>
         )}
       </div>
     </div>
@@ -504,7 +504,7 @@ export function ButtonsEditor({ b, upd }: BlockEditorProps<ButtonsBlock>) {
                   })
                 }
               >
-                <SelectTrigger className="w-28 shrink-0 text-xs">
+                <SelectTrigger className="w-28 shrink-0 text-sm">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -515,7 +515,7 @@ export function ButtonsEditor({ b, upd }: BlockEditorProps<ButtonsBlock>) {
               <input
                 value={btn.value}
                 placeholder={btn.kind === "url" ? "https://…" : "callback_data"}
-                className={`${field} text-xs`}
+                className={`${field} text-sm`}
                 onChange={(e) =>
                   upd((x) => {
                     if (x.type === "buttons") x.buttons[i]!.value = e.target.value;
@@ -575,7 +575,7 @@ export function ReplyKeyboardEditor({ b, upd }: BlockEditorProps<ReplyKeyboardBl
                   <input
                     value={label}
                     placeholder={t.blocks.message.newButtonLabel(bi + 1)}
-                    className="w-24 bg-transparent px-2 py-1.5 text-xs outline-none"
+                    className="w-24 bg-transparent px-2 py-1.5 text-sm outline-none"
                     onChange={(e) =>
                       upd((x) => {
                         if (x.type === "reply_keyboard") x.rows[ri]![bi] = e.target.value;
@@ -603,7 +603,7 @@ export function ReplyKeyboardEditor({ b, upd }: BlockEditorProps<ReplyKeyboardBl
                         x.rows[ri]!.push(t.blocks.message.newButtonLabel(x.rows[ri]!.length + 1));
                     })
                   }
-                  className="rounded-md border border-dashed px-2 py-1 text-xs text-primary"
+                  className="rounded-md border border-dashed px-2 py-1 text-sm text-primary"
                 >
                   {t.blocks.message.addButton}
                 </button>
@@ -647,7 +647,7 @@ export function ReplyKeyboardEditor({ b, upd }: BlockEditorProps<ReplyKeyboardBl
           })
         }
       />
-      <div className="flex flex-wrap gap-4 text-xs">
+      <div className="flex flex-wrap gap-4 text-sm">
         <label className="flex items-center gap-2">
           <input
             type="checkbox"
@@ -675,7 +675,7 @@ export function ReplyKeyboardEditor({ b, upd }: BlockEditorProps<ReplyKeyboardBl
           {t.blocks.message.oneTime}
         </label>
       </div>
-      <p className="text-xs text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         {t.blocks.message.replyHint(MAX_KB_ROW_BUTTONS)}
       </p>
     </div>
@@ -696,7 +696,7 @@ export function RemoveKeyboardEditor({ b, upd }: BlockEditorProps<RemoveKeyboard
           })
         }
       />
-      <p className="text-xs text-muted-foreground">{t.blocks.message.removeKeyboardHint}</p>
+      <p className="text-sm text-muted-foreground">{t.blocks.message.removeKeyboardHint}</p>
     </div>
   );
 }

@@ -98,7 +98,7 @@ export function HostingDialog({
           </label>
         )}
         <div className="flex items-start justify-between gap-2">
-          <p className="text-xs text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             {hostingState?.tokenConfigured
               ? t.editor.hosting.tokenConfigured(hostingState.tokenName)
               : t.editor.hosting.tokenRequired}
@@ -110,14 +110,14 @@ export function HostingDialog({
                 setTokenEditing((v) => !v);
                 setHostingToken("");
               }}
-              className="shrink-0 rounded-full border px-3 py-1 text-xs font-semibold hover:bg-secondary"
+              className="shrink-0 rounded-full border px-3 py-1 text-sm font-semibold hover:bg-secondary"
             >
               {tokenEditing ? t.editor.cancel : t.editor.hosting.changeToken}
             </button>
           )}
         </div>
         {!isDiscord && (
-          <div className="rounded-xl border p-3 text-xs">
+          <div className="rounded-xl border p-3 text-sm">
             <p className="font-semibold">{hostingText.modeLabel}</p>
             <div className="mt-2 flex flex-wrap gap-2">
               {(
@@ -146,7 +146,7 @@ export function HostingDialog({
           </div>
         )}
         {hostingState && (hostingState.status !== "stopped" || hostingState.lastError) && (
-          <div className="rounded-xl border p-3 text-xs">
+          <div className="rounded-xl border p-3 text-sm">
             <div className="flex items-center justify-between gap-2">
               <span className="font-semibold">{hostingStatusLabel}</span>
               {hostingState.pid ? (

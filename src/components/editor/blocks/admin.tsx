@@ -60,7 +60,7 @@ export function AdminEditor({ b, upd }: BlockEditorProps<AdminBlock>) {
                         : [...cur.permissions, key];
                     })
                   }
-                  className={`rounded-full border px-2.5 py-1 text-xs transition ${
+                  className={`rounded-full border px-2.5 py-1 text-sm transition ${
                     on
                       ? "border-orange-500 bg-orange-500/15 text-orange-600 dark:text-orange-400"
                       : "border-border text-muted-foreground hover:border-orange-500/50 hover:text-foreground"
@@ -86,7 +86,7 @@ export function AdminEditor({ b, upd }: BlockEditorProps<AdminBlock>) {
           {t.blocks.admin.addAdmin}
         </button>
       )}
-      <p className="text-xs text-muted-foreground">{t.blocks.admin.hint(MAX_ADMINS)}</p>
+      <p className="text-sm text-muted-foreground">{t.blocks.admin.hint(MAX_ADMINS)}</p>
     </div>
   );
 }
@@ -95,7 +95,7 @@ export function AdminIfEditor({ b, upd }: BlockEditorProps<AdminIfBlock>) {
   const { t } = useTranslation();
   return (
     <div className="flex min-w-0 items-center px-3" style={{ height: ADMIN_IF_SETTINGS_H }}>
-      <label className="flex min-w-0 flex-1 items-center gap-2 text-xs text-muted-foreground">
+      <label className="flex min-w-0 flex-1 items-center gap-2 text-sm text-muted-foreground">
         <span className="min-w-0 truncate">{t.blocks.admin.requiresPerm}</span>
         <select
           value={b.permission}

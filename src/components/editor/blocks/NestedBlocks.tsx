@@ -107,7 +107,7 @@ export function NestedFooter({
             })}
         </DropdownMenuContent>
       </DropdownMenu>
-      <p className="min-w-0 truncate text-[10px] text-muted-foreground" title={opts.footerNote}>
+      <p className="min-w-0 truncate text-xs text-muted-foreground" title={opts.footerNote}>
         {opts.footerNote}
       </p>
     </div>

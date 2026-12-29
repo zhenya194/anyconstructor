@@ -24,7 +24,7 @@ export function EmbedEditor({ b, upd }: BlockEditorProps<EmbedBlock>) {
   return (
     <div className="space-y-3">
       <div>
-        <p className="text-xs font-medium text-muted-foreground">{t.blocks.discord.embedTitle}</p>
+        <p className="text-sm font-medium text-muted-foreground">{t.blocks.discord.embedTitle}</p>
         <input
           value={b.title}
           placeholder={t.blocks.discord.embedTitlePlaceholder}
@@ -37,7 +37,7 @@ export function EmbedEditor({ b, upd }: BlockEditorProps<EmbedBlock>) {
         />
       </div>
       <div>
-        <p className="text-xs font-medium text-muted-foreground">
+        <p className="text-sm font-medium text-muted-foreground">
           {t.blocks.discord.embedDescription}
         </p>
         <textarea
@@ -53,7 +53,7 @@ export function EmbedEditor({ b, upd }: BlockEditorProps<EmbedBlock>) {
         />
       </div>
       <div>
-        <p className="text-xs font-medium text-muted-foreground">{t.blocks.discord.embedColor}</p>
+        <p className="text-sm font-medium text-muted-foreground">{t.blocks.discord.embedColor}</p>
         <div className="flex min-w-0 items-center gap-2">
           <input
             type="color"
@@ -77,7 +77,7 @@ export function EmbedEditor({ b, upd }: BlockEditorProps<EmbedBlock>) {
           />
         </div>
       </div>
-      <p className="text-xs text-muted-foreground">{t.blocks.discord.embedHint}</p>
+      <p className="text-sm text-muted-foreground">{t.blocks.discord.embedHint}</p>
     </div>
   );
 }
@@ -87,7 +87,7 @@ export function SelectMenuEditor({ b, upd }: BlockEditorProps<SelectMenuBlock>) 
   return (
     <div className="space-y-3">
       <div>
-        <p className="text-xs font-medium text-muted-foreground">{t.blocks.selectMenu.textLabel}</p>
+        <p className="text-sm font-medium text-muted-foreground">{t.blocks.selectMenu.textLabel}</p>
         <textarea
           value={b.text}
           rows={2}
@@ -101,7 +101,7 @@ export function SelectMenuEditor({ b, upd }: BlockEditorProps<SelectMenuBlock>) 
         />
       </div>
       <div>
-        <p className="text-xs font-medium text-muted-foreground">
+        <p className="text-sm font-medium text-muted-foreground">
           {t.blocks.selectMenu.placeholderLabel}
         </p>
         <input
@@ -116,7 +116,7 @@ export function SelectMenuEditor({ b, upd }: BlockEditorProps<SelectMenuBlock>) 
         />
       </div>
       <div className="space-y-2">
-        <p className="text-xs font-medium text-muted-foreground">
+        <p className="text-sm font-medium text-muted-foreground">
           {t.blocks.selectMenu.optionsLabel(MAX_SELECT_OPTIONS)}
         </p>
         {b.options.map((opt, i) => (
@@ -161,7 +161,7 @@ export function SelectMenuEditor({ b, upd }: BlockEditorProps<SelectMenuBlock>) 
         )}
       </div>
       <div>
-        <p className="text-xs font-medium text-muted-foreground">
+        <p className="text-sm font-medium text-muted-foreground">
           {t.blocks.selectMenu.variableLabel}
         </p>
         <input
@@ -175,7 +175,7 @@ export function SelectMenuEditor({ b, upd }: BlockEditorProps<SelectMenuBlock>) 
           }
         />
       </div>
-      <p className="text-xs text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         {t.blocks.selectMenu.hint(b.variable.trim() === "" ? undefined : b.variable.trim())}
       </p>
     </div>
@@ -187,7 +187,7 @@ export function SetRoleEditor({ b, upd }: BlockEditorProps<SetRoleBlock>) {
   return (
     <div className="space-y-3">
       <div>
-        <p className="text-xs font-medium text-muted-foreground">{t.blocks.discord.action}</p>
+        <p className="text-sm font-medium text-muted-foreground">{t.blocks.discord.action}</p>
         <Select
           value={b.action}
           onValueChange={(v) =>
@@ -208,7 +208,7 @@ export function SetRoleEditor({ b, upd }: BlockEditorProps<SetRoleBlock>) {
         </Select>
       </div>
       <div>
-        <p className="text-xs font-medium text-muted-foreground">{t.blocks.discord.roleIdLabel}</p>
+        <p className="text-sm font-medium text-muted-foreground">{t.blocks.discord.roleIdLabel}</p>
         <input
           value={b.roleId}
           placeholder={t.blocks.discord.roleIdPlaceholder}
@@ -221,7 +221,7 @@ export function SetRoleEditor({ b, upd }: BlockEditorProps<SetRoleBlock>) {
           }
         />
       </div>
-      <p className="text-xs text-muted-foreground">{t.blocks.discord.roleHint}</p>
+      <p className="text-sm text-muted-foreground">{t.blocks.discord.roleHint}</p>
     </div>
   );
 }

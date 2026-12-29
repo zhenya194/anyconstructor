@@ -586,7 +586,7 @@ export function EditorCanvas({
                   />
                 </svg>
                 <span
-                  className="ml-3 -mt-1 block w-max rounded-md px-1.5 py-0.5 text-[10px] font-semibold leading-tight text-white shadow"
+                  className="ml-3 -mt-1 block w-max rounded-md px-1.5 py-0.5 text-xs font-semibold leading-tight text-white shadow"
                   style={{ background: p.color }}
                 >
                   {p.name}
@@ -622,10 +622,10 @@ export function EditorCanvas({
             >
               <div className="flex items-start gap-3" style={{ height: INIT_HEADER_H - 32 }}>
                 <div className="flex-1">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-orange-600 dark:text-orange-400">
+                  <p className="text-sm font-semibold uppercase tracking-wider text-orange-600 dark:text-orange-400">
                     {t.editor.initializationLabel}
                   </p>
-                  <p className="mt-1 text-xs text-muted-foreground">{t.editor.initSubtitle}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">{t.editor.initSubtitle}</p>
                 </div>
               </div>
               <div className="mt-2" style={{ height: CARD_FOOTER_H - 8 }}>
@@ -755,10 +755,10 @@ export function EditorCanvas({
                       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                         {triggerMeta(c.trigger).icon}
                       </span>
-                      <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                      <span className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
                         {triggerMeta(c.trigger).label}
                       </span>
-                      <span className="flex h-6 min-w-6 items-center justify-center rounded-full border px-1.5 text-xs text-muted-foreground">
+                      <span className="flex h-6 min-w-6 items-center justify-center rounded-full border px-1.5 text-sm text-muted-foreground">
                         {ci + 1}
                       </span>
                       <div className="ml-auto flex gap-1">
