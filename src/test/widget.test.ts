@@ -72,6 +72,13 @@ describe("widget copy", () => {
     expect(widgetCopy(undefined).open).toBe("Open");
   });
 
+  it("shows the bot name in the preview heading", () => {
+    expect(widgetCopy("ru").previewTitle("Магазин")).toBe("Предпросмотр бота «Магазин»");
+    expect(widgetCopy("en").previewTitle(" Helper ")).toBe("Bot preview «Helper»");
+    expect(widgetCopy("ru").previewTitle("   ")).toBe("Предпросмотр бота");
+    expect(widgetCopy("ru").previewTitle("")).toBe("Предпросмотр бота");
+  });
+
   it("parses only supported locale tags from the embed URL", () => {
     expect(parseWidgetLocale(" RU ")).toBe("ru");
     expect(parseWidgetLocale("de")).toBe("de");

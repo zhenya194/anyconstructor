@@ -127,7 +127,7 @@ describe("preview page", () => {
     renderPage(PreviewRoute.options.component);
 
     expect(screen.getByText(widgetCopy("en").loading)).toBeInTheDocument();
-    expect(await screen.findByText(widgetCopy("en").previewTitle)).toBeInTheDocument();
+    expect(await screen.findByText(widgetCopy("en").previewTitle("Helper"))).toBeInTheDocument();
     expect(screen.getByText("Helper")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: widgetCopy("en").badge })).toBeInTheDocument();
 

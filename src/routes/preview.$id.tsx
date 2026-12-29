@@ -54,7 +54,9 @@ function PreviewPage() {
   }
   return (
     <main className="flex min-h-dvh flex-col items-center gap-4 bg-muted/30 p-4">
-      <h1 className="text-sm font-semibold text-muted-foreground">{copy.previewTitle}</h1>
+      <h1 className="text-sm font-semibold text-muted-foreground">
+        {copy.previewTitle(data.name)}
+      </h1>
       <div className="h-[640px] max-h-[calc(100dvh-5rem)] w-full max-w-[400px] overflow-hidden rounded-2xl border bg-background shadow-lg">
         <WidgetChat botId={data.id} name={data.name} platform={data.platform} flow={data.flow} />
       </div>

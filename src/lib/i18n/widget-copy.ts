@@ -15,7 +15,8 @@ export type WidgetCopy = {
   restart: string;
   placeholder: string;
   send: string;
-  previewTitle: string;
+  /** Page heading of the preview, with the bot name in quotes when it is set. */
+  previewTitle: (name: string) => string;
   noAccessTitle: string;
   noAccessBody: string;
   backHome: string;
@@ -32,7 +33,7 @@ const EN: WidgetCopy = {
   restart: "Restart chat",
   placeholder: "Type a message…",
   send: "Send",
-  previewTitle: "Bot preview",
+  previewTitle: titled("Bot preview"),
   noAccessTitle: "You do not have access",
   noAccessBody: "This page is available only to the project owner and co-authors.",
   backHome: "Go home",
@@ -49,7 +50,7 @@ const RU: WidgetCopy = {
   restart: "Начать заново",
   placeholder: "Введите сообщение…",
   send: "Отправить",
-  previewTitle: "Предпросмотр бота",
+  previewTitle: titled("Предпросмотр бота"),
   noAccessTitle: "У вас нет доступа",
   noAccessBody: "Эта страница доступна только владельцу и соавторам проекта.",
   backHome: "На главную",
@@ -66,7 +67,7 @@ const DE: WidgetCopy = {
   restart: "Chat neu starten",
   placeholder: "Nachricht eingeben…",
   send: "Senden",
-  previewTitle: "Bot-Vorschau",
+  previewTitle: titled("Bot-Vorschau"),
   noAccessTitle: "Sie haben keinen Zugriff",
   noAccessBody: "Diese Seite ist nur für den Projektinhaber und Mitautoren verfügbar.",
   backHome: "Zur Startseite",
@@ -83,7 +84,7 @@ const ES: WidgetCopy = {
   restart: "Reiniciar chat",
   placeholder: "Escribe un mensaje…",
   send: "Enviar",
-  previewTitle: "Vista previa del bot",
+  previewTitle: titled("Vista previa del bot"),
   noAccessTitle: "No tienes acceso",
   noAccessBody:
     "Esta página solo está disponible para el propietario del proyecto y sus colaboradores.",
@@ -101,7 +102,7 @@ const UK: WidgetCopy = {
   restart: "Почати заново",
   placeholder: "Введіть повідомлення…",
   send: "Надіслати",
-  previewTitle: "Попередній перегляд бота",
+  previewTitle: titled("Попередній перегляд бота"),
   noAccessTitle: "У вас немає доступу",
   noAccessBody: "Ця сторінка доступна лише власнику та співавторам проєкту.",
   backHome: "На головну",
@@ -118,7 +119,7 @@ const BE: WidgetCopy = {
   restart: "Пачаць спачатку",
   placeholder: "Увядзіце паведамленне…",
   send: "Адправіць",
-  previewTitle: "Перадпрагляд бота",
+  previewTitle: titled("Перадпрагляд бота"),
   noAccessTitle: "У вас няма доступу",
   noAccessBody: "Гэтая старонка даступная толькі ўладальніку і сааўтарам праекта.",
   backHome: "На галоўную",
@@ -135,7 +136,7 @@ const FR: WidgetCopy = {
   restart: "Redémarrer le chat",
   placeholder: "Saisissez un message…",
   send: "Envoyer",
-  previewTitle: "Aperçu du bot",
+  previewTitle: titled("Aperçu du bot"),
   noAccessTitle: "Vous n'avez pas accès",
   noAccessBody: "Cette page est réservée au propriétaire du projet et à ses coauteurs.",
   backHome: "Retour à l'accueil",
@@ -152,7 +153,7 @@ const IT: WidgetCopy = {
   restart: "Riavvia chat",
   placeholder: "Scrivi un messaggio…",
   send: "Invia",
-  previewTitle: "Anteprima del bot",
+  previewTitle: titled("Anteprima del bot"),
   noAccessTitle: "Non hai accesso",
   noAccessBody: "Questa pagina è disponibile solo per il proprietario del progetto e i coautori.",
   backHome: "Torna alla home",
@@ -169,7 +170,7 @@ const ZH: WidgetCopy = {
   restart: "重新开始聊天",
   placeholder: "输入消息…",
   send: "发送",
-  previewTitle: "机器人预览",
+  previewTitle: titled("机器人预览"),
   noAccessTitle: "您没有访问权限",
   noAccessBody: "此页面仅对项目所有者和协作者开放。",
   backHome: "返回首页",
@@ -186,7 +187,7 @@ const JA: WidgetCopy = {
   restart: "チャットを再開",
   placeholder: "メッセージを入力…",
   send: "送信",
-  previewTitle: "ボットのプレビュー",
+  previewTitle: titled("ボットのプレビュー"),
   noAccessTitle: "アクセス権がありません",
   noAccessBody: "このページはプロジェクトの所有者と共同編集者のみが利用できます。",
   backHome: "ホームへ戻る",
@@ -203,7 +204,7 @@ const KO: WidgetCopy = {
   restart: "채팅 다시 시작",
   placeholder: "메시지를 입력하세요…",
   send: "보내기",
-  previewTitle: "봇 미리보기",
+  previewTitle: titled("봇 미리보기"),
   noAccessTitle: "접근 권한이 없습니다",
   noAccessBody: "이 페이지는 프로젝트 소유자와 공동 작성자만 이용할 수 있습니다.",
   backHome: "홈으로",
@@ -220,7 +221,7 @@ const PT: WidgetCopy = {
   restart: "Reiniciar conversa",
   placeholder: "Digite uma mensagem…",
   send: "Enviar",
-  previewTitle: "Pré-visualização do bot",
+  previewTitle: titled("Pré-visualização do bot"),
   noAccessTitle: "Você não tem acesso",
   noAccessBody: "Esta página está disponível apenas para o proprietário do projeto e coautores.",
   backHome: "Ir para o início",
@@ -237,7 +238,7 @@ const HI: WidgetCopy = {
   restart: "चैट फिर से शुरू करें",
   placeholder: "संदेश लिखें…",
   send: "भेजें",
-  previewTitle: "बॉट का पूर्वावलोकन",
+  previewTitle: titled("बॉट का पूर्वावलोकन"),
   noAccessTitle: "आपके पास पहुँच नहीं है",
   noAccessBody: "यह पृष्ठ केवल प्रोजेक्ट के मालिक और सह-लेखकों के लिए उपलब्ध है।",
   backHome: "होम पर जाएँ",
@@ -254,7 +255,7 @@ const TR: WidgetCopy = {
   restart: "Sohbeti yeniden başlat",
   placeholder: "Bir mesaj yazın…",
   send: "Gönder",
-  previewTitle: "Bot önizlemesi",
+  previewTitle: titled("Bot önizlemesi"),
   noAccessTitle: "Erişiminiz yok",
   noAccessBody: "Bu sayfa yalnızca proje sahibi ve ortak yazarlar için kullanılabilir.",
   backHome: "Ana sayfaya dön",
@@ -271,7 +272,7 @@ const PL: WidgetCopy = {
   restart: "Uruchom czat ponownie",
   placeholder: "Wpisz wiadomość…",
   send: "Wyślij",
-  previewTitle: "Podgląd bota",
+  previewTitle: titled("Podgląd bota"),
   noAccessTitle: "Brak dostępu",
   noAccessBody: "Ta strona jest dostępna tylko dla właściciela projektu i współautorów.",
   backHome: "Wróć na stronę główną",
@@ -303,6 +304,14 @@ export function widgetCopy(locale: Locale | string | null | undefined): WidgetCo
   return typeof locale === "string" && Object.hasOwn(COPIES, locale)
     ? COPIES[locale as Locale]
     : EN;
+}
+
+/** Prefixes the localized preview heading with the bot name; an empty name keeps the plain heading. */
+function titled(base: string): (name: string) => string {
+  return (name) => {
+    const trimmed = name.trim();
+    return trimmed ? `${base} «${trimmed}»` : base;
+  };
 }
 
 /** Accepts a supported locale from the iframe URL; anything else falls back to auto-detection. */
