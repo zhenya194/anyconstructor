@@ -167,30 +167,6 @@ export function getBlockMeta(
       group: "more",
     },
     {
-      type: "db_insert",
-      label: t.editor.blockMeta.db_insert,
-      icon: <ListPlus className="h-4 w-4" />,
-      group: "db",
-    },
-    {
-      type: "db_get",
-      label: t.editor.blockMeta.db_get,
-      icon: <Search className="h-4 w-4" />,
-      group: "db",
-    },
-    {
-      type: "db_update",
-      label: t.editor.blockMeta.db_update,
-      icon: <SquarePen className="h-4 w-4" />,
-      group: "db",
-    },
-    {
-      type: "db_delete",
-      label: t.editor.blockMeta.db_delete,
-      icon: <Eraser className="h-4 w-4" />,
-      group: "db",
-    },
-    {
       type: "goto",
       label: t.editor.blockMeta.goto,
       icon: <CornerDownRight className="h-4 w-4" />,
@@ -226,17 +202,56 @@ export function getBlockMeta(
       icon: <RotateCcw className="h-4 w-4" />,
       group: "dialog",
     },
+    // DB blocks go last: yellow blocks sit after the light-green dialog and «more» ones.
+    {
+      type: "db_insert",
+      label: t.editor.blockMeta.db_insert,
+      icon: <ListPlus className="h-4 w-4" />,
+      group: "db",
+    },
+    {
+      type: "db_get",
+      label: t.editor.blockMeta.db_get,
+      icon: <Search className="h-4 w-4" />,
+      group: "db",
+    },
+    {
+      type: "db_update",
+      label: t.editor.blockMeta.db_update,
+      icon: <SquarePen className="h-4 w-4" />,
+      group: "db",
+    },
+    {
+      type: "db_delete",
+      label: t.editor.blockMeta.db_delete,
+      icon: <Eraser className="h-4 w-4" />,
+      group: "db",
+    },
   ];
 }
 
+/** Order of the block groups in the «add block» menus: yellow DB group always comes last. */
+export const BLOCK_GROUP_ORDER: readonly BlockGroup[] = [
+  "message",
+  "keyboard",
+  "more",
+  "dialog",
+  "db",
+];
+
 export function getBlockGroupLabels(t: Translation): Record<BlockGroup, string> {
-  return {
+  const all: Record<BlockGroup, string> = {
     message: t.editor.blockGroups.message,
     keyboard: t.editor.blockGroups.keyboard,
     db: t.editor.blockGroups.db,
     dialog: t.editor.blockGroups.dialog,
     more: t.editor.blockGroups.more,
   };
+  // Build in BLOCK_GROUP_ORDER so `Object.keys` callers get the menu order too.
+  return Object.fromEntries(BLOCK_GROUP_ORDER.map((g) => [g, all[g]])) as Record<
+    BlockGroup,
+    string
+  >;
 }
 
 export function getTriggerMeta(
