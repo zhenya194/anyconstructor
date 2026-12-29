@@ -48,7 +48,7 @@ export function DbInsertEditor({ b, upd }: BlockEditorProps<DbInsertBlock>) {
           })
         }
       />
-      <p className="text-xs text-muted-foreground">{t.blocks.db.insertHint}</p>
+      <p className="text-sm text-muted-foreground">{t.blocks.db.insertHint}</p>
     </div>
   );
 }
@@ -111,7 +111,7 @@ export function DbGetEditor({ b, upd }: BlockEditorProps<DbGetBlock>) {
           })
         }
       />
-      <p className="text-xs text-muted-foreground">{t.blocks.db.getHint}</p>
+      <p className="text-sm text-muted-foreground">{t.blocks.db.getHint}</p>
     </div>
   );
 }
@@ -130,7 +130,7 @@ export function DbUpdateEditor({ b, upd }: BlockEditorProps<DbUpdateBlock>) {
           })
         }
       />
-      <p className="text-[10px] font-semibold uppercase tracking-wider text-yellow-600 dark:text-yellow-400">
+      <p className="text-sm font-semibold uppercase tracking-wider text-yellow-600 dark:text-yellow-400">
         {t.blocks.db.newValues}
       </p>
       <DbPairs
@@ -155,7 +155,7 @@ export function DbUpdateEditor({ b, upd }: BlockEditorProps<DbUpdateBlock>) {
           })
         }
       />
-      <p className="text-[10px] font-semibold uppercase tracking-wider text-yellow-600 dark:text-yellow-400">
+      <p className="text-sm font-semibold uppercase tracking-wider text-yellow-600 dark:text-yellow-400">
         {t.blocks.db.conditions}
       </p>
       <DbPairs
@@ -180,7 +180,7 @@ export function DbUpdateEditor({ b, upd }: BlockEditorProps<DbUpdateBlock>) {
           })
         }
       />
-      <p className="text-xs text-muted-foreground">{t.blocks.db.updateHint}</p>
+      <p className="text-sm text-muted-foreground">{t.blocks.db.updateHint}</p>
     </div>
   );
 }
@@ -221,7 +221,7 @@ export function DbDeleteEditor({ b, upd }: BlockEditorProps<DbDeleteBlock>) {
           })
         }
       />
-      <p className="text-xs text-muted-foreground">{t.blocks.db.deleteHint}</p>
+      <p className="text-sm text-muted-foreground">{t.blocks.db.deleteHint}</p>
     </div>
   );
 }

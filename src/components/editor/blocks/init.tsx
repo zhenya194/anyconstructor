@@ -25,7 +25,7 @@ export function CommandsMenuEditor({ b, upd }: BlockEditorProps<CommandsMenuBloc
   const { t } = useTranslation();
   const slash = flow.commands.filter((c) => c.trigger === "command");
   const chip = (on: boolean) =>
-    `rounded-full border px-2.5 py-1 text-xs transition ${
+    `rounded-full border px-2.5 py-1 text-sm transition ${
       on
         ? "border-orange-500 bg-orange-500/15 text-orange-600 dark:text-orange-400"
         : "border-border text-muted-foreground hover:border-orange-500/50 hover:text-foreground"
@@ -65,9 +65,9 @@ export function CommandsMenuEditor({ b, upd }: BlockEditorProps<CommandsMenuBloc
         ))}
       </div>
       {slash.length === 0 && (
-        <p className="text-xs text-muted-foreground">{t.blocks.commandsMenu.emptyHint}</p>
+        <p className="text-sm text-muted-foreground">{t.blocks.commandsMenu.emptyHint}</p>
       )}
-      <p className="text-xs text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         {b.all ? t.blocks.commandsMenu.allShown : t.blocks.commandsMenu.selectedShown}{" "}
         {t.blocks.commandsMenu.descHint}
       </p>
@@ -128,7 +128,7 @@ export function DbInitEditor({ b, upd }: BlockEditorProps<DbInitBlock>) {
                   })
                 }
               >
-                <SelectTrigger className="w-24 text-xs">
+                <SelectTrigger className="w-24 text-sm">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -157,7 +157,7 @@ export function DbInitEditor({ b, upd }: BlockEditorProps<DbInitBlock>) {
                   if (x.type === "db_init") x.tables[ti]!.columns.push({ name: "", type: "text" });
                 })
               }
-              className="rounded-lg border border-dashed border-orange-500/50 px-3 py-1 text-xs text-orange-600 dark:text-orange-400"
+              className="rounded-lg border border-dashed border-orange-500/50 px-3 py-1 text-sm text-orange-600 dark:text-orange-400"
             >
               {t.blocks.dbInit.addColumn}
             </button>
@@ -178,7 +178,7 @@ export function DbInitEditor({ b, upd }: BlockEditorProps<DbInitBlock>) {
           {t.blocks.dbInit.addTable}
         </button>
       )}
-      <p className="text-xs text-muted-foreground">{t.blocks.dbInit.hint}</p>
+      <p className="text-sm text-muted-foreground">{t.blocks.dbInit.hint}</p>
     </div>
   );
 }

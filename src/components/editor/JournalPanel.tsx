@@ -520,7 +520,7 @@ export function JournalPanel({ botId, active }: { botId: string; active: boolean
                   />
                 ))}
               </div>
-              <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+              <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
                 <span>{range === "24h" ? t.journal.statusRange24h : t.journal.statusRange7d}</span>
                 <span className="flex flex-wrap items-center gap-2">
                   {(["up", "degraded", "down", "unknown"] as const).map((level) => (

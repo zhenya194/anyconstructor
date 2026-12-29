@@ -591,7 +591,7 @@ export function BotDataPanel({ botId, flow, role, active, onSchemaChange }: Prop
                         className="border-b px-2 py-1.5 text-left font-mono font-semibold whitespace-nowrap"
                       >
                         {column.name}
-                        <span className="ml-1 font-sans text-xs font-normal text-muted-foreground">
+                        <span className="ml-1 font-sans text-sm font-normal text-muted-foreground">
                           {column.type}
                         </span>
                       </th>

@@ -226,14 +226,14 @@ export function EditorHeader({
                 <span
                   key={peer.id}
                   title={peer.name}
-                  className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-background text-xs font-bold text-white"
+                  className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-background text-sm font-bold text-white"
                   style={{ background: peer.color }}
                 >
                   {(peer.name[0] ?? "?").toUpperCase()}
                 </span>
               ))}
               {onlinePeers.length > 5 && (
-                <span className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-background bg-secondary text-xs font-semibold text-muted-foreground">
+                <span className="flex h-8 w-8 items-center justify-center rounded-full border-2 border-background bg-secondary text-sm font-semibold text-muted-foreground">
                   +{onlinePeers.length - 5}
                 </span>
               )}

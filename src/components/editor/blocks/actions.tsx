@@ -49,7 +49,7 @@ export function ReactionEditor({ b, upd }: BlockEditorProps<ReactionBlock>) {
           </button>
         ))}
       </div>
-      <label className="flex items-center gap-2 text-xs">
+      <label className="flex items-center gap-2 text-sm">
         <input
           type="checkbox"
           checked={b.big}
@@ -62,7 +62,7 @@ export function ReactionEditor({ b, upd }: BlockEditorProps<ReactionBlock>) {
         />
         {t.blocks.reaction.big}
       </label>
-      <p className="text-xs text-muted-foreground">{t.blocks.reaction.hint}</p>
+      <p className="text-sm text-muted-foreground">{t.blocks.reaction.hint}</p>
     </div>
   );
 }
@@ -92,7 +92,7 @@ export function AskEditor({ b, upd }: BlockEditorProps<AskBlock>) {
           })
         }
       />
-      <p className="text-xs text-muted-foreground">{t.blocks.ask.hint}</p>
+      <p className="text-sm text-muted-foreground">{t.blocks.ask.hint}</p>
     </div>
   );
 }
@@ -121,14 +121,14 @@ export function SetVariableEditor({ b, upd }: BlockEditorProps<SetVariableBlock>
           })
         }
       />
-      <p className="text-xs text-muted-foreground">{t.blocks.setVariable.hint}</p>
+      <p className="text-sm text-muted-foreground">{t.blocks.setVariable.hint}</p>
     </div>
   );
 }
 
 export function PinMessageEditor(_props: BlockEditorProps<PinMessageBlock>) {
   const { t } = useTranslation();
-  return <p className="text-xs text-muted-foreground">{t.blocks.pinMessage.hint}</p>;
+  return <p className="text-sm text-muted-foreground">{t.blocks.pinMessage.hint}</p>;
 }
 
 export function DeleteMessageEditor({ b, upd }: BlockEditorProps<DeleteMessageBlock>) {
@@ -151,7 +151,7 @@ export function DeleteMessageEditor({ b, upd }: BlockEditorProps<DeleteMessageBl
           <SelectItem value="user">{t.blocks.deleteMessage.user}</SelectItem>
         </SelectContent>
       </Select>
-      <p className="text-xs text-muted-foreground">{t.blocks.deleteMessage.hint}</p>
+      <p className="text-sm text-muted-foreground">{t.blocks.deleteMessage.hint}</p>
     </div>
   );
 }
@@ -188,7 +188,7 @@ export function EditMessageEditor({ b, upd }: BlockEditorProps<EditMessageBlock>
           })
         }
       />
-      <p className="text-xs text-muted-foreground">{t.blocks.editMessage.hint}</p>
+      <p className="text-sm text-muted-foreground">{t.blocks.editMessage.hint}</p>
     </div>
   );
 }
@@ -251,7 +251,7 @@ export function HttpRequestEditor({ b, upd }: BlockEditorProps<HttpRequestBlock>
           <input
             value={b.url}
             placeholder="https://api.example.com/…"
-            className={`${field} text-xs`}
+            className={`${field} text-sm`}
             onChange={(e) =>
               upd((x) => {
                 if (x.type === "http_request") x.url = e.target.value;
@@ -260,7 +260,7 @@ export function HttpRequestEditor({ b, upd }: BlockEditorProps<HttpRequestBlock>
           />
         </div>
       ) : null}
-      <label className="block text-xs text-muted-foreground">{hr.presetLabel}</label>
+      <label className="block text-sm text-muted-foreground">{hr.presetLabel}</label>
       <Select value={preset ?? "manual"} onValueChange={setPreset}>
         <SelectTrigger className="w-full">
           <SelectValue />
@@ -276,14 +276,14 @@ export function HttpRequestEditor({ b, upd }: BlockEditorProps<HttpRequestBlock>
       </Select>
       {preset ? (
         <>
-          <p className="text-xs text-muted-foreground">{hr.presets[preset].hint}</p>
+          <p className="text-sm text-muted-foreground">{hr.presets[preset].hint}</p>
           {HTTP_PRESET_FIELDS[preset].map((def) => {
             const value = (b.presetFields ?? {})[def.key] ?? def.defaultValue ?? "";
             const placeholder = fields[def.key] ?? def.key;
             if (def.kind === "select") {
               return (
                 <div key={def.key}>
-                  <label className="mb-1 block text-xs text-muted-foreground">
+                  <label className="mb-1 block text-sm text-muted-foreground">
                     {fields["model"] ?? def.key}
                   </label>
                   <Select value={value} onValueChange={(v) => setField(def.key, v)}>
@@ -308,7 +308,7 @@ export function HttpRequestEditor({ b, upd }: BlockEditorProps<HttpRequestBlock>
                   value={value}
                   rows={3}
                   placeholder={placeholder}
-                  className={`${field} resize-y text-xs`}
+                  className={`${field} resize-y text-sm`}
                   onChange={(e) => setField(def.key, e.target.value)}
                 />
               );
@@ -318,7 +318,7 @@ export function HttpRequestEditor({ b, upd }: BlockEditorProps<HttpRequestBlock>
                 key={def.key}
                 value={value}
                 placeholder={placeholder}
-                className={`${field} text-xs`}
+                className={`${field} text-sm`}
                 onChange={(e) => setField(def.key, e.target.value)}
               />
             );
@@ -331,7 +331,7 @@ export function HttpRequestEditor({ b, upd }: BlockEditorProps<HttpRequestBlock>
               value={b.body}
               rows={2}
               placeholder={hr.bodyPlaceholder}
-              className={`${field} resize-y text-xs`}
+              className={`${field} resize-y text-sm`}
               onChange={(e) =>
                 upd((x) => {
                   if (x.type === "http_request") x.body = e.target.value;
@@ -339,19 +339,19 @@ export function HttpRequestEditor({ b, upd }: BlockEditorProps<HttpRequestBlock>
               }
             />
           )}
-          <label className="block text-xs text-muted-foreground">{hr.headersLabel}</label>
+          <label className="block text-sm text-muted-foreground">{hr.headersLabel}</label>
           {headers.map((h, index) => (
             <div key={index} className="flex min-w-0 items-center gap-2">
               <input
                 value={h.name}
                 placeholder={hr.headerNamePlaceholder}
-                className="w-24 min-w-0 shrink-0 rounded-lg border bg-card px-2 py-2 text-xs outline-none focus:border-primary"
+                className="w-24 min-w-0 shrink-0 rounded-lg border bg-card px-2 py-2 text-sm outline-none focus:border-primary"
                 onChange={(e) => setHeader(index, "name", e.target.value)}
               />
               <input
                 value={h.value}
                 placeholder={hr.headerValuePlaceholder}
-                className={`${field} text-xs`}
+                className={`${field} text-sm`}
                 onChange={(e) => setHeader(index, "value", e.target.value)}
               />
               <button
@@ -371,7 +371,7 @@ export function HttpRequestEditor({ b, upd }: BlockEditorProps<HttpRequestBlock>
           ))}
           <button
             type="button"
-            className="text-xs text-primary"
+            className="text-sm text-primary"
             onClick={() =>
               upd((x) => {
                 if (x.type === "http_request")
@@ -393,7 +393,7 @@ export function HttpRequestEditor({ b, upd }: BlockEditorProps<HttpRequestBlock>
           })
         }
       />
-      <p className="text-xs text-muted-foreground">{hr.hint}</p>
+      <p className="text-sm text-muted-foreground">{hr.hint}</p>
     </div>
   );
 }
@@ -416,7 +416,7 @@ export function GotoEditor({ b, upd }: BlockEditorProps<GotoBlock>) {
           }
         />
       </div>
-      <p className="text-xs text-muted-foreground">{t.blocks.goto.hint}</p>
+      <p className="text-sm text-muted-foreground">{t.blocks.goto.hint}</p>
     </div>
   );
 }

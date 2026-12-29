@@ -72,7 +72,7 @@ export function PollEditor({ b, upd }: BlockEditorProps<PollBlock>) {
           </button>
         )}
       </div>
-      <p className="text-xs text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         {t.blocks.poll.hint(MIN_POLL_OPTIONS, MAX_POLL_OPTIONS)}
       </p>
     </div>
@@ -176,7 +176,7 @@ export function QuizEditor({ b, upd }: BlockEditorProps<QuizBlock>) {
           })
         }
       />
-      <p className="text-xs text-muted-foreground">{t.blocks.quiz.hint}</p>
+      <p className="text-sm text-muted-foreground">{t.blocks.quiz.hint}</p>
     </div>
   );
 }
