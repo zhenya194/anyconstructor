@@ -8,7 +8,8 @@ vi.mock("@/lib/db.server", () => ({
 }));
 
 vi.mock("@/lib/server-locale.server", () => ({
-  userContentLocale: (locale: string | null) => locale ?? "en",
+  // The startup job must use the stored locale only, never the request header.
+  storedContentLocale: (locale: string | null) => locale ?? "en",
 }));
 
 vi.mock("@/lib/i18n/server-mail", () => ({

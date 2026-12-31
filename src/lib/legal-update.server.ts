@@ -20,10 +20,11 @@ export async function notifyLegalUpdate(): Promise<void> {
   if (!stored) return;
 
   const { mailStrings } = await import("./i18n/server-mail");
-  const { userContentLocale } = await import("./server-locale.server");
+  // Startup job: there is no request, so do not read Accept-Language.
+  const { storedContentLocale } = await import("./server-locale.server");
   const { sendEmail } = await import("./email.server");
   for (const user of db.listAllUsers()) {
-    const mails = mailStrings(userContentLocale(user.locale));
+    const mails = mailStrings(storedContentLocale(user.locale));
     const body = mails.legalUpdatedBody;
     try {
       db.createMail(user.id, mails.legalUpdatedSubject, body, "legal");
