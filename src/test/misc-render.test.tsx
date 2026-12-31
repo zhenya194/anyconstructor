@@ -191,6 +191,16 @@ describe("root route", () => {
     expect(screen.getByText("Seite nicht gefunden")).toBeInTheDocument();
     unmount2();
 
+    localStorage.setItem("locale", "fr");
+    const { unmount: unmount3 } = render(<options.notFoundComponent />);
+    expect(screen.getByText("Page introuvable")).toBeInTheDocument();
+    unmount3();
+
+    localStorage.setItem("locale", "constructor");
+    const { unmount: unmount4 } = render(<options.notFoundComponent />);
+    expect(screen.getByText("Page not found")).toBeInTheDocument();
+    unmount4();
+
     localStorage.setItem("locale", "xx");
     render(<options.notFoundComponent />);
     expect(screen.getByText("Page not found")).toBeInTheDocument();

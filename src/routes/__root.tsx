@@ -13,6 +13,7 @@ import { type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { Toaster } from "@/components/ui/sonner";
 import { LocaleProvider } from "@/lib/i18n";
+import type { Locale } from "@/lib/i18n/types";
 import { createLogger } from "@/lib/logger";
 
 const log = createLogger({ component: "app" });
@@ -41,7 +42,7 @@ const EN_ERROR_STRINGS: ErrorStrings = {
   errorAction: "Try again",
 };
 
-const ERROR_STRINGS: Record<string, ErrorStrings> = {
+const ERROR_STRINGS: Record<Locale, ErrorStrings> = {
   en: EN_ERROR_STRINGS,
   ru: {
     notFoundTitle: "Страница не найдена",
@@ -75,12 +76,95 @@ const ERROR_STRINGS: Record<string, ErrorStrings> = {
     errorBody: "Сталася непередбачена помилка. Спробуйте перезавантажити.",
     errorAction: "Спробувати знову",
   },
+  be: {
+    notFoundTitle: "Старонка не знойдзена",
+    notFoundBody: "Такой старонкі няма або ў вас няма доступу.",
+    notFoundAction: "На галоўную",
+    errorTitle: "Нешта пайшло не так",
+    errorBody: "Адбылася нечаканая памылка. Паспрабуйце перазагрузіць.",
+    errorAction: "Паспрабаваць яшчэ раз",
+  },
+  fr: {
+    notFoundTitle: "Page introuvable",
+    notFoundBody: "Cette page n'existe pas ou vous n'y avez pas accès.",
+    notFoundAction: "Retour à l'accueil",
+    errorTitle: "Un problème est survenu",
+    errorBody: "Une erreur inattendue s'est produite. Essayez de recharger la page.",
+    errorAction: "Réessayer",
+  },
+  it: {
+    notFoundTitle: "Pagina non trovata",
+    notFoundBody: "Questa pagina non esiste o non hai accesso.",
+    notFoundAction: "Torna alla home",
+    errorTitle: "Qualcosa è andato storto",
+    errorBody: "Si è verificato un errore imprevisto. Prova a ricaricare.",
+    errorAction: "Riprova",
+  },
+  zh: {
+    notFoundTitle: "页面未找到",
+    notFoundBody: "此页面不存在，或您没有访问权限。",
+    notFoundAction: "返回首页",
+    errorTitle: "出错了",
+    errorBody: "发生了意外错误。请尝试刷新。",
+    errorAction: "重试",
+  },
+  ja: {
+    notFoundTitle: "ページが見つかりません",
+    notFoundBody: "このページは存在しないか、アクセス権がありません。",
+    notFoundAction: "ホームへ",
+    errorTitle: "問題が発生しました",
+    errorBody: "予期しないエラーが発生しました。再読み込みしてください。",
+    errorAction: "再試行",
+  },
+  ko: {
+    notFoundTitle: "페이지를 찾을 수 없습니다",
+    notFoundBody: "이 페이지는 존재하지 않거나 접근 권한이 없습니다.",
+    notFoundAction: "홈으로",
+    errorTitle: "문제가 발생했습니다",
+    errorBody: "예기치 않은 오류가 발생했습니다. 새로고침해 보세요.",
+    errorAction: "다시 시도",
+  },
+  pt: {
+    notFoundTitle: "Página não encontrada",
+    notFoundBody: "Esta página não existe ou você não tem acesso.",
+    notFoundAction: "Ir para o início",
+    errorTitle: "Algo deu errado",
+    errorBody: "Ocorreu um erro inesperado. Tente recarregar.",
+    errorAction: "Tentar novamente",
+  },
+  hi: {
+    notFoundTitle: "पेज नहीं मिला",
+    notFoundBody: "यह पेज मौजूद नहीं है या आपको इसका एक्सेस नहीं है।",
+    notFoundAction: "होम पर जाएं",
+    errorTitle: "कुछ गलत हो गया",
+    errorBody: "एक अनपेक्षित त्रुटि हुई। रीलोड करके देखें।",
+    errorAction: "फिर से कोशिश करें",
+  },
+  tr: {
+    notFoundTitle: "Sayfa bulunamadı",
+    notFoundBody: "Bu sayfa mevcut değil veya erişim yetkiniz yok.",
+    notFoundAction: "Ana sayfaya git",
+    errorTitle: "Bir şeyler ters gitti",
+    errorBody: "Beklenmeyen bir hata oluştu. Yeniden yüklemeyi deneyin.",
+    errorAction: "Tekrar dene",
+  },
+  pl: {
+    notFoundTitle: "Nie znaleziono strony",
+    notFoundBody: "Ta strona nie istnieje lub nie masz do niej dostępu.",
+    notFoundAction: "Wróć na stronę główną",
+    errorTitle: "Coś poszło nie tak",
+    errorBody: "Wystąpił nieoczekiwany błąd. Spróbuj odświeżyć stronę.",
+    errorAction: "Spróbuj ponownie",
+  },
 };
 
 function errorStrings(): ErrorStrings {
   try {
     const stored = typeof localStorage === "undefined" ? null : localStorage.getItem("locale");
-    return (stored ? ERROR_STRINGS[stored] : undefined) ?? EN_ERROR_STRINGS;
+    // `Object.hasOwn` keeps prototype keys like "constructor" from matching a copy.
+    return stored && Object.hasOwn(ERROR_STRINGS, stored)
+      ? ERROR_STRINGS[stored as Locale]
+      : EN_ERROR_STRINGS;
   } catch {
     // localStorage unavailable (SSR, privacy mode) — fall back to English.
     return EN_ERROR_STRINGS;
