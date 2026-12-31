@@ -127,10 +127,11 @@ function resolveCommand(
   if (ref.commandId) {
     const byId = f.commands.find((c) => c.id === ref.commandId);
     if (byId) return byId;
-    // Also allow referencing a just-created command by its name.
+    // Also allow referencing a just-created command by its name. When an id is
+    // given, never fall back to `name`: in update_command that field is the new
+    // name, not a reference to some other command.
     const cn = canonicalCommandName(ref.commandId);
-    const byName = f.commands.find((c) => c.trigger === "command" && c.name === cn);
-    if (byName) return byName;
+    return f.commands.find((c) => c.trigger === "command" && c.name === cn);
   }
   if (ref.name) {
     const cn = canonicalCommandName(ref.name);
@@ -163,16 +164,16 @@ export function applyAiOperations(flow: Flow, ops: AiOperation[]): ApplyResult {
             skipped++;
             break;
           }
-          if (f.commands.some((c) => c.trigger === "command" && c.name === name)) {
-            // Duplicates would make the flow unsavable; treat as no-op.
-            skipped++;
-            break;
-          }
         } else if (!name) {
           skipped++;
           break;
         } else {
           name = name.replace(/[\r\n]+/g, " ").slice(0, 256);
+        }
+        // Duplicates would make the flow unsavable; treat as no-op.
+        if (f.commands.some((c) => c.name.trim() === name.trim())) {
+          skipped++;
+          break;
         }
         f.commands.push({
           id: uid(),
@@ -202,6 +203,11 @@ export function applyAiOperations(flow: Flow, ops: AiOperation[]): ApplyResult {
                   .slice(0, 256);
         }
         if (nextTrigger === "command" && !COMMAND_NAME_RE.test(nextName)) {
+          skipped++;
+          break;
+        }
+        // A rename onto another command's name must not make the flow unsavable.
+        if (f.commands.some((c) => c.id !== cmd.id && c.name.trim() === nextName.trim())) {
           skipped++;
           break;
         }
@@ -277,6 +283,10 @@ export function applyAiOperations(flow: Flow, ops: AiOperation[]): ApplyResult {
           }
         }
         if (!target) {
+          const standalone = findBlockDeep(f.standaloneBlocks ?? [], blockId);
+          if (standalone) target = standalone as unknown as Record<string, unknown>;
+        }
+        if (!target) {
           skipped++;
           break;
         }
@@ -298,6 +308,9 @@ export function applyAiOperations(flow: Flow, ops: AiOperation[]): ApplyResult {
             removed = true;
             break;
           }
+        }
+        if (!removed && extractBlockDeep(f.standaloneBlocks ?? [], blockId)) {
+          removed = true;
         }
         if (!removed) {
           skipped++;

@@ -106,6 +106,40 @@ describe("applyAiOperations command edges", () => {
       applyAiOperations(emptyFlow(), [op({ op: "delete_command", commandId: "ghost" })]),
     ).toMatchObject({ applied: 0, skipped: 1 });
   });
+
+  it("rejects duplicate names on add and rename", () => {
+    const base = applyAiOperations(emptyFlow(), [
+      addCommand("start"),
+      addCommand("hello", "message"),
+    ]).flow;
+
+    // A second message trigger with the same text would break saving.
+    expect(applyAiOperations(base, [addCommand("hello", "message")])).toMatchObject({
+      applied: 0,
+      skipped: 1,
+    });
+    // An unknown commandId must not fall back to the new-name field and hit another command.
+    expect(
+      applyAiOperations(base, [op({ op: "update_command", commandId: "missing", name: "start" })]),
+    ).toMatchObject({ applied: 0, skipped: 1 });
+
+    const helloId = base.commands.find((c) => c.name === "hello")!.id;
+    // Renaming onto another command's name is skipped too.
+    expect(
+      applyAiOperations(base, [op({ op: "update_command", commandId: helloId, name: "start" })]),
+    ).toMatchObject({ applied: 0, skipped: 1 });
+    expect(
+      applyAiOperations(base, [
+        op({ op: "update_command", commandId: helloId, trigger: "command", name: "/start" }),
+      ]),
+    ).toMatchObject({ applied: 0, skipped: 1 });
+    // Keeping its own name is not a duplicate.
+    expect(
+      applyAiOperations(base, [
+        op({ op: "update_command", commandId: helloId, description: "Hi" }),
+      ]),
+    ).toMatchObject({ applied: 1, skipped: 0 });
+  });
 });
 
 describe("applyAiOperations block edges", () => {
@@ -213,6 +247,27 @@ describe("applyAiOperations block edges", () => {
       applied: 0,
       skipped: 1,
     });
+  });
+
+  it("updates and deletes standalone canvas blocks", () => {
+    const base = parseFlow({
+      commands: [{ id: "c1", trigger: "command", name: "start", description: "", blocks: [] }],
+      init: [],
+      standaloneBlocks: [{ id: "s1", type: "message", text: "canvas" }],
+      layout: { s1: { c: 4, r: 2 } },
+      initPos: { c: 0, r: 0 },
+    });
+
+    const updated = applyAiOperations(base, [
+      op({ op: "update_block", blockId: "s1", patchJson: JSON.stringify({ text: "changed" }) }),
+    ]);
+    expect(updated.applied).toBe(1);
+    expect(updated.flow.standaloneBlocks?.[0]).toMatchObject({ id: "s1", text: "changed" });
+
+    const deleted = applyAiOperations(base, [op({ op: "delete_block", blockId: "s1" })]);
+    expect(deleted.applied).toBe(1);
+    expect(deleted.flow.standaloneBlocks).toHaveLength(0);
+    expect(deleted.flow.layout["s1"]).toBeUndefined();
   });
 });
 
