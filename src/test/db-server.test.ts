@@ -1001,6 +1001,20 @@ describe("team chat", () => {
     expect(db.listChatMessages(bot.id, member.id, "direct")).toHaveLength(0);
   });
 
+  it("returns the newest page of messages oldest-first", () => {
+    const owner = makeUser("Owner");
+    const bot = makeBot(owner.id);
+    const first = db.createChatMessage(bot.id, owner.id, "team", null, "one");
+    const second = db.createChatMessage(bot.id, owner.id, "team", null, "two");
+    const third = db.createChatMessage(bot.id, owner.id, "team", null, "three");
+
+    const page = db.listChatMessages(bot.id, owner.id, "team", undefined, 2);
+    expect(page.map((row) => row.body)).toEqual(["two", "three"]);
+    expect(page.map((row) => row.id)).toEqual([second.id, third.id]);
+    expect(db.listChatMessages(bot.id, owner.id, "team")).toHaveLength(3);
+    expect(first.body).toBe("one");
+  });
+
   it("deletes only messages the caller authored", () => {
     const owner = makeUser("Owner");
     const member = makeUser("Member");

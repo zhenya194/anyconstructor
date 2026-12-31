@@ -2896,30 +2896,34 @@ export function listChatMessages(
     FROM bot_chat_messages m
     JOIN users u ON u.id = m.author_id
   `;
+  // Take the newest `limit` rows, then return them oldest-first for the chat feed.
   if (kind === "team") {
-    return db
+    const rows = db
       .prepare(
         `${base} WHERE m.bot_id = ? AND m.kind = 'team'
-         ORDER BY m.created_at ASC LIMIT ?`,
+         ORDER BY m.created_at DESC, m.rowid DESC LIMIT ?`,
       )
       .all(botId, limit) as ChatMessage[];
+    return rows.reverse();
   }
   if (kind === "note") {
-    return db
+    const rows = db
       .prepare(
         `${base} WHERE m.bot_id = ? AND m.kind = 'note' AND m.author_id = ?
-         ORDER BY m.created_at ASC LIMIT ?`,
+         ORDER BY m.created_at DESC, m.rowid DESC LIMIT ?`,
       )
       .all(botId, userId, limit) as ChatMessage[];
+    return rows.reverse();
   }
-  return db
+  const rows = db
     .prepare(
       `${base}
        WHERE m.bot_id = ? AND m.kind = 'direct'
          AND ((m.author_id = ? AND m.recipient_id = ?) OR (m.author_id = ? AND m.recipient_id = ?))
-       ORDER BY m.created_at ASC LIMIT ?`,
+       ORDER BY m.created_at DESC, m.rowid DESC LIMIT ?`,
     )
     .all(botId, userId, recipientId ?? "", recipientId ?? "", userId, limit) as ChatMessage[];
+  return rows.reverse();
 }
 
 export function createChatMessage(
