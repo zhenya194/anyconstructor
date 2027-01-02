@@ -50,7 +50,6 @@ export type UserAdminCopy = {
   hostedLimit: (limit: number) => string;
   banTitle: string;
   banHint: string;
-  banReasonPlaceholder: string;
   banAction: string;
   unbanAction: string;
   bannedToast: string;
@@ -63,7 +62,7 @@ export type UserAdminCopy = {
 
 const EN: UserAdminCopy = {
   title: "Users",
-  hint: "Search accounts, block abusive users, inspect their bots and adjust bot quotas.",
+  hint: "Search accounts, delete abusive users, inspect their bots and adjust bot quotas.",
   searchPlaceholder: "Search by email or name",
   loading: "Loading users…",
   empty: "No users yet.",
@@ -105,23 +104,22 @@ const EN: UserAdminCopy = {
   quotaSaved: "Bot quota saved",
   quotaNow: (quota) => `Current limit: ${quota}`,
   hostedLimit: (limit) => (limit === 0 ? "Hosting: unlimited" : `Hosting: up to ${limit} at once`),
-  banTitle: "Block account",
+  banTitle: "Delete account",
   banHint:
-    "Blocking signs the user out everywhere and stops their hosted bots. They cannot sign in until unblocked.",
-  banReasonPlaceholder: "Reason (optional, visible only to administrators)",
-  banAction: "Block account",
+    "Deleting removes the account, all its bots and data, ends every session and sends a deletion email to the account address. This cannot be undone.",
+  banAction: "Delete account",
   unbanAction: "Unblock account",
-  bannedToast: "Account blocked",
+  bannedToast: "Account deleted",
   unbannedToast: "Account unblocked",
   bannedAt: (date) => `Blocked at ${date}`,
   banReason: "Reason",
-  adminProtected: "Administrator accounts cannot be blocked.",
+  adminProtected: "Administrator accounts cannot be deleted.",
   self: "This is your account.",
 };
 
 const RU: UserAdminCopy = {
   title: "Пользователи",
-  hint: "Поиск аккаунтов, блокировка нарушителей, их боты и настройка квот на ботов.",
+  hint: "Поиск аккаунтов, удаление нарушителей, их боты и настройка квот на ботов.",
   searchPlaceholder: "Поиск по email или имени",
   loading: "Загрузка пользователей…",
   empty: "Пользователей пока нет.",
@@ -164,17 +162,16 @@ const RU: UserAdminCopy = {
   quotaNow: (quota) => `Текущий лимит: ${quota}`,
   hostedLimit: (limit) =>
     limit === 0 ? "Хостинг: без ограничений" : `Хостинг: не более ${limit} одновременно`,
-  banTitle: "Блокировка аккаунта",
+  banTitle: "Удаление аккаунта",
   banHint:
-    "Блокировка завершает все сессии и останавливает ботов на хостинге. Вход будет недоступен до разблокировки.",
-  banReasonPlaceholder: "Причина (необязательно, видна только администраторам)",
-  banAction: "Заблокировать",
+    "Удаление стирает аккаунт, всех его ботов и данные, завершает все сессии и отправляет на почту аккаунта письмо об удалении. Отменить это нельзя.",
+  banAction: "Удалить аккаунт",
   unbanAction: "Разблокировать",
-  bannedToast: "Аккаунт заблокирован",
+  bannedToast: "Аккаунт удалён",
   unbannedToast: "Аккаунт разблокирован",
   bannedAt: (date) => `Заблокирован ${date}`,
   banReason: "Причина",
-  adminProtected: "Аккаунты администраторов нельзя заблокировать.",
+  adminProtected: "Аккаунты администраторов нельзя удалить.",
   self: "Это ваш аккаунт.",
 };
 

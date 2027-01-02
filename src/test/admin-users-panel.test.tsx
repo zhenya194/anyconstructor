@@ -288,27 +288,25 @@ describe("AdminUsersPanel detail", () => {
     expect(screen.queryByRole("button", { name: en.banAction })).not.toBeInTheDocument();
   });
 
-  it("bans an account with a reason and reports the result", async () => {
+  it("deletes an account, closes its detail panel and reports the result", async () => {
     vi.mocked(listAdminUsers).mockResolvedValue(list([user()]));
     vi.mocked(getAdminUser).mockResolvedValue(detail());
 
     renderPanel();
     fireEvent.click(await screen.findByRole("button", { name: en.open }));
-
-    const reason = await screen.findByPlaceholderText(en.banReasonPlaceholder);
-    fireEvent.change(reason, { target: { value: "  spam  " } });
+    await screen.findByText(en.detailHint);
     fireEvent.click(screen.getByRole("button", { name: en.banAction }));
 
     await waitFor(() =>
       expect(setUserBan).toHaveBeenCalledWith({
-        data: { id: "u1", banned: true, reason: "spam" },
+        data: { id: "u1", banned: true, reason: null },
       }),
     );
     expect(toast.success).toHaveBeenCalledWith(en.bannedToast);
-    expect(reason).toHaveValue("");
+    await waitFor(() => expect(screen.queryByText(en.detailHint)).not.toBeInTheDocument());
   });
 
-  it("sends a null reason when the field is blank and reports failures", async () => {
+  it("reports failures when deleting an account", async () => {
     vi.mocked(getAdminUser).mockResolvedValue(detail());
     vi.mocked(listAdminUsers).mockResolvedValue(list([user()]));
     vi.mocked(setUserBan).mockRejectedValueOnce(new Error("denied"));
@@ -323,6 +321,7 @@ describe("AdminUsersPanel detail", () => {
       }),
     );
     expect(toast.error).toHaveBeenCalled();
+    expect(screen.getByText(en.detailHint)).toBeInTheDocument();
   });
 
   it("unbans a blocked account and shows its reason and date", async () => {

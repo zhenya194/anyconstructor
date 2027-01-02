@@ -240,7 +240,7 @@ export const getAdminUser = createServerFn({ method: "POST" })
     };
   });
 
-/** Blocks or unblocks one account; blocking also signs it out and stops its bots. */
+/** Bans or unblocks one account; a ban deletes the account and emails its owner. */
 export const setUserBan = createServerFn({ method: "POST" })
   .validator((input: unknown): { id: string; banned: boolean; reason: string | null } => {
     const i = input as { id?: unknown; banned?: unknown; reason?: unknown } | null;
@@ -256,24 +256,42 @@ export const setUserBan = createServerFn({ method: "POST" })
     const target = db.getAdminUser(data.id);
     if (!target) throw appError("accountNotFound");
     if (target.is_admin === 1) throw appError("cannotBanAdmin");
-    if (!db.setUserBanned(data.id, data.banned, data.reason)) {
-      throw appError("accountNotFound");
+    if (!data.banned) {
+      // Old blocked accounts can still be unblocked; a new ban deletes the account.
+      if (!db.setUserBanned(data.id, false, null)) throw appError("accountNotFound");
+      return { ok: true };
     }
-    if (data.banned) {
-      // A blocked account must not keep browsing or keep running processes.
-      db.destroyAllSessions(data.id);
-      const owned = db.listBots(data.id).filter((bot) => bot.user_id === data.id);
-      if (owned.length > 0) {
-        const { removeHosting } = await import("./hosting.server");
-        for (const bot of owned) {
-          try {
-            await removeHosting(bot.id);
-          } catch (err) {
-            log.error("Failed to stop hosted bot while blocking a user", { err, botId: bot.id });
-          }
+    // A ban deletes the account. Stop hosted processes and remove media first,
+    // because they live outside the database; the rows then cascade away.
+    const owned = db.listBots(data.id).filter((bot) => bot.user_id === data.id);
+    if (owned.length > 0) {
+      const { removeHosting } = await import("./hosting.server");
+      const { removeBotMediaDir } = await import("./media.server");
+      for (const bot of owned) {
+        try {
+          await removeHosting(bot.id);
+        } catch (err) {
+          log.error("Failed to stop hosted bot while banning a user", { err, botId: bot.id });
         }
+        removeBotMediaDir(bot.id);
       }
     }
+    // Tell the owner by email. A delivery failure must not undo the ban.
+    try {
+      const { sendEmail } = await import("./email.server");
+      const { userContentLocale } = await import("./server-locale.server");
+      const { mailStrings } = await import("./i18n/server-mail");
+      const mails = mailStrings(userContentLocale(target.locale));
+      await sendEmail({
+        to: target.email,
+        subject: mails.accountDeletedSubject,
+        text: mails.accountDeletedBody,
+      });
+    } catch (err) {
+      log.error("Failed to send account deletion email", { err, userId: data.id });
+    }
+    db.destroyAllSessions(data.id);
+    db.deleteUserAccount(data.id);
     return { ok: true };
   });
 

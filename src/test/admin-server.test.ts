@@ -36,6 +36,7 @@ vi.mock("@/lib/db.server", () => ({
   setUserBanned: vi.fn(() => true),
   setUserBotQuota: vi.fn(() => true),
   destroyAllSessions: vi.fn(() => 1),
+  deleteUserAccount: vi.fn(),
   listBots: vi.fn(() => []),
 }));
 
@@ -48,9 +49,24 @@ vi.mock("@/lib/hosting.server", () => ({
   removeHosting: vi.fn(async () => undefined),
 }));
 
+vi.mock("@/lib/media.server", () => ({
+  removeBotMediaDir: vi.fn(),
+}));
+
+vi.mock("@/lib/email.server", () => ({
+  sendEmail: vi.fn(async () => true),
+}));
+
+vi.mock("@/lib/server-locale.server", () => ({
+  userContentLocale: vi.fn(() => "en"),
+}));
+
 import * as db from "@/lib/db.server";
 import { getAppSettings } from "@/lib/app-settings.server";
 import { removeHosting } from "@/lib/hosting.server";
+import { removeBotMediaDir } from "@/lib/media.server";
+import { sendEmail } from "@/lib/email.server";
+import { mailStrings } from "@/lib/i18n/server-mail";
 import {
   deleteReviewComment,
   getAdminUser,
@@ -117,6 +133,7 @@ beforeEach(() => {
   vi.mocked(db.setUserBanned).mockReturnValue(true);
   vi.mocked(db.setUserBotQuota).mockReturnValue(true);
   vi.mocked(db.listBots).mockReturnValue([] as never);
+  vi.mocked(sendEmail).mockResolvedValue(true as never);
 });
 
 describe("listTemplateReviews", () => {
@@ -378,44 +395,66 @@ describe("setUserBan", () => {
     expect(await errorCodeOf(setUserBan, { id: "", banned: true })).toBe("invalidUserId");
   });
 
-  it("refuses to block an administrator", async () => {
+  it("refuses to delete an administrator", async () => {
     vi.mocked(db.getAdminUser).mockReturnValue({ ...targetRow, is_admin: 1 } as never);
     expect(await errorCodeOf(setUserBan, { id: "u1", banned: true })).toBe("cannotBanAdmin");
     expect(db.setUserBanned).not.toHaveBeenCalled();
+    expect(db.deleteUserAccount).not.toHaveBeenCalled();
   });
 
-  it("blocks an account, ends its sessions and trims the reason", async () => {
+  it("deletes a banned account, stops its bots, removes media and emails the owner", async () => {
     vi.mocked(db.listBots).mockReturnValue([
       { id: "b1", user_id: "u1" },
       { id: "b2", user_id: "owner2" },
     ] as never);
 
     await expect(
-      callServerFn(setUserBan, { id: "u1", banned: true, reason: `  ${"x".repeat(600)}  ` }),
+      callServerFn(setUserBan, { id: "u1", banned: true, reason: "spam" }),
     ).resolves.toEqual({ ok: true });
 
-    expect(db.setUserBanned).toHaveBeenCalledWith("u1", true, "x".repeat(500));
+    expect(db.setUserBanned).not.toHaveBeenCalled();
     expect(db.destroyAllSessions).toHaveBeenCalledWith("u1");
+    expect(db.deleteUserAccount).toHaveBeenCalledWith("u1");
     expect(removeHosting).toHaveBeenCalledTimes(1);
     expect(removeHosting).toHaveBeenCalledWith("b1");
+    expect(removeBotMediaDir).toHaveBeenCalledTimes(1);
+    expect(removeBotMediaDir).toHaveBeenCalledWith("b1");
+    const en = mailStrings("en");
+    expect(sendEmail).toHaveBeenCalledWith({
+      to: "user@example.com",
+      subject: en.accountDeletedSubject,
+      text: en.accountDeletedBody,
+    });
   });
 
-  it("keeps blocking when a hosted bot cannot be stopped", async () => {
+  it("deletes an account that owns no bots", async () => {
+    await expect(callServerFn(setUserBan, { id: "u1", banned: true })).resolves.toEqual({
+      ok: true,
+    });
+    expect(removeHosting).not.toHaveBeenCalled();
+    expect(removeBotMediaDir).not.toHaveBeenCalled();
+    expect(db.deleteUserAccount).toHaveBeenCalledWith("u1");
+  });
+
+  it("keeps deleting when a hosted bot cannot be stopped or the email fails", async () => {
     vi.mocked(db.listBots).mockReturnValue([{ id: "b1", user_id: "u1" }] as never);
     vi.mocked(removeHosting).mockRejectedValueOnce(new Error("stop failed"));
+    vi.mocked(sendEmail).mockRejectedValueOnce(new Error("smtp down"));
 
     await expect(callServerFn(setUserBan, { id: "u1", banned: true })).resolves.toEqual({
       ok: true,
     });
     expect(removeHosting).toHaveBeenCalledWith("b1");
+    expect(db.deleteUserAccount).toHaveBeenCalledWith("u1");
   });
 
-  it("unblocks without ending sessions", async () => {
+  it("unblocks a legacy blocked account without deleting it", async () => {
     await expect(callServerFn(setUserBan, { id: "u1", banned: false })).resolves.toEqual({
       ok: true,
     });
     expect(db.setUserBanned).toHaveBeenCalledWith("u1", false, null);
     expect(db.destroyAllSessions).not.toHaveBeenCalled();
+    expect(db.deleteUserAccount).not.toHaveBeenCalled();
   });
 
   it("reports a missing account", async () => {
@@ -424,7 +463,7 @@ describe("setUserBan", () => {
 
     vi.mocked(db.getAdminUser).mockReturnValue(targetRow as never);
     vi.mocked(db.setUserBanned).mockReturnValue(false);
-    expect(await errorCodeOf(setUserBan, { id: "u1", banned: true })).toBe("accountNotFound");
+    expect(await errorCodeOf(setUserBan, { id: "u1", banned: false })).toBe("accountNotFound");
   });
 });
 

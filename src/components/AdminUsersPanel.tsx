@@ -54,17 +54,18 @@ function UserDetail({
   copy,
   defaultBotQuota,
   maxHostedBots,
+  onDeleted,
 }: {
   userId: string;
   currentUserId: string;
   copy: UserAdminCopy;
   defaultBotQuota: number;
   maxHostedBots: number;
+  onDeleted: () => void;
 }) {
   const { locale, t } = useTranslation();
   const qc = useQueryClient();
   const [quota, setQuota] = useState("");
-  const [reason, setReason] = useState("");
 
   const detail = useQuery({
     queryKey: ["admin-user", userId],
@@ -84,12 +85,12 @@ function UserDetail({
   };
 
   const ban = useMutation({
-    mutationFn: (banned: boolean) =>
-      setUserBan({ data: { id: userId, banned, reason: reason.trim() || null } }),
+    mutationFn: (banned: boolean) => setUserBan({ data: { id: userId, banned, reason: null } }),
     onSuccess: (_result, banned) => {
       toast.success(banned ? copy.bannedToast : copy.unbannedToast);
-      setReason("");
       invalidate();
+      // The account is gone after a ban: close its detail panel.
+      if (banned) onDeleted();
     },
     onError: (err) => toast.error(localizeServerError(err, t)),
   });
@@ -243,14 +244,7 @@ function UserDetail({
               </button>
             </div>
           ) : (
-            <div className="mt-3 space-y-2">
-              <textarea
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-                placeholder={copy.banReasonPlaceholder}
-                rows={2}
-                className="w-full rounded-lg border bg-background px-3 py-2 text-sm outline-none focus:border-primary"
-              />
+            <div className="mt-3">
               <button
                 type="button"
                 onClick={() => ban.mutate(true)}
@@ -391,6 +385,7 @@ export function AdminUsersPanel({
           copy={copy}
           defaultBotQuota={data?.defaultBotQuota ?? DEFAULT_BOT_QUOTA}
           maxHostedBots={data?.maxHostedBots ?? DEFAULT_HOSTED_BOT_QUOTA}
+          onDeleted={() => setSelectedId(null)}
         />
       )}
 
