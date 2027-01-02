@@ -741,11 +741,23 @@ export function consumePasswordReset(token: string, password: string): string | 
   return reset.userId;
 }
 
-/** Deletes the account with everything it owns (foreign keys cascade) and drops the cookie. */
+/** True when the session cookie of the current request belongs to `userId`. */
+function cookieBelongsToUser(userId: string): boolean {
+  const token = getCookie(SESSION_COOKIE);
+  if (!token) return false;
+  const row = db
+    .prepare("SELECT 1 AS ok FROM sessions WHERE token_hash = ? AND user_id = ?")
+    .get(hashToken(token), userId) as { ok: number } | undefined;
+  return row !== undefined;
+}
+
+/** Deletes the account with everything it owns (foreign keys cascade) and drops its cookie. */
 export function deleteUserAccount(userId: string): void {
+  // An administrator deleting another account must keep their own cookie.
+  const ownsCookie = cookieBelongsToUser(userId);
   const result = db.prepare("DELETE FROM users WHERE id = ?").run(userId);
   if (Number(result.changes) === 0) throw appError("accountNotFound");
-  deleteCookie(SESSION_COOKIE, { path: "/" });
+  if (ownsCookie) deleteCookie(SESSION_COOKIE, { path: "/" });
 }
 
 /**
@@ -1451,10 +1463,12 @@ export function destroyOtherSessions(userId: string): number {
   return Number(result.changes);
 }
 
-/** Ends every session of this user (including the current one) and clears the cookie. */
+/** Ends every session of this user and clears the cookie only for that user's browser. */
 export function destroyAllSessions(userId: string): number {
+  // An administrator ending another user's sessions stays signed in.
+  const ownsCookie = cookieBelongsToUser(userId);
   const result = db.prepare("DELETE FROM sessions WHERE user_id = ?").run(userId);
-  deleteCookie(SESSION_COOKIE, { path: "/" });
+  if (ownsCookie) deleteCookie(SESSION_COOKIE, { path: "/" });
   return Number(result.changes);
 }
 

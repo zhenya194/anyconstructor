@@ -417,6 +417,42 @@ describe("sessions", () => {
     db.setUserBanned(user.id, true, "abuse");
     expect(db.sessionUserFromToken(token)).toBeNull();
   });
+
+  it("clears the cookie only when the current session belongs to the user", () => {
+    const user = makeUser();
+    const token = db.createSession(user.id);
+    db.setSessionCookie(token);
+    expect(db.destroyAllSessions(user.id)).toBe(1);
+    expect(serverMock.cookies.has("session")).toBe(false);
+
+    const other = makeUser();
+    const otherToken = db.createSession(other.id);
+    db.setSessionCookie(otherToken);
+    db.deleteUserAccount(other.id);
+    expect(serverMock.cookies.has("session")).toBe(false);
+  });
+
+  it("keeps the administrator signed in when banning another account", () => {
+    const admin = makeUser();
+    const target = makeUser();
+    const adminToken = db.createSession(admin.id);
+    const targetToken = db.createSession(target.id);
+    db.setSessionCookie(adminToken);
+
+    expect(db.destroyAllSessions(target.id)).toBe(1);
+    expect(db.sessionUserFromToken(targetToken)).toBeNull();
+    expect(serverMock.cookies.get("session")).toBe(adminToken);
+    expect(db.currentSessionUser()?.id).toBe(admin.id);
+
+    db.deleteUserAccount(target.id);
+    expect(serverMock.cookies.get("session")).toBe(adminToken);
+    expect(db.currentSessionUser()?.id).toBe(admin.id);
+
+    // Without a session cookie at all, deleting still succeeds.
+    serverMock.cookies.clear();
+    const third = makeUser();
+    expect(() => db.deleteUserAccount(third.id)).not.toThrow();
+  });
 });
 
 describe("mailbox", () => {
