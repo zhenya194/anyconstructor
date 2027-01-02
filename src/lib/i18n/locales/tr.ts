@@ -832,6 +832,9 @@ export const tr: Translation = {
     inviteSubject: "Bir projeye davet",
     inviteBody: (inviterName, botName) =>
       `${inviterName} sizi AnyConstructor'da “${botName}” proje-botuna ortak yazar olarak katılmaya davet etti. Daveti kabul etmek için aşağıdaki düğmeye tıklayın.`,
+    accountDeletedSubject: "AnyConstructor hesabınız silindi",
+    accountDeletedBody:
+      "AnyConstructor hesabınız bir yönetici tarafından tüm botları ve verileriyle birlikte silindi.",
     botDownSubject: (botName) => `“${botName}” botu durdu`,
     botDownBody: (botName, reason, link, settingsLink) =>
       `AnyConstructor'daki “${botName}” botu beklenmedik şekilde durdu.\n\nNeden:\n${reason}\n\nGünlüğü incelemek ve botu yeniden başlatmak için projeyi açın:\n${link}\n\nBu e-postaları bildirim ayarlarından kapatabilirsiniz:\n${settingsLink}`,

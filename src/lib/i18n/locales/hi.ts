@@ -825,6 +825,9 @@ export const hi: Translation = {
     inviteSubject: "प्रोजेक्ट में शामिल होने का आमंत्रण",
     inviteBody: (inviterName, botName) =>
       `${inviterName} ने आपको AnyConstructor पर प्रोजेक्ट-बॉट “${botName}” में सह-लेखक के रूप में आमंत्रित किया है। आमंत्रण स्वीकार करने के लिए नीचे बटन पर क्लिक करें।`,
+    accountDeletedSubject: "आपका AnyConstructor खाता हटा दिया गया है",
+    accountDeletedBody:
+      "आपका AnyConstructor खाता किसी व्यवस्थापक द्वारा उसके सभी बॉट और डेटा के साथ हटा दिया गया है।",
     botDownSubject: (botName) => `बॉट “${botName}” रुक गया`,
     botDownBody: (botName, reason, link, settingsLink) =>
       `AnyConstructor पर बॉट “${botName}” अचानक रुक गया।\n\nकारण:\n${reason}\n\nलॉग देखने और बॉट फिर शुरू करने के लिए प्रोजेक्ट खोलें:\n${link}\n\nआप इन ईमेल को नोटिफिकेशन सेटिंग्स में बंद कर सकते हैं:\n${settingsLink}`,

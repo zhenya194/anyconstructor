@@ -315,6 +315,9 @@ export interface Translation {
     emailChangedBody: (newEmail: string) => string;
     inviteSubject: string;
     inviteBody: (inviterName: string, botName: string) => string;
+    /** Account deletion notice sent by an administrator. */
+    accountDeletedSubject: string;
+    accountDeletedBody: string;
     botDownSubject: (botName: string) => string;
     botDownBody: (botName: string, reason: string, link: string, settingsLink: string) => string;
   };

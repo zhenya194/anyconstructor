@@ -829,6 +829,9 @@ export const ja: Translation = {
     inviteSubject: "プロジェクトへの招待",
     inviteBody: (inviterName, botName) =>
       `${inviterName} さんが AnyConstructor のボットプロジェクト「${botName}」に共同編集者として招待しています。下のボタンを押して招待を承認してください。`,
+    accountDeletedSubject: "AnyConstructor アカウントが削除されました",
+    accountDeletedBody:
+      "あなたの AnyConstructor アカウントは管理者によって削除されました。ボットとデータもすべて削除されました。",
     botDownSubject: (botName) => `ボット「${botName}」が停止しました`,
     botDownBody: (botName, reason, link, settingsLink) =>
       `AnyConstructor のボット「${botName}」が予期せず停止しました。\n\n理由：\n${reason}\n\nプロジェクトを開いてログを確認し、ボットを再起動してください：\n${link}\n\nこれらのメールは通知設定でオフにできます：\n${settingsLink}`,

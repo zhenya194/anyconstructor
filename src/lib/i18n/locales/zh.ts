@@ -800,6 +800,8 @@ export const zh: Translation = {
     inviteSubject: "项目邀请",
     inviteBody: (inviterName, botName) =>
       `${inviterName} 邀请你作为协作者加入 AnyConstructor 上的机器人项目「${botName}」。点击下方按钮接受邀请。`,
+    accountDeletedSubject: "您的 AnyConstructor 账户已被删除",
+    accountDeletedBody: "管理员已删除您的 AnyConstructor 账户及其所有机器人和数据。",
     botDownSubject: (botName) => `机器人「${botName}」已停止`,
     botDownBody: (botName, reason, link, settingsLink) =>
       `AnyConstructor 上的机器人「${botName}」意外停止。\n\n原因：\n${reason}\n\n打开项目查看日志并重启机器人：\n${link}\n\n您可以在通知设置中关闭这些邮件：\n${settingsLink}`,

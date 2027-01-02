@@ -828,6 +828,9 @@ export const uk: Translation = {
     inviteSubject: "Запрошення приєднатися до проєкту",
     inviteBody: (inviterName, botName) =>
       `${inviterName} запросив(-ла) вас приєднатися до проєкту-бота «${botName}» у AnyConstructor як співавтор. Натисніть кнопку нижче, щоб прийняти запрошення.`,
+    accountDeletedSubject: "Ваш акаунт AnyConstructor видалено",
+    accountDeletedBody:
+      "Ваш акаунт AnyConstructor було видалено адміністратором разом з усіма ботами та даними.",
     botDownSubject: (botName) => `Бот «${botName}» зупинився`,
     botDownBody: (botName, reason, link, settingsLink) =>
       `Бот «${botName}» на AnyConstructor несподівано зупинився.\n\nПричина:\n${reason}\n\nВідкрийте проєкт, щоб переглянути журнал і запустити бота знову:\n${link}\n\nВимкнути такі листи можна в налаштуваннях сповіщень:\n${settingsLink}`,

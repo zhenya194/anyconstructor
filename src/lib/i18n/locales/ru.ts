@@ -822,6 +822,9 @@ export const ru: Translation = {
     inviteSubject: "Приглашение присоединиться к проекту",
     inviteBody: (inviterName, botName) =>
       `${inviterName} пригласил(а) вас присоединиться к проекту-боту «${botName}» в AnyConstructor в качестве соавтора. Нажмите кнопку ниже, чтобы принять приглашение.`,
+    accountDeletedSubject: "Ваш аккаунт AnyConstructor удалён",
+    accountDeletedBody:
+      "Ваш аккаунт AnyConstructor был удалён администратором вместе со всеми ботами и данными.",
     botDownSubject: (botName) => `Бот «${botName}» остановился`,
     botDownBody: (botName, reason, link, settingsLink) =>
       `Бот «${botName}» на AnyConstructor неожиданно остановился.\n\nПричина:\n${reason}\n\nОткройте проект, чтобы посмотреть логи и запустить бота снова:\n${link}\n\nОтключить такие письма можно в настройках уведомлений:\n${settingsLink}`,

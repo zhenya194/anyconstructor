@@ -814,6 +814,9 @@ export const ko: Translation = {
     inviteSubject: "프로젝트 초대",
     inviteBody: (inviterName, botName) =>
       `${inviterName}님이 AnyConstructor의 프로젝트 봇 “${botName}”에 공동 작성자로 초대했습니다. 초대를 수락하려면 아래 버튼을 클릭하세요.`,
+    accountDeletedSubject: "AnyConstructor 계정이 삭제되었습니다",
+    accountDeletedBody:
+      "관리자가 귀하의 AnyConstructor 계정을 모든 봇과 데이터와 함께 삭제했습니다.",
     botDownSubject: (botName) => `봇 “${botName}”이(가) 중지되었습니다`,
     botDownBody: (botName, reason, link, settingsLink) =>
       `AnyConstructor의 봇 “${botName}”이(가) 예기치 않게 중지되었습니다.\n\n이유:\n${reason}\n\n프로젝트를 열어 로그를 확인하고 봇을 다시 시작하세요:\n${link}\n\n이 이메일은 알림 설정에서 끌 수 있습니다:\n${settingsLink}`,

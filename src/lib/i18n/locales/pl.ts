@@ -833,6 +833,9 @@ export const pl: Translation = {
     inviteSubject: "Zaproszenie do projektu",
     inviteBody: (inviterName, botName) =>
       `${inviterName} zaprosił Cię do projektu-bota „${botName}” w AnyConstructor jako współautora. Kliknij przycisk poniżej, aby przyjąć zaproszenie.`,
+    accountDeletedSubject: "Twoje konto AnyConstructor zostało usunięte",
+    accountDeletedBody:
+      "Twoje konto AnyConstructor zostało usunięte przez administratora wraz ze wszystkimi botami i danymi.",
     botDownSubject: (botName) => `Bot „${botName}” zatrzymał się`,
     botDownBody: (botName, reason, link, settingsLink) =>
       `Bot „${botName}” w AnyConstructor zatrzymał się niespodziewanie.\n\nPowód:\n${reason}\n\nOtwórz projekt, aby przejrzeć log i uruchomić bota ponownie:\n${link}\n\nTe e-maile możesz wyłączyć w ustawieniach powiadomień:\n${settingsLink}`,

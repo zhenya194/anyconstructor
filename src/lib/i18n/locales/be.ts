@@ -821,6 +821,9 @@ export const be: Translation = {
     inviteSubject: "Запрашэнне да праекта",
     inviteBody: (inviterName, botName) =>
       `${inviterName} запрасіў вас далучыцца да праекта-бота «${botName}» на AnyConstructor як суаўтар. Націсніце кнопку ніжэй, каб прыняць запрашэнне.`,
+    accountDeletedSubject: "Ваш акаўнт AnyConstructor выдалены",
+    accountDeletedBody:
+      "Ваш акаўнт AnyConstructor быў выдалены адміністратарам разам з усімі ботамі і данымі.",
     botDownSubject: (botName) => `Бот «${botName}» спыніўся`,
     botDownBody: (botName, reason, link, settingsLink) =>
       `Бот «${botName}» на AnyConstructor нечакана спыніўся.\n\nПрычына:\n${reason}\n\nАдкрыйце праект, каб прагледзець журнал і зноў запусціць бота:\n${link}\n\nАдключыць такія лісты можна ў наладах апавяшчэнняў:\n${settingsLink}`,
